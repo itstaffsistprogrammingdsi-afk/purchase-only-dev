@@ -14,6 +14,9 @@ tmp/*
 # Frontend assets compiled code
 public/assets
 
+# Local master-data uploads copied from the development server
+public/uploads
+
 # Build tools specific
 npm-debug.log
 yarn-error.log

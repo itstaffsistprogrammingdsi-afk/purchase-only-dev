@@ -2,6 +2,7 @@ import { test } from '@japa/runner'
 import PurchasePolicy from '#policies/purchase_policy'
 import PurchaseRequestPolicy from '#policies/purchase_request_policy'
 import MasterDataRequestPolicy from '#policies/master_data_request_policy'
+import MasterDataPolicy from '#policies/master_data_policy'
 import ReconciliationPolicy from '#policies/reconciliation_policy'
 import type User from '#models/user'
 import { UserRole } from '#types/enums'
@@ -39,6 +40,18 @@ test.group('Authorization matrix', () => {
     assert.isTrue(policy.review(userWithRole(UserRole.superadmin)))
     assert.isTrue(policy.review(userWithRole(UserRole.main_warehouse_supervisor)))
     assert.isFalse(policy.review(userWithRole(UserRole.procurement)))
+  })
+
+  test('only superadmin manages divisions directly', ({ assert }) => {
+    const policy = new MasterDataPolicy()
+
+    assert.isTrue(policy.view(userWithRole(UserRole.procurement)))
+    assert.isTrue(policy.create(userWithRole(UserRole.superadmin)))
+    assert.isTrue(policy.edit(userWithRole(UserRole.superadmin)))
+    assert.isTrue(policy.delete(userWithRole(UserRole.superadmin)))
+    assert.isFalse(policy.create(userWithRole(UserRole.procurement)))
+    assert.isFalse(policy.edit(userWithRole(UserRole.main_warehouse_supervisor)))
+    assert.isFalse(policy.delete(userWithRole(UserRole.branch_warehouse_staff)))
   })
 
   test('reconciliation is run by procurement and acknowledged by warehouse supervisor', ({

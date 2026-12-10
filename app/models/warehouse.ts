@@ -1,8 +1,12 @@
 import { DateTime } from 'luxon'
-import { column } from '@adonisjs/lucid/orm'
-import ReadOnlyModel from '#models/read_only_model'
+import { BaseModel, column } from '@adonisjs/lucid/orm'
 
-export default class Warehouse extends ReadOnlyModel {
+/**
+ * Warehouses are maintained directly in the Purchase App so purchase requests
+ * and destinations always have a complete list. Operational stock rows in the
+ * shared WMS schema still reference this table.
+ */
+export default class Warehouse extends BaseModel {
   @column({ isPrimary: true })
   declare id: string
 
@@ -14,6 +18,9 @@ export default class Warehouse extends ReadOnlyModel {
 
   @column()
   declare type: string
+
+  @column()
+  declare description: string | null
 
   @column()
   declare location: string | null

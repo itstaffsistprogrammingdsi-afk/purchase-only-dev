@@ -1,8 +1,12 @@
 import { DateTime } from 'luxon'
-import { column } from '@adonisjs/lucid/orm'
-import ReadOnlyModel from '#models/read_only_model'
+import { BaseModel, column } from '@adonisjs/lucid/orm'
 
-export default class Division extends ReadOnlyModel {
+/**
+ * Divisions are managed by the Purchase App, unlike the other shared master
+ * tables. The Purchase schema keeps them read-only; division CRUD belongs here
+ * because purchase requests and destinations depend on this list.
+ */
+export default class Division extends BaseModel {
   @column({ isPrimary: true })
   declare id: string
 

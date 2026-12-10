@@ -12,6 +12,11 @@ export enum PurchaseType {
   local = 'local',
 }
 
+export enum WarehouseType {
+  main = 'main',
+  branch = 'branch',
+}
+
 export enum SupplierPurchaseStatus {
   draft = 'draft',
   finalized = 'finalized',
