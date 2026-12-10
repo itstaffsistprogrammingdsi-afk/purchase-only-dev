@@ -1,0 +1,32 @@
+name: Checks
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  scaffold:
+    runs-on: ubuntu-latest
+    env:
+      NODE_ENV: test
+      HOST: localhost
+      PORT: 3333
+      APP_URL: http://localhost:3333
+      APP_KEY: purchase-app-ci-key-not-for-production
+      LOG_LEVEL: info
+      SESSION_DRIVER: memory
+      DB_HOST: localhost
+      DB_PORT: 5432
+      DB_USER: purchase_test
+      DB_DATABASE: purchase_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
