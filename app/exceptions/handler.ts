@@ -17,8 +17,8 @@ export default class HttpExceptionHandler extends ExceptionHandler {
   protected renderStatusPages = app.inProduction
 
   /**
-   * Status pages is a collection of error code range and a callback
-   * to return the HTML contents to send as a response.
+   * Status pages is a collection of status code range and a callback
+   * to return the HTML contents to send as an HTTP response.
    */
   protected statusPages: Record<StatusPageRange, StatusPageRenderer> = {
     '404': (_, { inertia }) => inertia.render('errors/not_found', {}),
@@ -26,16 +26,31 @@ export default class HttpExceptionHandler extends ExceptionHandler {
   }
 
   /**
-   * The method is used for handling errors and returning
-   * response to the client
+   * The API contract is JSON for every `/api/*` route, including authorization
+   * failures. Browser routes keep the Inertia error behaviour.
    */
   async handle(error: unknown, ctx: HttpContext) {
+    if (ctx.request.url().startsWith('/api/')) {
+      const status = (error as { status?: number }).status ?? 500
+      const messages = (error as { messages?: unknown }).messages
+
+      if (status >= 500) {
+        ctx.logger.error({ err: error, requestId: ctx.request.id() }, 'unexpected api error')
+      }
+
+      return ctx.response.status(status).send({
+        error: status >= 500 ? 'Internal server error' : (error as Error).message,
+        messages,
+        requestId: ctx.request.id(),
+      })
+    }
+
     return super.handle(error, ctx)
   }
 
   /**
-   * The method is used to report error to the logging service or
-   * the a third party error monitoring service.
+   * The method is used for reporting errors to the logging service or
+   * a third party error monitoring service.
    *
    * @note You should not attempt to send a response from this method.
    */
