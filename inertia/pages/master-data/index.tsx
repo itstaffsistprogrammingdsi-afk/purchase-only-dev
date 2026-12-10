@@ -4,6 +4,7 @@ import { Alert, Input, Table, Tabs, Tag } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import Page from '~/components/page'
 import AppLayout from '~/layouts/app'
+import MasterDataRequestPanel from '~/components/master_data_request_panel'
 import { apiGet } from '~/lib/api'
 
 type Row = Record<string, unknown> & { id: string }
@@ -216,6 +217,11 @@ export default function MasterDataPage() {
                 search={search}
               />
             ),
+          },
+          {
+            key: 'requests',
+            label: 'Pengajuan',
+            children: <MasterDataRequestPanel />,
           },
         ]}
       />

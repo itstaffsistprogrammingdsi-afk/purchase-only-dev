@@ -1,17 +1,11 @@
 import type { HttpContext } from '@adonisjs/core/http'
 import PurchasePolicy from '#policies/purchase_policy'
 import PurchaseRequestPolicy from '#policies/purchase_request_policy'
-import MasterDataRequestPolicy from '#policies/master_data_request_policy'
 
 export default class PurchasePagesController {
   async purchaseRequests({ inertia, bouncer }: HttpContext) {
     await bouncer.with(PurchaseRequestPolicy).authorize('view')
     return inertia.render('purchase-requests/index', {})
-  }
-
-  async masterDataRequests({ inertia, bouncer }: HttpContext) {
-    await bouncer.with(MasterDataRequestPolicy).authorize('view')
-    return inertia.render('master-data-requests/index', {})
   }
 
   async purchaseBatches({ inertia, bouncer }: HttpContext) {

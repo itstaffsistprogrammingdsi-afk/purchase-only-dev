@@ -1,11 +1,9 @@
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, Button, Form, Input, Modal, Select, Space, Table, Tag, message } from 'antd'
+import { Button, Form, Input, Modal, Select, Space, Table, Tag, message } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { Plus } from 'lucide-react'
 import { usePage } from '@inertiajs/react'
-import Page from '~/components/page'
-import AppLayout from '~/layouts/app'
 import { apiGet, apiSend, formatDateTime, statusColors } from '~/lib/api'
 
 type MasterDataRequestRow = {
@@ -22,7 +20,11 @@ type Option = { id: string; name: string; code?: string | null }
 
 const reviewRoles = ['superadmin', 'main_warehouse_supervisor']
 
-export default function MasterDataRequestsPage() {
+/**
+ * Master data requests live inside the Master Data feature because they are the
+ * write path for the otherwise read-only master tables.
+ */
+export default function MasterDataRequestPanel() {
   const page = usePage()
   const role = (page.props as unknown as { user?: { role?: string } }).user?.role ?? ''
   const queryClient = useQueryClient()
@@ -148,27 +150,16 @@ export default function MasterDataRequestsPage() {
     fulfilling?.requestType === 'supplier' ? (suppliers.data ?? []) : (products.data ?? [])
 
   return (
-    <Page
-      title="Master Data Request"
-      description="Ajukan Product/Supplier baru. Master resmi tetap dibuat pemilik data existing."
-      actions={
+    <>
+      <Space style={{ marginBottom: 16 }}>
         <Button type="primary" icon={<Plus size={16} />} onClick={() => setCreateOpen(true)}>
           Ajukan Master Data
         </Button>
-      }
-    >
-      {requests.isError && (
-        <Alert
-          type="error"
-          showIcon
-          message="Gagal memuat data"
-          description={(requests.error as Error).message}
-          style={{ marginBottom: 16 }}
-        />
-      )}
+      </Space>
 
       <Table
         rowKey="id"
+        size="small"
         loading={requests.isLoading}
         dataSource={requests.data ?? []}
         columns={columns}
@@ -260,8 +251,6 @@ export default function MasterDataRequestsPage() {
           </Form.Item>
         </Form>
       </Modal>
-    </Page>
+    </>
   )
 }
-
-MasterDataRequestsPage.layout = [AppLayout]

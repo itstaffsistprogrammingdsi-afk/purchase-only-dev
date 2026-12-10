@@ -36,9 +36,7 @@ router
     router
       .get('/purchase-requests', [PurchasePages, 'purchaseRequests'])
       .as('purchaseRequests.page')
-    router
-      .get('/master-data-requests', [PurchasePages, 'masterDataRequests'])
-      .as('masterDataRequests.page')
+    router.on('/master-data-requests').redirectToPath('/master-data')
     router.get('/master-data', [PurchasePages, 'masterData']).as('masterData.page')
     router.get('/purchase-batches', [PurchasePages, 'purchaseBatches']).as('purchaseBatches.page')
     router

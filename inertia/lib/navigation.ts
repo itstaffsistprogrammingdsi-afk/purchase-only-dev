@@ -34,17 +34,6 @@ export const navigation: NavItem[] = [
     ],
   },
   {
-    href: '/master-data-requests',
-    label: 'Master Data Request',
-    roles: [
-      'superadmin',
-      'procurement',
-      'branch_warehouse_staff',
-      'main_warehouse_supervisor',
-      'main_warehouse_staff',
-    ],
-  },
-  {
     href: '/master-data',
     label: 'Master Data',
     roles: [
