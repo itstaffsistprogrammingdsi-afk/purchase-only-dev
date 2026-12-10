@@ -62,6 +62,52 @@
         }
       ]
     },
+    "purchase-detail-360": {
+      "docScroll": 360,
+      "viewport": 360,
+      "cards": 10,
+      "tables": 0,
+      "small": [
+        {
+          "text": "Menuju",
+          "w": 55,
+          "h": 40
+        }
+      ]
+    },
+    "marking-codes-360": {
+      "docScroll": 360,
+      "viewport": 360,
+      "cards": 10,
+      "tables": 0,
+      "small": [
+        {
+          "text": "Menuju",
+          "w": 55,
+          "h": 40
+        }
+      ]
+    },
+    "audit-events-360": {
+      "docScroll": 360,
+      "viewport": 360,
+      "cards": 10,
+      "tables": 0,
+      "small": [
+        {
+          "text": "Menuju",
+          "w": 55,
+          "h": 40
+        }
+      ]
+    },
+    "reconciliation-360": {
+      "docScroll": 360,
+      "viewport": 360,
+      "cards": 1,
+      "tables": 0,
+      "small": []
+    },
     "login-390": {
       "docScroll": 390,
       "viewport": 390
@@ -124,6 +170,52 @@
         }
       ]
     },
+    "purchase-detail-390": {
+      "docScroll": 390,
+      "viewport": 390,
+      "cards": 10,
+      "tables": 0,
+      "small": [
+        {
+          "text": "Menuju",
+          "w": 55,
+          "h": 40
+        }
+      ]
+    },
+    "marking-codes-390": {
+      "docScroll": 390,
+      "viewport": 390,
+      "cards": 10,
+      "tables": 0,
+      "small": [
+        {
+          "text": "Menuju",
+          "w": 55,
+          "h": 40
+        }
+      ]
+    },
+    "audit-events-390": {
+      "docScroll": 390,
+      "viewport": 390,
+      "cards": 10,
+      "tables": 0,
+      "small": [
+        {
+          "text": "Menuju",
+          "w": 55,
+          "h": 40
+        }
+      ]
+    },
+    "reconciliation-390": {
+      "docScroll": 390,
+      "viewport": 390,
+      "cards": 1,
+      "tables": 0,
+      "small": []
+    },
     "login-430": {
       "docScroll": 430,
       "viewport": 430
@@ -185,6 +277,52 @@
           "h": 40
         }
       ]
+    },
+    "purchase-detail-430": {
+      "docScroll": 430,
+      "viewport": 430,
+      "cards": 10,
+      "tables": 0,
+      "small": [
+        {
+          "text": "Menuju",
+          "w": 55,
+          "h": 40
+        }
+      ]
+    },
+    "marking-codes-430": {
+      "docScroll": 430,
+      "viewport": 430,
+      "cards": 10,
+      "tables": 0,
+      "small": [
+        {
+          "text": "Menuju",
+          "w": 55,
+          "h": 40
+        }
+      ]
+    },
+    "audit-events-430": {
+      "docScroll": 430,
+      "viewport": 430,
+      "cards": 10,
+      "tables": 0,
+      "small": [
+        {
+          "text": "Menuju",
+          "w": 55,
+          "h": 40
+        }
+      ]
+    },
+    "reconciliation-430": {
+      "docScroll": 430,
+      "viewport": 430,
+      "cards": 1,
+      "tables": 0,
+      "small": []
     },
     "login-768": {
       "docScroll": 768,
@@ -301,6 +439,103 @@
           "text": "Menuju",
           "w": 55,
           "h": 40
+        }
+      ]
+    },
+    "purchase-detail-768": {
+      "docScroll": 768,
+      "viewport": 768,
+      "cards": 10,
+      "tables": 0,
+      "small": [
+        {
+          "text": "",
+          "w": 46,
+          "h": 42
+        },
+        {
+          "text": "Menuju",
+          "w": 55,
+          "h": 40
+        }
+      ]
+    },
+    "marking-codes-768": {
+      "docScroll": 768,
+      "viewport": 768,
+      "cards": 10,
+      "tables": 0,
+      "small": [
+        {
+          "text": "Cari kode, batch, atau s",
+          "w": 280,
+          "h": 22
+        },
+        {
+          "text": "Hapus",
+          "w": 12,
+          "h": 12
+        },
+        {
+          "text": "Menuju",
+          "w": 55,
+          "h": 40
+        }
+      ]
+    },
+    "audit-events-768": {
+      "docScroll": 768,
+      "viewport": 768,
+      "cards": 10,
+      "tables": 0,
+      "small": [
+        {
+          "text": "Cari aksi, resource, ata",
+          "w": 280,
+          "h": 22
+        },
+        {
+          "text": "Hapus",
+          "w": 12,
+          "h": 12
+        },
+        {
+          "text": "Filter aksi audit",
+          "w": 178,
+          "h": 22
+        },
+        {
+          "text": "Filter resource audit",
+          "w": 148,
+          "h": 22
+        },
+        {
+          "text": "Menuju",
+          "w": 55,
+          "h": 40
+        }
+      ]
+    },
+    "reconciliation-768": {
+      "docScroll": 768,
+      "viewport": 768,
+      "cards": 1,
+      "tables": 0,
+      "small": [
+        {
+          "text": "Cari tanggal, status, at",
+          "w": 280,
+          "h": 22
+        },
+        {
+          "text": "Hapus",
+          "w": 12,
+          "h": 12
+        },
+        {
+          "text": "Filter status rekonsilia",
+          "w": 128,
+          "h": 22
         }
       ]
     },
@@ -513,6 +748,203 @@
         {
           "text": "85",
           "w": 28,
+          "h": 38
+        },
+        {
+          "text": "ukuran halaman",
+          "w": 81,
+          "h": 22
+        }
+      ]
+    },
+    "purchase-detail-1024": {
+      "docScroll": 1024,
+      "viewport": 1024,
+      "cards": 0,
+      "tables": 1,
+      "small": [
+        {
+          "text": "",
+          "w": 46,
+          "h": 42
+        },
+        {
+          "text": "1",
+          "w": 20,
+          "h": 38
+        },
+        {
+          "text": "2",
+          "w": 20,
+          "h": 38
+        },
+        {
+          "text": "3",
+          "w": 20,
+          "h": 38
+        },
+        {
+          "text": "4",
+          "w": 20,
+          "h": 38
+        },
+        {
+          "text": "5",
+          "w": 20,
+          "h": 38
+        },
+        {
+          "text": "5 Halaman Berikutnya",
+          "w": 12,
+          "h": 44
+        },
+        {
+          "text": "15",
+          "w": 28,
+          "h": 38
+        },
+        {
+          "text": "ukuran halaman",
+          "w": 81,
+          "h": 22
+        }
+      ]
+    },
+    "marking-codes-1024": {
+      "docScroll": 1024,
+      "viewport": 1024,
+      "cards": 0,
+      "tables": 1,
+      "small": [
+        {
+          "text": "Cari kode, batch, atau s",
+          "w": 280,
+          "h": 22
+        },
+        {
+          "text": "Hapus",
+          "w": 12,
+          "h": 12
+        },
+        {
+          "text": "1",
+          "w": 20,
+          "h": 38
+        },
+        {
+          "text": "2",
+          "w": 20,
+          "h": 38
+        },
+        {
+          "text": "3",
+          "w": 20,
+          "h": 38
+        },
+        {
+          "text": "4",
+          "w": 20,
+          "h": 38
+        },
+        {
+          "text": "ukuran halaman",
+          "w": 81,
+          "h": 22
+        }
+      ]
+    },
+    "audit-events-1024": {
+      "docScroll": 1024,
+      "viewport": 1024,
+      "cards": 0,
+      "tables": 1,
+      "small": [
+        {
+          "text": "Cari aksi, resource, ata",
+          "w": 280,
+          "h": 22
+        },
+        {
+          "text": "Hapus",
+          "w": 12,
+          "h": 12
+        },
+        {
+          "text": "Filter aksi audit",
+          "w": 178,
+          "h": 22
+        },
+        {
+          "text": "Filter resource audit",
+          "w": 148,
+          "h": 22
+        },
+        {
+          "text": "1",
+          "w": 20,
+          "h": 38
+        },
+        {
+          "text": "2",
+          "w": 20,
+          "h": 38
+        },
+        {
+          "text": "3",
+          "w": 20,
+          "h": 38
+        },
+        {
+          "text": "4",
+          "w": 20,
+          "h": 38
+        },
+        {
+          "text": "5",
+          "w": 20,
+          "h": 38
+        },
+        {
+          "text": "5 Halaman Berikutnya",
+          "w": 12,
+          "h": 44
+        },
+        {
+          "text": "13",
+          "w": 28,
+          "h": 38
+        },
+        {
+          "text": "ukuran halaman",
+          "w": 81,
+          "h": 22
+        }
+      ]
+    },
+    "reconciliation-1024": {
+      "docScroll": 1024,
+      "viewport": 1024,
+      "cards": 0,
+      "tables": 1,
+      "small": [
+        {
+          "text": "Cari tanggal, status, at",
+          "w": 280,
+          "h": 22
+        },
+        {
+          "text": "Hapus",
+          "w": 12,
+          "h": 12
+        },
+        {
+          "text": "Filter status rekonsilia",
+          "w": 128,
+          "h": 22
+        },
+        {
+          "text": "1",
+          "w": 20,
           "h": 38
         },
         {
@@ -843,6 +1275,54 @@
           "text": "",
           "w": 46,
           "h": 42
+        }
+      ]
+    },
+    "purchase-detail-1440": {
+      "docScroll": 1440,
+      "viewport": 1440,
+      "cards": 0,
+      "tables": 1,
+      "small": [
+        {
+          "text": "Purchase App",
+          "w": 26,
+          "h": 26
+        },
+        {
+          "text": "Ciutkan sidebar",
+          "w": 40,
+          "h": 40
+        },
+        {
+          "text": "Purchase",
+          "w": 63,
+          "h": 22
+        },
+        {
+          "text": "Aktifkan tema gelap",
+          "w": 38,
+          "h": 38
+        },
+        {
+          "text": "S\nsuperadmin",
+          "w": 144,
+          "h": 42
+        },
+        {
+          "text": "Kembali ke batch",
+          "w": 163,
+          "h": 40
+        },
+        {
+          "text": "Kembali ke batch",
+          "w": 163,
+          "h": 40
+        },
+        {
+          "text": "",
+          "w": 46,
+          "h": 42
         },
         {
           "text": "Halaman Sebelumnya",
@@ -861,6 +1341,210 @@
         },
         {
           "text": "3",
+          "w": 30,
+          "h": 38
+        }
+      ]
+    },
+    "marking-codes-1440": {
+      "docScroll": 1440,
+      "viewport": 1440,
+      "cards": 0,
+      "tables": 1,
+      "small": [
+        {
+          "text": "Purchase App",
+          "w": 26,
+          "h": 26
+        },
+        {
+          "text": "Ciutkan sidebar",
+          "w": 40,
+          "h": 40
+        },
+        {
+          "text": "Purchase",
+          "w": 63,
+          "h": 22
+        },
+        {
+          "text": "Aktifkan tema gelap",
+          "w": 38,
+          "h": 38
+        },
+        {
+          "text": "S\nsuperadmin",
+          "w": 144,
+          "h": 42
+        },
+        {
+          "text": "Cari kode, batch, atau s",
+          "w": 280,
+          "h": 22
+        },
+        {
+          "text": "Hapus",
+          "w": 12,
+          "h": 12
+        },
+        {
+          "text": "Detail",
+          "w": 52,
+          "h": 32
+        },
+        {
+          "text": "Detail",
+          "w": 52,
+          "h": 32
+        },
+        {
+          "text": "Detail",
+          "w": 52,
+          "h": 32
+        },
+        {
+          "text": "Detail",
+          "w": 52,
+          "h": 32
+        },
+        {
+          "text": "Detail",
+          "w": 52,
+          "h": 32
+        }
+      ]
+    },
+    "audit-events-1440": {
+      "docScroll": 1440,
+      "viewport": 1440,
+      "cards": 0,
+      "tables": 1,
+      "small": [
+        {
+          "text": "Purchase App",
+          "w": 26,
+          "h": 26
+        },
+        {
+          "text": "Ciutkan sidebar",
+          "w": 40,
+          "h": 40
+        },
+        {
+          "text": "Purchase",
+          "w": 63,
+          "h": 22
+        },
+        {
+          "text": "Aktifkan tema gelap",
+          "w": 38,
+          "h": 38
+        },
+        {
+          "text": "S\nsuperadmin",
+          "w": 144,
+          "h": 42
+        },
+        {
+          "text": "Cari aksi, resource, ata",
+          "w": 280,
+          "h": 22
+        },
+        {
+          "text": "Hapus",
+          "w": 12,
+          "h": 12
+        },
+        {
+          "text": "Filter aksi audit",
+          "w": 178,
+          "h": 22
+        },
+        {
+          "text": "Filter resource audit",
+          "w": 148,
+          "h": 22
+        },
+        {
+          "text": "Detail",
+          "w": 52,
+          "h": 32
+        },
+        {
+          "text": "Detail",
+          "w": 52,
+          "h": 32
+        },
+        {
+          "text": "Detail",
+          "w": 52,
+          "h": 32
+        }
+      ]
+    },
+    "reconciliation-1440": {
+      "docScroll": 1440,
+      "viewport": 1440,
+      "cards": 0,
+      "tables": 1,
+      "small": [
+        {
+          "text": "Purchase App",
+          "w": 26,
+          "h": 26
+        },
+        {
+          "text": "Ciutkan sidebar",
+          "w": 40,
+          "h": 40
+        },
+        {
+          "text": "Purchase",
+          "w": 63,
+          "h": 22
+        },
+        {
+          "text": "Aktifkan tema gelap",
+          "w": 38,
+          "h": 38
+        },
+        {
+          "text": "S\nsuperadmin",
+          "w": 144,
+          "h": 42
+        },
+        {
+          "text": "Jalankan rekonsiliasi",
+          "w": 185,
+          "h": 40
+        },
+        {
+          "text": "Cari tanggal, status, at",
+          "w": 280,
+          "h": 22
+        },
+        {
+          "text": "Hapus",
+          "w": 12,
+          "h": 12
+        },
+        {
+          "text": "Filter status rekonsilia",
+          "w": 128,
+          "h": 22
+        },
+        {
+          "text": "Buka",
+          "w": 48,
+          "h": 32
+        },
+        {
+          "text": "Halaman Sebelumnya",
+          "w": 32,
+          "h": 32
+        },
+        {
+          "text": "1",
           "w": 30,
           "h": 38
         }

@@ -6,12 +6,12 @@
 
 | Item | Nilai |
 |---|---|
-| Repository | `C:\laragon\www\purchase-only-dev` |
-| Remote | `github.com/itstaffsistprogrammingdsi-afk/purchase-only-dev` (belum di-push) |
+| Repository | `/var/www/purchase-only-dev` |
+| Remote | `github.com/itstaffsistprogrammingdsi-afk/purchase-only-dev` (lokal ahead, belum di-push) |
 | Database dev | `purchase_dev` (clone `dsi_purchase`) |
 | Database test | `purchase_test` (clone `dsi_purchase`) |
 | Database asal | tidak diubah; hanya dibaca |
-| PostgreSQL | 18.6 lokal |
+| PostgreSQL | 18.7 lokal |
 
 Database dev/test adalah clone terpisah. Aplikasi tidak pernah diarahkan ke database production.
 
@@ -24,7 +24,7 @@ Database dev/test adalah clone terpisah. Aplikasi tidak pernah diarahkan ke data
 | 3 | Migration Purchase-owned | Selesai di clone dev/test |
 | 4 | Login user existing + scrypt | Selesai di test; login manual menunggu password dev |
 | 5 | Storage attachment | Belum (menunggu path/bucket) |
-| 6 | Implementasi MVP + test plan | Sebagian |
+| 6 | Implementasi MVP + test plan | Sebagian (UI operasional dan halaman kontrol selesai) |
 | 7 | Deployment config | Belum (menunggu keputusan pemilik infra) |
 
 ## Yang sudah diimplementasikan
@@ -36,13 +36,18 @@ Database dev/test adalah clone terpisah. Aplikasi tidak pernah diarahkan ke data
 - Audit event generik `purchase_audit_events`.
 - Warehouse read repository: receipt, finished storage, component storage (read-only).
 - Master-data request: create/list/show/approve/reject/fulfill, validasi `resolved_master_id` ke tabel yang benar.
+- UI operasional responsif: sidebar/drawer, tabel desktop + kartu mobile, filter, form seksi, dark mode, StatusTag, dan format angka Indonesia.
+- Detail purchase: monitoring dipesan/diterima/sisa/tersimpan, tab detail, pembelian, marking code, dan audit.
+- Marking Code, Audit Event, dan Rekonsiliasi: halaman baca/operasional, run rekonsiliasi, akui/selesaikan temuan.
+- Virtualisasi tabel produk desktop dan pemecahan chunk vendor.
+- CI: service PostgreSQL 18, snapshot schema/seed minimal di `database/ci/`.
 - Purchase batch: transaksi `purchase_batches` + `purchases` dengan ID sama, mirror field, conflict 409.
 - Purchase request: draft, update, submit, approve, reject, cancel, fulfillable items, scope branch staff.
 - Error handler JSON untuk `/api/*`.
 
 ## Test
 
-`npm test` → **51 test lulus** (unit, integration, functional). Gate `typecheck`, `lint`, `build` juga lulus.
+`npm test` → **97 test lulus** (unit, integration, functional). Gate `typecheck`, `lint`, `build` juga lulus. Build tidak lagi memberi peringatan chunk >500 kB.
 
 Test bridge membuktikan:
 
@@ -56,7 +61,7 @@ Test bridge membuktikan:
 1. Database memiliki migration `1783400000000`–`1783600000000` yang tidak ada di repo Gudang: `workflow_status`, `reviewed_at`, `approved_at`, `purchasing_audit_logs`, `purchasing_capture_*`.
 2. `purchase_payments.method` adalah `text` tanpa CHECK; enum `cash/bank_transfer/credit/other` harus divalidasi aplikasi.
 3. Enum TypeScript Gudang memakai `alipay`, bukan `other`; aplikasi ini memakai `other` sesuai keputusan.
-4. Seluruh 38 `purchase_details` existing memiliki `supplier_purchase_id` NULL (legacy).
+4. Baseline audit mencatat 38 `purchase_details` legacy tanpa `supplier_purchase_id`; clone dev/test saat ini berisi 549 detail dan seluruhnya sudah memiliki `supplier_purchase_id`.
 5. `purchases.batch_number` unik; mirror wajib unik.
 6. `inbound_items` tidak memiliki unique constraint per detail; duplicate inbound tidak dicegah DB.
 
@@ -70,10 +75,10 @@ Test bridge membuktikan:
 
 ## Belum selesai
 
-- Supplier Purchase, detail, finalisasi, BOM snapshot, destination, PR allocation.
-- Marking code, invoice, payment, attachment.
-- Reconciliation run/exception dan UI.
+- Invoice, payment, dan attachment.
+- Marking code write/create flow (halaman baca sudah ada).
 - Legacy read-only (mekanisme cutover belum diputuskan).
+- Penjadwalan otomatis rekonsiliasi harian (run manual sudah ada).
 - Storage path/bucket dan batas 10×10 MB pada environment nyata.
 - Login manual dengan password user dev.
 - Deployment: domain, port, SSL, process manager, health check.
@@ -82,6 +87,5 @@ Test bridge membuktikan:
 
 1. Password salah satu user dev untuk uji login manual.
 2. Path storage attachment dev.
-3. Implementasi Supplier Purchase + finalisasi + BOM.
-4. Rekonsiliasi harian.
-5. Acceptance test.
+3. Penjadwalan rekonsiliasi harian otomatis.
+4. Acceptance test.

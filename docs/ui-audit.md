@@ -107,11 +107,11 @@ Aplikasi berfungsi, tetapi tampilan masih memakai shell starter kit dan belum si
 
 ### Halaman yang belum ada
 
-Halaman detail Purchase, Marking Code, Audit Event, dan Rekonsiliasi **belum memiliki route/UI** di repo ini. Halaman tersebut tidak dapat diaudit dan tidak dibuat pada pekerjaan UI ini karena akan menambah fitur, bukan presentasi. Dicatat di bagian “Temuan di luar scope”.
+Saat audit awal, halaman detail Purchase, Marking Code, Audit Event, dan Rekonsiliasi **belum memiliki route/UI**. Keempat halaman tersebut kemudian ditambahkan pada tahap lanjutan (11 Desember 2026) dan sekarang tercakup dalam screenshot akhir.
 
 ## Temuan di luar scope
 
-1. **Halaman detail Purchase, Marking Code, Audit Event, dan Rekonsiliasi belum ada.** Tidak dibuat di pekerjaan UI.
+1. **Halaman detail Purchase, Marking Code, Audit Event, dan Rekonsiliasi awalnya belum ada.** Sudah ditambahkan pada tahap lanjutan; fitur tulis marking code masih menunggu alur pembuatan kode.
 2. **API daftar mengembalikan seluruh data tanpa pagination server-side.** UI melakukan pagination dan pencarian client-side; untuk 846 produk dan 434 pembelian ini cukup untuk sekarang, tetapi akan berat saat data bertambah.
 3. **Data received/remaining/stored belum tersedia di API purchase.** Progress monitoring belum bisa ditampilkan tanpa endpoint baru.
 4. **Kontrak README vs CRUD master data:** README menyatakan master data existing read-only, tetapi CRUD Divisi/Tipe/Satuan/Gudang menulis langsung. Perlu keputusan arsitektur; sudah di-commit terpisah sebelum pekerjaan UI.
@@ -176,11 +176,11 @@ Semua temuan Tinggi dan Sedang sudah ditangani. Temuan Rendah yang tersisa hanya
 |---|---|
 | `npm run typecheck` | Lulus |
 | `npm run lint` | Lulus |
-| `npm test` | **90 test lulus** (85 test lama + 5 test format/status UI) |
-| `npm run build` | Sukses. Route sudah di-lazy-load per halaman; chunk vendor bersama masih >500 kB dan tetap menjadi catatan performa. |
+| `npm test` | **97 test lulus** (90 test UI sebelumnya + 7 test detail/read/reconciliation) |
+| `npm run build` | Sukses **tanpa peringatan chunk >500 kB**. Vendor dipecah per paket/komponen; halaman tetap lazy-load. |
 | Lighthouse dashboard | Accessibility **100**, Best Practices **100**, SEO **100** |
 | Overflow horizontal | Tidak ada pada 360, 390, 430, 768, 1024, 1440 px di seluruh halaman utama |
-| Screenshot | 36 screenshot halaman utama (6 halaman × 6 viewport) + drawer, filter, modal, dark mode, sidebar collapse, dan mobile nav di `docs/ui-screenshots/after/` |
+| Screenshot | 60 screenshot halaman utama (10 halaman × 6 viewport) + drawer, filter, modal, dark mode, sidebar collapse, mobile nav, dan detail rekonsiliasi di `docs/ui-screenshots/after/` |
 
 **Perbandingan metrik utama:**
 
@@ -191,15 +191,28 @@ Semua temuan Tinggi dan Sedang sudah ditangani. Temuan Rendah yang tersisa hanya
 | Pembelian | 911 px; tabel 895 px | 390 px; kartu |
 | Master Data | 549 px; tab terpotong | 390 px; Select tab + kartu |
 
+## Tahap lanjutan — 11 Desember 2026
+
+| Item | Implementasi |
+|---|---|
+| Detail Purchase | Route `/purchase-batches/:id` dengan identitas batch, ringkasan pesanan/diterima/sisa/tersimpan, progres, tab detail, pembelian supplier, marking code, dan riwayat audit. |
+| Progress received/remaining/stored | Endpoint `GET /api/purchases/:id` memakai `WarehouseReadRepository` yang sudah ada (read-only) dan menghitung status turunan per detail. |
+| Marking Code | Route `/marking-codes` + API baca, tabel/kartu, pencarian, dan drawer baris marking code. |
+| Audit Event | Route `/audit-events` + API baca/facets, filter aksi/resource, tabel/kartu, dan drawer JSON perubahan. |
+| Rekonsiliasi | Route `/reconciliation`, run rekonsiliasi, daftar temuan, acknowledge/resolve, statistik, dan drawer detail. Aturan exception diuji unit. |
+| Virtualisasi | Tabel produk memakai AntD virtual table pada desktop lebar (≥1200 px) saat data >200 baris; mobile tetap kartu berpaginasi. |
+| CI | Workflow memakai service PostgreSQL 18, memuat snapshot schema CI dan seed minimal, lalu menjalankan seluruh gate. Diuji pada cluster PostgreSQL sementara: 97 test lulus. |
+| Build chunk | `advancedChunks` memecah React, data client, dan paket/komponen Ant Design. Build tidak lagi memberi peringatan >500 kB dan sudah diuji pada production build. |
+
 ## Sisa pekerjaan UI
 
-1. Halaman detail Purchase, Marking Code, Audit Event, dan Rekonsiliasi belum ada; UI-nya belum bisa dibuat tanpa fitur baru.
-2. Progress received/remaining/stored menunggu data dari API.
-3. Chunk vendor Ant Design/React masih >500 kB. Pemecahan vendor lebih agresif belum dilakukan karena berisiko mengubah perilaku dan tidak mengurangi ukuran total secara berarti.
-4. Virtualisasi daftar produk (846 baris) dapat ditambahkan jika jumlah produk bertambah jauh lebih besar.
-5. CI perlu service PostgreSQL agar `npm test` berjalan di GitHub Actions.
+1. Halaman detail Purchase, Marking Code, Audit Event, dan Rekonsiliasi sudah tersedia sebagai halaman baca/operasional; fitur tulis tambahan untuk marking code belum dibuat karena belum ada alur pembuatan kode di repo ini.
+2. Virtualisasi produk hanya aktif pada desktop lebar; daftar produk mobile tetap memakai pagination kartu agar tetap ringan.
+3. CI sekarang memiliki schema/seed sendiri (`database/ci/`). Snapshot schema harus diperbarui bila schema shared berubah.
+4. Belum ada test browser otomatis untuk seluruh halaman baru; verifikasi saat ini memakai Playwright manual + screenshot dan test HTTP fungsional.
 
 ## Catatan metode
 
 - Audit dan screenshot dilakukan dengan Playwright headless pada aplikasi yang dijalankan terhadap database test terpisah (`purchase_test`). Data development tidak diubah.
 - Perubahan master data yang belum di-commit dijadikan commit terpisah sebelum pekerjaan UI, sesuai aturan.
+- Snapshot `database/ci/schema.sql` hanya untuk bootstrap CI, bukan migration aplikasi dan tidak boleh dijalankan pada database shared.
