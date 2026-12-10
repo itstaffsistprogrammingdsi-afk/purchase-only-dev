@@ -39,6 +39,7 @@ router
     router
       .get('/master-data-requests', [PurchasePages, 'masterDataRequests'])
       .as('masterDataRequests.page')
+    router.get('/master-data', [PurchasePages, 'masterData']).as('masterData.page')
     router.get('/purchase-batches', [PurchasePages, 'purchaseBatches']).as('purchaseBatches.page')
     router
       .get('/supplier-purchases', [PurchasePages, 'supplierPurchases'])
@@ -104,6 +105,9 @@ router
         router.get('/suppliers', [MasterData, 'suppliers']).as('suppliers')
         router.get('/warehouses', [MasterData, 'warehouses']).as('warehouses')
         router.get('/divisions', [MasterData, 'divisions']).as('divisions')
+        router.get('/categories', [MasterData, 'categories']).as('categories')
+        router.get('/types', [MasterData, 'types']).as('types')
+        router.get('/units', [MasterData, 'units']).as('units')
       })
       .prefix('/api/master')
       .as('master')

@@ -45,6 +45,18 @@ export const navigation: NavItem[] = [
     ],
   },
   {
+    href: '/master-data',
+    label: 'Master Data',
+    roles: [
+      'superadmin',
+      'procurement',
+      'branch_warehouse_staff',
+      'main_warehouse_supervisor',
+      'main_warehouse_staff',
+      'cogs_staff',
+    ],
+  },
+  {
     href: '/purchase-batches',
     label: 'Purchase Batch',
     roles: ['superadmin', 'procurement'],

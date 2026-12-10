@@ -23,4 +23,9 @@ export default class PurchasePagesController {
     await bouncer.with(PurchasePolicy).authorize('view')
     return inertia.render('supplier-purchases/index', {})
   }
+
+  async masterData({ inertia, auth }: HttpContext) {
+    if (!auth.user) return inertia.render('errors/not_found', {})
+    return inertia.render('master-data/index', {})
+  }
 }
