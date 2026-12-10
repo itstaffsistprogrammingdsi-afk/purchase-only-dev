@@ -1,26 +1,32 @@
 import { useMemo, useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Alert,
+  App,
   Button,
-  Descriptions,
+  DatePicker,
   Drawer,
   Form,
   Input,
   InputNumber,
   Modal,
-  Popconfirm,
   Select,
-  Space,
   Table,
-  Tag,
-  message,
 } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
-import { Plus } from 'lucide-react'
+import type { Dayjs } from 'dayjs'
+import { Plus, Trash2 } from 'lucide-react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import Page from '~/components/page'
 import AppLayout from '~/layouts/app'
-import { apiGet, apiSend, formatDateTime, statusColors } from '~/lib/api'
+import DataTable from '~/components/data_table'
+import FilterBar from '~/components/filter_bar'
+import FormSection from '~/components/form_section'
+import StatusTag from '~/components/status_tag'
+import WorkflowSteps from '~/components/workflow_steps'
+import { ConfirmAction, useConfirmAction } from '~/components/confirm_action'
+import { apiGet, apiSend, formatCurrency, formatDateTime, formatQuantity } from '~/lib/api'
+import { useDebouncedValue, useMediaQuery } from '~/lib/hooks'
+import { focusFirstError } from '~/lib/forms'
 
 type Option = { id: string; name: string; code?: string | null; batchNumber?: string }
 
@@ -57,11 +63,33 @@ type SupplierPurchaseDetail = SupplierPurchaseRow & {
   details?: DetailRow[]
 }
 
+type CreateFormValues = {
+  purchaseBatchId: string
+  supplierId: string
+  supplierInvoiceNumber: string
+  currency: string
+  exchangeRate?: number
+  dueDate?: Dayjs
+  notes?: string
+}
+
+const statusOptions = [
+  { value: 'draft', label: 'Draft' },
+  { value: 'finalized', label: 'Final' },
+  { value: 'cancelled', label: 'Dibatalkan' },
+]
+
 export default function SupplierPurchasesPage() {
+  const { message } = App.useApp()
+  const confirm = useConfirmAction()
   const queryClient = useQueryClient()
+  const mobile = useMediaQuery('(max-width: 1023px)')
   const [createOpen, setCreateOpen] = useState(false)
   const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [form] = Form.useForm()
+  const [search, setSearch] = useState('')
+  const [statusFilter, setStatusFilter] = useState<string | undefined>()
+  const debouncedSearch = useDebouncedValue(search)
+  const [form] = Form.useForm<CreateFormValues>()
   const [itemForm] = Form.useForm()
 
   const purchases = useQuery({
@@ -103,8 +131,11 @@ export default function SupplierPurchasesPage() {
   }
 
   const create = useMutation({
-    mutationFn: (values: Record<string, unknown>) =>
-      apiSend('POST', '/api/supplier-purchases', values),
+    mutationFn: (values: CreateFormValues) =>
+      apiSend('POST', '/api/supplier-purchases', {
+        ...values,
+        dueDate: values.dueDate?.format('YYYY-MM-DD'),
+      }),
     onSuccess: async () => {
       message.success('Pembelian draft dibuat')
       setCreateOpen(false)
@@ -136,59 +167,92 @@ export default function SupplierPurchasesPage() {
   })
 
   const action = useMutation({
-    mutationFn: ({ path, body }: { path: string; body?: unknown }) =>
-      apiSend('POST', `/api/supplier-purchases/${selectedId}/${path}`, body ?? {}),
-    onSuccess: async () => {
-      message.success('Status diperbarui')
+    mutationFn: ({ path }: { path: string }) =>
+      apiSend('POST', `/api/supplier-purchases/${selectedId}/${path}`, {}),
+    onSuccess: async (_data, variables) => {
+      message.success(
+        variables.path === 'finalize' ? 'Pembelian difinalisasi' : 'Pembelian dibatalkan'
+      )
       await refresh()
     },
     onError: (error: Error) => message.error(error.message),
   })
 
-  const columns: ColumnsType<SupplierPurchaseRow> = useMemo(
-    () => [
-      { title: 'Nomor', dataIndex: 'internalNumber', key: 'internalNumber' },
-      {
-        title: 'Batch',
-        key: 'batch',
-        render: (_, row) => row.batch?.batchNumber ?? '-',
-      },
-      {
-        title: 'Supplier',
-        key: 'supplier',
-        render: (_, row) => row.supplier?.name ?? '-',
-      },
-      {
-        title: 'Status',
-        dataIndex: 'status',
-        key: 'status',
-        render: (status: string) => <Tag color={statusColors[status]}>{status}</Tag>,
-      },
-      {
-        title: 'Total',
-        dataIndex: 'totalAmount',
-        key: 'totalAmount',
-        align: 'right',
-        render: (value: string, row) => `${row.currency} ${Number(value).toLocaleString('id-ID')}`,
-      },
-      {
-        title: 'Dibuat',
-        dataIndex: 'createdAt',
-        key: 'createdAt',
-        render: (value: string) => formatDateTime(value),
-      },
-      {
-        title: 'Aksi',
-        key: 'actions',
-        render: (_, row) => (
-          <Button size="small" type="primary" onClick={() => setSelectedId(row.id)}>
-            Kelola
-          </Button>
-        ),
-      },
-    ],
-    []
-  )
+  const filtered = useMemo(() => {
+    const needle = debouncedSearch.trim().toLowerCase()
+    return (purchases.data ?? []).filter((row) => {
+      if (statusFilter && row.status !== statusFilter) return false
+      if (!needle) return true
+      return [
+        row.internalNumber,
+        row.supplier?.name,
+        row.batch?.batchNumber,
+        row.supplierInvoiceNumber,
+      ]
+        .filter(Boolean)
+        .some((value) => String(value).toLowerCase().includes(needle))
+    })
+  }, [purchases.data, debouncedSearch, statusFilter])
+
+  const columns: ColumnsType<SupplierPurchaseRow> = [
+    {
+      title: 'Nomor',
+      dataIndex: 'internalNumber',
+      key: 'internalNumber',
+      render: (value: string) => <span style={{ fontWeight: 500 }}>{value}</span>,
+    },
+    {
+      title: 'Batch',
+      key: 'batch',
+      width: 170,
+      render: (_, row) => row.batch?.batchNumber ?? <span className="muted">—</span>,
+    },
+    {
+      title: 'Supplier',
+      key: 'supplier',
+      render: (_, row) => row.supplier?.name ?? '-',
+    },
+    {
+      title: 'Status',
+      dataIndex: 'status',
+      key: 'status',
+      width: 120,
+      render: (status: string) => <StatusTag status={status} />,
+    },
+    {
+      title: 'Total',
+      dataIndex: 'totalAmount',
+      key: 'totalAmount',
+      align: 'right',
+      width: 170,
+      render: (value: string, row) => (
+        <span className="tabular">{formatCurrency(value, row.currency)}</span>
+      ),
+    },
+    {
+      title: 'Dibuat',
+      dataIndex: 'createdAt',
+      key: 'createdAt',
+      width: 160,
+      render: (value: string) => <span className="tabular">{formatDateTime(value)}</span>,
+    },
+    {
+      title: 'Aksi',
+      key: 'actions',
+      width: 100,
+      align: 'right',
+      render: (_, row) => (
+        <Button size="small" onClick={() => setSelectedId(row.id)}>
+          Kelola
+        </Button>
+      ),
+    },
+  ]
+
+  const current = detail.data
+
+  const draftItems = current?.draftItems ?? []
+  const details = current?.details ?? []
 
   const itemColumns: ColumnsType<DraftItem> = [
     {
@@ -196,23 +260,46 @@ export default function SupplierPurchasesPage() {
       key: 'product',
       render: (_, row) => row.product?.name ?? '-',
     },
-    { title: 'Qty', dataIndex: 'qty', key: 'qty', align: 'right' },
     {
-      title: 'Harga',
+      title: 'Qty',
+      dataIndex: 'qty',
+      key: 'qty',
+      align: 'right',
+      width: 80,
+      render: (value: number) => <span className="tabular">{formatQuantity(value)}</span>,
+    },
+    {
+      title: 'Harga satuan',
       dataIndex: 'pricePerUnit',
       key: 'pricePerUnit',
       align: 'right',
-      render: (value: string) => Number(value).toLocaleString('id-ID'),
+      width: 150,
+      render: (value: string) => (
+        <span className="tabular">{formatCurrency(value, current?.currency ?? 'IDR')}</span>
+      ),
     },
     {
-      title: '',
+      title: 'Aksi',
       key: 'remove',
+      width: 64,
+      align: 'right',
       render: (_, row) => (
-        <Popconfirm title="Hapus item ini?" onConfirm={() => removeItem.mutate(row.id)}>
-          <Button size="small" danger>
-            Hapus
-          </Button>
-        </Popconfirm>
+        <Button
+          size="small"
+          type="text"
+          danger
+          icon={<Trash2 size={16} />}
+          aria-label={`Hapus ${row.product?.name ?? 'item'}`}
+          onClick={() =>
+            confirm({
+              title: `Hapus ${row.product?.name ?? 'item ini'}?`,
+              description: 'Item akan dihapus dari draft pembelian ini.',
+              okText: 'Hapus item',
+              danger: true,
+              onConfirm: () => removeItem.mutate(row.id),
+            })
+          }
+        />
       ),
     },
   ]
@@ -223,233 +310,489 @@ export default function SupplierPurchasesPage() {
       key: 'product',
       render: (_, row) => row.product?.name ?? '-',
     },
-    { title: 'Qty', dataIndex: 'qty', key: 'qty', align: 'right' },
-    { title: 'Kode detail', dataIndex: 'code', key: 'code' },
+    {
+      title: 'Qty',
+      dataIndex: 'qty',
+      key: 'qty',
+      align: 'right',
+      width: 80,
+      render: (value: number) => <span className="tabular">{formatQuantity(value)}</span>,
+    },
+    {
+      title: 'Kode detail',
+      dataIndex: 'code',
+      key: 'code',
+      width: 150,
+      render: (value: string | null) => value ?? '—',
+    },
     {
       title: 'Total',
       dataIndex: 'totalPrice',
       key: 'totalPrice',
       align: 'right',
-      render: (value: string | null) => Number(value ?? 0).toLocaleString('id-ID'),
+      width: 150,
+      render: (value: string | null) => (
+        <span className="tabular">{formatCurrency(value ?? 0, current?.currency ?? 'IDR')}</span>
+      ),
     },
   ]
-
-  const current = detail.data
 
   return (
     <Page
       title="Pembelian"
-      description="Buat draft, tambah item, lalu finalisasi untuk membuat Purchase Detail dan snapshot BOM."
+      description="Buat draft, tambah item, lalu finalisasi untuk membuat purchase detail dan snapshot BOM."
       actions={
         <Button type="primary" icon={<Plus size={16} />} onClick={() => setCreateOpen(true)}>
-          Buat Pembelian
+          Buat pembelian
         </Button>
       }
     >
-      {purchases.isError && (
-        <Alert
-          type="error"
-          showIcon
-          message="Gagal memuat data"
-          description={(purchases.error as Error).message}
-          style={{ marginBottom: 16 }}
-        />
-      )}
+      <FilterBar
+        search={search}
+        onSearchChange={setSearch}
+        searchPlaceholder="Cari nomor, supplier, atau batch"
+        activeCount={(search ? 1 : 0) + (statusFilter ? 1 : 0)}
+        onReset={() => setStatusFilter(undefined)}
+        filters={
+          <Select
+            allowClear
+            placeholder="Semua status"
+            value={statusFilter}
+            onChange={setStatusFilter}
+            options={statusOptions}
+            style={{ width: 170 }}
+            aria-label="Filter status pembelian"
+          />
+        }
+      />
 
-      <Table
+      <DataTable
+        rows={filtered}
+        columns={columns}
         rowKey="id"
         loading={purchases.isLoading}
-        dataSource={purchases.data ?? []}
-        columns={columns}
-        pagination={{ pageSize: 10, hideOnSinglePage: true }}
-        locale={{ emptyText: 'Belum ada pembelian.' }}
+        error={purchases.error as Error | null}
+        onRetry={() => purchases.refetch()}
+        isFiltered={Boolean(search.trim() || statusFilter)}
+        emptyTitle="Belum ada pembelian supplier"
+        emptyDescription="Mulai draft pembelian, tambahkan item, lalu finalisasi setelah destination lengkap."
+        emptyAction={
+          <Button type="primary" icon={<Plus size={16} />} onClick={() => setCreateOpen(true)}>
+            Buat pembelian pertama
+          </Button>
+        }
+        mobileCard={(row) => (
+          <>
+            <div className="data-card__head">
+              <div className="data-card__identity">
+                <span className="data-card__eyebrow">Pembelian supplier</span>
+                <span className="data-card__title">{row.internalNumber}</span>
+                <span className="data-card__subtitle">{row.supplier?.name ?? 'Supplier'}</span>
+              </div>
+              <StatusTag status={row.status} />
+            </div>
+            <div className="data-card__body">
+              <div className="data-card__row">
+                <span className="label">Batch</span>
+                <span className="value">{row.batch?.batchNumber ?? '—'}</span>
+              </div>
+              <div className="data-card__row">
+                <span className="label">Total</span>
+                <span className="value">{formatCurrency(row.totalAmount, row.currency)}</span>
+              </div>
+              <div className="data-card__row">
+                <span className="label">Dibuat</span>
+                <span className="value">{formatDateTime(row.createdAt)}</span>
+              </div>
+            </div>
+            <div className="data-card__actions">
+              <Button onClick={() => setSelectedId(row.id)}>Kelola</Button>
+            </div>
+          </>
+        )}
       />
 
       <Modal
-        title="Buat Pembelian"
+        title="Buat pembelian supplier"
         open={createOpen}
         onCancel={() => setCreateOpen(false)}
         onOk={() => form.submit()}
+        okText="Buat draft"
+        cancelText="Batal"
         confirmLoading={create.isPending}
         destroyOnHidden
+        width={640}
+        className="app-modal"
       >
-        <Form form={form} layout="vertical" onFinish={(values) => create.mutate(values)}>
-          <Form.Item name="purchaseBatchId" label="Keberangkatan" rules={[{ required: true }]}>
-            <Select
-              showSearch
-              optionFilterProp="label"
-              options={(batches.data ?? []).map((row) => ({
-                value: row.id,
-                label: row.batchNumber ?? row.name,
-              }))}
-            />
-          </Form.Item>
-          <Form.Item name="supplierId" label="Supplier" rules={[{ required: true }]}>
-            <Select
-              showSearch
-              optionFilterProp="label"
-              options={(suppliers.data ?? []).map((row) => ({
-                value: row.id,
-                label: `${row.name} (${row.code ?? '-'})`,
-              }))}
-            />
-          </Form.Item>
-          <Form.Item
-            name="supplierInvoiceNumber"
-            label="Nomor invoice supplier"
-            rules={[{ required: true }]}
-          >
-            <Input />
-          </Form.Item>
-          <Form.Item
-            name="currency"
-            label="Currency"
-            initialValue="IDR"
-            rules={[{ required: true }]}
-          >
-            <Input maxLength={3} />
-          </Form.Item>
-          <Form.Item name="exchangeRate" label="Exchange rate">
-            <InputNumber min={0} style={{ width: '100%' }} />
-          </Form.Item>
-          <Form.Item name="dueDate" label="Due date">
-            <Input type="date" />
-          </Form.Item>
-          <Form.Item name="notes" label="Catatan">
-            <Input.TextArea rows={2} />
-          </Form.Item>
+        <Form
+          form={form}
+          layout="vertical"
+          initialValues={{ currency: 'IDR' }}
+          onFinish={(values) => create.mutate(values)}
+          onFinishFailed={(errorInfo) => focusFirstError(form, errorInfo)}
+        >
+          <FormSection title="Dokumen" description="Hubungkan pembelian ke batch dan supplier.">
+            <Form.Item
+              name="purchaseBatchId"
+              label="Batch keberangkatan"
+              rules={[{ required: true, message: 'Pilih batch keberangkatan.' }]}
+            >
+              <Select
+                showSearch
+                optionFilterProp="label"
+                placeholder="Pilih batch"
+                options={(batches.data ?? []).map((row) => ({
+                  value: row.id,
+                  label: row.batchNumber ?? row.name,
+                }))}
+              />
+            </Form.Item>
+            <Form.Item
+              name="supplierId"
+              label="Supplier"
+              rules={[{ required: true, message: 'Pilih supplier.' }]}
+            >
+              <Select
+                showSearch
+                optionFilterProp="label"
+                placeholder="Cari supplier"
+                options={(suppliers.data ?? []).map((row) => ({
+                  value: row.id,
+                  label: `${row.name} (${row.code ?? '-'})`,
+                }))}
+              />
+            </Form.Item>
+            <Form.Item
+              name="supplierInvoiceNumber"
+              label="Nomor invoice supplier"
+              rules={[{ required: true, message: 'Isi nomor invoice supplier.' }]}
+            >
+              <Input placeholder="Nomor dari dokumen supplier" />
+            </Form.Item>
+            <Form.Item
+              name="currency"
+              label="Mata uang"
+              normalize={(value: string) => value?.toUpperCase()}
+              rules={[{ required: true, message: 'Isi kode mata uang.' }]}
+            >
+              <Input maxLength={3} placeholder="IDR" />
+            </Form.Item>
+          </FormSection>
+
+          <FormSection title="Nilai dan jatuh tempo">
+            <Form.Item name="exchangeRate" label="Kurs (opsional)">
+              <InputNumber
+                min={0}
+                precision={4}
+                decimalSeparator=","
+                placeholder="Kosongkan bila rupiah"
+                style={{ width: '100%' }}
+              />
+            </Form.Item>
+            <Form.Item name="dueDate" label="Jatuh tempo (opsional)">
+              <DatePicker
+                format="DD MMM YYYY"
+                placeholder="Pilih tanggal"
+                style={{ width: '100%' }}
+              />
+            </Form.Item>
+            <div className="form-span-2">
+              <Form.Item name="notes" label="Catatan (opsional)" style={{ marginBottom: 0 }}>
+                <Input.TextArea
+                  rows={3}
+                  maxLength={500}
+                  showCount
+                  placeholder="Konteks pembelian, termin, atau instruksi pengiriman"
+                />
+              </Form.Item>
+            </div>
+          </FormSection>
         </Form>
       </Modal>
 
       <Drawer
-        title={current?.internalNumber ?? 'Detail Pembelian'}
+        title={current?.internalNumber ?? 'Detail pembelian'}
         open={Boolean(selectedId)}
         onClose={() => setSelectedId(null)}
-        width={720}
+        size={mobile ? '100%' : 760}
         destroyOnHidden
+        className="app-drawer"
+        footer={
+          current && (
+            <div className="drawer-sticky-footer">
+              <Button onClick={() => setSelectedId(null)}>Tutup</Button>
+              {current.status === 'draft' && (
+                <>
+                  <ConfirmAction
+                    title={`Batalkan ${current.internalNumber}?`}
+                    description="Draft pembelian dan item yang belum difinalisasi akan dibatalkan."
+                    okText="Batalkan pembelian"
+                    danger
+                    onConfirm={() => action.mutate({ path: 'cancel' })}
+                  >
+                    Batalkan
+                  </ConfirmAction>
+                  <ConfirmAction
+                    title={`Finalisasi ${current.internalNumber}?`}
+                    description="Finalisasi membuat purchase detail permanen dan snapshot BOM. Pastikan gudang dan divisi tujuan setiap item sudah benar."
+                    okText="Finalisasi sekarang"
+                    type="primary"
+                    loading={action.isPending}
+                    onConfirm={() => action.mutate({ path: 'finalize' })}
+                  >
+                    Finalisasi
+                  </ConfirmAction>
+                </>
+              )}
+            </div>
+          )
+        }
       >
         {detail.isError && (
-          <Alert type="error" showIcon message={(detail.error as Error).message} />
+          <Alert
+            type="error"
+            showIcon
+            message="Detail gagal dimuat"
+            description={(detail.error as Error).message}
+          />
         )}
 
         {current && (
           <>
-            <Descriptions column={2} size="small" bordered style={{ marginBottom: 16 }}>
-              <Descriptions.Item label="Status">
-                <Tag color={statusColors[current.status]}>{current.status}</Tag>
-              </Descriptions.Item>
-              <Descriptions.Item label="Batch">
-                {current.batch?.batchNumber ?? '-'}
-              </Descriptions.Item>
-              <Descriptions.Item label="Supplier">
-                {current.supplier?.name ?? '-'}
-              </Descriptions.Item>
-              <Descriptions.Item label="Invoice">
-                {current.supplierInvoiceNumber ?? '-'}
-              </Descriptions.Item>
-              <Descriptions.Item label="Total">
-                {current.currency} {Number(current.totalAmount).toLocaleString('id-ID')}
-              </Descriptions.Item>
-              <Descriptions.Item label="Dibayar">
-                {current.currency} {Number(current.totalPaid).toLocaleString('id-ID')}
-              </Descriptions.Item>
-            </Descriptions>
+            <WorkflowSteps
+              steps={['Draft', 'Finalisasi', 'Purchase detail']}
+              completed={current.status === 'finalized' ? 3 : current.status === 'draft' ? 1 : 0}
+            />
+
+            <div className="drawer-summary">
+              <div className="drawer-summary__item">
+                <span className="drawer-summary__label">Status</span>
+                <span className="drawer-summary__value">
+                  <StatusTag status={current.status} />
+                </span>
+              </div>
+              <div className="drawer-summary__item">
+                <span className="drawer-summary__label">Batch</span>
+                <span className="drawer-summary__value">{current.batch?.batchNumber ?? '—'}</span>
+              </div>
+              <div className="drawer-summary__item">
+                <span className="drawer-summary__label">Supplier</span>
+                <span className="drawer-summary__value">{current.supplier?.name ?? '—'}</span>
+              </div>
+              <div className="drawer-summary__item">
+                <span className="drawer-summary__label">Invoice</span>
+                <span className="drawer-summary__value">
+                  {current.supplierInvoiceNumber ?? '—'}
+                </span>
+              </div>
+              <div className="drawer-summary__item">
+                <span className="drawer-summary__label">Total</span>
+                <span className="drawer-summary__value drawer-summary__value--amount">
+                  {formatCurrency(current.totalAmount, current.currency)}
+                </span>
+              </div>
+              <div className="drawer-summary__item">
+                <span className="drawer-summary__label">Sudah dibayar</span>
+                <span className="drawer-summary__value drawer-summary__value--amount">
+                  {formatCurrency(current.totalPaid, current.currency)}
+                </span>
+              </div>
+            </div>
 
             {current.status === 'draft' ? (
               <>
-                <Space style={{ marginBottom: 12 }}>
-                  <Popconfirm
-                    title="Finalisasi sekarang? Detail akan dibuat permanen."
-                    onConfirm={() => action.mutate({ path: 'finalize' })}
-                  >
-                    <Button type="primary" loading={action.isPending}>
-                      Finalisasi
-                    </Button>
-                  </Popconfirm>
-                  <Popconfirm
-                    title="Batalkan pembelian draft ini?"
-                    onConfirm={() => action.mutate({ path: 'cancel' })}
-                  >
-                    <Button danger>Cancel</Button>
-                  </Popconfirm>
-                </Space>
-
-                <Table
-                  rowKey="id"
-                  size="small"
-                  loading={detail.isLoading}
-                  dataSource={current.draftItems ?? []}
-                  columns={itemColumns}
-                  pagination={false}
-                  locale={{ emptyText: 'Belum ada item.' }}
+                <Alert
+                  type="info"
+                  showIcon
+                  message="Destination wajib lengkap sebelum finalisasi"
+                  description="Isi gudang dan divisi tujuan pada setiap item. Finalisasi tidak bisa dibatalkan."
                   style={{ marginBottom: 16 }}
                 />
 
-                <Form
-                  form={itemForm}
-                  layout="inline"
-                  onFinish={(values) => addItem.mutate(values)}
-                  style={{ marginBottom: 8 }}
-                >
-                  <Form.Item name="productId" rules={[{ required: true }]}>
-                    <Select
-                      showSearch
-                      optionFilterProp="label"
-                      placeholder="Produk"
-                      style={{ width: 200 }}
-                      options={(products.data ?? []).map((row) => ({
-                        value: row.id,
-                        label: `${row.name} (${row.code ?? '-'})`,
-                      }))}
+                <section className="drawer-section">
+                  <div className="drawer-section__heading">
+                    <h3>Item draft</h3>
+                    <span className="muted tabular">{draftItems.length} item</span>
+                  </div>
+
+                  {mobile ? (
+                    <div className="item-list">
+                      {draftItems.map((row) => (
+                        <div className="item-row" key={row.id}>
+                          <div className="item-row__main">
+                            <span className="item-row__title">{row.product?.name ?? 'Produk'}</span>
+                            <span className="item-row__meta">
+                              {formatQuantity(row.qty)} ×{' '}
+                              {formatCurrency(row.pricePerUnit, current.currency)}
+                            </span>
+                          </div>
+                          <Button
+                            type="text"
+                            danger
+                            icon={<Trash2 size={16} />}
+                            aria-label={`Hapus ${row.product?.name ?? 'item'}`}
+                            onClick={() =>
+                              confirm({
+                                title: `Hapus ${row.product?.name ?? 'item ini'}?`,
+                                description: 'Item akan dihapus dari draft pembelian ini.',
+                                okText: 'Hapus item',
+                                danger: true,
+                                onConfirm: () => removeItem.mutate(row.id),
+                              })
+                            }
+                          />
+                        </div>
+                      ))}
+                      {draftItems.length === 0 && (
+                        <p className="muted">Belum ada item. Tambahkan item pertama di bawah.</p>
+                      )}
+                    </div>
+                  ) : (
+                    <Table
+                      rowKey="id"
+                      size="small"
+                      loading={detail.isLoading}
+                      dataSource={draftItems}
+                      columns={itemColumns}
+                      pagination={false}
+                      locale={{ emptyText: 'Belum ada item.' }}
                     />
-                  </Form.Item>
-                  <Form.Item name="qty" rules={[{ required: true }]}>
-                    <InputNumber min={1} precision={0} placeholder="Qty" style={{ width: 90 }} />
-                  </Form.Item>
-                  <Form.Item name="pricePerUnit" rules={[{ required: true }]}>
-                    <InputNumber min={0} placeholder="Harga" style={{ width: 130 }} />
-                  </Form.Item>
-                  <Form.Item name="targetWarehouseId" rules={[{ required: true }]}>
-                    <Select
-                      showSearch
-                      optionFilterProp="label"
-                      placeholder="Gudang tujuan"
-                      style={{ width: 170 }}
-                      options={(warehouses.data ?? []).map((row) => ({
-                        value: row.id,
-                        label: row.name,
-                      }))}
-                    />
-                  </Form.Item>
-                  <Form.Item name="targetDivisionId" rules={[{ required: true }]}>
-                    <Select
-                      showSearch
-                      optionFilterProp="label"
-                      placeholder="Divisi tujuan"
-                      style={{ width: 150 }}
-                      options={(divisions.data ?? []).map((row) => ({
-                        value: row.id,
-                        label: row.name,
-                      }))}
-                    />
-                  </Form.Item>
-                  <Form.Item>
-                    <Button type="primary" htmlType="submit" loading={addItem.isPending}>
-                      Tambah
-                    </Button>
-                  </Form.Item>
-                </Form>
+                  )}
+                </section>
+
+                <section className="drawer-section">
+                  <div className="drawer-section__heading">
+                    <h3>Tambah item</h3>
+                  </div>
+                  <Form
+                    form={itemForm}
+                    layout="vertical"
+                    onFinish={(values) => addItem.mutate(values)}
+                    className="item-form"
+                  >
+                    <div className="form-span-2">
+                      <Form.Item
+                        name="productId"
+                        label="Produk"
+                        rules={[{ required: true, message: 'Pilih produk.' }]}
+                      >
+                        <Select
+                          showSearch
+                          optionFilterProp="label"
+                          placeholder="Cari produk"
+                          options={(products.data ?? []).map((row) => ({
+                            value: row.id,
+                            label: `${row.name} (${row.code ?? '-'})`,
+                          }))}
+                        />
+                      </Form.Item>
+                    </div>
+                    <Form.Item
+                      name="qty"
+                      label="Qty"
+                      rules={[{ required: true, message: 'Isi qty.' }]}
+                    >
+                      <InputNumber
+                        min={1}
+                        precision={0}
+                        inputMode="numeric"
+                        placeholder="Contoh: 10"
+                        style={{ width: '100%' }}
+                      />
+                    </Form.Item>
+                    <Form.Item
+                      name="pricePerUnit"
+                      label="Harga satuan"
+                      rules={[{ required: true, message: 'Isi harga satuan.' }]}
+                    >
+                      <InputNumber
+                        min={0}
+                        precision={2}
+                        decimalSeparator=","
+                        placeholder="Contoh: 125000"
+                        style={{ width: '100%' }}
+                      />
+                    </Form.Item>
+                    <Form.Item
+                      name="targetWarehouseId"
+                      label="Gudang tujuan"
+                      rules={[{ required: true, message: 'Pilih gudang tujuan.' }]}
+                    >
+                      <Select
+                        showSearch
+                        optionFilterProp="label"
+                        placeholder="Pilih gudang"
+                        options={(warehouses.data ?? []).map((row) => ({
+                          value: row.id,
+                          label: row.name,
+                        }))}
+                      />
+                    </Form.Item>
+                    <Form.Item
+                      name="targetDivisionId"
+                      label="Divisi tujuan"
+                      rules={[{ required: true, message: 'Pilih divisi tujuan.' }]}
+                    >
+                      <Select
+                        showSearch
+                        optionFilterProp="label"
+                        placeholder="Pilih divisi"
+                        options={(divisions.data ?? []).map((row) => ({
+                          value: row.id,
+                          label: row.name,
+                        }))}
+                      />
+                    </Form.Item>
+                    <div className="form-span-2">
+                      <Button
+                        type="primary"
+                        htmlType="submit"
+                        loading={addItem.isPending}
+                        icon={<Plus size={16} />}
+                        block
+                      >
+                        Tambah item
+                      </Button>
+                    </div>
+                  </Form>
+                </section>
               </>
             ) : (
-              <Table
-                rowKey="id"
-                size="small"
-                loading={detail.isLoading}
-                dataSource={current.details ?? []}
-                columns={detailColumns}
-                pagination={false}
-                locale={{ emptyText: 'Belum ada detail.' }}
-              />
+              <section className="drawer-section">
+                <div className="drawer-section__heading">
+                  <h3>Purchase detail</h3>
+                  <span className="muted tabular">{details.length} detail</span>
+                </div>
+
+                {mobile ? (
+                  <div className="item-list">
+                    {details.map((row) => (
+                      <div className="item-row" key={row.id}>
+                        <div className="item-row__main">
+                          <span className="item-row__title">{row.product?.name ?? 'Produk'}</span>
+                          <span className="item-row__meta">
+                            {formatQuantity(row.qty)} unit · kode {row.code ?? '—'}
+                          </span>
+                        </div>
+                        <span className="item-row__amount">
+                          {formatCurrency(row.totalPrice ?? 0, current.currency)}
+                        </span>
+                      </div>
+                    ))}
+                    {details.length === 0 && <p className="muted">Belum ada detail.</p>}
+                  </div>
+                ) : (
+                  <Table
+                    rowKey="id"
+                    size="small"
+                    loading={detail.isLoading}
+                    dataSource={details}
+                    columns={detailColumns}
+                    pagination={false}
+                    locale={{ emptyText: 'Belum ada detail.' }}
+                  />
+                )}
+              </section>
             )}
           </>
         )}

@@ -1,10 +1,15 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, Button, Form, Input, Modal, Popconfirm, Space, Table, message } from 'antd'
+import { App, Button, Form, Input, Modal } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
-import { Plus, Save, Trash2 } from 'lucide-react'
+import { Plus, Save } from 'lucide-react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { usePage } from '@inertiajs/react'
+import DataTable from '~/components/data_table'
+import FormSection from '~/components/form_section'
+import RowActions from '~/components/row_actions'
+import { useConfirmAction } from '~/components/confirm_action'
 import { apiGet, apiSend } from '~/lib/api'
+import { focusFirstError } from '~/lib/forms'
 
 type ProductTypeRow = {
   id: string
@@ -19,13 +24,11 @@ type ProductTypeFormValues = {
   description?: string
 }
 
-/**
- * Product types are maintained directly in the Purchase App alongside
- * divisions; other master data tabs stay read-only.
- */
 export default function ProductTypePanel({ search }: { search: string }) {
   const page = usePage()
   const canManage = page.props.user?.role === 'superadmin'
+  const { message } = App.useApp()
+  const confirm = useConfirmAction()
   const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState<ProductTypeRow | null>(null)
@@ -115,105 +118,189 @@ export default function ProductTypePanel({ search }: { search: string }) {
     )
   }, [types.data, search])
 
+  const deleteAction = (row: ProductTypeRow) =>
+    confirm({
+      title: `Hapus tipe ${row.name}?`,
+      description: 'Tipe produk yang masih dipakai produk tidak bisa dihapus.',
+      okText: 'Hapus tipe',
+      danger: true,
+      onConfirm: () => remove.mutate(row.id),
+    })
+
   const columns: ColumnsType<ProductTypeRow> = [
-    { title: 'Nama', dataIndex: 'name', key: 'name' },
+    { title: 'Nama tipe', dataIndex: 'name', key: 'name' },
     {
       title: 'Kode',
       dataIndex: 'code',
       key: 'code',
-      render: (value: string | null) => value ?? '-',
+      width: 140,
+      render: (value: string | null) => value ?? '—',
     },
     {
       title: 'Deskripsi',
       dataIndex: 'description',
       key: 'description',
-      render: (value: string | null) => value ?? '-',
+      render: (value: string | null) => value ?? '—',
+    },
+    {
+      title: 'Aksi',
+      key: 'actions',
+      width: 64,
+      align: 'right',
+      render: (_, row) =>
+        canManage ? (
+          <RowActions
+            label={`Aksi tipe ${row.name}`}
+            items={[
+              { key: 'edit', label: 'Ubah tipe', onClick: () => openEdit(row) },
+              {
+                key: 'delete',
+                label: 'Hapus tipe',
+                danger: true,
+                onClick: () => deleteAction(row),
+              },
+            ]}
+          />
+        ) : (
+          <span className="muted">—</span>
+        ),
     },
   ]
 
-  if (types.isError) {
-    return (
-      <Alert
-        type="error"
-        showIcon
-        message="Gagal memuat tipe produk"
-        description={(types.error as Error).message}
-      />
-    )
-  }
-
   return (
     <>
-      {canManage && (
-        <Space style={{ marginBottom: 16 }}>
+      <div className="panel-toolbar">
+        <span className="muted">{filtered.length} tipe produk</span>
+        {canManage && (
           <Button type="primary" icon={<Plus size={16} />} onClick={openCreate}>
-            Tambah Tipe Produk
+            Tambah tipe
           </Button>
-        </Space>
-      )}
+        )}
+      </div>
 
-      <Table
-        rowKey="id"
-        size="small"
-        loading={types.isLoading}
-        dataSource={filtered}
+      <DataTable
+        rows={filtered}
         columns={columns}
-        scroll={{ x: 'max-content' }}
-        pagination={{ pageSize: 15, hideOnSinglePage: true }}
-        locale={{ emptyText: 'Belum ada data tipe produk.' }}
-        onRow={
-          canManage
-            ? (row) => ({
-                onClick: () => openEdit(row),
-                style: { cursor: 'pointer' },
-              })
-            : undefined
+        rowKey="id"
+        loading={types.isLoading}
+        error={types.error as Error | null}
+        onRetry={() => types.refetch()}
+        isFiltered={Boolean(search.trim())}
+        emptyTitle="Belum ada tipe produk"
+        emptyDescription="Tipe membantu mengelompokkan produk di master data."
+        emptyAction={
+          canManage ? (
+            <Button type="primary" icon={<Plus size={16} />} onClick={openCreate}>
+              Tambah tipe pertama
+            </Button>
+          ) : undefined
         }
+        pageSize={15}
+        mobileCard={(row) => (
+          <>
+            <div className="data-card__head">
+              <div className="data-card__identity">
+                <span className="data-card__eyebrow">Tipe produk</span>
+                <span className="data-card__title">{row.name}</span>
+                <span className="data-card__subtitle">{row.code ?? 'Tanpa kode'}</span>
+              </div>
+            </div>
+            <div className="data-card__body">
+              <div className="data-card__row">
+                <span className="label">Deskripsi</span>
+                <span className="value">{row.description ?? '—'}</span>
+              </div>
+            </div>
+            {canManage && (
+              <div className="data-card__actions">
+                <RowActions
+                  label={`Aksi tipe ${row.name}`}
+                  items={[
+                    { key: 'edit', label: 'Ubah tipe', onClick: () => openEdit(row) },
+                    {
+                      key: 'delete',
+                      label: 'Hapus tipe',
+                      danger: true,
+                      onClick: () => deleteAction(row),
+                    },
+                  ]}
+                />
+              </div>
+            )}
+          </>
+        )}
       />
 
       <Modal
-        title={editing ? 'Ubah Tipe Produk' : 'Tambah Tipe Produk'}
+        title={editing ? 'Ubah tipe produk' : 'Tambah tipe produk'}
         open={open}
         onCancel={close}
+        onOk={() => form.submit()}
+        okText={editing ? 'Simpan perubahan' : 'Tambah tipe'}
+        cancelText="Batal"
         confirmLoading={save.isPending}
         destroyOnHidden
+        width={560}
+        className="app-modal"
         footer={
-          <Space>
-            {editing && (
-              <Popconfirm
-                title="Hapus tipe produk ini?"
-                description="Tipe produk yang sudah dipakai produk tidak bisa dihapus."
-                onConfirm={() => remove.mutate(editing.id)}
-                okText="Ya"
-                cancelText="Tidak"
-              >
-                <Button danger icon={<Trash2 size={16} />} loading={remove.isPending}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+            <span>
+              {editing && (
+                <Button danger onClick={() => deleteAction(editing)}>
                   Hapus
                 </Button>
-              </Popconfirm>
-            )}
-            <Button onClick={close}>Batal</Button>
-            <Button
-              type="primary"
-              icon={<Save size={16} />}
-              loading={save.isPending}
-              onClick={() => form.submit()}
-            >
-              Simpan
-            </Button>
-          </Space>
+              )}
+            </span>
+            <span style={{ display: 'flex', gap: 8 }}>
+              <Button onClick={close}>Batal</Button>
+              <Button
+                type="primary"
+                icon={<Save size={16} />}
+                loading={save.isPending}
+                onClick={() => form.submit()}
+              >
+                Simpan
+              </Button>
+            </span>
+          </div>
         }
       >
-        <Form form={form} layout="vertical" onFinish={(values) => save.mutate(values)}>
-          <Form.Item name="name" label="Nama" rules={[{ required: true, whitespace: true }]}>
-            <Input />
-          </Form.Item>
-          <Form.Item name="code" label="Kode" rules={[{ required: true, whitespace: true }]}>
-            <Input />
-          </Form.Item>
-          <Form.Item name="description" label="Deskripsi">
-            <Input.TextArea rows={3} />
-          </Form.Item>
+        <Form
+          form={form}
+          layout="vertical"
+          onFinish={(values) => save.mutate(values)}
+          onFinishFailed={(errorInfo) => focusFirstError(form, errorInfo)}
+        >
+          <FormSection title="Identitas tipe" description="Kode harus unik dan mudah dikenali.">
+            <Form.Item
+              name="name"
+              label="Nama tipe"
+              rules={[{ required: true, whitespace: true, message: 'Isi nama tipe.' }]}
+            >
+              <Input placeholder="Contoh: Bahan baku" />
+            </Form.Item>
+            <Form.Item
+              name="code"
+              label="Kode tipe"
+              rules={[{ required: true, whitespace: true, message: 'Isi kode tipe.' }]}
+            >
+              <Input placeholder="Contoh: RAW" />
+            </Form.Item>
+            <div className="form-span-2">
+              <Form.Item
+                name="description"
+                label="Deskripsi (opsional)"
+                style={{ marginBottom: 0 }}
+              >
+                <Input.TextArea
+                  rows={3}
+                  maxLength={500}
+                  showCount
+                  placeholder="Keterangan singkat tentang tipe ini"
+                />
+              </Form.Item>
+            </div>
+          </FormSection>
         </Form>
       </Modal>
     </>

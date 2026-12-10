@@ -1,15 +1,19 @@
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Alert, Image, Input, Space, Table, Tabs, Tag } from 'antd'
+import { Image, Select, Tabs } from 'antd'
+import { ImageIcon } from 'lucide-react'
 import type { ColumnsType } from 'antd/es/table'
 import Page from '~/components/page'
 import AppLayout from '~/layouts/app'
+import DataTable from '~/components/data_table'
+import FilterBar from '~/components/filter_bar'
 import MasterDataRequestPanel from '~/components/master_data_request_panel'
 import DivisionPanel from '~/components/division_panel'
 import ProductTypePanel from '~/components/product_type_panel'
 import UnitPanel from '~/components/unit_panel'
 import WarehousePanel from '~/components/warehouse_panel'
 import { apiGet } from '~/lib/api'
+import { useDebouncedValue, useMediaQuery } from '~/lib/hooks'
 
 type Row = Record<string, unknown> & { id: string }
 
@@ -24,17 +28,33 @@ function ProductImage({ path, label }: { path: unknown; label: string }) {
   const [failed, setFailed] = useState(false)
 
   if (typeof path !== 'string' || !path || failed) {
-    return <Tag color="warning">{label} kosong</Tag>
+    return (
+      <span className="product-thumb" aria-label={`${label} belum ada`}>
+        <ImageIcon size={15} strokeWidth={1.6} />
+      </span>
+    )
   }
 
   return (
     <Image
-      width={52}
-      height={52}
+      width={38}
+      height={38}
       src={`/${path}`}
-      style={{ objectFit: 'cover', borderRadius: 4 }}
+      className="product-thumb"
+      style={{ objectFit: 'cover' }}
       onError={() => setFailed(true)}
+      preview={false}
+      alt={`Foto ${label}`}
     />
+  )
+}
+
+function PhotoStatus({ complete }: { complete: boolean }) {
+  return (
+    <span className={`photo-status${complete ? ' photo-status--complete' : ''}`}>
+      <span className="photo-status__dot" aria-hidden="true" />
+      {complete ? 'Foto lengkap' : 'Foto belum lengkap'}
+    </span>
   )
 }
 
@@ -44,12 +64,16 @@ function MasterTable({
   loading,
   error,
   search,
+  mobileCard,
+  emptyTitle,
 }: {
   rows: Row[]
   columns: ColumnsType<Row>
   loading: boolean
   error: Error | null
   search: string
+  mobileCard: (row: Row) => React.ReactNode
+  emptyTitle: string
 }) {
   const filtered = useMemo(() => {
     if (!search.trim()) return rows
@@ -63,26 +87,28 @@ function MasterTable({
     )
   }, [rows, search])
 
-  if (error) {
-    return <Alert type="error" showIcon message={error.message} />
-  }
-
   return (
-    <Table
-      rowKey="id"
-      size="small"
-      loading={loading}
-      dataSource={filtered}
+    <DataTable
+      rows={filtered}
       columns={columns}
-      scroll={{ x: 'max-content' }}
-      pagination={{ pageSize: 15, hideOnSinglePage: true }}
-      locale={{ emptyText: 'Tidak ada data master.' }}
+      rowKey="id"
+      loading={loading}
+      error={error}
+      isFiltered={Boolean(search.trim())}
+      emptyTitle={emptyTitle}
+      emptyDescription="Data akan tampil di sini setelah tersedia di master data."
+      mobileCard={mobileCard}
+      pageSize={10}
     />
   )
 }
 
 export default function MasterDataPage() {
+  const mobile = useMediaQuery('(max-width: 1023px)')
+  const [activeTab, setActiveTab] = useState('products')
   const [search, setSearch] = useState('')
+  const debouncedSearch = useDebouncedValue(search)
+
   const products = useMaster('products?include=images')
   const suppliers = useMaster('suppliers')
   const warehouses = useMaster('warehouses')
@@ -91,42 +117,28 @@ export default function MasterDataPage() {
   const types = useMaster('types')
   const units = useMaster('units')
 
-  const categoryName = (id: unknown) => categories.data?.find((row) => row.id === id)?.name ?? '-'
-  const typeName = (id: unknown) => types.data?.find((row) => row.id === id)?.name ?? '-'
-  const unitName = (id: unknown) => units.data?.find((row) => row.id === id)?.name ?? '-'
+  const categoryName = (id: unknown) =>
+    String(categories.data?.find((row) => row.id === id)?.name ?? '—')
+  const typeName = (id: unknown) => String(types.data?.find((row) => row.id === id)?.name ?? '—')
+  const unitName = (id: unknown) => String(units.data?.find((row) => row.id === id)?.name ?? '—')
 
   const productColumns: ColumnsType<Row> = [
-    { title: 'Nama', dataIndex: 'name', key: 'name', width: 220 },
     {
-      title: 'Foto Front / Side',
-      key: 'photos',
-      width: 190,
-      render: (_, row) => (
-        <Space size={6}>
-          <ProductImage path={row.front_image_path} label="Front" />
-          <ProductImage path={row.side_image_path} label="Side" />
-        </Space>
-      ),
-    },
-    {
-      title: 'Status Foto',
-      key: 'photo_status',
-      width: 130,
-      render: (_, row) =>
-        row.front_image_path && row.side_image_path ? (
-          <Tag color="success">Lengkap</Tag>
-        ) : (
-          <Tag color="warning">Belum lengkap</Tag>
-        ),
-    },
-    { title: 'Kode', dataIndex: 'code', key: 'code', width: 110 },
-    { title: 'Nama Dagang', dataIndex: 'trade_name', key: 'trade_name', width: 180 },
-    {
-      title: 'Deskripsi',
-      dataIndex: 'description',
-      key: 'description',
+      title: 'Produk',
+      key: 'name',
       width: 260,
-      ellipsis: true,
+      render: (_, row) => (
+        <div className="product-cell">
+          <div className="product-thumbs">
+            <ProductImage path={row.front_image_path} label="depan" />
+            <ProductImage path={row.side_image_path} label="samping" />
+          </div>
+          <div className="product-cell__text">
+            <span className="product-cell__name">{String(row.name ?? '—')}</span>
+            <span className="product-cell__meta">{String(row.code ?? '—')}</span>
+          </div>
+        </div>
+      ),
     },
     {
       title: 'Kategori',
@@ -134,127 +146,279 @@ export default function MasterDataPage() {
       width: 150,
       render: (_, row) => categoryName(row.category_id),
     },
-    { title: 'Tipe', key: 'type', width: 150, render: (_, row) => typeName(row.type_id) },
-    { title: 'Satuan', key: 'unit', width: 90, render: (_, row) => unitName(row.unit_id) },
-    { title: 'Peruntukan', dataIndex: 'allocation', key: 'allocation', width: 150 },
     {
-      title: 'CBM per unit',
+      title: 'Tipe',
+      key: 'type',
+      width: 150,
+      render: (_, row) => typeName(row.type_id),
+    },
+    {
+      title: 'Satuan',
+      key: 'unit',
+      width: 90,
+      render: (_, row) => unitName(row.unit_id),
+    },
+    {
+      title: 'Peruntukan',
+      dataIndex: 'allocation',
+      key: 'allocation',
+      width: 130,
+      render: (value) => value ?? '—',
+    },
+    {
+      title: 'CBM / unit',
       dataIndex: 'cbm_per_unit',
       key: 'cbm_per_unit',
       align: 'right',
       width: 120,
-      render: (value) => Number(value ?? 0).toFixed(6),
+      render: (value) => <span className="tabular">{Number(value ?? 0).toFixed(6)}</span>,
+    },
+    {
+      title: 'Foto',
+      key: 'photo_status',
+      width: 160,
+      render: (_, row) => (
+        <PhotoStatus complete={Boolean(row.front_image_path && row.side_image_path)} />
+      ),
     },
   ]
 
   const supplierColumns: ColumnsType<Row> = [
-    { title: 'Nama', dataIndex: 'name', key: 'name', width: 240 },
-    { title: 'Kode', dataIndex: 'code', key: 'code', width: 140 },
     {
-      title: 'Deskripsi',
-      dataIndex: 'description',
-      key: 'description',
-      width: 260,
-      ellipsis: true,
+      title: 'Supplier',
+      key: 'name',
+      width: 240,
+      render: (_, row) => (
+        <div className="product-cell__text">
+          <span className="product-cell__name">{String(row.name ?? '—')}</span>
+          <span className="product-cell__meta">{String(row.code ?? '—')}</span>
+        </div>
+      ),
+    },
+    { title: 'Kota', dataIndex: 'city', key: 'city', width: 140, render: (value) => value ?? '—' },
+    {
+      title: 'Mata uang',
+      dataIndex: 'currency',
+      key: 'currency',
+      width: 100,
+      render: (value) => value ?? '—',
     },
     {
       title: 'Alamat',
       dataIndex: 'address',
       key: 'address',
-      width: 360,
-      ellipsis: true,
+      render: (value) => value ?? '—',
     },
-    { title: 'Kota', dataIndex: 'city', key: 'city', width: 140 },
-    { title: 'Mata Uang', dataIndex: 'currency', key: 'currency', width: 110 },
+    {
+      title: 'Deskripsi',
+      dataIndex: 'description',
+      key: 'description',
+      render: (value) => value ?? '—',
+    },
   ]
 
   const codeNameColumns: ColumnsType<Row> = [
-    { title: 'Kode', dataIndex: 'code', key: 'code' },
-    { title: 'Nama', dataIndex: 'name', key: 'name' },
+    {
+      title: 'Kode',
+      dataIndex: 'code',
+      key: 'code',
+      width: 180,
+      render: (value) => value ?? '—',
+    },
+    {
+      title: 'Nama',
+      dataIndex: 'name',
+      key: 'name',
+      render: (value) => value ?? '—',
+    },
   ]
+
+  const tabs = [
+    {
+      key: 'products',
+      label: `Produk (${products.data?.length ?? 0})`,
+      children: (
+        <MasterTable
+          rows={products.data ?? []}
+          columns={productColumns}
+          loading={products.isLoading}
+          error={products.error as Error | null}
+          search={debouncedSearch}
+          emptyTitle="Belum ada produk"
+          mobileCard={(row) => (
+            <>
+              <div className="data-card__head">
+                <div className="data-card__identity">
+                  <span className="data-card__eyebrow">Produk</span>
+                  <span className="data-card__title">{String(row.name ?? '—')}</span>
+                  <span className="data-card__subtitle">{String(row.code ?? '—')}</span>
+                </div>
+                <div className="product-thumbs">
+                  <ProductImage path={row.front_image_path} label="depan" />
+                  <ProductImage path={row.side_image_path} label="samping" />
+                </div>
+              </div>
+              <div className="data-card__body">
+                <div className="data-card__row">
+                  <span className="label">Kategori</span>
+                  <span className="value">{categoryName(row.category_id)}</span>
+                </div>
+                <div className="data-card__row">
+                  <span className="label">Tipe / satuan</span>
+                  <span className="value">
+                    {typeName(row.type_id)} / {unitName(row.unit_id)}
+                  </span>
+                </div>
+                <div className="data-card__row">
+                  <span className="label">CBM per unit</span>
+                  <span className="value">{Number(row.cbm_per_unit ?? 0).toFixed(6)}</span>
+                </div>
+                <div className="data-card__row">
+                  <span className="label">Foto</span>
+                  <span className="value">
+                    <PhotoStatus complete={Boolean(row.front_image_path && row.side_image_path)} />
+                  </span>
+                </div>
+              </div>
+            </>
+          )}
+        />
+      ),
+    },
+    {
+      key: 'suppliers',
+      label: `Supplier (${suppliers.data?.length ?? 0})`,
+      children: (
+        <MasterTable
+          rows={suppliers.data ?? []}
+          columns={supplierColumns}
+          loading={suppliers.isLoading}
+          error={suppliers.error as Error | null}
+          search={debouncedSearch}
+          emptyTitle="Belum ada supplier"
+          mobileCard={(row) => (
+            <>
+              <div className="data-card__head">
+                <div className="data-card__identity">
+                  <span className="data-card__eyebrow">Supplier</span>
+                  <span className="data-card__title">{String(row.name ?? '—')}</span>
+                  <span className="data-card__subtitle">{String(row.code ?? '—')}</span>
+                </div>
+              </div>
+              <div className="data-card__body">
+                <div className="data-card__row">
+                  <span className="label">Kota</span>
+                  <span className="value">{String(row.city ?? '—')}</span>
+                </div>
+                <div className="data-card__row">
+                  <span className="label">Mata uang</span>
+                  <span className="value">{String(row.currency ?? '—')}</span>
+                </div>
+                <div className="data-card__row">
+                  <span className="label">Alamat</span>
+                  <span className="value">{String(row.address ?? '—')}</span>
+                </div>
+              </div>
+            </>
+          )}
+        />
+      ),
+    },
+    {
+      key: 'warehouses',
+      label: `Gudang (${warehouses.data?.length ?? 0})`,
+      children: <WarehousePanel search={debouncedSearch} />,
+    },
+    {
+      key: 'divisions',
+      label: `Divisi (${divisions.data?.length ?? 0})`,
+      children: <DivisionPanel search={debouncedSearch} />,
+    },
+    {
+      key: 'categories',
+      label: `Kategori (${categories.data?.length ?? 0})`,
+      children: (
+        <MasterTable
+          rows={categories.data ?? []}
+          columns={codeNameColumns}
+          loading={categories.isLoading}
+          error={categories.error as Error | null}
+          search={debouncedSearch}
+          emptyTitle="Belum ada kategori"
+          mobileCard={(row) => (
+            <>
+              <div className="data-card__head">
+                <div className="data-card__identity">
+                  <span className="data-card__eyebrow">Kategori produk</span>
+                  <span className="data-card__title">{String(row.name ?? '—')}</span>
+                  <span className="data-card__subtitle">{String(row.code ?? '—')}</span>
+                </div>
+              </div>
+            </>
+          )}
+        />
+      ),
+    },
+    {
+      key: 'types',
+      label: `Tipe (${types.data?.length ?? 0})`,
+      children: <ProductTypePanel search={debouncedSearch} />,
+    },
+    {
+      key: 'units',
+      label: `Satuan (${units.data?.length ?? 0})`,
+      children: <UnitPanel search={debouncedSearch} />,
+    },
+    {
+      key: 'requests',
+      label: 'Pengajuan',
+      children: <MasterDataRequestPanel search={debouncedSearch} />,
+    },
+  ]
+
+  const active = tabs.find((tab) => tab.key === activeTab) ?? tabs[0]
 
   return (
     <Page
-      title="Master Data"
-      description="Data master existing bersifat read-only, kecuali Divisi, Tipe Produk, Satuan, dan Gudang yang dikelola langsung di sini. Perubahan master lain diajukan melalui Master Data Request."
-      actions={
-        <Input.Search
-          allowClear
-          placeholder="Cari di tab aktif"
-          onChange={(event) => setSearch(event.target.value)}
-          style={{ width: 260 }}
-        />
-      }
+      wide
+      title="Master data"
+      description="Produk dan supplier tetap read-only. Divisi, tipe produk, satuan, dan gudang dikelola langsung di sini; perubahan master lain diajukan lewat pengajuan."
     >
-      <Tabs
-        onChange={() => setSearch('')}
-        items={[
-          {
-            key: 'products',
-            label: `Product (${products.data?.length ?? 0})`,
-            children: (
-              <MasterTable
-                rows={products.data ?? []}
-                columns={productColumns}
-                loading={products.isLoading}
-                error={products.error as Error | null}
-                search={search}
-              />
-            ),
-          },
-          {
-            key: 'suppliers',
-            label: `Supplier (${suppliers.data?.length ?? 0})`,
-            children: (
-              <MasterTable
-                rows={suppliers.data ?? []}
-                columns={supplierColumns}
-                loading={suppliers.isLoading}
-                error={suppliers.error as Error | null}
-                search={search}
-              />
-            ),
-          },
-          {
-            key: 'warehouses',
-            label: `Warehouse (${warehouses.data?.length ?? 0})`,
-            children: <WarehousePanel search={search} />,
-          },
-          {
-            key: 'divisions',
-            label: `Division (${divisions.data?.length ?? 0})`,
-            children: <DivisionPanel search={search} />,
-          },
-          {
-            key: 'categories',
-            label: `Category (${categories.data?.length ?? 0})`,
-            children: (
-              <MasterTable
-                rows={categories.data ?? []}
-                columns={codeNameColumns}
-                loading={categories.isLoading}
-                error={categories.error as Error | null}
-                search={search}
-              />
-            ),
-          },
-          {
-            key: 'types',
-            label: `Type (${types.data?.length ?? 0})`,
-            children: <ProductTypePanel search={search} />,
-          },
-          {
-            key: 'units',
-            label: `Unit (${units.data?.length ?? 0})`,
-            children: <UnitPanel search={search} />,
-          },
-          {
-            key: 'requests',
-            label: 'Pengajuan',
-            children: <MasterDataRequestPanel />,
-          },
-        ]}
+      <FilterBar
+        search={search}
+        onSearchChange={setSearch}
+        searchPlaceholder="Cari di tab aktif"
+        activeCount={search ? 1 : 0}
+        onReset={() => setSearch('')}
       />
+
+      {mobile ? (
+        <>
+          <div className="master-mobile-tabs">
+            <Select
+              value={activeTab}
+              onChange={(value) => {
+                setActiveTab(value)
+                setSearch('')
+              }}
+              options={tabs.map((tab) => ({ value: tab.key, label: tab.label }))}
+              style={{ width: '100%' }}
+              aria-label="Pilih kategori master data"
+            />
+          </div>
+          {active.children}
+        </>
+      ) : (
+        <Tabs
+          className="master-tabs"
+          activeKey={activeTab}
+          onChange={(value) => {
+            setActiveTab(value)
+            setSearch('')
+          }}
+          items={tabs}
+        />
+      )}
     </Page>
   )
 }
