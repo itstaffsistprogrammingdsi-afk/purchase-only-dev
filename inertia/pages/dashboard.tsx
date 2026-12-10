@@ -1,25 +1,409 @@
+import { useQuery } from '@tanstack/react-query'
+import { Button, Skeleton } from 'antd'
+import { Link } from '@adonisjs/inertia/react'
+import { usePage } from '@inertiajs/react'
+import { Boxes, ClipboardCheck, Database, Plus, ShoppingBasket, ShoppingCart } from 'lucide-react'
 import Page from '~/components/page'
-import { LayoutGrid } from 'lucide-react'
+import StatCard from '~/components/stat_card'
+import StatusTag from '~/components/status_tag'
 import AppLayout from '~/layouts/app'
+import { apiGet, formatCurrency, formatDateTime } from '~/lib/api'
+import { canAccess } from '~/lib/navigation'
+
+type PurchaseRequest = {
+  id: string
+  requestNumber: string
+  status: string
+  createdAt: string
+  requester?: { username: string } | null
+  items?: { id: string }[]
+}
+
+type PurchaseBatch = {
+  id: string
+  batchNumber: string
+  purchaseType: string
+  createdAt: string
+}
+
+type SupplierPurchase = {
+  id: string
+  internalNumber: string
+  status: string
+  currency: string
+  totalAmount: string
+  createdAt: string
+  supplier?: { name: string } | null
+}
+
+type MasterRow = { id: string }
+type SupplierRow = { id: string; name: string }
 
 export default function Dashboard() {
+  const page = usePage()
+  const role = page.props.user?.role
+  const hasRequests = canAccess(role, '/purchase-requests')
+  const hasBatches = canAccess(role, '/purchase-batches')
+  const hasPurchases = canAccess(role, '/supplier-purchases')
+
+  const requests = useQuery({
+    queryKey: ['purchase-requests'],
+    queryFn: () => apiGet<PurchaseRequest[]>('/api/purchase-requests'),
+    enabled: hasRequests,
+  })
+  const batches = useQuery({
+    queryKey: ['purchase-batches'],
+    queryFn: () => apiGet<PurchaseBatch[]>('/api/purchase-batches'),
+    enabled: hasBatches,
+  })
+  const purchases = useQuery({
+    queryKey: ['supplier-purchases'],
+    queryFn: () => apiGet<SupplierPurchase[]>('/api/supplier-purchases'),
+    enabled: hasPurchases,
+  })
+  const products = useQuery({
+    queryKey: ['master-data', 'products'],
+    queryFn: () => apiGet<MasterRow[]>('/api/master/products'),
+  })
+  const suppliers = useQuery({
+    queryKey: ['master-data', 'suppliers'],
+    queryFn: () => apiGet<SupplierRow[]>('/api/master/suppliers'),
+  })
+
+  const requestRows = requests.data ?? []
+  const purchaseRows = purchases.data ?? []
+  const batchRows = batches.data ?? []
+  const pendingRequests = requestRows.filter((row) => row.status === 'submitted')
+  const draftPurchases = purchaseRows.filter((row) => row.status === 'draft')
+  const finalizedPurchases = purchaseRows.filter((row) => row.status === 'finalized')
+  const importBatches = batchRows.filter((row) => row.purchaseType === 'import')
+
+  const recentRequests = [...requestRows]
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+    .slice(0, 4)
+  const recentPurchases = [...purchaseRows]
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+    .slice(0, 5)
+
+  const loading =
+    (hasRequests && requests.isLoading) ||
+    (hasBatches && batches.isLoading) ||
+    (hasPurchases && purchases.isLoading) ||
+    products.isLoading
+
+  const today = new Intl.DateTimeFormat('id-ID', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  }).format(new Date())
+
+  const requestStatuses = ['draft', 'submitted', 'approved', 'rejected']
+  const purchaseStatuses = ['draft', 'finalized']
+
   return (
-    <Page title="Dashboard" hideTitle>
-      <div className="empty">
-        <div className="empty__mark">
-          <LayoutGrid size={22} />
+    <Page
+      title="Dashboard"
+      description={`Ringkasan pekerjaan purchase per ${today}.`}
+      actions={
+        <div className="quick-actions">
+          {hasRequests && (
+            <Link href="/purchase-requests">
+              <Button icon={<Plus size={16} />}>Purchase request</Button>
+            </Link>
+          )}
+          {hasPurchases && (
+            <Link href="/supplier-purchases">
+              <Button icon={<ShoppingBasket size={16} />}>Pembelian</Button>
+            </Link>
+          )}
+          {hasBatches && (
+            <Link href="/purchase-batches">
+              <Button icon={<Boxes size={16} />}>Batch</Button>
+            </Link>
+          )}
         </div>
-        <h1>Your dashboard is ready</h1>
-        <p>
-          It&apos;s empty on purpose. A clean starting point with nothing to undo. Add your first
-          route and component to begin.
-        </p>
-        <p className="mono" style={{ fontSize: 12.5, color: 'var(--subtle)', marginTop: 4 }}>
-          Start in <span className="kbd">inertia/pages/dashboard.tsx</span>
-        </p>
+      }
+    >
+      <div className="stats-grid" aria-busy={loading}>
+        {hasRequests ? (
+          <StatCard
+            label="Purchase request"
+            value={requests.isLoading ? <Skeleton.Input active size="small" /> : requestRows.length}
+            hint={
+              requests.isLoading ? 'Memuat data' : `${pendingRequests.length} menunggu persetujuan`
+            }
+            icon={<ShoppingCart size={18} />}
+            href="/purchase-requests"
+            tone={pendingRequests.length > 0 ? 'warning' : 'neutral'}
+          />
+        ) : (
+          <StatCard
+            label="Produk master"
+            value={
+              products.isLoading ? (
+                <Skeleton.Input active size="small" />
+              ) : (
+                (products.data?.length ?? 0)
+              )
+            }
+            hint="Produk aktif di master data"
+            icon={<Database size={18} />}
+            href="/master-data"
+          />
+        )}
+
+        {hasBatches ? (
+          <StatCard
+            label="Purchase batch"
+            value={batches.isLoading ? <Skeleton.Input active size="small" /> : batchRows.length}
+            hint={batches.isLoading ? 'Memuat data' : `${importBatches.length} batch import`}
+            icon={<Boxes size={18} />}
+            href="/purchase-batches"
+          />
+        ) : (
+          <StatCard
+            label="Supplier"
+            value={
+              suppliers.isLoading ? (
+                <Skeleton.Input active size="small" />
+              ) : (
+                (suppliers.data?.length ?? 0)
+              )
+            }
+            hint="Supplier terdaftar"
+            icon={<ShoppingBasket size={18} />}
+            href="/master-data"
+          />
+        )}
+
+        {hasPurchases ? (
+          <StatCard
+            label="Pembelian supplier"
+            value={
+              purchases.isLoading ? <Skeleton.Input active size="small" /> : purchaseRows.length
+            }
+            hint={
+              purchases.isLoading
+                ? 'Memuat data'
+                : `${draftPurchases.length} draft · ${finalizedPurchases.length} final`
+            }
+            icon={<ShoppingBasket size={18} />}
+            href="/supplier-purchases"
+            tone={draftPurchases.length > 0 ? 'warning' : 'neutral'}
+          />
+        ) : (
+          <StatCard
+            label="Master data"
+            value={
+              products.isLoading ? (
+                <Skeleton.Input active size="small" />
+              ) : (
+                (products.data?.length ?? 0)
+              )
+            }
+            hint="Produk dan referensi purchase"
+            icon={<Database size={18} />}
+            href="/master-data"
+          />
+        )}
+
+        <StatCard
+          label="Produk master"
+          value={
+            products.isLoading ? (
+              <Skeleton.Input active size="small" />
+            ) : (
+              (products.data?.length ?? 0)
+            )
+          }
+          hint={
+            suppliers.isLoading
+              ? 'Memuat supplier'
+              : `${suppliers.data?.length ?? 0} supplier terdaftar`
+          }
+          icon={<Database size={18} />}
+          href="/master-data"
+          tone="accent"
+        />
       </div>
+
+      <div className="dashboard-grid">
+        <section className="panel-card" aria-labelledby="attention-title">
+          <div className="section-heading">
+            <h2 id="attention-title">Perlu perhatian</h2>
+          </div>
+
+          {loading ? (
+            <Skeleton active paragraph={{ rows: 4 }} />
+          ) : (
+            <div className="list-rows">
+              {pendingRequests.slice(0, 3).map((row) => (
+                <div className="list-row" key={row.id}>
+                  <div className="list-row__main">
+                    <span className="list-row__title">{row.requestNumber}</span>
+                    <span className="list-row__meta">
+                      {row.requester?.username ?? 'Pemohon'} · {row.items?.length ?? 0} item ·{' '}
+                      {formatDateTime(row.createdAt)}
+                    </span>
+                  </div>
+                  <div className="list-row__side">
+                    <StatusTag status={row.status} />
+                    <Link href="/purchase-requests" className="list-row__link muted">
+                      Tinjau
+                    </Link>
+                  </div>
+                </div>
+              ))}
+
+              {draftPurchases.slice(0, 3).map((row) => (
+                <div className="list-row" key={row.id}>
+                  <div className="list-row__main">
+                    <span className="list-row__title">{row.internalNumber}</span>
+                    <span className="list-row__meta">
+                      {row.supplier?.name ?? 'Supplier'} ·{' '}
+                      {formatCurrency(row.totalAmount, row.currency)}
+                    </span>
+                  </div>
+                  <div className="list-row__side">
+                    <StatusTag status={row.status} />
+                    <Link href="/supplier-purchases" className="list-row__link muted">
+                      Lanjutkan
+                    </Link>
+                  </div>
+                </div>
+              ))}
+
+              {pendingRequests.length === 0 && draftPurchases.length === 0 && (
+                <div className="form-static-note">
+                  <ClipboardCheck size={16} />
+                  <span>
+                    <strong>Tidak ada yang menunggu.</strong> Semua request dan draft pembelian
+                    sudah diproses.
+                  </span>
+                </div>
+              )}
+            </div>
+          )}
+        </section>
+
+        <section className="panel-card" aria-labelledby="status-title">
+          <div className="section-heading">
+            <h2 id="status-title">Status ringkas</h2>
+          </div>
+
+          {loading ? (
+            <Skeleton active paragraph={{ rows: 4 }} />
+          ) : hasRequests ? (
+            <div className="progress-list">
+              {requestStatuses.map((status) => {
+                const count = requestRows.filter((row) => row.status === status).length
+                const percent = requestRows.length ? (count / requestRows.length) * 100 : 0
+                return (
+                  <div className="progress-list__row" key={status}>
+                    <div className="progress-list__meta">
+                      <span>{statusLabel(status)}</span>
+                      <span className="tabular">{count}</span>
+                    </div>
+                    <div className="progress-list__bar">
+                      <div className="progress-list__fill" style={{ width: `${percent}%` }} />
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          ) : (
+            <div className="progress-list">
+              {purchaseStatuses.map((status) => {
+                const count = purchaseRows.filter((row) => row.status === status).length
+                const percent = purchaseRows.length ? (count / purchaseRows.length) * 100 : 0
+                return (
+                  <div className="progress-list__row" key={status}>
+                    <div className="progress-list__meta">
+                      <span>{statusLabel(status)}</span>
+                      <span className="tabular">{count}</span>
+                    </div>
+                    <div className="progress-list__bar">
+                      <div className="progress-list__fill" style={{ width: `${percent}%` }} />
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </section>
+      </div>
+
+      <section className="panel-card" aria-labelledby="recent-title" style={{ marginTop: 16 }}>
+        <div className="section-heading">
+          <h2 id="recent-title">Pembelian terbaru</h2>
+          {hasPurchases && <Link href="/supplier-purchases">Lihat semua</Link>}
+        </div>
+
+        {hasPurchases ? (
+          purchases.isLoading ? (
+            <Skeleton active paragraph={{ rows: 5 }} />
+          ) : recentPurchases.length > 0 ? (
+            <div className="list-rows">
+              {recentPurchases.map((row) => (
+                <div className="list-row" key={row.id}>
+                  <div className="list-row__main">
+                    <span className="list-row__title">{row.internalNumber}</span>
+                    <span className="list-row__meta">
+                      {row.supplier?.name ?? 'Supplier'} · {formatDateTime(row.createdAt)}
+                    </span>
+                  </div>
+                  <div className="list-row__side">
+                    <StatusTag status={row.status} />
+                    <span className="list-row__amount">
+                      {formatCurrency(row.totalAmount, row.currency)}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="form-static-note">
+              <ShoppingBasket size={16} />
+              <span>Belum ada pembelian supplier.</span>
+            </div>
+          )
+        ) : recentRequests.length > 0 ? (
+          <div className="list-rows">
+            {recentRequests.map((row) => (
+              <div className="list-row" key={row.id}>
+                <div className="list-row__main">
+                  <span className="list-row__title">{row.requestNumber}</span>
+                  <span className="list-row__meta">
+                    {row.requester?.username ?? 'Pemohon'} · {formatDateTime(row.createdAt)}
+                  </span>
+                </div>
+                <div className="list-row__side">
+                  <StatusTag status={row.status} />
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="form-static-note">
+            <ShoppingCart size={16} />
+            <span>Belum ada aktivitas purchase request.</span>
+          </div>
+        )}
+      </section>
     </Page>
   )
+}
+
+function statusLabel(status: string) {
+  const labels: Record<string, string> = {
+    draft: 'Draft',
+    submitted: 'Diajukan',
+    approved: 'Disetujui',
+    rejected: 'Ditolak',
+    finalized: 'Final',
+  }
+  return labels[status] ?? status
 }
 
 Dashboard.layout = [AppLayout]

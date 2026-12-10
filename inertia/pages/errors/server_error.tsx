@@ -1,21 +1,22 @@
+import { Button } from 'antd'
+import { Link } from '@adonisjs/inertia/react'
+import Logo from '~/components/logo'
+
 export default function ServerError() {
   return (
-    <div className="home">
-      <article className="prose-card">
-        <div className="pc-top">
-          <span className="pc-status mono tag" style={{ color: '#c0392b' }}>
-            <span className="dot" /> 500
-          </span>
-        </div>
-        <div className="pc-lead">
-          <span>Something broke.</span>
-          <em>The server hit an unexpected error.</em>
-        </div>
-        <p className="pc-para">
-          Try again in a moment. If the problem persists, check the server logs for the underlying
-          exception.
-        </p>
-      </article>
+    <div className="error-page">
+      <div className="error-page__brand">
+        <Logo size={28} />
+        <span>Purchase App</span>
+      </div>
+      <div className="error-page__body">
+        <p className="error-page__code">500</p>
+        <h1>Terjadi kesalahan server</h1>
+        <p>Coba lagi beberapa saat. Jika tetap gagal, hubungi administrator sistem.</p>
+        <Link href="/dashboard">
+          <Button type="primary">Kembali ke dashboard</Button>
+        </Link>
+      </div>
     </div>
   )
 }
