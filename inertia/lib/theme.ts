@@ -27,6 +27,8 @@ export function buildTheme(mode: AppTheme): ThemeConfig {
       colorBorderSecondary: dark ? '#222b27' : '#eceee9',
       colorTextSecondary: dark ? '#a8b2ab' : '#5b655f',
       colorTextTertiary: dark ? '#7e8982' : '#7f8881',
+      colorTextPlaceholder: dark ? '#8d998f' : '#6e7771',
+      colorTextLightSolid: dark ? '#0b1512' : '#ffffff',
       colorFillAlter: dark ? '#111815' : '#f7f7f2',
       colorFillSecondary: dark ? '#1d2622' : '#f1f2ed',
       borderRadius: 10,
