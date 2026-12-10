@@ -17,6 +17,7 @@ const PurchaseBatches = () => import('#controllers/purchase_batches_controller')
 const PurchaseRequests = () => import('#controllers/purchase_requests_controller')
 const PurchasePages = () => import('#controllers/purchase_pages_controller')
 const SupplierPurchases = () => import('#controllers/supplier_purchases_controller')
+const MasterData = () => import('#controllers/master_data_controller')
 
 router.on('/').redirectToPath('/login')
 
@@ -96,5 +97,15 @@ router
       })
       .prefix('/api/supplier-purchases')
       .as('supplierPurchases')
+
+    router
+      .group(() => {
+        router.get('/products', [MasterData, 'products']).as('products')
+        router.get('/suppliers', [MasterData, 'suppliers']).as('suppliers')
+        router.get('/warehouses', [MasterData, 'warehouses']).as('warehouses')
+        router.get('/divisions', [MasterData, 'divisions']).as('divisions')
+      })
+      .prefix('/api/master')
+      .as('master')
   })
   .use(middleware.auth())

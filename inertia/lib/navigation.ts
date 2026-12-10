@@ -28,7 +28,6 @@ export const navigation: NavItem[] = [
     label: 'Purchase Request',
     roles: [
       'superadmin',
-      'procurement',
       'branch_warehouse_staff',
       'main_warehouse_supervisor',
       'main_warehouse_staff',
