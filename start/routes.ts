@@ -13,6 +13,8 @@ import { controllers } from '#generated/controllers'
 import router from '@adonisjs/core/services/router'
 
 const MasterDataRequests = () => import('#controllers/master_data_requests_controller')
+const PurchaseBatches = () => import('#controllers/purchase_batches_controller')
+const PurchaseRequests = () => import('#controllers/purchase_requests_controller')
 
 router.on('/').redirectToPath('/login')
 
@@ -39,5 +41,29 @@ router
       })
       .prefix('/api/master-data-requests')
       .as('masterDataRequests')
+
+    router
+      .group(() => {
+        router.get('/', [PurchaseBatches, 'index']).as('.index')
+        router.post('/', [PurchaseBatches, 'store']).as('.store')
+        router.get('/:id', [PurchaseBatches, 'show']).as('.show')
+      })
+      .prefix('/api/purchase-batches')
+      .as('purchaseBatches')
+
+    router
+      .group(() => {
+        router.get('/', [PurchaseRequests, 'index']).as('.index')
+        router.post('/', [PurchaseRequests, 'store']).as('.store')
+        router.get('/items/fulfillable', [PurchaseRequests, 'fulfillable']).as('.fulfillable')
+        router.get('/:id', [PurchaseRequests, 'show']).as('.show')
+        router.put('/:id', [PurchaseRequests, 'update']).as('.update')
+        router.post('/:id/submit', [PurchaseRequests, 'submit']).as('.submit')
+        router.post('/:id/approve', [PurchaseRequests, 'approve']).as('.approve')
+        router.post('/:id/reject', [PurchaseRequests, 'reject']).as('.reject')
+        router.post('/:id/cancel', [PurchaseRequests, 'cancel']).as('.cancel')
+      })
+      .prefix('/api/purchase-requests')
+      .as('purchaseRequests')
   })
   .use(middleware.auth())

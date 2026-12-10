@@ -1,0 +1,299 @@
+import db from '@adonisjs/lucid/services/db'
+import type { QueryClientContract } from '@adonisjs/lucid/types/database'
+import { DateTime } from 'luxon'
+import PurchaseRequest from '#models/purchase_request'
+import PurchaseRequestItem from '#models/purchase_request_item'
+import PurchaseAuditService from '#services/purchase_audit_service'
+import { PurchaseRequestStatus, UserRole } from '#types/enums'
+import type User from '#models/user'
+
+export class PurchaseRequestError extends Error {
+  constructor(
+    message: string,
+    public status: number = 422
+  ) {
+    super(message)
+  }
+}
+
+export type PurchaseRequestInput = {
+  requesterWarehouseId: string
+  sourceWarehouseId: string
+  requesterDivisionId: string
+  notes?: string
+  items: { productId: string; requestedQty: number; notes?: string }[]
+}
+
+export default class PurchaseRequestService {
+  static generateRequestNumber(now = new Date()) {
+    const date = now.toISOString().slice(0, 10).replaceAll('-', '')
+    const random = crypto.randomUUID().replaceAll('-', '').slice(0, 6).toUpperCase()
+    return `PR/${date}/${random}`
+  }
+
+  static async create(actor: User, input: PurchaseRequestInput) {
+    return db.transaction(async (trx) => {
+      const request = await PurchaseRequest.create(
+        {
+          requestNumber: this.generateRequestNumber(),
+          requesterWarehouseId: input.requesterWarehouseId,
+          sourceWarehouseId: input.sourceWarehouseId,
+          requesterDivisionId: input.requesterDivisionId,
+          status: PurchaseRequestStatus.draft,
+          requestedBy: actor.id,
+          requestedAt: DateTime.now(),
+          notes: input.notes ?? null,
+        },
+        { client: trx }
+      )
+
+      await this.replaceItems(request.id, input.items, trx)
+
+      await PurchaseAuditService.record(
+        {
+          actorUserId: actor.id,
+          action: 'purchase_request.created',
+          resourceType: 'purchase_request',
+          resourceId: request.id,
+          newValues: { status: request.status, items: input.items.length },
+        },
+        trx
+      )
+
+      return request
+    })
+  }
+
+  static async update(actor: User, requestId: string, input: PurchaseRequestInput) {
+    return db.transaction(async (trx) => {
+      const request = await this.lock(requestId, trx)
+      if (request.status !== PurchaseRequestStatus.draft) {
+        throw new PurchaseRequestError('Only draft requests can be edited', 409)
+      }
+
+      request.requesterWarehouseId = input.requesterWarehouseId
+      request.sourceWarehouseId = input.sourceWarehouseId
+      request.requesterDivisionId = input.requesterDivisionId
+      if (input.notes !== undefined) request.notes = input.notes
+      await request.save()
+
+      await PurchaseRequestItem.query({ client: trx })
+        .where('purchaseRequestId', request.id)
+        .delete()
+      await this.replaceItems(request.id, input.items, trx)
+
+      await PurchaseAuditService.record(
+        {
+          actorUserId: actor.id,
+          action: 'purchase_request.updated',
+          resourceType: 'purchase_request',
+          resourceId: request.id,
+          newValues: { items: input.items.length },
+        },
+        trx
+      )
+
+      return request
+    })
+  }
+
+  static async submit(actor: User, requestId: string) {
+    return this.transition(actor, requestId, {
+      from: [PurchaseRequestStatus.draft],
+      to: PurchaseRequestStatus.submitted,
+      action: 'purchase_request.submitted',
+    })
+  }
+
+  static async approve(actor: User, requestId: string) {
+    return db.transaction(async (trx) => {
+      const request = await this.lock(requestId, trx)
+      if (request.status !== PurchaseRequestStatus.submitted) {
+        throw new PurchaseRequestError('Only submitted requests can be approved', 409)
+      }
+
+      const items = await PurchaseRequestItem.query({ client: trx }).where(
+        'purchaseRequestId',
+        request.id
+      )
+      if (items.length === 0) {
+        throw new PurchaseRequestError('Request has no items', 422)
+      }
+
+      for (const item of items) {
+        item.approvedQty = item.requestedQty
+        await item.save()
+      }
+
+      const previous = request.status
+      request.status = PurchaseRequestStatus.approved
+      request.approvedBy = actor.id
+      request.approvedAt = DateTime.now()
+      await request.save()
+
+      await PurchaseAuditService.record(
+        {
+          actorUserId: actor.id,
+          action: 'purchase_request.approved',
+          resourceType: 'purchase_request',
+          resourceId: request.id,
+          oldValues: { status: previous },
+          newValues: { status: request.status },
+        },
+        trx
+      )
+
+      return request
+    })
+  }
+
+  static async reject(actor: User, requestId: string, notes: string) {
+    return db.transaction(async (trx) => {
+      const request = await this.lock(requestId, trx)
+      if (request.status !== PurchaseRequestStatus.submitted) {
+        throw new PurchaseRequestError('Only submitted requests can be rejected', 409)
+      }
+
+      const previous = request.status
+      request.status = PurchaseRequestStatus.rejected
+      request.notes = notes
+      await request.save()
+
+      await PurchaseAuditService.record(
+        {
+          actorUserId: actor.id,
+          action: 'purchase_request.rejected',
+          resourceType: 'purchase_request',
+          resourceId: request.id,
+          oldValues: { status: previous },
+          newValues: { status: request.status, notes },
+        },
+        trx
+      )
+
+      return request
+    })
+  }
+
+  static async cancel(actor: User, requestId: string) {
+    return this.transition(actor, requestId, {
+      from: [
+        PurchaseRequestStatus.draft,
+        PurchaseRequestStatus.submitted,
+        PurchaseRequestStatus.approved,
+      ],
+      to: PurchaseRequestStatus.cancelled,
+      action: 'purchase_request.cancelled',
+    })
+  }
+
+  /**
+   * Branch staff see their own requests only; the other permitted roles see
+   * the full queue.
+   */
+  static list(actor: User) {
+    const query = PurchaseRequest.query()
+      .preload('items')
+      .preload('requester')
+      .orderBy('createdAt', 'desc')
+
+    if (actor.role === UserRole.branch_warehouse_staff) {
+      query.where('requestedBy', actor.id)
+    }
+
+    return query
+  }
+
+  static async findScoped(actor: User, requestId: string) {
+    const request = await PurchaseRequest.query()
+      .where('id', requestId)
+      .preload('items')
+      .preload('requester')
+      .firstOrFail()
+
+    if (actor.role === UserRole.branch_warehouse_staff && request.requestedBy !== actor.id) {
+      throw new PurchaseRequestError('Request not found', 404)
+    }
+
+    return request
+  }
+
+  static fulfillableItems() {
+    return PurchaseRequestItem.query()
+      .whereHas('purchaseRequest', (query) => {
+        query.where('status', PurchaseRequestStatus.approved)
+      })
+      .whereNull('fullfilledByPurchaseDetailId')
+      .preload('product')
+      .preload('purchaseRequest')
+      .orderBy('createdAt', 'asc')
+  }
+
+  private static async replaceItems(
+    requestId: string,
+    items: PurchaseRequestInput['items'],
+    trx: QueryClientContract
+  ) {
+    for (const item of items) {
+      await PurchaseRequestItem.create(
+        {
+          purchaseRequestId: requestId,
+          productId: item.productId,
+          requestedQty: String(item.requestedQty),
+          approvedQty: '0',
+          fulfilledQty: '0',
+          notes: item.notes ?? null,
+        },
+        { client: trx }
+      )
+    }
+  }
+
+  private static async transition(
+    actor: User,
+    requestId: string,
+    options: {
+      from: PurchaseRequestStatus[]
+      to: PurchaseRequestStatus
+      action: string
+    }
+  ) {
+    return db.transaction(async (trx) => {
+      const request = await this.lock(requestId, trx)
+      if (!options.from.includes(request.status)) {
+        throw new PurchaseRequestError(
+          `Request is ${request.status} and cannot move to ${options.to}`,
+          409
+        )
+      }
+
+      const previous = request.status
+      request.status = options.to
+      await request.save()
+
+      await PurchaseAuditService.record(
+        {
+          actorUserId: actor.id,
+          action: options.action,
+          resourceType: 'purchase_request',
+          resourceId: request.id,
+          oldValues: { status: previous },
+          newValues: { status: request.status },
+        },
+        trx
+      )
+
+      return request
+    })
+  }
+
+  private static async lock(requestId: string, trx: QueryClientContract) {
+    const request = await PurchaseRequest.query({ client: trx })
+      .where('id', requestId)
+      .forUpdate()
+      .first()
+
+    if (!request) throw new PurchaseRequestError('Purchase request not found', 404)
+    return request
+  }
+}
