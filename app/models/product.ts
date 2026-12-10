@@ -1,0 +1,32 @@
+import { DateTime } from 'luxon'
+import { column } from '@adonisjs/lucid/orm'
+import ReadOnlyModel from '#models/read_only_model'
+
+export default class Product extends ReadOnlyModel {
+  @column({ isPrimary: true })
+  declare id: string
+
+  @column()
+  declare code: string
+
+  @column()
+  declare name: string
+
+  @column()
+  declare categoryId: string | null
+
+  @column()
+  declare typeId: string | null
+
+  @column()
+  declare unitId: string | null
+
+  @column()
+  declare cbmPerUnit: string | null
+
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime
+}

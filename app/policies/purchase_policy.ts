@@ -1,0 +1,34 @@
+import { BasePolicy } from '@adonisjs/bouncer'
+import type { AuthorizerResponse } from '@adonisjs/bouncer/types'
+import type User from '#models/user'
+import { UserRole } from '#types/enums'
+
+export default class PurchasePolicy extends BasePolicy {
+  private canManage(user: User): boolean {
+    return [UserRole.superadmin, UserRole.procurement].includes(user.role as UserRole)
+  }
+
+  view(user: User): AuthorizerResponse {
+    return this.canManage(user)
+  }
+
+  create(user: User): AuthorizerResponse {
+    return this.canManage(user)
+  }
+
+  edit(user: User): AuthorizerResponse {
+    return this.canManage(user)
+  }
+
+  delete(user: User): AuthorizerResponse {
+    return this.canManage(user)
+  }
+
+  finalize(user: User): AuthorizerResponse {
+    return this.canManage(user)
+  }
+
+  manageMarkingCode(user: User): AuthorizerResponse {
+    return this.canManage(user)
+  }
+}
