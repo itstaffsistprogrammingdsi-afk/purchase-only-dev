@@ -1,0 +1,878 @@
+{
+  "metrics": {
+    "login-360": {
+      "docScroll": 360,
+      "viewport": 360
+    },
+    "dashboard-360": {
+      "docScroll": 360,
+      "viewport": 360,
+      "cards": 0,
+      "tables": 0,
+      "small": []
+    },
+    "purchase-requests-360": {
+      "docScroll": 360,
+      "viewport": 360,
+      "cards": 3,
+      "tables": 0,
+      "small": []
+    },
+    "purchase-batches-360": {
+      "docScroll": 360,
+      "viewport": 360,
+      "cards": 10,
+      "tables": 0,
+      "small": [
+        {
+          "text": "Menuju",
+          "w": 55,
+          "h": 40
+        }
+      ]
+    },
+    "supplier-purchases-360": {
+      "docScroll": 360,
+      "viewport": 360,
+      "cards": 10,
+      "tables": 0,
+      "small": [
+        {
+          "text": "Menuju",
+          "w": 55,
+          "h": 40
+        }
+      ]
+    },
+    "master-data-360": {
+      "docScroll": 360,
+      "viewport": 360,
+      "cards": 10,
+      "tables": 0,
+      "small": [
+        {
+          "text": "Pilih kategori master da",
+          "w": 286,
+          "h": 22
+        },
+        {
+          "text": "Menuju",
+          "w": 55,
+          "h": 40
+        }
+      ]
+    },
+    "login-390": {
+      "docScroll": 390,
+      "viewport": 390
+    },
+    "dashboard-390": {
+      "docScroll": 390,
+      "viewport": 390,
+      "cards": 0,
+      "tables": 0,
+      "small": []
+    },
+    "purchase-requests-390": {
+      "docScroll": 390,
+      "viewport": 390,
+      "cards": 3,
+      "tables": 0,
+      "small": []
+    },
+    "purchase-batches-390": {
+      "docScroll": 390,
+      "viewport": 390,
+      "cards": 10,
+      "tables": 0,
+      "small": [
+        {
+          "text": "Menuju",
+          "w": 55,
+          "h": 40
+        }
+      ]
+    },
+    "supplier-purchases-390": {
+      "docScroll": 390,
+      "viewport": 390,
+      "cards": 10,
+      "tables": 0,
+      "small": [
+        {
+          "text": "Menuju",
+          "w": 55,
+          "h": 40
+        }
+      ]
+    },
+    "master-data-390": {
+      "docScroll": 390,
+      "viewport": 390,
+      "cards": 10,
+      "tables": 0,
+      "small": [
+        {
+          "text": "Pilih kategori master da",
+          "w": 316,
+          "h": 22
+        },
+        {
+          "text": "Menuju",
+          "w": 55,
+          "h": 40
+        }
+      ]
+    },
+    "login-430": {
+      "docScroll": 430,
+      "viewport": 430
+    },
+    "dashboard-430": {
+      "docScroll": 430,
+      "viewport": 430,
+      "cards": 0,
+      "tables": 0,
+      "small": []
+    },
+    "purchase-requests-430": {
+      "docScroll": 430,
+      "viewport": 430,
+      "cards": 3,
+      "tables": 0,
+      "small": []
+    },
+    "purchase-batches-430": {
+      "docScroll": 430,
+      "viewport": 430,
+      "cards": 10,
+      "tables": 0,
+      "small": [
+        {
+          "text": "Menuju",
+          "w": 55,
+          "h": 40
+        }
+      ]
+    },
+    "supplier-purchases-430": {
+      "docScroll": 430,
+      "viewport": 430,
+      "cards": 10,
+      "tables": 0,
+      "small": [
+        {
+          "text": "Menuju",
+          "w": 55,
+          "h": 40
+        }
+      ]
+    },
+    "master-data-430": {
+      "docScroll": 430,
+      "viewport": 430,
+      "cards": 10,
+      "tables": 0,
+      "small": [
+        {
+          "text": "Pilih kategori master da",
+          "w": 356,
+          "h": 22
+        },
+        {
+          "text": "Menuju",
+          "w": 55,
+          "h": 40
+        }
+      ]
+    },
+    "login-768": {
+      "docScroll": 768,
+      "viewport": 768
+    },
+    "dashboard-768": {
+      "docScroll": 768,
+      "viewport": 768,
+      "cards": 0,
+      "tables": 0,
+      "small": []
+    },
+    "purchase-requests-768": {
+      "docScroll": 768,
+      "viewport": 768,
+      "cards": 3,
+      "tables": 0,
+      "small": [
+        {
+          "text": "Cari nomor, pemohon, ata",
+          "w": 280,
+          "h": 22
+        },
+        {
+          "text": "Hapus",
+          "w": 12,
+          "h": 12
+        },
+        {
+          "text": "Filter status purchase r",
+          "w": 138,
+          "h": 22
+        }
+      ]
+    },
+    "purchase-batches-768": {
+      "docScroll": 768,
+      "viewport": 768,
+      "cards": 10,
+      "tables": 0,
+      "small": [
+        {
+          "text": "Cari nomor batch atau ne",
+          "w": 280,
+          "h": 22
+        },
+        {
+          "text": "Hapus",
+          "w": 12,
+          "h": 12
+        },
+        {
+          "text": "Filter tipe batch",
+          "w": 118,
+          "h": 22
+        },
+        {
+          "text": "Menuju",
+          "w": 55,
+          "h": 40
+        }
+      ]
+    },
+    "supplier-purchases-768": {
+      "docScroll": 768,
+      "viewport": 768,
+      "cards": 10,
+      "tables": 0,
+      "small": [
+        {
+          "text": "Cari nomor, supplier, at",
+          "w": 280,
+          "h": 22
+        },
+        {
+          "text": "Hapus",
+          "w": 12,
+          "h": 12
+        },
+        {
+          "text": "Filter status pembelian",
+          "w": 128,
+          "h": 22
+        },
+        {
+          "text": "Menuju",
+          "w": 55,
+          "h": 40
+        }
+      ]
+    },
+    "master-data-768": {
+      "docScroll": 768,
+      "viewport": 768,
+      "cards": 10,
+      "tables": 0,
+      "small": [
+        {
+          "text": "Cari di tab aktif",
+          "w": 280,
+          "h": 22
+        },
+        {
+          "text": "Hapus",
+          "w": 12,
+          "h": 12
+        },
+        {
+          "text": "Pilih kategori master da",
+          "w": 662,
+          "h": 22
+        },
+        {
+          "text": "Menuju",
+          "w": 55,
+          "h": 40
+        }
+      ]
+    },
+    "login-1024": {
+      "docScroll": 1024,
+      "viewport": 1024
+    },
+    "dashboard-1024": {
+      "docScroll": 1024,
+      "viewport": 1024,
+      "cards": 0,
+      "tables": 0,
+      "small": []
+    },
+    "purchase-requests-1024": {
+      "docScroll": 1024,
+      "viewport": 1024,
+      "cards": 0,
+      "tables": 1,
+      "small": [
+        {
+          "text": "Cari nomor, pemohon, ata",
+          "w": 280,
+          "h": 22
+        },
+        {
+          "text": "Hapus",
+          "w": 12,
+          "h": 12
+        },
+        {
+          "text": "Filter status purchase r",
+          "w": 138,
+          "h": 22
+        },
+        {
+          "text": "1",
+          "w": 20,
+          "h": 38
+        },
+        {
+          "text": "ukuran halaman",
+          "w": 81,
+          "h": 22
+        }
+      ]
+    },
+    "purchase-batches-1024": {
+      "docScroll": 1024,
+      "viewport": 1024,
+      "cards": 0,
+      "tables": 1,
+      "small": [
+        {
+          "text": "Cari nomor batch atau ne",
+          "w": 280,
+          "h": 22
+        },
+        {
+          "text": "Hapus",
+          "w": 12,
+          "h": 12
+        },
+        {
+          "text": "Filter tipe batch",
+          "w": 118,
+          "h": 22
+        },
+        {
+          "text": "1",
+          "w": 20,
+          "h": 38
+        },
+        {
+          "text": "2",
+          "w": 20,
+          "h": 38
+        },
+        {
+          "text": "3",
+          "w": 20,
+          "h": 38
+        },
+        {
+          "text": "4",
+          "w": 20,
+          "h": 38
+        },
+        {
+          "text": "ukuran halaman",
+          "w": 81,
+          "h": 22
+        }
+      ]
+    },
+    "supplier-purchases-1024": {
+      "docScroll": 1024,
+      "viewport": 1024,
+      "cards": 0,
+      "tables": 1,
+      "small": [
+        {
+          "text": "Cari nomor, supplier, at",
+          "w": 280,
+          "h": 22
+        },
+        {
+          "text": "Hapus",
+          "w": 12,
+          "h": 12
+        },
+        {
+          "text": "Filter status pembelian",
+          "w": 128,
+          "h": 22
+        },
+        {
+          "text": "1",
+          "w": 20,
+          "h": 38
+        },
+        {
+          "text": "2",
+          "w": 20,
+          "h": 38
+        },
+        {
+          "text": "3",
+          "w": 20,
+          "h": 38
+        },
+        {
+          "text": "4",
+          "w": 20,
+          "h": 38
+        },
+        {
+          "text": "5",
+          "w": 20,
+          "h": 38
+        },
+        {
+          "text": "5 Halaman Berikutnya",
+          "w": 12,
+          "h": 44
+        },
+        {
+          "text": "10",
+          "w": 28,
+          "h": 38
+        },
+        {
+          "text": "ukuran halaman",
+          "w": 81,
+          "h": 22
+        }
+      ]
+    },
+    "master-data-1024": {
+      "docScroll": 1024,
+      "viewport": 1024,
+      "cards": 0,
+      "tables": 1,
+      "small": [
+        {
+          "text": "Cari di tab aktif",
+          "w": 280,
+          "h": 22
+        },
+        {
+          "text": "Hapus",
+          "w": 12,
+          "h": 12
+        },
+        {
+          "text": "",
+          "w": 46,
+          "h": 42
+        },
+        {
+          "text": "1",
+          "w": 20,
+          "h": 38
+        },
+        {
+          "text": "2",
+          "w": 20,
+          "h": 38
+        },
+        {
+          "text": "3",
+          "w": 20,
+          "h": 38
+        },
+        {
+          "text": "4",
+          "w": 20,
+          "h": 38
+        },
+        {
+          "text": "5",
+          "w": 20,
+          "h": 38
+        },
+        {
+          "text": "5 Halaman Berikutnya",
+          "w": 12,
+          "h": 44
+        },
+        {
+          "text": "85",
+          "w": 28,
+          "h": 38
+        },
+        {
+          "text": "ukuran halaman",
+          "w": 81,
+          "h": 22
+        }
+      ]
+    },
+    "login-1440": {
+      "docScroll": 1440,
+      "viewport": 1440
+    },
+    "dashboard-1440": {
+      "docScroll": 1440,
+      "viewport": 1440,
+      "cards": 0,
+      "tables": 0,
+      "small": [
+        {
+          "text": "Purchase App",
+          "w": 26,
+          "h": 26
+        },
+        {
+          "text": "Ciutkan sidebar",
+          "w": 40,
+          "h": 40
+        },
+        {
+          "text": "Purchase",
+          "w": 63,
+          "h": 22
+        },
+        {
+          "text": "Aktifkan tema gelap",
+          "w": 38,
+          "h": 38
+        },
+        {
+          "text": "S\nsuperadmin",
+          "w": 144,
+          "h": 42
+        },
+        {
+          "text": "Purchase request",
+          "w": 166,
+          "h": 40
+        },
+        {
+          "text": "Purchase request",
+          "w": 166,
+          "h": 40
+        },
+        {
+          "text": "Pembelian",
+          "w": 122,
+          "h": 40
+        },
+        {
+          "text": "Pembelian",
+          "w": 122,
+          "h": 40
+        },
+        {
+          "text": "Batch",
+          "w": 92,
+          "h": 40
+        },
+        {
+          "text": "Batch",
+          "w": 92,
+          "h": 40
+        },
+        {
+          "text": "Lanjutkan",
+          "w": 52,
+          "h": 28
+        }
+      ]
+    },
+    "purchase-requests-1440": {
+      "docScroll": 1440,
+      "viewport": 1440,
+      "cards": 0,
+      "tables": 1,
+      "small": [
+        {
+          "text": "Purchase App",
+          "w": 26,
+          "h": 26
+        },
+        {
+          "text": "Ciutkan sidebar",
+          "w": 40,
+          "h": 40
+        },
+        {
+          "text": "Purchase",
+          "w": 63,
+          "h": 22
+        },
+        {
+          "text": "Aktifkan tema gelap",
+          "w": 38,
+          "h": 38
+        },
+        {
+          "text": "S\nsuperadmin",
+          "w": 144,
+          "h": 42
+        },
+        {
+          "text": "Buat request",
+          "w": 135,
+          "h": 40
+        },
+        {
+          "text": "Cari nomor, pemohon, ata",
+          "w": 280,
+          "h": 22
+        },
+        {
+          "text": "Hapus",
+          "w": 12,
+          "h": 12
+        },
+        {
+          "text": "Filter status purchase r",
+          "w": 138,
+          "h": 22
+        },
+        {
+          "text": "Aksi PR/20260610/000001",
+          "w": 40,
+          "h": 40
+        },
+        {
+          "text": "Aksi PR/20260604/000002",
+          "w": 40,
+          "h": 40
+        },
+        {
+          "text": "Aksi PR/20260604/000001",
+          "w": 40,
+          "h": 40
+        }
+      ]
+    },
+    "purchase-batches-1440": {
+      "docScroll": 1440,
+      "viewport": 1440,
+      "cards": 0,
+      "tables": 1,
+      "small": [
+        {
+          "text": "Purchase App",
+          "w": 26,
+          "h": 26
+        },
+        {
+          "text": "Ciutkan sidebar",
+          "w": 40,
+          "h": 40
+        },
+        {
+          "text": "Purchase",
+          "w": 63,
+          "h": 22
+        },
+        {
+          "text": "Aktifkan tema gelap",
+          "w": 38,
+          "h": 38
+        },
+        {
+          "text": "S\nsuperadmin",
+          "w": 144,
+          "h": 42
+        },
+        {
+          "text": "Tambah batch",
+          "w": 144,
+          "h": 40
+        },
+        {
+          "text": "Cari nomor batch atau ne",
+          "w": 280,
+          "h": 22
+        },
+        {
+          "text": "Hapus",
+          "w": 12,
+          "h": 12
+        },
+        {
+          "text": "Filter tipe batch",
+          "w": 118,
+          "h": 22
+        },
+        {
+          "text": "Aksi batch 8",
+          "w": 40,
+          "h": 40
+        },
+        {
+          "text": "Aksi batch DEV1",
+          "w": 40,
+          "h": 40
+        },
+        {
+          "text": "Aksi batch GZ00109_BOTOL",
+          "w": 40,
+          "h": 40
+        }
+      ]
+    },
+    "supplier-purchases-1440": {
+      "docScroll": 1440,
+      "viewport": 1440,
+      "cards": 0,
+      "tables": 1,
+      "small": [
+        {
+          "text": "Purchase App",
+          "w": 26,
+          "h": 26
+        },
+        {
+          "text": "Ciutkan sidebar",
+          "w": 40,
+          "h": 40
+        },
+        {
+          "text": "Purchase",
+          "w": 63,
+          "h": 22
+        },
+        {
+          "text": "Aktifkan tema gelap",
+          "w": 38,
+          "h": 38
+        },
+        {
+          "text": "S\nsuperadmin",
+          "w": 144,
+          "h": 42
+        },
+        {
+          "text": "Buat pembelian",
+          "w": 153,
+          "h": 40
+        },
+        {
+          "text": "Cari nomor, supplier, at",
+          "w": 280,
+          "h": 22
+        },
+        {
+          "text": "Hapus",
+          "w": 12,
+          "h": 12
+        },
+        {
+          "text": "Filter status pembelian",
+          "w": 128,
+          "h": 22
+        },
+        {
+          "text": "Kelola",
+          "w": 55,
+          "h": 32
+        },
+        {
+          "text": "Kelola",
+          "w": 55,
+          "h": 32
+        },
+        {
+          "text": "Kelola",
+          "w": 55,
+          "h": 32
+        }
+      ]
+    },
+    "master-data-1440": {
+      "docScroll": 1440,
+      "viewport": 1440,
+      "cards": 0,
+      "tables": 1,
+      "small": [
+        {
+          "text": "Purchase App",
+          "w": 26,
+          "h": 26
+        },
+        {
+          "text": "Ciutkan sidebar",
+          "w": 40,
+          "h": 40
+        },
+        {
+          "text": "Purchase",
+          "w": 63,
+          "h": 22
+        },
+        {
+          "text": "Aktifkan tema gelap",
+          "w": 38,
+          "h": 38
+        },
+        {
+          "text": "S\nsuperadmin",
+          "w": 144,
+          "h": 42
+        },
+        {
+          "text": "Cari di tab aktif",
+          "w": 280,
+          "h": 22
+        },
+        {
+          "text": "Hapus",
+          "w": 12,
+          "h": 12
+        },
+        {
+          "text": "",
+          "w": 46,
+          "h": 42
+        },
+        {
+          "text": "Halaman Sebelumnya",
+          "w": 32,
+          "h": 32
+        },
+        {
+          "text": "1",
+          "w": 30,
+          "h": 38
+        },
+        {
+          "text": "2",
+          "w": 30,
+          "h": 38
+        },
+        {
+          "text": "3",
+          "w": 30,
+          "h": 38
+        }
+      ]
+    }
+  },
+  "errors": {
+    "360": [],
+    "390": [],
+    "430": [],
+    "768": [],
+    "1024": [],
+    "1440": []
+  }
+}
