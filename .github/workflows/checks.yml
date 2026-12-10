@@ -7,6 +7,22 @@ on:
 jobs:
   scaffold:
     runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: purchase_test
+          POSTGRES_PASSWORD: purchase_test
+          POSTGRES_DB: purchase_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U purchase_test -d purchase_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
     env:
       NODE_ENV: test
       HOST: localhost
@@ -15,16 +31,25 @@ jobs:
       APP_KEY: purchase-app-ci-key-not-for-production
       LOG_LEVEL: info
       SESSION_DRIVER: memory
-      DB_HOST: localhost
+      DB_HOST: 127.0.0.1
       DB_PORT: 5432
       DB_USER: purchase_test
+      DB_PASSWORD: purchase_test
       DB_DATABASE: purchase_test
+      PGPASSWORD: purchase_test
+
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
           cache: npm
+      - name: Bootstrap CI database
+        run: |
+          docker exec -i -e PGPASSWORD=purchase_test "${{ job.services.postgres.id }}" \
+            psql -h 127.0.0.1 -U purchase_test -d purchase_test -v ON_ERROR_STOP=1 < database/ci/schema.sql
+          docker exec -i -e PGPASSWORD=purchase_test "${{ job.services.postgres.id }}" \
+            psql -h 127.0.0.1 -U purchase_test -d purchase_test -v ON_ERROR_STOP=1 < database/ci/seed.sql
       - run: npm ci
       - run: npm run typecheck
       - run: npm run lint
