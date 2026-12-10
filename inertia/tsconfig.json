@@ -5,12 +5,14 @@
     "jsx": "react-jsx",
     "paths": {
       "~/*": ["./*"],
+      "@shared/*": ["../shared/*"],
       "@generated/*": ["../.adonisjs/client/*"]
     }
   },
   "include": [
     "./**/*.ts",
     "./**/*.tsx",
+    "../shared/**/*.ts",
     "../.adonisjs/client/**/*.ts",
     "../.adonisjs/server/**/*.ts"
   ]

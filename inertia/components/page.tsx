@@ -1,10 +1,10 @@
 import { type ReactNode } from 'react'
 import { Head } from '@inertiajs/react'
+import PageHeader from '~/components/page_header'
 
 /**
- * The frame for an app page: sets the document title and renders the page
- * heading, an optional description and optional actions (buttons, links)
- * aligned to the right. Pass `hideTitle` to only set the document title.
+ * The frame for an app page: document title, page heading, optional description
+ * and actions, then the page body.
  */
 export default function Page({
   title,
@@ -12,26 +12,22 @@ export default function Page({
   description,
   actions,
   children,
+  wide = false,
 }: {
   title: string
   hideTitle?: boolean
   description?: ReactNode
   actions?: ReactNode
   children?: ReactNode
+  wide?: boolean
 }) {
   const hasHeader = !hideTitle || description || actions
 
   return (
-    <div className="page">
+    <div className={`page${wide ? ' page--wide' : ''}`}>
       <Head title={title} />
       {hasHeader && (
-        <header className="page__header">
-          <div>
-            {!hideTitle && <h1 className="page__title">{title}</h1>}
-            {description && <p className="page__description">{description}</p>}
-          </div>
-          {actions && <div className="page__actions">{actions}</div>}
-        </header>
+        <PageHeader title={hideTitle ? '' : title} description={description} actions={actions} />
       )}
       {children}
     </div>

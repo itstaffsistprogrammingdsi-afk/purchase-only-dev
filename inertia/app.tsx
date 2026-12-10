@@ -5,10 +5,17 @@ import { TuyauProvider } from '@adonisjs/inertia/react'
 import { resolvePageComponent } from '@adonisjs/inertia/helpers'
 import { createInertiaApp, type ResolvedComponent } from '@inertiajs/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { ConfigProvider } from 'antd'
+import { ThemeProvider } from './theme_provider'
 
 const appName = import.meta.env.VITE_APP_NAME || 'Purchase App'
-const queryClient = new QueryClient()
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 30_000,
+      refetchOnWindowFocus: false,
+    },
+  },
+})
 
 createInertiaApp({
   title: (title) => (title ? `${title} - ${appName}` : appName),
@@ -21,16 +28,16 @@ createInertiaApp({
   },
   setup({ el, App, props }) {
     createRoot(el).render(
-      <ConfigProvider>
+      <ThemeProvider>
         <QueryClientProvider client={queryClient}>
           <TuyauProvider client={client}>
             <App {...props} />
           </TuyauProvider>
         </QueryClientProvider>
-      </ConfigProvider>
+      </ThemeProvider>
     )
   },
   progress: {
-    color: '#4B5563',
+    color: '#176b5b',
   },
 })

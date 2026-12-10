@@ -1,10 +1,13 @@
 <!DOCTYPE html>
-<html data-theme="{{ request.plainCookie('app_theme', { defaultValue: 'light', encoded: false }) }}">
+<html lang="id" data-theme="{{ request.plainCookie('app_theme', { defaultValue: 'light', encoded: false }) }}">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#12221d" />
+    <meta name="description" content="Purchase App — ruang kerja purchase untuk request, batch, pembelian supplier, dan master data." />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <title data-inertia>
-      AdonisJS
+      Purchase App
     </title>
 
     @viteReactRefresh()

@@ -15,6 +15,7 @@ export default defineConfig({
   resolve: {
     alias: {
       '~/': `${import.meta.dirname}/inertia/`,
+      '@shared/': `${import.meta.dirname}/shared/`,
       '@generated': `${import.meta.dirname}/.adonisjs/client/`,
     },
   },

@@ -1,11 +1,12 @@
 import { Link } from '@adonisjs/inertia/react'
 
-export default function Logo({ size = 26 }: { size?: number }) {
+export default function Logo({ size = 26, href = '/' }: { size?: number; href?: string }) {
   return (
     <Link
-      href="/"
+      href={href}
       aria-label="Purchase App"
-      style={{ display: 'inline-flex', color: 'var(--ink)' }}
+      className="brand-mark"
+      style={{ display: 'inline-flex', color: 'currentColor' }}
     >
       <svg
         width={size}
