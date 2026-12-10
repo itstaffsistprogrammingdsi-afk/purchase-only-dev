@@ -3,6 +3,7 @@ import { BaseModel, column, belongsTo } from '@adonisjs/lucid/orm'
 import type { BelongsTo } from '@adonisjs/lucid/types/relations'
 import MarkingCode from '#models/marking_code'
 import PurchaseDetail from '#models/purchase_detail'
+import Product from '#models/product'
 
 export default class MarkingCodeDetail extends BaseModel {
   @column({ isPrimary: true })
@@ -40,4 +41,7 @@ export default class MarkingCodeDetail extends BaseModel {
 
   @belongsTo(() => PurchaseDetail, { foreignKey: 'purchaseDetailId' })
   declare purchaseDetail: BelongsTo<typeof PurchaseDetail>
+
+  @belongsTo(() => Product, { foreignKey: 'productId' })
+  declare product: BelongsTo<typeof Product>
 }

@@ -4,6 +4,7 @@ import type { ColumnsType } from 'antd/es/table'
 import dayjs, { type Dayjs } from 'dayjs'
 import { Plus } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { router } from '@inertiajs/react'
 import Page from '~/components/page'
 import AppLayout from '~/layouts/app'
 import DataTable from '~/components/data_table'
@@ -182,6 +183,11 @@ export default function PurchaseBatchesPage() {
         <RowActions
           label={`Aksi batch ${row.batchNumber}`}
           items={[
+            {
+              key: 'detail',
+              label: 'Buka detail purchase',
+              onClick: () => router.visit(`/purchase-batches/${row.id}`),
+            },
             { key: 'edit', label: 'Ubah batch', onClick: () => openEdit(row) },
             {
               key: 'delete',
@@ -271,6 +277,11 @@ export default function PurchaseBatchesPage() {
               <RowActions
                 label={`Aksi batch ${row.batchNumber}`}
                 items={[
+                  {
+                    key: 'detail',
+                    label: 'Buka detail purchase',
+                    onClick: () => router.visit(`/purchase-batches/${row.id}`),
+                  },
                   { key: 'edit', label: 'Ubah batch', onClick: () => openEdit(row) },
                   {
                     key: 'delete',

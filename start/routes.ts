@@ -22,6 +22,10 @@ const Divisions = () => import('#controllers/divisions_controller')
 const ProductTypes = () => import('#controllers/product_types_controller')
 const Units = () => import('#controllers/units_controller')
 const Warehouses = () => import('#controllers/warehouses_controller')
+const PurchaseDetails = () => import('#controllers/purchase_details_controller')
+const MarkingCodes = () => import('#controllers/marking_codes_controller')
+const AuditEvents = () => import('#controllers/audit_events_controller')
+const Reconciliation = () => import('#controllers/reconciliation_controller')
 
 router.on('/').redirectToPath('/login')
 
@@ -44,8 +48,14 @@ router
     router.get('/master-data', [PurchasePages, 'masterData']).as('masterData.page')
     router.get('/purchase-batches', [PurchasePages, 'purchaseBatches']).as('purchaseBatches.page')
     router
+      .get('/purchase-batches/:id', [PurchasePages, 'purchaseDetail'])
+      .as('purchaseBatches.showPage')
+    router
       .get('/supplier-purchases', [PurchasePages, 'supplierPurchases'])
       .as('supplierPurchases.page')
+    router.get('/marking-codes', [PurchasePages, 'markingCodes']).as('markingCodes.page')
+    router.get('/audit-events', [PurchasePages, 'auditEvents']).as('auditEvents.page')
+    router.get('/reconciliation', [PurchasePages, 'reconciliation']).as('reconciliation.page')
 
     router
       .group(() => {
@@ -58,6 +68,43 @@ router
       })
       .prefix('/api/master-data-requests')
       .as('masterDataRequests')
+
+    router
+      .group(() => {
+        router.get('/:id', [PurchaseDetails, 'show']).as('show')
+      })
+      .prefix('/api/purchases')
+      .as('purchases')
+
+    router
+      .group(() => {
+        router.get('/', [MarkingCodes, 'index']).as('index')
+      })
+      .prefix('/api/marking-codes')
+      .as('markingCodes')
+
+    router
+      .group(() => {
+        router.get('/', [AuditEvents, 'index']).as('index')
+        router.get('/facets', [AuditEvents, 'facets']).as('facets')
+      })
+      .prefix('/api/audit-events')
+      .as('auditEvents')
+
+    router
+      .group(() => {
+        router.get('/runs', [Reconciliation, 'index']).as('runs')
+        router.post('/runs', [Reconciliation, 'run']).as('run')
+        router.get('/runs/:id', [Reconciliation, 'show']).as('run.show')
+        router
+          .post('/exceptions/:exceptionId/acknowledge', [Reconciliation, 'acknowledge'])
+          .as('exception.acknowledge')
+        router
+          .post('/exceptions/:exceptionId/resolve', [Reconciliation, 'resolve'])
+          .as('exception.resolve')
+      })
+      .prefix('/api/reconciliation')
+      .as('reconciliation')
 
     router
       .group(() => {

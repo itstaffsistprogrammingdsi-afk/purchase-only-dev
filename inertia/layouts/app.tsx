@@ -10,6 +10,9 @@ import {
   Menu as MenuIcon,
   ShoppingBasket,
   ShoppingCart,
+  ScrollText,
+  Tags,
+  Scale,
 } from 'lucide-react'
 import { Form, Link } from '@adonisjs/inertia/react'
 import { router, usePage } from '@inertiajs/react'
@@ -23,7 +26,10 @@ const icons: Record<string, ReactNode> = {
   '/purchase-requests': <ShoppingCart size={18} strokeWidth={1.7} />,
   '/supplier-purchases': <ShoppingBasket size={18} strokeWidth={1.7} />,
   '/purchase-batches': <Boxes size={18} strokeWidth={1.7} />,
+  '/marking-codes': <Tags size={18} strokeWidth={1.7} />,
   '/master-data': <Database size={18} strokeWidth={1.7} />,
+  '/reconciliation': <Scale size={18} strokeWidth={1.7} />,
+  '/audit-events': <ScrollText size={18} strokeWidth={1.7} />,
 }
 
 function useCollapsed() {
@@ -48,7 +54,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
   const [drawerOpen, setDrawerOpen] = useState(false)
 
   const menuItems = useMemo<MenuProps['items']>(() => {
-    const groups = ['Operasional', 'Data'] as const
+    const groups = ['Operasional', 'Data', 'Kontrol'] as const
 
     return groups
       .map((group) => {
@@ -66,7 +72,9 @@ export default function AppLayout({ children }: { children: ReactNode }) {
       .filter((item): item is NonNullable<typeof item> => Boolean(item))
   }, [items])
 
-  const current = items.find((item) => item.href === currentPath)
+  const current = items.find(
+    (item) => currentPath === item.href || currentPath.startsWith(`${item.href}/`)
+  )
   const displayName = user?.fullName || user?.username || 'Pengguna'
   const role = user?.role ? roleLabels[user.role as AppRole] : undefined
   const initials = displayName

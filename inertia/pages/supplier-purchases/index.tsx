@@ -16,6 +16,7 @@ import type { ColumnsType } from 'antd/es/table'
 import type { Dayjs } from 'dayjs'
 import { Plus, Trash2 } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { usePage } from '@inertiajs/react'
 import Page from '~/components/page'
 import AppLayout from '~/layouts/app'
 import DataTable from '~/components/data_table'
@@ -83,9 +84,11 @@ export default function SupplierPurchasesPage() {
   const { message } = App.useApp()
   const confirm = useConfirmAction()
   const queryClient = useQueryClient()
+  const page = usePage()
   const mobile = useMediaQuery('(max-width: 1023px)')
   const [createOpen, setCreateOpen] = useState(false)
-  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const initialPurchase = new URLSearchParams(page.url.split('?')[1] ?? '').get('purchase')
+  const [selectedId, setSelectedId] = useState<string | null>(initialPurchase)
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<string | undefined>()
   const debouncedSearch = useDebouncedValue(search)

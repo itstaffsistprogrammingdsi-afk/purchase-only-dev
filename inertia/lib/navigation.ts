@@ -6,7 +6,7 @@ export type AppRole =
   | 'main_warehouse_staff'
   | 'cogs_staff'
 
-export type NavGroup = 'Operasional' | 'Data'
+export type NavGroup = 'Operasional' | 'Data' | 'Kontrol'
 
 export type NavItem = {
   href: string
@@ -38,15 +38,21 @@ export const navigation: NavItem[] = [
     ],
   },
   {
+    href: '/purchase-batches',
+    label: 'Purchase Batch',
+    group: 'Operasional',
+    roles: ['superadmin', 'procurement'],
+  },
+  {
     href: '/supplier-purchases',
     label: 'Pembelian',
     group: 'Operasional',
     roles: ['superadmin', 'procurement'],
   },
   {
-    href: '/purchase-batches',
-    label: 'Purchase Batch',
-    group: 'Operasional',
+    href: '/marking-codes',
+    label: 'Marking Code',
+    group: 'Data',
     roles: ['superadmin', 'procurement'],
   },
   {
@@ -54,6 +60,18 @@ export const navigation: NavItem[] = [
     label: 'Master Data',
     group: 'Data',
     roles: allRoles,
+  },
+  {
+    href: '/reconciliation',
+    label: 'Rekonsiliasi',
+    group: 'Kontrol',
+    roles: ['superadmin', 'procurement', 'main_warehouse_supervisor', 'cogs_staff'],
+  },
+  {
+    href: '/audit-events',
+    label: 'Audit',
+    group: 'Kontrol',
+    roles: ['superadmin', 'procurement'],
   },
 ]
 
