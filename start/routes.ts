@@ -15,6 +15,7 @@ import router from '@adonisjs/core/services/router'
 const MasterDataRequests = () => import('#controllers/master_data_requests_controller')
 const PurchaseBatches = () => import('#controllers/purchase_batches_controller')
 const PurchaseRequests = () => import('#controllers/purchase_requests_controller')
+const PurchasePages = () => import('#controllers/purchase_pages_controller')
 
 router.on('/').redirectToPath('/login')
 
@@ -29,6 +30,14 @@ router
   .group(() => {
     router.on('/dashboard').renderInertia('dashboard', {}).as('dashboard')
     router.post('logout', [controllers.Session, 'destroy']).as('session.destroy')
+
+    router
+      .get('/purchase-requests', [PurchasePages, 'purchaseRequests'])
+      .as('purchaseRequests.page')
+    router
+      .get('/master-data-requests', [PurchasePages, 'masterDataRequests'])
+      .as('masterDataRequests.page')
+    router.get('/purchase-batches', [PurchasePages, 'purchaseBatches']).as('purchaseBatches.page')
 
     router
       .group(() => {

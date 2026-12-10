@@ -1,12 +1,25 @@
 import Logo from '~/components/logo'
 import { type ReactNode } from 'react'
-import { House, LogOut } from 'lucide-react'
-import { Form } from '@adonisjs/inertia/react'
+import { House, LogOut, PackagePlus, ShoppingCart, Boxes } from 'lucide-react'
+import { Form, Link } from '@adonisjs/inertia/react'
+import { usePage } from '@inertiajs/react'
 import FlashToasts from '~/components/flash_toasts'
 import ThemeToggle from '~/components/theme_toggle'
-import NavLink from '~/components/nav_link'
+import { visibleNavigation } from '~/lib/navigation'
+
+const icons: Record<string, ReactNode> = {
+  '/dashboard': <House size={14} />,
+  '/purchase-requests': <ShoppingCart size={14} />,
+  '/master-data-requests': <PackagePlus size={14} />,
+  '/purchase-batches': <Boxes size={14} />,
+}
 
 export default function AppLayout({ children }: { children: ReactNode }) {
+  const page = usePage()
+  const user = (page.props as unknown as { user?: { role?: string } }).user
+  const currentPath = page.url.split('?')[0]
+  const items = visibleNavigation(user?.role)
+
   return (
     <>
       <header className="header header--bar">
@@ -25,14 +38,16 @@ export default function AppLayout({ children }: { children: ReactNode }) {
 
       <nav className="subnav">
         <div className="subnav__inner">
-          {/*
-            Top-level app navigation. Add a NavLink here for every new area of
-            your app. It marks itself active on the current page.
-          */}
-          <NavLink route="dashboard" className="subnav__item">
-            <House size={14} />
-            Dashboard
-          </NavLink>
+          {items.map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={`subnav__item${currentPath === item.href ? ' is-active' : ''}`}
+            >
+              {icons[item.href]}
+              {item.label}
+            </Link>
+          ))}
         </div>
       </nav>
 
