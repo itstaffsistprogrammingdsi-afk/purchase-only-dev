@@ -1,25 +1,20 @@
 import { useMemo, useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import {
-  Alert,
-  Button,
-  Form,
-  Input,
-  InputNumber,
-  Modal,
-  Popconfirm,
-  Select,
-  Space,
-  Table,
-  Tag,
-  message,
-} from 'antd'
-import type { ColumnsType } from 'antd/es/table'
+import { App, Button, Form, Input, InputNumber, Modal, Select } from 'antd'
 import { Plus } from 'lucide-react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { usePage } from '@inertiajs/react'
 import Page from '~/components/page'
 import AppLayout from '~/layouts/app'
-import { apiGet, apiSend, formatDateTime, statusColors } from '~/lib/api'
+import DataTable from '~/components/data_table'
+import FilterBar from '~/components/filter_bar'
+import FormSection from '~/components/form_section'
+import RowActions from '~/components/row_actions'
+import StatusTag from '~/components/status_tag'
+import { useConfirmAction } from '~/components/confirm_action'
+import { apiGet, apiSend, formatDateTime } from '~/lib/api'
+import { useDebouncedValue } from '~/lib/hooks'
+import type { ColumnsType } from 'antd/es/table'
+import { focusFirstError } from '~/lib/forms'
 
 type PurchaseRequestRow = {
   id: string
@@ -36,14 +31,31 @@ type Option = { id: string; name: string; code?: string | null }
 const manageRoles = ['superadmin', 'branch_warehouse_staff', 'main_warehouse_supervisor']
 const approveRoles = ['superadmin', 'branch_warehouse_staff', 'main_warehouse_supervisor']
 
+const statusOptions = [
+  { value: 'draft', label: 'Draft' },
+  { value: 'submitted', label: 'Diajukan' },
+  { value: 'approved', label: 'Disetujui' },
+  { value: 'rejected', label: 'Ditolak' },
+  { value: 'cancelled', label: 'Dibatalkan' },
+  { value: 'fulfilled', label: 'Dipenuhi' },
+]
+
 export default function PurchaseRequestsPage() {
   const page = usePage()
-  const role = (page.props as unknown as { user?: { role?: string } }).user?.role ?? ''
+  const role = page.props.user?.role ?? ''
+  const { message } = App.useApp()
+  const confirm = useConfirmAction()
   const queryClient = useQueryClient()
   const [createOpen, setCreateOpen] = useState(false)
   const [rejecting, setRejecting] = useState<PurchaseRequestRow | null>(null)
+  const [search, setSearch] = useState('')
+  const [statusFilter, setStatusFilter] = useState<string | undefined>()
+  const debouncedSearch = useDebouncedValue(search)
   const [form] = Form.useForm()
   const [rejectForm] = Form.useForm()
+
+  const canManage = manageRoles.includes(role)
+  const canApprove = approveRoles.includes(role)
 
   const requests = useQuery({
     queryKey: ['purchase-requests'],
@@ -68,7 +80,7 @@ export default function PurchaseRequestsPage() {
     mutationFn: (values: Record<string, unknown>) =>
       apiSend('POST', '/api/purchase-requests', values),
     onSuccess: async () => {
-      message.success('Purchase Request dibuat')
+      message.success('Purchase request dibuat')
       setCreateOpen(false)
       form.resetFields()
       await refresh()
@@ -79,8 +91,15 @@ export default function PurchaseRequestsPage() {
   const action = useMutation({
     mutationFn: ({ id, path, body }: { id: string; path: string; body?: unknown }) =>
       apiSend('POST', `/api/purchase-requests/${id}/${path}`, body ?? {}),
-    onSuccess: async () => {
-      message.success('Status diperbarui')
+    onSuccess: async (_data, variables) => {
+      const labels: Record<string, string> = {
+        submit: 'Request diajukan',
+        approve: 'Request disetujui',
+        reject: 'Request ditolak',
+        cancel: 'Request dibatalkan',
+      }
+      message.success(labels[variables.path] ?? 'Status diperbarui')
+      setRejecting(null)
       await refresh()
     },
     onError: (error: Error) => message.error(error.message),
@@ -89,145 +108,232 @@ export default function PurchaseRequestsPage() {
   const remove = useMutation({
     mutationFn: (id: string) => apiSend('DELETE', `/api/purchase-requests/${id}`),
     onSuccess: async () => {
-      message.success('Purchase Request dihapus')
+      message.success('Purchase request dihapus')
       await refresh()
     },
     onError: (error: Error) => message.error(error.message),
   })
 
-  const columns: ColumnsType<PurchaseRequestRow> = useMemo(
-    () => [
-      { title: 'Nomor', dataIndex: 'requestNumber', key: 'requestNumber' },
-      {
-        title: 'Pemohon',
-        key: 'requester',
-        render: (_, row) => row.requester?.username ?? '-',
-      },
-      {
-        title: 'Item',
-        key: 'items',
-        render: (_, row) => row.items?.length ?? 0,
-      },
-      {
-        title: 'Status',
-        dataIndex: 'status',
-        key: 'status',
-        render: (status: string) => <Tag color={statusColors[status]}>{status}</Tag>,
-      },
-      {
-        title: 'Dibuat',
-        dataIndex: 'createdAt',
-        key: 'createdAt',
-        render: (value: string) => formatDateTime(value),
-      },
-      {
-        title: 'Aksi',
-        key: 'actions',
-        render: (_, row) => {
-          const canManage = manageRoles.includes(role)
-          const canApprove = approveRoles.includes(role)
-          const buttons = []
+  const filtered = useMemo(() => {
+    const needle = debouncedSearch.trim().toLowerCase()
+    return (requests.data ?? []).filter((row) => {
+      if (statusFilter && row.status !== statusFilter) return false
+      if (!needle) return true
+      return [row.requestNumber, row.requester?.username, row.notes]
+        .filter(Boolean)
+        .some((value) => String(value).toLowerCase().includes(needle))
+    })
+  }, [requests.data, debouncedSearch, statusFilter])
 
-          if (row.status === 'draft' && canManage) {
-            buttons.push(
-              <Button
-                key="submit"
-                size="small"
-                type="primary"
-                onClick={() => action.mutate({ id: row.id, path: 'submit' })}
-              >
-                Submit
-              </Button>
-            )
-          }
+  function runAction(row: PurchaseRequestRow, path: string) {
+    if (path === 'submit') {
+      confirm({
+        title: `Ajukan ${row.requestNumber}?`,
+        description:
+          'Request akan masuk antrean persetujuan dan tidak bisa diedit sampai ditolak atau dibatalkan.',
+        okText: 'Ajukan',
+        onConfirm: () => action.mutate({ id: row.id, path }),
+      })
+      return
+    }
 
-          if (row.status === 'submitted' && canApprove) {
-            buttons.push(
-              <Button
-                key="approve"
-                size="small"
-                type="primary"
-                onClick={() => action.mutate({ id: row.id, path: 'approve' })}
-              >
-                Approve
-              </Button>,
-              <Button key="reject" size="small" danger onClick={() => setRejecting(row)}>
-                Reject
-              </Button>
-            )
-          }
+    if (path === 'approve') {
+      confirm({
+        title: `Setujui ${row.requestNumber}?`,
+        description: 'Request yang disetujui bisa dipenuhi dan tidak dapat dikembalikan ke draft.',
+        okText: 'Setujui',
+        onConfirm: () => action.mutate({ id: row.id, path }),
+      })
+      return
+    }
 
-          if (['draft', 'submitted', 'approved'].includes(row.status) && canManage) {
-            buttons.push(
-              <Popconfirm
-                key="cancel"
-                title="Batalkan request ini?"
-                onConfirm={() => action.mutate({ id: row.id, path: 'cancel' })}
-              >
-                <Button size="small">Cancel</Button>
-              </Popconfirm>
-            )
-          }
+    if (path === 'cancel') {
+      confirm({
+        title: `Batalkan ${row.requestNumber}?`,
+        description:
+          'Status request berubah menjadi dibatalkan. Request tidak bisa dilanjutkan sebelum dibuat ulang.',
+        okText: 'Batalkan request',
+        danger: true,
+        onConfirm: () => action.mutate({ id: row.id, path }),
+      })
+      return
+    }
 
-          if (['draft', 'rejected', 'cancelled'].includes(row.status) && canManage) {
-            buttons.push(
-              <Popconfirm
-                key="delete"
-                title="Hapus request ini?"
-                onConfirm={() => remove.mutate(row.id)}
-              >
-                <Button size="small" danger>
-                  Hapus
-                </Button>
-              </Popconfirm>
-            )
-          }
+    confirm({
+      title: `Hapus ${row.requestNumber}?`,
+      description:
+        'Request beserta item dan riwayat statusnya akan dihapus permanen. Tindakan ini tidak bisa dibatalkan.',
+      okText: 'Hapus permanen',
+      danger: true,
+      onConfirm: () => remove.mutate(row.id),
+    })
+  }
 
-          return buttons.length ? <Space wrap>{buttons}</Space> : '-'
-        },
-      },
-    ],
-    [role, action, remove]
-  )
+  function actionsFor(row: PurchaseRequestRow) {
+    const items = []
+    if (row.status === 'draft' && canManage) {
+      items.push({ key: 'submit', label: 'Ajukan', onClick: () => runAction(row, 'submit') })
+    }
+    if (row.status === 'submitted' && canApprove) {
+      items.push({ key: 'approve', label: 'Setujui', onClick: () => runAction(row, 'approve') })
+      items.push({ key: 'reject', label: 'Tolak', onClick: () => setRejecting(row) })
+    }
+    if (['draft', 'submitted', 'approved'].includes(row.status) && canManage) {
+      items.push({
+        key: 'cancel',
+        label: 'Batalkan',
+        danger: true,
+        onClick: () => runAction(row, 'cancel'),
+      })
+    }
+    if (['draft', 'rejected', 'cancelled'].includes(row.status) && canManage) {
+      items.push({
+        key: 'delete',
+        label: 'Hapus',
+        danger: true,
+        onClick: () => runAction(row, 'delete'),
+      })
+    }
+    return items
+  }
+
+  const columns: ColumnsType<PurchaseRequestRow> = [
+    {
+      title: 'Nomor',
+      dataIndex: 'requestNumber',
+      key: 'requestNumber',
+      render: (value: string) => <span style={{ fontWeight: 500 }}>{value}</span>,
+    },
+    {
+      title: 'Pemohon',
+      key: 'requester',
+      render: (_, row) => row.requester?.username ?? '-',
+    },
+    {
+      title: 'Item',
+      key: 'items',
+      align: 'right',
+      width: 80,
+      render: (_, row) => <span className="tabular">{row.items?.length ?? 0}</span>,
+    },
+    {
+      title: 'Status',
+      dataIndex: 'status',
+      key: 'status',
+      width: 130,
+      render: (status: string) => <StatusTag status={status} />,
+    },
+    {
+      title: 'Dibuat',
+      dataIndex: 'createdAt',
+      key: 'createdAt',
+      width: 170,
+      render: (value: string) => <span className="tabular">{formatDateTime(value)}</span>,
+    },
+    {
+      title: 'Aksi',
+      key: 'actions',
+      width: 64,
+      align: 'right',
+      render: (_, row) => (
+        <RowActions items={actionsFor(row)} label={`Aksi ${row.requestNumber}`} />
+      ),
+    },
+  ]
 
   return (
     <Page
-      title="Purchase Request"
-      description="Buat, submit, setujui, batalkan, atau hapus request sesuai status dan role."
+      title="Purchase request"
+      description="Ajukan kebutuhan, setujui, lalu pantau status pemenuhannya."
       actions={
-        manageRoles.includes(role) ? (
+        canManage ? (
           <Button type="primary" icon={<Plus size={16} />} onClick={() => setCreateOpen(true)}>
-            Buat Purchase Request
+            Buat request
           </Button>
-        ) : null
+        ) : undefined
       }
     >
-      {requests.isError && (
-        <Alert
-          type="error"
-          showIcon
-          message="Gagal memuat data"
-          description={(requests.error as Error).message}
-          style={{ marginBottom: 16 }}
-        />
-      )}
+      <FilterBar
+        search={search}
+        onSearchChange={setSearch}
+        searchPlaceholder="Cari nomor, pemohon, atau catatan"
+        activeCount={(search ? 1 : 0) + (statusFilter ? 1 : 0)}
+        onReset={() => setStatusFilter(undefined)}
+        filters={
+          <Select
+            allowClear
+            placeholder="Semua status"
+            value={statusFilter}
+            onChange={setStatusFilter}
+            options={statusOptions}
+            style={{ width: 180 }}
+            aria-label="Filter status purchase request"
+          />
+        }
+      />
 
-      <Table
+      <DataTable
+        rows={filtered}
+        columns={columns}
         rowKey="id"
         loading={requests.isLoading}
-        dataSource={requests.data ?? []}
-        columns={columns}
-        pagination={{ pageSize: 10, hideOnSinglePage: true }}
-        locale={{ emptyText: 'Belum ada purchase request.' }}
+        error={requests.error as Error | null}
+        onRetry={() => requests.refetch()}
+        isFiltered={Boolean(search.trim() || statusFilter)}
+        emptyTitle="Belum ada purchase request"
+        emptyDescription={
+          canManage
+            ? 'Mulai dengan membuat request pertama untuk kebutuhan gudang atau divisi.'
+            : 'Request yang masuk akan tampil di sini setelah dibuat oleh pemohon.'
+        }
+        emptyAction={
+          canManage ? (
+            <Button type="primary" icon={<Plus size={16} />} onClick={() => setCreateOpen(true)}>
+              Buat request pertama
+            </Button>
+          ) : undefined
+        }
+        mobileCard={(row) => (
+          <>
+            <div className="data-card__head">
+              <div className="data-card__identity">
+                <span className="data-card__eyebrow">Purchase request</span>
+                <span className="data-card__title">{row.requestNumber}</span>
+              </div>
+              <StatusTag status={row.status} />
+            </div>
+            <div className="data-card__body">
+              <div className="data-card__row">
+                <span className="label">Pemohon</span>
+                <span className="value">{row.requester?.username ?? '-'}</span>
+              </div>
+              <div className="data-card__row">
+                <span className="label">Item</span>
+                <span className="value">{row.items?.length ?? 0} item</span>
+              </div>
+              <div className="data-card__row">
+                <span className="label">Dibuat</span>
+                <span className="value">{formatDateTime(row.createdAt)}</span>
+              </div>
+            </div>
+            <div className="data-card__actions">
+              <RowActions items={actionsFor(row)} label={`Aksi ${row.requestNumber}`} />
+            </div>
+          </>
+        )}
       />
 
       <Modal
-        title="Buat Purchase Request"
+        title="Buat purchase request"
         open={createOpen}
         onCancel={() => setCreateOpen(false)}
         onOk={() => form.submit()}
+        okText="Buat request"
+        cancelText="Batal"
         confirmLoading={create.isPending}
         destroyOnHidden
+        width={680}
+        className="app-modal"
       >
         <Form
           form={form}
@@ -241,81 +347,138 @@ export default function PurchaseRequestsPage() {
               items: [{ productId: values.productId, requestedQty: values.requestedQty }],
             })
           }
+          onFinishFailed={(errorInfo) => focusFirstError(form, errorInfo)}
         >
-          <Form.Item
-            name="requesterWarehouseId"
-            label="Gudang pemohon"
-            rules={[{ required: true }]}
+          <FormSection
+            title="Rute permintaan"
+            description="Tentukan gudang pemohon dan gudang asal barang."
           >
-            <Select
-              showSearch
-              optionFilterProp="label"
-              options={(warehouses.data ?? []).map((row) => ({
-                value: row.id,
-                label: `${row.name} (${row.code ?? '-'})`,
-              }))}
-            />
-          </Form.Item>
-          <Form.Item name="sourceWarehouseId" label="Gudang sumber" rules={[{ required: true }]}>
-            <Select
-              showSearch
-              optionFilterProp="label"
-              options={(warehouses.data ?? []).map((row) => ({
-                value: row.id,
-                label: `${row.name} (${row.code ?? '-'})`,
-              }))}
-            />
-          </Form.Item>
-          <Form.Item name="requesterDivisionId" label="Divisi" rules={[{ required: true }]}>
-            <Select
-              showSearch
-              optionFilterProp="label"
-              options={(divisions.data ?? []).map((row) => ({
-                value: row.id,
-                label: `${row.name} (${row.code ?? '-'})`,
-              }))}
-            />
-          </Form.Item>
-          <Form.Item name="productId" label="Produk" rules={[{ required: true }]}>
-            <Select
-              showSearch
-              optionFilterProp="label"
-              options={(products.data ?? []).map((row) => ({
-                value: row.id,
-                label: `${row.name} (${row.code ?? '-'})`,
-              }))}
-            />
-          </Form.Item>
-          <Form.Item name="requestedQty" label="Quantity" rules={[{ required: true }]}>
-            <InputNumber min={1} precision={0} style={{ width: '100%' }} />
-          </Form.Item>
-          <Form.Item name="notes" label="Catatan">
-            <Input.TextArea rows={2} />
-          </Form.Item>
+            <Form.Item
+              name="requesterWarehouseId"
+              label="Gudang pemohon"
+              rules={[{ required: true, message: 'Pilih gudang pemohon.' }]}
+            >
+              <Select
+                showSearch
+                optionFilterProp="label"
+                placeholder="Pilih gudang pemohon"
+                options={(warehouses.data ?? []).map((row) => ({
+                  value: row.id,
+                  label: `${row.name} (${row.code ?? '-'})`,
+                }))}
+              />
+            </Form.Item>
+            <Form.Item
+              name="sourceWarehouseId"
+              label="Gudang sumber"
+              rules={[{ required: true, message: 'Pilih gudang sumber barang.' }]}
+            >
+              <Select
+                showSearch
+                optionFilterProp="label"
+                placeholder="Pilih gudang sumber"
+                options={(warehouses.data ?? []).map((row) => ({
+                  value: row.id,
+                  label: `${row.name} (${row.code ?? '-'})`,
+                }))}
+              />
+            </Form.Item>
+          </FormSection>
+
+          <FormSection
+            title="Kebutuhan"
+            description="Satu request berisi satu produk. Buat request terpisah untuk produk lain."
+          >
+            <Form.Item
+              name="requesterDivisionId"
+              label="Divisi pemohon"
+              rules={[{ required: true, message: 'Pilih divisi pemohon.' }]}
+            >
+              <Select
+                showSearch
+                optionFilterProp="label"
+                placeholder="Pilih divisi"
+                options={(divisions.data ?? []).map((row) => ({
+                  value: row.id,
+                  label: `${row.name} (${row.code ?? '-'})`,
+                }))}
+              />
+            </Form.Item>
+            <Form.Item
+              name="productId"
+              label="Produk"
+              rules={[{ required: true, message: 'Pilih produk yang diminta.' }]}
+            >
+              <Select
+                showSearch
+                optionFilterProp="label"
+                placeholder="Cari produk"
+                options={(products.data ?? []).map((row) => ({
+                  value: row.id,
+                  label: `${row.name} (${row.code ?? '-'})`,
+                }))}
+              />
+            </Form.Item>
+            <Form.Item
+              name="requestedQty"
+              label="Jumlah diminta"
+              rules={[{ required: true, message: 'Isi jumlah yang diminta.' }]}
+            >
+              <InputNumber
+                min={1}
+                precision={0}
+                inputMode="numeric"
+                placeholder="Contoh: 12"
+                style={{ width: '100%' }}
+              />
+            </Form.Item>
+            <div className="form-span-2">
+              <Form.Item name="notes" label="Catatan (opsional)" style={{ marginBottom: 0 }}>
+                <Input.TextArea
+                  rows={3}
+                  maxLength={500}
+                  showCount
+                  placeholder="Kebutuhan, tenggat, atau konteks tambahan"
+                />
+              </Form.Item>
+            </div>
+          </FormSection>
         </Form>
       </Modal>
 
       <Modal
-        title={`Reject ${rejecting?.requestNumber ?? ''}`}
+        title={rejecting ? `Tolak ${rejecting.requestNumber}` : 'Tolak request'}
         open={Boolean(rejecting)}
         onCancel={() => setRejecting(null)}
         onOk={() => rejectForm.submit()}
+        okText="Tolak request"
+        cancelText="Batal"
+        okButtonProps={{ danger: true }}
         confirmLoading={action.isPending}
         destroyOnHidden
+        className="app-modal"
       >
+        <p className="muted" style={{ marginBottom: 16 }}>
+          Sertakan alasan yang bisa dibaca pemohon. Status request akan berubah menjadi ditolak.
+        </p>
         <Form
           form={rejectForm}
           layout="vertical"
           onFinish={(values) => {
             if (!rejecting) return
-            action.mutate(
-              { id: rejecting.id, path: 'reject', body: { notes: values.notes } },
-              { onSuccess: () => setRejecting(null) }
-            )
+            action.mutate({
+              id: rejecting.id,
+              path: 'reject',
+              body: { notes: values.notes },
+            })
           }}
         >
-          <Form.Item name="notes" label="Alasan penolakan" rules={[{ required: true }]}>
-            <Input.TextArea rows={3} />
+          <Form.Item
+            name="notes"
+            label="Alasan penolakan"
+            rules={[{ required: true, message: 'Isi alasan penolakan.' }]}
+          >
+            <Input.TextArea rows={4} placeholder="Contoh: stok sumber tidak mencukupi" />
           </Form.Item>
         </Form>
       </Modal>
