@@ -10,7 +10,13 @@ export default class Warehouse extends ReadOnlyModel {
   declare name: string
 
   @column()
+  declare code: string
+
+  @column()
   declare type: string
+
+  @column()
+  declare location: string | null
 
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime

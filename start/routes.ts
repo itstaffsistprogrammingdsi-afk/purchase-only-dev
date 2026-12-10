@@ -16,6 +16,7 @@ const MasterDataRequests = () => import('#controllers/master_data_requests_contr
 const PurchaseBatches = () => import('#controllers/purchase_batches_controller')
 const PurchaseRequests = () => import('#controllers/purchase_requests_controller')
 const PurchasePages = () => import('#controllers/purchase_pages_controller')
+const SupplierPurchases = () => import('#controllers/supplier_purchases_controller')
 
 router.on('/').redirectToPath('/login')
 
@@ -38,6 +39,9 @@ router
       .get('/master-data-requests', [PurchasePages, 'masterDataRequests'])
       .as('masterDataRequests.page')
     router.get('/purchase-batches', [PurchasePages, 'purchaseBatches']).as('purchaseBatches.page')
+    router
+      .get('/supplier-purchases', [PurchasePages, 'supplierPurchases'])
+      .as('supplierPurchases.page')
 
     router
       .group(() => {
@@ -56,6 +60,8 @@ router
         router.get('/', [PurchaseBatches, 'index']).as('index')
         router.post('/', [PurchaseBatches, 'store']).as('store')
         router.get('/:id', [PurchaseBatches, 'show']).as('show')
+        router.put('/:id', [PurchaseBatches, 'update']).as('update')
+        router.delete('/:id', [PurchaseBatches, 'destroy']).as('destroy')
       })
       .prefix('/api/purchase-batches')
       .as('purchaseBatches')
@@ -71,8 +77,24 @@ router
         router.post('/:id/approve', [PurchaseRequests, 'approve']).as('approve')
         router.post('/:id/reject', [PurchaseRequests, 'reject']).as('reject')
         router.post('/:id/cancel', [PurchaseRequests, 'cancel']).as('cancel')
+        router.delete('/:id', [PurchaseRequests, 'destroy']).as('destroy')
       })
       .prefix('/api/purchase-requests')
       .as('purchaseRequests')
+
+    router
+      .group(() => {
+        router.get('/', [SupplierPurchases, 'index']).as('index')
+        router.post('/', [SupplierPurchases, 'store']).as('store')
+        router.get('/:id', [SupplierPurchases, 'show']).as('show')
+        router.put('/:id', [SupplierPurchases, 'update']).as('update')
+        router.post('/:id/items', [SupplierPurchases, 'addItem']).as('addItem')
+        router.put('/:id/items/:itemId', [SupplierPurchases, 'updateItem']).as('updateItem')
+        router.delete('/:id/items/:itemId', [SupplierPurchases, 'deleteItem']).as('deleteItem')
+        router.post('/:id/finalize', [SupplierPurchases, 'finalize']).as('finalize')
+        router.post('/:id/cancel', [SupplierPurchases, 'cancel']).as('cancel')
+      })
+      .prefix('/api/supplier-purchases')
+      .as('supplierPurchases')
   })
   .use(middleware.auth())

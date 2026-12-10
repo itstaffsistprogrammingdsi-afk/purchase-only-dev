@@ -50,6 +50,11 @@ export const navigation: NavItem[] = [
     label: 'Purchase Batch',
     roles: ['superadmin', 'procurement'],
   },
+  {
+    href: '/supplier-purchases',
+    label: 'Pembelian',
+    roles: ['superadmin', 'procurement'],
+  },
 ]
 
 export function visibleNavigation(role: string | undefined): NavItem[] {

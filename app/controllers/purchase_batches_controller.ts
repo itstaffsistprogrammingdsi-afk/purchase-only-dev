@@ -26,4 +26,17 @@ export default class PurchaseBatchesController {
     const batch = await CompatibilityBridgeService.createBatch(auth.user!, payload)
     return response.created(batch)
   }
+
+  async update({ params, request, bouncer, response, auth }: HttpContext) {
+    await bouncer.with(PurchasePolicy).authorize('edit')
+    const payload = await request.validateUsing(createPurchaseBatchValidator)
+    const batch = await CompatibilityBridgeService.updateBatch(auth.user!, params.id, payload)
+    return response.ok(batch)
+  }
+
+  async destroy({ params, bouncer, response, auth }: HttpContext) {
+    await bouncer.with(PurchasePolicy).authorize('delete')
+    await CompatibilityBridgeService.deleteBatch(auth.user!, params.id)
+    return response.noContent()
+  }
 }

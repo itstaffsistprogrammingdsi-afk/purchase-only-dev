@@ -18,4 +18,9 @@ export default class PurchasePagesController {
     await bouncer.with(PurchasePolicy).authorize('view')
     return inertia.render('purchase-batches/index', {})
   }
+
+  async supplierPurchases({ inertia, bouncer }: HttpContext) {
+    await bouncer.with(PurchasePolicy).authorize('view')
+    return inertia.render('supplier-purchases/index', {})
+  }
 }

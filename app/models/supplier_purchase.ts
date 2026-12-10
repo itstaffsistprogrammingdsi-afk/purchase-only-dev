@@ -6,6 +6,7 @@ import Supplier from '#models/supplier'
 import PurchaseDetail from '#models/purchase_detail'
 import PurchasePayment from '#models/purchase_payment'
 import SupplierPurchaseAttachment from '#models/supplier_purchase_attachment'
+import SupplierPurchaseItem from '#models/supplier_purchase_item'
 import { PurchaseType, SupplierPurchaseStatus, SupplierPurchaseWorkflowStatus } from '#types/enums'
 
 export default class SupplierPurchase extends BaseModel {
@@ -90,4 +91,7 @@ export default class SupplierPurchase extends BaseModel {
 
   @hasMany(() => SupplierPurchaseAttachment, { foreignKey: 'supplierPurchaseId' })
   declare attachments: HasMany<typeof SupplierPurchaseAttachment>
+
+  @hasMany(() => SupplierPurchaseItem, { foreignKey: 'supplierPurchaseId' })
+  declare draftItems: HasMany<typeof SupplierPurchaseItem>
 }

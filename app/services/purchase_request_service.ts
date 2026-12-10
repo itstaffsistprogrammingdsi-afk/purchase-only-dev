@@ -188,6 +188,44 @@ export default class PurchaseRequestService {
   }
 
   /**
+   * Only requests that were never approved can be removed. Anything already
+   * approved keeps its history and must be cancelled instead.
+   */
+  static async delete(actor: User, requestId: string) {
+    return db.transaction(async (trx) => {
+      const request = await this.lock(requestId, trx)
+      const deletable: PurchaseRequestStatus[] = [
+        PurchaseRequestStatus.draft,
+        PurchaseRequestStatus.rejected,
+        PurchaseRequestStatus.cancelled,
+      ]
+
+      if (!deletable.includes(request.status)) {
+        throw new PurchaseRequestError(
+          'Only draft, rejected, or cancelled requests can be deleted',
+          409
+        )
+      }
+
+      await PurchaseAuditService.record(
+        {
+          actorUserId: actor.id,
+          action: 'purchase_request.deleted',
+          resourceType: 'purchase_request',
+          resourceId: request.id,
+          oldValues: { status: request.status, requestNumber: request.requestNumber },
+        },
+        trx
+      )
+
+      await PurchaseRequestItem.query({ client: trx })
+        .where('purchaseRequestId', request.id)
+        .delete()
+      await request.delete()
+    })
+  }
+
+  /**
    * Branch staff see their own requests only; the other permitted roles see
    * the full queue.
    */

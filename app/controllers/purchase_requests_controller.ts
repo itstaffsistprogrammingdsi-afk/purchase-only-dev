@@ -59,6 +59,12 @@ export default class PurchaseRequestsController {
     return response.ok(updated)
   }
 
+  async destroy({ params, bouncer, response, auth }: HttpContext) {
+    await bouncer.with(PurchaseRequestPolicy).authorize('edit')
+    await PurchaseRequestService.delete(auth.user!, params.id)
+    return response.noContent()
+  }
+
   async fulfillable({ bouncer, response }: HttpContext) {
     await bouncer.with(PurchaseRequestPolicy).authorize('fulfillableItems')
     const items = await PurchaseRequestService.fulfillableItems()

@@ -8,7 +8,12 @@ import type { PurchaseType } from '#types/enums'
 import type User from '#models/user'
 
 export class BatchConflictError extends Error {
-  status = 409
+  constructor(
+    message: string,
+    public status: number = 409
+  ) {
+    super(message)
+  }
 }
 
 export type CreateBatchInput = {
@@ -89,6 +94,100 @@ export default class CompatibilityBridgeService {
       }
       throw error
     }
+  }
+
+  static async updateBatch(actor: User, batchId: string, input: CreateBatchInput) {
+    return db.transaction(async (trx) => {
+      const batch = await PurchaseBatch.query({ client: trx })
+        .where('id', batchId)
+        .forUpdate()
+        .first()
+
+      if (!batch) throw new BatchConflictError('Batch not found', 404)
+
+      const purchaseCount = await trx
+        .from('supplier_purchases')
+        .where('purchase_batch_id', batchId)
+        .count('* as total')
+      if (Number(purchaseCount[0].total) > 0) {
+        throw new BatchConflictError('Batch already has supplier purchases and cannot be edited')
+      }
+
+      const batchNumber = input.batchNumber?.trim() || batch.batchNumber
+
+      batch.batchNumber = batchNumber
+      batch.purchaseType = input.purchaseType
+      batch.country = input.country ?? null
+      batch.departureDate = input.departureDate ? DateTime.fromISO(input.departureDate) : null
+      batch.exchangeRate = input.exchangeRate !== undefined ? String(input.exchangeRate) : null
+      batch.targetCbm = String(input.targetCbm ?? 0)
+      await batch.save()
+
+      await trx
+        .from('purchases')
+        .where('id', batchId)
+        .update({
+          purchase_number: `BATCH/${batchNumber}`,
+          batch_number: batchNumber,
+          purchase_type: input.purchaseType,
+          country: input.country ?? null,
+          exchange_rate: input.exchangeRate !== undefined ? String(input.exchangeRate) : null,
+          target_cbm: String(input.targetCbm ?? 0),
+          updated_at: new Date(),
+        })
+
+      await PurchaseAuditService.record(
+        {
+          actorUserId: actor.id,
+          action: 'purchase_batch.updated',
+          resourceType: 'purchase_batch',
+          resourceId: batchId,
+          newValues: { batchNumber, purchaseType: input.purchaseType },
+        },
+        trx
+      )
+
+      return batch
+    })
+  }
+
+  /**
+   * Deleting a batch also deletes its compatibility row. The check for details
+   * matters because `purchase_details.purchase_id` cascades on delete, and the
+   * warehouse may already depend on those rows.
+   */
+  static async deleteBatch(actor: User, batchId: string) {
+    return db.transaction(async (trx) => {
+      const batch = await PurchaseBatch.query({ client: trx })
+        .where('id', batchId)
+        .forUpdate()
+        .first()
+
+      if (!batch) throw new BatchConflictError('Batch not found', 404)
+
+      const [purchaseCount, detailCount] = await Promise.all([
+        trx.from('supplier_purchases').where('purchase_batch_id', batchId).count('* as total'),
+        trx.from('purchase_details').where('purchase_id', batchId).count('* as total'),
+      ])
+
+      if (Number(purchaseCount[0].total) > 0 || Number(detailCount[0].total) > 0) {
+        throw new BatchConflictError('Batch already has purchases or details and cannot be deleted')
+      }
+
+      await trx.from('purchases').where('id', batchId).delete()
+      await trx.from('purchase_batches').where('id', batchId).delete()
+
+      await PurchaseAuditService.record(
+        {
+          actorUserId: actor.id,
+          action: 'purchase_batch.deleted',
+          resourceType: 'purchase_batch',
+          resourceId: batchId,
+          oldValues: { batchNumber: batch.batchNumber },
+        },
+        trx
+      )
+    })
   }
 
   /**

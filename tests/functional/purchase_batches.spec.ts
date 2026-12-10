@@ -124,4 +124,52 @@ test.group('Purchase batch and compatibility bridge', (group) => {
 
     response.assertStatus(403)
   })
+
+  test('procurement can update and delete a batch that has no purchases', async ({
+    client,
+    assert,
+  }) => {
+    const suffix = crypto.randomUUID().slice(0, 8)
+    const batchNumber = `TEST-BATCH-EDIT-${suffix}`
+    createdBatchNumbers.push(batchNumber)
+
+    const created = await client
+      .post('/api/purchase-batches')
+      .loginAs(procurementUser)
+      .withCsrfToken()
+      .json({ batchNumber, purchaseType: PurchaseType.local, targetCbm: 1 })
+
+    created.assertStatus(201)
+
+    const updated = await client
+      .put(`/api/purchase-batches/${created.body().id}`)
+      .loginAs(procurementUser)
+      .withCsrfToken()
+      .json({
+        batchNumber: `${batchNumber}-UPD`,
+        purchaseType: PurchaseType.import,
+        country: 'CHN',
+        targetCbm: 9.5,
+      })
+
+    updated.assertStatus(200)
+    createdBatchNumbers.push(`${batchNumber}-UPD`)
+
+    const mirror = await db.from('purchases').where('id', created.body().id).firstOrFail()
+    assert.equal(mirror.batch_number, `${batchNumber}-UPD`)
+    assert.equal(mirror.purchase_type, PurchaseType.import)
+    assert.equal(Number(mirror.target_cbm), 9.5)
+
+    const deleted = await client
+      .delete(`/api/purchase-batches/${created.body().id}`)
+      .loginAs(procurementUser)
+      .withCsrfToken()
+
+    deleted.assertStatus(204)
+
+    const batch = await db.from('purchase_batches').where('id', created.body().id).first()
+    const compatibility = await db.from('purchases').where('id', created.body().id).first()
+    assert.isNull(batch)
+    assert.isNull(compatibility)
+  })
 })

@@ -9,6 +9,12 @@ export default class Division extends ReadOnlyModel {
   @column()
   declare name: string
 
+  @column()
+  declare code: string | null
+
+  @column()
+  declare description: string | null
+
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
 

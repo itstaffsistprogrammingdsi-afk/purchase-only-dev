@@ -241,4 +241,48 @@ test.group('Purchase request workflow', (group) => {
       })
     forbidden.assertStatus(403)
   })
+
+  test('superadmin can delete a draft request but not an approved one', async ({
+    client,
+    assert,
+  }) => {
+    const superadmin = await User.create({
+      username: `pr-super-${crypto.randomUUID().slice(0, 8)}`,
+      password: 'local-test-password',
+      fullName: 'Superadmin',
+      role: UserRole.superadmin,
+    })
+
+    try {
+      const draft = await createDraft(client, branchUser)
+      const deleted = await client
+        .delete(`/api/purchase-requests/${draft.id}`)
+        .loginAs(superadmin)
+        .withCsrfToken()
+      deleted.assertStatus(204)
+
+      const stored = await db.from('purchase_requests').where('id', draft.id).first()
+      assert.isNull(stored)
+
+      const approved = await createDraft(client, branchUser)
+      await client
+        .post(`/api/purchase-requests/${approved.id}/submit`)
+        .loginAs(branchUser)
+        .withCsrfToken()
+        .json({})
+      await client
+        .post(`/api/purchase-requests/${approved.id}/approve`)
+        .loginAs(supervisorUser)
+        .withCsrfToken()
+        .json({})
+
+      const rejected = await client
+        .delete(`/api/purchase-requests/${approved.id}`)
+        .loginAs(superadmin)
+        .withCsrfToken()
+      rejected.assertStatus(409)
+    } finally {
+      await db.from('users').where('id', superadmin.id).delete()
+    }
+  })
 })

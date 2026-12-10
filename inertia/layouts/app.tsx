@@ -1,6 +1,6 @@
 import Logo from '~/components/logo'
 import { type ReactNode } from 'react'
-import { House, LogOut, PackagePlus, ShoppingCart, Boxes } from 'lucide-react'
+import { House, LogOut, PackagePlus, ShoppingCart, Boxes, ShoppingBasket } from 'lucide-react'
 import { Form, Link } from '@adonisjs/inertia/react'
 import { usePage } from '@inertiajs/react'
 import FlashToasts from '~/components/flash_toasts'
@@ -12,6 +12,7 @@ const icons: Record<string, ReactNode> = {
   '/purchase-requests': <ShoppingCart size={14} />,
   '/master-data-requests': <PackagePlus size={14} />,
   '/purchase-batches': <Boxes size={14} />,
+  '/supplier-purchases': <ShoppingBasket size={14} />,
 }
 
 export default function AppLayout({ children }: { children: ReactNode }) {
