@@ -1,5 +1,3 @@
-import MarketingLayout from '~/layouts/marketing'
-
 export default function NotFound() {
   return (
     <div className="home">
@@ -20,5 +18,3 @@ export default function NotFound() {
     </div>
   )
 }
-
-NotFound.layout = [MarketingLayout]

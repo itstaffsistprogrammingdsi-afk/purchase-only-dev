@@ -1,4 +1,3 @@
-import app from '@adonisjs/core/services/app'
 import { defineConfig, drivers } from '@adonisjs/core/hash'
 
 /**
@@ -19,20 +18,10 @@ const hashConfig = defineConfig({
      */
     scrypt: drivers.scrypt({
       /**
-       * Work factor (Node alias: N / cost).
-       * Higher values increase security and CPU+memory usage.
-       *
-       * Tuning guideline:
-       * - Start with 16384.
-       * - Increase gradually (for example 32768) and benchmark login/signup latency.
-       * - Keep values practical for your slowest production machine.
-       *
-       * Node constraint: value must be a power of two greater than 1.
-       *
-       * Tests use a lower cost to run faster, since their hashes never
-       * need to resist brute-force attacks.
+       * Must match the existing warehouse configuration exactly. Lowering the
+       * cost in tests would produce hashes the other application cannot verify.
        */
-      cost: app.inTest ? 1024 : 16384,
+      cost: 16384,
 
       /**
        * Block size (Node alias: r / blockSize).

@@ -1,64 +1,74 @@
-# Audit schema development/staging — menunggu database
+# Audit schema — hasil verifikasi
 
-**Status:** Belum diverifikasi terhadap PostgreSQL aktif. Referensi di bawah berasal dari dokumen desain dan file migration `dsi-purchase-main`, bukan hasil inspeksi database. Jangan jalankan migration Purchase-owned sebelum audit dan backup clone selesai.
+**Status:** Terverifikasi read-only pada clone `purchase_dev` (salinan `dsi_purchase`), 2026-12-10.
+**Sumber:** `CREATE DATABASE purchase_dev TEMPLATE dsi_purchase` — database asli tidak diubah.
+**Versi:** PostgreSQL 18.6. Ukuran clone 14 MB, 65 tabel, 70 migration existing.
 
-## Prasyarat
+## 1. Drift yang harus diketahui
 
-- Restore backup anonim ke database development/staging **terpisah**; catat identitas backup dan migration history.
-- Konfirmasi koneksi bukan production, bukan PostgreSQL superuser, dan tidak memakai storage production.
-- Cek status migration dari aplikasi existing pada clone; **jangan** jalankan migration baseline dari repository Purchase ini.
+Database memiliki migration yang **tidak ada** di repo `dsi-purchase-main`:
 
-## Hal yang harus dibuktikan
+| Migration di DB | Dampak |
+|---|---|
+| `1783400000000_add_purchasing_workflow_boundary` | `supplier_purchases.workflow_status` (draft/reviewed/approved/finalized/cancelled), `reviewed_at`, `approved_at`, tabel `purchasing_audit_logs` |
+| `1783500000000_create_purchasing_capture_tables` | tabel `purchasing_capture_*` |
+| `1783600000000_expand_purchasing_capture_data` | perluasan capture |
 
-1. Tabel Purchase: `users`, `products`, `suppliers`, `purchase_requests`, `purchase_request_items`, `purchases`, `purchase_batches`, `supplier_purchases`, `purchase_details`, `purchase_detail_components`, `marking_codes`, `marking_code_details`, `purchase_invoices`, `purchase_invoice_details`, `purchase_payments`, `supplier_purchase_attachments`.
-2. Tabel read-only Gudang: `inbounds`, `inbound_items`, `inbound_component_receipts`, `stock_units`, `component_stock_lots` dan relasi storage yang benar-benar dipakai.
-3. UUID `purchase_batches.id` dan `purchases.id`; FK `supplier_purchases.purchase_batch_id`, `purchase_details.purchase_id`, `purchase_details.supplier_purchase_id`, `marking_codes.purchase_id`, `marking_code_details.purchase_detail_id`, termasuk indeks dan unique constraint terkait.
-4. `users.id` UUID, `users.username`, `users.password`, `users.role`, dan konfigurasi verifier scrypt; typo schema `purchase_request_items.fullfilled_by_purchase_detail_id` dipertahankan.
-5. Enum payment aktif harus `cash`, `bank_transfer`, `credit`, `other`; tidak mengirim `alipay`.
-6. Kolom receipt dan storage aktif termasuk `inbound_items.received_qty`, `stock_units.stored_at`, `inbound_component_receipts.good_qty`, `component_stock_lots.initial_quantity` dan `stored_at`. Periksa perbedaan dari migration source dan catat keputusan.
+Konsekuensi:
 
-## Query inspeksi read-only
+- Dokumen `02-data-model-and-compatibility.md` belum mencakup `workflow_status`. Saat finalisasi, Purchase App harus menjaga **`status`** (dipakai Gudang) dan juga mengisi **`workflow_status`** agar konsisten dengan constraint NOT NULL.
+- `node ace migration:status` menandai seluruh 70 migration existing sebagai `corrupt` karena file-nya tidak ada di repo ini. Ini normal untuk repo terpisah; **jangan** menjalankan `migration:fresh`/`refresh` dan jangan menyalin migration baseline.
+- `purchasing_audit_logs` hanya mencakup `supplier_purchase_id` (NOT NULL). Audit lintas resource tetap perlu tabel Purchase-owned sendiri.
 
-Jalankan hanya pada clone development/staging yang sudah dipastikan aman:
+## 2. Enum dan constraint aktual
 
-```sql
-SELECT table_name, column_name, data_type, udt_name, is_nullable
-FROM information_schema.columns
-WHERE table_schema = 'public'
-  AND table_name IN (
-    'users', 'purchase_batches', 'purchases', 'supplier_purchases',
-    'purchase_details', 'purchase_request_items', 'marking_codes',
-    'marking_code_details', 'purchase_payments', 'inbound_items',
-    'stock_units', 'inbound_component_receipts', 'component_stock_lots'
-  )
-ORDER BY table_name, ordinal_position;
+| Hal | Temuan |
+|---|---|
+| `purchase_payments.method` | `text`, **tanpa CHECK constraint**. Enum `cash/bank_transfer/credit/other` harus divalidasi di aplikasi. `alipay` akan diterima DB, jadi larangan `alipay` wajib di validator. |
+| `purchase_invoices.type` | CHECK `proforma_invoice`, `purchase_invoice`, `internal` |
+| `supplier_purchases.status` | CHECK `draft`, `finalized`, `cancelled` |
+| `supplier_purchases.workflow_status` | CHECK `draft`, `reviewed`, `approved`, `finalized`, `cancelled` |
+| `purchase_requests.status` | CHECK `draft`, `submitted`, `approved`, `rejected`, `fulfilled`, `cancelled` |
+| `purchase_batches.purchase_type` | CHECK `import`, `local` (kolom `text`, bukan enum) |
+| `purchases.batch_number` | **UNIQUE**; `purchases.purchase_number` UNIQUE |
+| `marking_codes` | UNIQUE `code`; UNIQUE `(purchase_date, running_number)` |
+| `marking_code_details` | UNIQUE `(marking_code_id, purchase_detail_id)`; FK detail `ON DELETE CASCADE` |
+| `inbound_items` | **tidak ada** unique pada `purchase_detail_id` → duplicate inbound tidak dicegah DB |
+| `stock_units` | `stored_at` nullable; CHECK `status` dan `condition_status` |
 
-SELECT conrelid::regclass AS table_name, conname, contype,
-       pg_get_constraintdef(oid) AS definition
-FROM pg_constraint
-WHERE connamespace = 'public'::regnamespace
-  AND conrelid::regclass::text IN (
-    'purchase_batches', 'purchases', 'supplier_purchases',
-    'purchase_details', 'marking_codes', 'marking_code_details',
-    'purchase_payments'
-  )
-ORDER BY table_name, conname;
+## 3. Bridge aktual
 
-SELECT tablename, indexname, indexdef
-FROM pg_indexes
-WHERE schemaname = 'public'
-  AND tablename IN (
-    'purchase_batches', 'purchases', 'supplier_purchases',
-    'purchase_details', 'marking_codes', 'marking_code_details',
-    'purchase_payments'
-  )
-ORDER BY tablename, indexname;
-```
+| Invariant | Status data |
+|---|---|
+| `purchase_batches.id = purchases.id` | 1 batch, cocok dengan 1 row `purchases` |
+| `purchases` legacy tanpa batch | 4 row (`DEV-PUR-0001..0004`) |
+| `purchase_details.purchase_id` | 38/38 terisi |
+| `purchase_details.supplier_purchase_id` | **0/38 terisi** — seluruh detail adalah data legacy |
+| `marking_codes` | 0 row |
+| `purchase_detail_components` | 0 row |
+| Over-receipt saat ini | 0 |
 
-## Gate sebelum tahap migration
+Artinya bridge **belum pernah diuji terhadap data canonical baru**. Fixture wajib dibuat sendiri.
 
-- [ ] Backup dev/staging diterima dan identitasnya dicatat.
-- [ ] Schema aktif dan migration status diperiksa.
-- [ ] Seluruh deviasi kolom, enum, FK, dan index yang dipakai bridge dicatat/disetujui.
-- [ ] Contract test bridge dibuat dan lulus pada fixture terisolasi.
-- [ ] Baru kemudian review migration additive Purchase-owned.
+## 4. Identity
+
+- `users.id` UUID, `users.username` unik, `users.role` text.
+- Hash: prefix `$scrypt$n=16...`, panjang 133 → format scrypt Adonis.
+- 6 user: `superadmin`, `procurement`, `branchstaff`, `mainspv`, `mainstaff`, `cogs` dengan role sesuai matrix.
+- Login nyata belum diuji; password user dev tidak diketahui.
+
+## 5. Tabel Purchase-owned yang belum ada
+
+- `purchase_master_data_requests`
+- `purchase_reconciliation_runs`
+- `purchase_reconciliation_exceptions`
+- audit event generik (di luar `purchasing_audit_logs`)
+
+## 6. Gate
+
+- [x] Clone development terpisah (`purchase_dev`, `purchase_test`).
+- [x] Schema, constraint, index, dan data bridge diperiksa.
+- [x] Drift didokumentasikan.
+- [ ] Migration Purchase-owned direview dan dijalankan pada clone.
+- [ ] Contract test bridge lulus.
+- [ ] Login nyata dengan user existing diuji (butuh password dev).
