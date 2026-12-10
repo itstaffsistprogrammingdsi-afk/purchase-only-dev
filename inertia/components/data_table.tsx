@@ -20,6 +20,7 @@ type DataTableProps<T> = {
   pageSize?: number
   showPagination?: boolean
   scrollX?: number
+  virtual?: boolean
 }
 
 function keyOf<T>(row: T, rowKey: keyof T | ((row: T) => string)) {
@@ -70,8 +71,10 @@ export default function DataTable<T>({
   pageSize = 10,
   showPagination = true,
   scrollX,
+  virtual = false,
 }: DataTableProps<T>) {
   const mobile = useMediaQuery('(max-width: 1023px)')
+  const wideDesktop = useMediaQuery('(min-width: 1200px)')
   const [page, setPage] = useState(1)
   const [size, setSize] = useState(pageSize)
 
@@ -100,6 +103,22 @@ export default function DataTable<T>({
       )
     }
     return <EmptyState title={emptyTitle} description={emptyDescription} action={emptyAction} />
+  }
+
+  if (virtual && wideDesktop && rows.length > 200) {
+    return (
+      <div className="data-table data-table--virtual">
+        <Table<T>
+          virtual
+          rowKey={rowKey as never}
+          columns={columns}
+          dataSource={rows}
+          pagination={false}
+          scroll={{ x: scrollX ?? 1060, y: 620 }}
+          tableLayout="fixed"
+        />
+      </div>
+    )
   }
 
   if (mobile) {

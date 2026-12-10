@@ -66,6 +66,7 @@ function MasterTable({
   search,
   mobileCard,
   emptyTitle,
+  virtual = false,
 }: {
   rows: Row[]
   columns: ColumnsType<Row>
@@ -74,6 +75,7 @@ function MasterTable({
   search: string
   mobileCard: (row: Row) => React.ReactNode
   emptyTitle: string
+  virtual?: boolean
 }) {
   const filtered = useMemo(() => {
     if (!search.trim()) return rows
@@ -99,6 +101,7 @@ function MasterTable({
       emptyDescription="Data akan tampil di sini setelah tersedia di master data."
       mobileCard={mobileCard}
       pageSize={10}
+      virtual={virtual}
     />
   )
 }
@@ -245,6 +248,7 @@ export default function MasterDataPage() {
           error={products.error as Error | null}
           search={debouncedSearch}
           emptyTitle="Belum ada produk"
+          virtual
           mobileCard={(row) => (
             <>
               <div className="data-card__head">
