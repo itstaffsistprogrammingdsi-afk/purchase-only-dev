@@ -79,6 +79,10 @@ router
     router
       .group(() => {
         router.get('/', [MarkingCodes, 'index']).as('index')
+        router.get('/purchase-options', [MarkingCodes, 'purchaseOptions']).as('purchaseOptions')
+        router
+          .get('/purchase-options/:id/details', [MarkingCodes, 'purchaseDetails'])
+          .as('purchaseDetails')
         router.post('/', [MarkingCodes, 'store']).as('store')
       })
       .prefix('/api/marking-codes')

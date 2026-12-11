@@ -14,6 +14,7 @@ test.group('Marking code write flow', (group) => {
   let purchaseA1Id: string
   let purchaseA2Id: string
   let purchaseBId: string
+  let purchaseA1Number: string
   let detailA1Id: string
   let detailA2Id: string
   let detailA3Id: string
@@ -103,6 +104,7 @@ test.group('Marking code write flow', (group) => {
     }
 
     purchaseA1Id = await createSupplierPurchase(supplierAId, 'A1')
+    purchaseA1Number = `TEST-MC-A1-${suffix}`
     purchaseA2Id = await createSupplierPurchase(supplierAId, 'A2')
     purchaseBId = await createSupplierPurchase(supplierBId, 'B1')
 
@@ -250,5 +252,47 @@ test.group('Marking code write flow', (group) => {
     second.assertStatus(201)
     markingCodeIds.push(first.body().id, second.body().id)
     assert.notEqual(first.body().code, second.body().code)
+  })
+
+  test('lists purchase options for the generator', async ({ client, assert }) => {
+    const response = await client
+      .get('/api/marking-codes/purchase-options')
+      .qs({ search: purchaseA1Number })
+      .loginAs(procurement)
+
+    response.assertStatus(200)
+    const option = response.body().find((row: { id: string }) => row.id === purchaseA1Id)
+    assert.isDefined(option)
+    assert.equal(option.batch.batchNumber, batchNumber)
+    assert.isString(option.supplier.name)
+    assert.isString(option.createdAt)
+  })
+
+  test('lists only the details of the selected supplier purchase', async ({ client, assert }) => {
+    const response = await client
+      .get(`/api/marking-codes/purchase-options/${purchaseA1Id}/details`)
+      .loginAs(procurement)
+
+    response.assertStatus(200)
+    assert.lengthOf(response.body(), 2)
+    assert.deepEqual(
+      response.body().map((detail: { id: string }) => detail.id).sort(),
+      [detailA1Id, detailA2Id].sort()
+    )
+    for (const detail of response.body()) {
+      assert.isString(detail.product.name)
+    }
+  })
+
+  test('requires permission for purchase options and details', async ({ client }) => {
+    const options = await client
+      .get('/api/marking-codes/purchase-options')
+      .loginAs(staff)
+    options.assertStatus(403)
+
+    const details = await client
+      .get(`/api/marking-codes/purchase-options/${purchaseA1Id}/details`)
+      .loginAs(staff)
+    details.assertStatus(403)
   })
 })
