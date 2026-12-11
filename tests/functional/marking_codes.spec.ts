@@ -1,0 +1,254 @@
+import { test } from '@japa/runner'
+import db from '@adonisjs/lucid/services/db'
+import User from '#models/user'
+import { UserRole } from '#types/enums'
+
+test.group('Marking code write flow', (group) => {
+  let procurement: User
+  let staff: User
+  let batchId: string
+  let batchNumber: string
+  let productId: string
+  let supplierAId: string
+  let supplierBId: string
+  let purchaseA1Id: string
+  let purchaseA2Id: string
+  let purchaseBId: string
+  let detailA1Id: string
+  let detailA2Id: string
+  let detailA3Id: string
+  let detailB1Id: string
+  let createdSupplierId: string | null = null
+  const markingCodeIds: string[] = []
+
+  group.setup(async () => {
+    const suffix = crypto.randomUUID().slice(0, 8)
+    const password = 'local-test-password'
+
+    procurement = await User.create({
+      username: `mc-proc-${suffix}`,
+      password,
+      fullName: 'Marking Procurement',
+      role: UserRole.procurement,
+    })
+    staff = await User.create({
+      username: `mc-staff-${suffix}`,
+      password,
+      fullName: 'Marking Staff',
+      role: UserRole.main_warehouse_staff,
+    })
+
+    const batch = await db.from('purchase_batches').select('id', 'batch_number').firstOrFail()
+    const product = await db.from('products').select('id').firstOrFail()
+    const suppliers = await db.from('suppliers').select('id').limit(2)
+
+    batchId = batch.id
+    batchNumber = batch.batch_number
+    productId = product.id
+    supplierAId = suppliers[0].id
+
+    if (suppliers[1]) {
+      supplierBId = suppliers[1].id
+    } else {
+      supplierBId = crypto.randomUUID()
+      createdSupplierId = supplierBId
+      await db.table('suppliers').insert({
+        id: supplierBId,
+        name: `Marking Supplier ${suffix}`,
+        code: `MC-SUP-${suffix}`,
+        currency: 'IDR',
+      })
+    }
+
+    const createSupplierPurchase = async (supplierId: string, label: string) => {
+      const id = crypto.randomUUID()
+      await db.table('supplier_purchases').insert({
+        id,
+        internal_number: `TEST-MC-${label}-${suffix}`,
+        purchase_type: 'local',
+        purchase_batch_id: batchId,
+        supplier_id: supplierId,
+        supplier_invoice_number: `INV-${label}-${suffix}`,
+        currency: 'IDR',
+        status: 'finalized',
+        workflow_status: 'finalized',
+        input_method: 'simple',
+        total_amount: 0,
+        total_paid: 0,
+      })
+      return id
+    }
+
+    const createDetail = async (
+      supplierPurchaseId: string,
+      supplierId: string,
+      line: number,
+      qty: number,
+      totalCbm: string
+    ) => {
+      const id = crypto.randomUUID()
+      await db.table('purchase_details').insert({
+        id,
+        purchase_id: batchId,
+        supplier_purchase_id: supplierPurchaseId,
+        product_id: productId,
+        qty,
+        supplier_id: supplierId,
+        cbm_per_unit: '0.001000',
+        total_cbm: totalCbm,
+        purchase_detail_number: line,
+        code: `TEST-MC-${line}-${suffix}`,
+      })
+      return id
+    }
+
+    purchaseA1Id = await createSupplierPurchase(supplierAId, 'A1')
+    purchaseA2Id = await createSupplierPurchase(supplierAId, 'A2')
+    purchaseBId = await createSupplierPurchase(supplierBId, 'B1')
+
+    detailA1Id = await createDetail(purchaseA1Id, supplierAId, 1, 10, '0.010000')
+    detailA2Id = await createDetail(purchaseA1Id, supplierAId, 2, 5, '0.005000')
+    detailA3Id = await createDetail(purchaseA2Id, supplierAId, 3, 2, '0.002000')
+    detailB1Id = await createDetail(purchaseBId, supplierBId, 4, 1, '0.001000')
+  })
+
+  group.teardown(async () => {
+    if (markingCodeIds.length > 0) {
+      await db.from('purchase_audit_events').whereIn('resource_id', markingCodeIds).delete()
+      await db.from('marking_codes').whereIn('id', markingCodeIds).delete()
+    }
+
+    const purchaseIds = [purchaseA1Id, purchaseA2Id, purchaseBId].filter(Boolean)
+    if (purchaseIds.length > 0) {
+      await db.from('purchase_audit_events').whereIn('resource_id', purchaseIds).delete()
+      await db.from('purchase_details').whereIn('supplier_purchase_id', purchaseIds).delete()
+      await db.from('supplier_purchases').whereIn('id', purchaseIds).delete()
+    }
+
+    if (createdSupplierId) {
+      await db.from('suppliers').where('id', createdSupplierId).delete()
+    }
+
+    await db.from('users').whereIn('id', [procurement.id, staff.id]).delete()
+  })
+
+  test('creates a marking code with detail snapshots and an audit event', async ({
+    client,
+    assert,
+  }) => {
+    const response = await client
+      .post('/api/marking-codes')
+      .loginAs(procurement)
+      .withCsrfToken()
+      .json({
+        cityCode: 'GZ',
+        shipmentMethod: 'SEA',
+        cartonQty: 2,
+        purchaseDetailIds: [detailA1Id, detailA2Id],
+      })
+
+    response.assertStatus(201)
+    const body = response.body()
+    markingCodeIds.push(body.id)
+
+    assert.match(
+      body.code,
+      new RegExp(`^GZ/${batchNumber.replaceAll('/', '-')}/LUMINA/\\d{8}/SEA/\\d{3}$`)
+    )
+    assert.equal(Number(body.cartonQty), 2)
+    assert.equal(Number(body.totalCbm), 0.015)
+    assert.lengthOf(body.details, 2)
+    assert.deepEqual(
+      body.details.map((detail: { lineNo: number }) => detail.lineNo),
+      [1, 2]
+    )
+
+    const audit = await db
+      .from('purchase_audit_events')
+      .where({ resource_id: body.id, action: 'marking_code.created' })
+      .first()
+    assert.isNotNull(audit)
+  })
+
+  test('rejects a selection that mixes suppliers', async ({ client, assert }) => {
+    const before = await db.from('marking_codes').count('* as total').firstOrFail()
+
+    const response = await client
+      .post('/api/marking-codes')
+      .loginAs(procurement)
+      .withCsrfToken()
+      .json({
+        cityCode: 'GZ',
+        shipmentMethod: 'SEA',
+        purchaseDetailIds: [detailA1Id, detailB1Id],
+      })
+
+    response.assertStatus(422)
+    assert.include(response.body().error, 'supplier yang sama')
+
+    const after = await db.from('marking_codes').count('* as total').firstOrFail()
+    assert.equal(Number(after.total), Number(before.total))
+  })
+
+  test('rejects a selection that mixes supplier purchases', async ({ client, assert }) => {
+    const response = await client
+      .post('/api/marking-codes')
+      .loginAs(procurement)
+      .withCsrfToken()
+      .json({
+        cityCode: 'GZ',
+        shipmentMethod: 'SEA',
+        purchaseDetailIds: [detailA1Id, detailA3Id],
+      })
+
+    response.assertStatus(422)
+    assert.include(response.body().error, 'satu pembelian')
+  })
+
+  test('rejects an unknown purchase detail', async ({ client, assert }) => {
+    const response = await client
+      .post('/api/marking-codes')
+      .loginAs(procurement)
+      .withCsrfToken()
+      .json({
+        cityCode: 'GZ',
+        shipmentMethod: 'SEA',
+        purchaseDetailIds: [crypto.randomUUID()],
+      })
+
+    response.assertStatus(422)
+    assert.include(response.body().error, 'tidak ditemukan')
+  })
+
+  test('requires marking code management permission', async ({ client }) => {
+    const response = await client
+      .post('/api/marking-codes')
+      .loginAs(staff)
+      .withCsrfToken()
+      .json({
+        cityCode: 'GZ',
+        shipmentMethod: 'SEA',
+        purchaseDetailIds: [detailA1Id],
+      })
+
+    response.assertStatus(403)
+  })
+
+  test('allocates distinct running numbers for concurrent creates', async ({ client, assert }) => {
+    const payload = {
+      cityCode: 'YW',
+      shipmentMethod: 'AIR',
+      purchaseDetailIds: [detailA1Id, detailA2Id],
+    }
+
+    const [first, second] = await Promise.all([
+      client.post('/api/marking-codes').loginAs(procurement).withCsrfToken().json(payload),
+      client.post('/api/marking-codes').loginAs(procurement).withCsrfToken().json(payload),
+    ])
+
+    first.assertStatus(201)
+    second.assertStatus(201)
+    markingCodeIds.push(first.body().id, second.body().id)
+    assert.notEqual(first.body().code, second.body().code)
+  })
+})

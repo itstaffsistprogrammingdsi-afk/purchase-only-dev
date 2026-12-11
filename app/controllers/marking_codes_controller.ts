@@ -1,6 +1,8 @@
 import type { HttpContext } from '@adonisjs/core/http'
 import PurchasePolicy from '#policies/purchase_policy'
 import MarkingCode from '#models/marking_code'
+import MarkingCodeService from '#services/marking_code_service'
+import { createMarkingCodeValidator } from '#validators/marking_code'
 
 export default class MarkingCodesController {
   async index({ request, bouncer, response }: HttpContext) {
@@ -25,5 +27,12 @@ export default class MarkingCodesController {
     }
 
     return response.ok(await query)
+  }
+
+  async store({ request, auth, bouncer, response }: HttpContext) {
+    await bouncer.with(PurchasePolicy).authorize('manageMarkingCode')
+    const payload = await request.validateUsing(createMarkingCodeValidator)
+    const markingCode = await MarkingCodeService.create(auth.user!, payload)
+    return response.created(markingCode)
   }
 }
