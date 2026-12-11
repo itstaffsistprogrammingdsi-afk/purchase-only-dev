@@ -10,6 +10,8 @@ Scaffold awal. Belum siap acceptance test atau production. Database development/
 
 Gunakan Node.js 24 atau lebih baru dan `npm ci`. Isi `.env` dari `.env.example` dengan **database development**; jangan gunakan credential production. Jalankan `npm run dev`. Sebelum merge jalankan `npm run typecheck`, `npm run lint`, `npm test`, dan `npm run build`.
 
+Unduh PDF marking code memakai Chromium Playwright. Di environment baru jalankan `node node_modules/playwright/cli.js install chromium` sebelum menguji unduhan PDF.
+
 **Jangan jalankan** `migration:fresh`, `migration:refresh`, migration baseline Gudang, atau test database terhadap database shared production. Repository ini tidak memiliki migration pembuat `users` atau tabel existing; migration baru nantinya hanya untuk tabel Purchase-owned dan harus direview terhadap clone schema existing terlebih dahulu.
 
 ## Kontrak
