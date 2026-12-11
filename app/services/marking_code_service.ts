@@ -224,6 +224,32 @@ export default class MarkingCodeService {
     })
   }
 
+  static async recordDownload(id: string) {
+    return db.transaction(async (trx) => {
+      const markingCode = await MarkingCode.query({ client: trx })
+        .where('id', id)
+        .preload('supplier')
+        .preload('details', (details) => {
+          details.orderBy('lineNo', 'asc').preload('purchaseDetail', (purchaseDetail) => {
+            purchaseDetail.preload('purchase').preload('product', (product) => {
+              product.preload('unit')
+            })
+          })
+        })
+        .first()
+
+      if (!markingCode) {
+        throw new MarkingCodeError('Marking code tidak ditemukan', 404)
+      }
+
+      markingCode.downloadCount = Number(markingCode.downloadCount ?? 0) + 1
+      markingCode.lastDownloadedAt = DateTime.now()
+      await markingCode.save()
+
+      return markingCode
+    })
+  }
+
   static async destroy(actor: User, id: string) {
     return db.transaction(async (trx) => {
       const markingCode = await MarkingCode.query({ client: trx })

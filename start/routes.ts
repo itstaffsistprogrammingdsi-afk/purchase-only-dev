@@ -83,6 +83,7 @@ router
         router
           .get('/purchase-options/:id/details', [MarkingCodes, 'purchaseDetails'])
           .as('purchaseDetails')
+        router.get('/:id/download', [MarkingCodes, 'download']).as('download')
         router.post('/', [MarkingCodes, 'store']).as('store')
         router.delete('/:id', [MarkingCodes, 'destroy']).as('destroy')
       })

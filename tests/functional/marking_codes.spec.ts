@@ -1,7 +1,11 @@
 import { test } from '@japa/runner'
 import db from '@adonisjs/lucid/services/db'
+import { existsSync } from 'node:fs'
+import { chromium } from 'playwright'
 import User from '#models/user'
 import { UserRole } from '#types/enums'
+
+const pdfAvailable = existsSync(chromium.executablePath({ channel: 'chromium' }))
 
 test.group('Marking code write flow', (group) => {
   let procurement: User
@@ -370,5 +374,37 @@ test.group('Marking code write flow', (group) => {
     if (header) {
       await db.from('marking_codes').where('id', id).delete()
     }
+  })
+
+  test('downloads a marking code as a PDF and increments the counter', async ({
+    client,
+    assert,
+  }) => {
+    if (!pdfAvailable) {
+      return
+    }
+
+    const created = await client
+      .post('/api/marking-codes')
+      .loginAs(procurement)
+      .withCsrfToken()
+      .json({
+        cityCode: 'GZ',
+        shipmentMethod: 'SEA',
+        purchaseDetailIds: [detailA1Id, detailA2Id],
+      })
+    created.assertStatus(201)
+    const id = created.body().id
+    markingCodeIds.push(id)
+
+    const response = await client.get(`/api/marking-codes/${id}/download`).loginAs(procurement)
+    response.assertStatus(200)
+    assert.include(response.header('content-type'), 'application/pdf')
+    const pdf = response.body()
+    assert.isTrue(Buffer.isBuffer(pdf))
+    assert.isAbove(pdf.length, 1000)
+
+    const stored = await db.from('marking_codes').where('id', id).firstOrFail()
+    assert.equal(Number(stored.download_count), 1)
   })
 })

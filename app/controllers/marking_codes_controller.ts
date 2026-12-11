@@ -1,9 +1,11 @@
 import type { HttpContext } from '@adonisjs/core/http'
+import QRCode from 'qrcode'
 import PurchasePolicy from '#policies/purchase_policy'
 import MarkingCode from '#models/marking_code'
 import PurchaseDetail from '#models/purchase_detail'
 import SupplierPurchase from '#models/supplier_purchase'
 import MarkingCodeService, { MarkingCodeError } from '#services/marking_code_service'
+import PdfService from '#services/pdf_service'
 import { createMarkingCodeValidator } from '#validators/marking_code'
 
 export default class MarkingCodesController {
@@ -81,6 +83,30 @@ export default class MarkingCodesController {
     const payload = await request.validateUsing(createMarkingCodeValidator)
     const markingCode = await MarkingCodeService.create(auth.user!, payload)
     return response.created(markingCode)
+  }
+
+  async download({ params, bouncer, response }: HttpContext) {
+    await bouncer.with(PurchasePolicy).authorize('manageMarkingCode')
+
+    const markingCode = await MarkingCodeService.recordDownload(params.id)
+    const qrDataUrl = await QRCode.toDataURL(markingCode.code, { margin: 1, width: 260 })
+    const buffer = await PdfService.render(
+      'pdf/marking_code',
+      {
+        title: 'Marking Code',
+        markingCode,
+        qrDataUrl,
+      },
+      { displayHeaderFooter: false }
+    )
+
+    response.header('Content-Type', 'application/pdf')
+    response.header(
+      'Content-Disposition',
+      `attachment; filename=marking_code_${markingCode.code.replace(/[\\/]/g, '-')}.pdf`
+    )
+
+    return response.send(buffer)
   }
 
   async destroy({ params, auth, bouncer, response }: HttpContext) {
