@@ -1,12 +1,15 @@
 import { useMemo, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import { Button, Drawer } from 'antd'
+import { App, Button, Drawer, Space } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
+import { Download, Plus, Trash2 } from 'lucide-react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import Page from '~/components/page'
 import AppLayout from '~/layouts/app'
 import DataTable from '~/components/data_table'
 import FilterBar from '~/components/filter_bar'
-import { apiGet, formatDateTime, formatQuantity } from '~/lib/api'
+import MarkingCodeCreateDrawer from '~/components/marking_code_create_drawer'
+import { useConfirmAction } from '~/components/confirm_action'
+import { apiGet, apiSend, formatDateTime, formatQuantity } from '~/lib/api'
 import { useDebouncedValue, useMediaQuery } from '~/lib/hooks'
 
 type MarkingCodeDetail = {
@@ -34,15 +37,66 @@ type MarkingCodeRow = {
 }
 
 export default function MarkingCodesPage() {
+  const { message } = App.useApp()
+  const confirm = useConfirmAction()
+  const queryClient = useQueryClient()
   const mobile = useMediaQuery('(max-width: 1023px)')
   const [search, setSearch] = useState('')
   const [selected, setSelected] = useState<MarkingCodeRow | null>(null)
+  const [createOpen, setCreateOpen] = useState(false)
+  const [downloadingId, setDownloadingId] = useState<string | null>(null)
   const debouncedSearch = useDebouncedValue(search)
 
   const markingCodes = useQuery({
     queryKey: ['marking-codes'],
     queryFn: () => apiGet<MarkingCodeRow[]>('/api/marking-codes?limit=250'),
   })
+
+  const remove = useMutation({
+    mutationFn: (id: string) => apiSend('DELETE', `/api/marking-codes/${id}`),
+    onSuccess: async () => {
+      message.success('Marking code dihapus')
+      setSelected(null)
+      await queryClient.invalidateQueries({ queryKey: ['marking-codes'] })
+      await queryClient.invalidateQueries({ queryKey: ['purchase-detail'] })
+    },
+    onError: (error: Error) => message.error(error.message),
+  })
+
+  async function handleDownload(row: MarkingCodeRow) {
+    setDownloadingId(row.id)
+    try {
+      const response = await fetch(`/api/marking-codes/${row.id}/download`)
+      if (!response.ok) {
+        const body = await response.json().catch(() => ({}))
+        throw new Error(body.error ?? 'Gagal mengunduh marking code')
+      }
+
+      const blob = await response.blob()
+      const url = window.URL.createObjectURL(blob)
+      const anchor = document.createElement('a')
+      anchor.href = url
+      anchor.download = `marking_code_${row.code.replace(/[\\/]/g, '-')}.pdf`
+      anchor.click()
+      window.URL.revokeObjectURL(url)
+      await queryClient.invalidateQueries({ queryKey: ['marking-codes'] })
+      message.success('PDF diunduh')
+    } catch (error) {
+      message.error(error instanceof Error ? error.message : 'Gagal mengunduh marking code')
+    } finally {
+      setDownloadingId(null)
+    }
+  }
+
+  function confirmDelete(row: MarkingCodeRow) {
+    confirm({
+      title: `Hapus marking code ${row.code}?`,
+      description: 'Marking code dan seluruh baris detailnya akan dihapus permanen.',
+      okText: 'Hapus marking code',
+      danger: true,
+      onConfirm: () => remove.mutate(row.id),
+    })
+  }
 
   const filtered = useMemo(() => {
     const needle = debouncedSearch.trim().toLowerCase()
@@ -106,12 +160,31 @@ export default function MarkingCodesPage() {
     {
       title: 'Aksi',
       key: 'actions',
-      width: 90,
+      width: 250,
       align: 'right',
       render: (_, row) => (
-        <Button size="small" onClick={() => setSelected(row)}>
-          Detail
-        </Button>
+        <Space size={4}>
+          <Button size="small" onClick={() => setSelected(row)}>
+            Detail
+          </Button>
+          <Button
+            size="small"
+            icon={<Download size={14} />}
+            loading={downloadingId === row.id}
+            onClick={() => handleDownload(row)}
+          >
+            PDF
+          </Button>
+          <Button
+            size="small"
+            danger
+            icon={<Trash2 size={14} />}
+            loading={remove.isPending && remove.variables === row.id}
+            onClick={() => confirmDelete(row)}
+          >
+            Hapus
+          </Button>
+        </Space>
       ),
     },
   ]
@@ -119,7 +192,12 @@ export default function MarkingCodesPage() {
   return (
     <Page
       title="Marking code"
-      description="Daftar kode penandaan yang sudah dibuat untuk purchase dan batch keberangkatan."
+      description="Buat kode penandaan dari pembelian supplier, unduh PDF ber-QR, dan kelola riwayatnya."
+      actions={
+        <Button type="primary" icon={<Plus size={16} />} onClick={() => setCreateOpen(true)}>
+          Buat marking code
+        </Button>
+      }
     >
       <FilterBar
         search={search}
@@ -143,7 +221,12 @@ export default function MarkingCodesPage() {
         onRetry={() => markingCodes.refetch()}
         isFiltered={Boolean(search.trim())}
         emptyTitle="Belum ada marking code"
-        emptyDescription="Marking code dibuat dari alur purchase yang sudah memiliki detail."
+        emptyDescription="Marking code dibuat dari pembelian supplier yang sudah memiliki detail."
+        emptyAction={
+          <Button type="primary" icon={<Plus size={16} />} onClick={() => setCreateOpen(true)}>
+            Buat marking code pertama
+          </Button>
+        }
         mobileCard={(row) => (
           <>
             <div className="data-card__head">
@@ -173,7 +256,24 @@ export default function MarkingCodesPage() {
               </div>
             </div>
             <div className="data-card__actions">
-              <Button onClick={() => setSelected(row)}>Lihat detail</Button>
+              <Space wrap>
+                <Button onClick={() => setSelected(row)}>Lihat detail</Button>
+                <Button
+                  icon={<Download size={14} />}
+                  loading={downloadingId === row.id}
+                  onClick={() => handleDownload(row)}
+                >
+                  PDF
+                </Button>
+                <Button
+                  danger
+                  icon={<Trash2 size={14} />}
+                  loading={remove.isPending && remove.variables === row.id}
+                  onClick={() => confirmDelete(row)}
+                >
+                  Hapus
+                </Button>
+              </Space>
             </div>
           </>
         )}
@@ -246,6 +346,15 @@ export default function MarkingCodesPage() {
           </>
         )}
       </Drawer>
+
+      <MarkingCodeCreateDrawer
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        onCreated={() => {
+          queryClient.invalidateQueries({ queryKey: ['marking-codes'] })
+          queryClient.invalidateQueries({ queryKey: ['purchase-detail'] })
+        }}
+      />
     </Page>
   )
 }
