@@ -44,12 +44,12 @@ Database dev/test adalah clone terpisah. Aplikasi tidak pernah diarahkan ke data
 - Virtualisasi tabel produk desktop dan pemecahan chunk vendor.
 - CI: service PostgreSQL 18, snapshot schema/seed minimal di `database/ci/`.
 - Purchase batch: transaksi `purchase_batches` + `purchases` dengan ID sama, mirror field, conflict 409.
-- Purchase request: form inline multi-item (simpan draft/submit), edit draft, approve dengan Qty Approved per item, reject, cancel, fulfillable items, scope branch staff.
+- Purchase request: draft, update, submit, approve, reject, cancel, fulfillable items, scope branch staff.
 - Error handler JSON untuk `/api/*`.
 
 ## Test
 
-`npm test` → **118 test lulus** (unit, integration, functional). Gate `typecheck`, `lint`, `build` juga lulus. Build tidak lagi memberi peringatan chunk >500 kB.
+`npm test` → **120 test lulus** (unit, integration, functional). Gate `typecheck`, `lint`, `build` juga lulus. Build tidak lagi memberi peringatan chunk >500 kB.
 
 Test bridge membuktikan:
 

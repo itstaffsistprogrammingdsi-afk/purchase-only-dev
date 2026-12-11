@@ -201,7 +201,7 @@ Semua temuan Tinggi dan Sedang sudah ditangani. Temuan Rendah yang tersisa hanya
 | Audit Event | Route `/audit-events` + API baca/facets, filter aksi/resource, tabel/kartu, dan drawer JSON perubahan. |
 | Rekonsiliasi | Route `/reconciliation`, run rekonsiliasi, daftar temuan, acknowledge/resolve, statistik, dan drawer detail. Aturan exception diuji unit. |
 | Virtualisasi | Tabel produk memakai AntD virtual table pada desktop lebar (≥1200 px) saat data >200 baris; mobile tetap kartu berpaginasi. |
-| CI | Workflow memakai service PostgreSQL 18, memuat snapshot schema CI dan seed minimal, lalu menjalankan seluruh gate. Diuji pada cluster PostgreSQL sementara: 118 test lulus, termasuk marking code create/PDF/delete. |
+| CI | Workflow memakai service PostgreSQL 18, memuat snapshot schema CI dan seed minimal, lalu menjalankan seluruh gate. Diuji pada cluster PostgreSQL sementara: 120 test lulus, termasuk marking code create/PDF/delete. |
 | Build chunk | `advancedChunks` memecah React, data client, dan paket/komponen Ant Design. Build tidak lagi memberi peringatan >500 kB dan sudah diuji pada production build. |
 
 ## Sisa pekerjaan UI
