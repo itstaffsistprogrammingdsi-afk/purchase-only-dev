@@ -137,9 +137,7 @@ export default class MarkingCodeService {
 
       const purchaseIds = new Set(details.map((detail) => detail.purchaseId).filter(Boolean))
       const purchaseId =
-        purchaseIds.size === 1
-          ? details[0].purchaseId
-          : (supplierPurchase.purchaseBatchId ?? null)
+        purchaseIds.size === 1 ? details[0].purchaseId : (supplierPurchase.purchaseBatchId ?? null)
       const purchaseDate = markingCodePurchaseDate(supplierPurchase.createdAt)
       const runningNumber = await nextDailyMarkingCodeNumber(purchaseDate, trx)
       const codeParts = {
@@ -178,8 +176,7 @@ export default class MarkingCodeService {
         runningNumber,
         totalCbm: totalCbm.toFixed(6),
         cartonQty:
-          input.cartonQty ??
-          details.reduce((total, detail) => total + Number(detail.qty ?? 0), 0),
+          input.cartonQty ?? details.reduce((total, detail) => total + Number(detail.qty ?? 0), 0),
         codeParts,
         downloadCount: 0,
         createdBy: actor.id,
@@ -218,7 +215,9 @@ export default class MarkingCodeService {
       )
 
       await markingCode.load('supplier')
-      await markingCode.load('details', (query) => query.preload('product').orderBy('lineNo', 'asc'))
+      await markingCode.load('details', (query) =>
+        query.preload('product').orderBy('lineNo', 'asc')
+      )
 
       return markingCode
     })

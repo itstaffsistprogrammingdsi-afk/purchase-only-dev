@@ -38,9 +38,7 @@ export default class MarkingCodesController {
 
     const search = String(request.input('search', '')).trim()
     const requestedLimit = Number(request.input('limit', 30))
-    const limit = Number.isFinite(requestedLimit)
-      ? Math.min(Math.max(requestedLimit, 1), 100)
-      : 30
+    const limit = Number.isFinite(requestedLimit) ? Math.min(Math.max(requestedLimit, 1), 100) : 30
     const query = SupplierPurchase.query()
       .whereHas('details', (details) => details.whereNotNull('supplierId'))
       .preload('supplier')
