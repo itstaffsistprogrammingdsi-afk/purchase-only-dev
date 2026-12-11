@@ -5,7 +5,7 @@ import { chromium } from 'playwright'
 import User from '#models/user'
 import { UserRole } from '#types/enums'
 
-const pdfAvailable = existsSync(chromium.executablePath({ channel: 'chromium' }))
+const pdfAvailable = existsSync(chromium.executablePath())
 
 test.group('Marking code write flow', (group) => {
   let procurement: User
@@ -280,7 +280,10 @@ test.group('Marking code write flow', (group) => {
     response.assertStatus(200)
     assert.lengthOf(response.body(), 2)
     assert.deepEqual(
-      response.body().map((detail: { id: string }) => detail.id).sort(),
+      response
+        .body()
+        .map((detail: { id: string }) => detail.id)
+        .sort(),
       [detailA1Id, detailA2Id].sort()
     )
     for (const detail of response.body()) {
@@ -289,9 +292,7 @@ test.group('Marking code write flow', (group) => {
   })
 
   test('requires permission for purchase options and details', async ({ client }) => {
-    const options = await client
-      .get('/api/marking-codes/purchase-options')
-      .loginAs(staff)
+    const options = await client.get('/api/marking-codes/purchase-options').loginAs(staff)
     options.assertStatus(403)
 
     const details = await client
@@ -317,7 +318,10 @@ test.group('Marking code write flow', (group) => {
     const id = created.body().id
     markingCodeIds.push(id)
 
-    const response = await client.delete(`/api/marking-codes/${id}`).withCsrfToken().loginAs(procurement)
+    const response = await client
+      .delete(`/api/marking-codes/${id}`)
+      .withCsrfToken()
+      .loginAs(procurement)
     response.assertStatus(204)
 
     const header = await db.from('marking_codes').where('id', id).first()
@@ -346,10 +350,16 @@ test.group('Marking code write flow', (group) => {
     const id = created.body().id
     markingCodeIds.push(id)
 
-    const first = await client.delete(`/api/marking-codes/${id}`).withCsrfToken().loginAs(procurement)
+    const first = await client
+      .delete(`/api/marking-codes/${id}`)
+      .withCsrfToken()
+      .loginAs(procurement)
     first.assertStatus(204)
 
-    const second = await client.delete(`/api/marking-codes/${id}`).withCsrfToken().loginAs(procurement)
+    const second = await client
+      .delete(`/api/marking-codes/${id}`)
+      .withCsrfToken()
+      .loginAs(procurement)
     second.assertStatus(404)
   })
 
