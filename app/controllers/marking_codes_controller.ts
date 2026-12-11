@@ -6,6 +6,7 @@ import PurchaseDetail from '#models/purchase_detail'
 import SupplierPurchase from '#models/supplier_purchase'
 import MarkingCodeService, { MarkingCodeError } from '#services/marking_code_service'
 import PdfService from '#services/pdf_service'
+import { SupplierPurchaseStatus } from '#types/enums'
 import { createMarkingCodeValidator } from '#validators/marking_code'
 
 export default class MarkingCodesController {
@@ -40,6 +41,7 @@ export default class MarkingCodesController {
     const requestedLimit = Number(request.input('limit', 30))
     const limit = Number.isFinite(requestedLimit) ? Math.min(Math.max(requestedLimit, 1), 100) : 30
     const query = SupplierPurchase.query()
+      .where('status', SupplierPurchaseStatus.finalized)
       .whereHas('details', (details) => details.whereNotNull('supplierId'))
       .preload('supplier')
       .preload('batch')
@@ -86,7 +88,8 @@ export default class MarkingCodesController {
   async download({ params, bouncer, response }: HttpContext) {
     await bouncer.with(PurchasePolicy).authorize('manageMarkingCode')
 
-    const markingCode = await MarkingCodeService.recordDownload(params.id)
+    const markingCode = await MarkingCodeService.loadForDownload(params.id)
+    markingCode.downloadCount = Number(markingCode.downloadCount ?? 0) + 1
     const qrDataUrl = await QRCode.toDataURL(markingCode.code, { margin: 1, width: 260 })
     const buffer = await PdfService.render(
       'pdf/marking_code',
@@ -97,6 +100,7 @@ export default class MarkingCodesController {
       },
       { displayHeaderFooter: false }
     )
+    await MarkingCodeService.markDownloaded(markingCode.id)
 
     response.header('Content-Type', 'application/pdf')
     response.header(

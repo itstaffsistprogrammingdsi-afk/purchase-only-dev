@@ -3,6 +3,8 @@ import db from '@adonisjs/lucid/services/db'
 import { existsSync } from 'node:fs'
 import { chromium } from 'playwright'
 import User from '#models/user'
+import MarkingCodeService from '#services/marking_code_service'
+import PdfService, { PdfRenderError } from '#services/pdf_service'
 import { UserRole } from '#types/enums'
 
 const pdfAvailable = existsSync(chromium.executablePath())
@@ -23,6 +25,12 @@ test.group('Marking code write flow', (group) => {
   let detailA2Id: string
   let detailA3Id: string
   let detailB1Id: string
+  let draftPurchaseId: string
+  let draftDetailId: string
+  let draftPurchaseNumber: string
+  let mismatchPurchaseId: string
+  let mismatchDetailId: string
+  let mismatchBatchId: string
   let createdSupplierId: string | null = null
   const markingCodeIds: string[] = []
 
@@ -65,18 +73,23 @@ test.group('Marking code write flow', (group) => {
       })
     }
 
-    const createSupplierPurchase = async (supplierId: string, label: string) => {
+    const createSupplierPurchase = async (
+      supplierId: string,
+      label: string,
+      options: { status?: 'draft' | 'finalized'; purchaseBatchId?: string } = {}
+    ) => {
       const id = crypto.randomUUID()
+      const status = options.status ?? 'finalized'
       await db.table('supplier_purchases').insert({
         id,
         internal_number: `TEST-MC-${label}-${suffix}`,
         purchase_type: 'local',
-        purchase_batch_id: batchId,
+        purchase_batch_id: options.purchaseBatchId ?? batchId,
         supplier_id: supplierId,
         supplier_invoice_number: `INV-${label}-${suffix}`,
         currency: 'IDR',
-        status: 'finalized',
-        workflow_status: 'finalized',
+        status,
+        workflow_status: status,
         input_method: 'simple',
         total_amount: 0,
         total_paid: 0,
@@ -89,12 +102,13 @@ test.group('Marking code write flow', (group) => {
       supplierId: string,
       line: number,
       qty: number,
-      totalCbm: string
+      totalCbm: string,
+      purchaseId = batchId
     ) => {
       const id = crypto.randomUUID()
       await db.table('purchase_details').insert({
         id,
-        purchase_id: batchId,
+        purchase_id: purchaseId,
         supplier_purchase_id: supplierPurchaseId,
         product_id: productId,
         qty,
@@ -107,6 +121,19 @@ test.group('Marking code write flow', (group) => {
       return id
     }
 
+    mismatchBatchId = crypto.randomUUID()
+    await db.table('purchase_batches').insert({
+      id: mismatchBatchId,
+      batch_number: `TEST-MC-BATCH-MISMATCH-${suffix}`,
+      purchase_type: 'local',
+    })
+    await db.table('purchases').insert({
+      id: mismatchBatchId,
+      purchase_number: `TEST-MC-BATCH-MISMATCH-${suffix}`,
+      purchase_type: 'local',
+      batch_number: `TEST-MC-BATCH-MISMATCH-${suffix}`,
+    })
+
     purchaseA1Id = await createSupplierPurchase(supplierAId, 'A1')
     purchaseA1Number = `TEST-MC-A1-${suffix}`
     purchaseA2Id = await createSupplierPurchase(supplierAId, 'A2')
@@ -116,6 +143,22 @@ test.group('Marking code write flow', (group) => {
     detailA2Id = await createDetail(purchaseA1Id, supplierAId, 2, 5, '0.005000')
     detailA3Id = await createDetail(purchaseA2Id, supplierAId, 3, 2, '0.002000')
     detailB1Id = await createDetail(purchaseBId, supplierBId, 4, 1, '0.001000')
+
+    draftPurchaseId = await createSupplierPurchase(supplierAId, 'DRAFT', { status: 'draft' })
+    draftPurchaseNumber = `TEST-MC-DRAFT-${suffix}`
+    draftDetailId = await createDetail(draftPurchaseId, supplierAId, 5, 3, '0.003000')
+
+    mismatchPurchaseId = await createSupplierPurchase(supplierAId, 'MISMATCH', {
+      purchaseBatchId: mismatchBatchId,
+    })
+    mismatchDetailId = await createDetail(
+      mismatchPurchaseId,
+      supplierAId,
+      6,
+      1,
+      '0.001000',
+      batchId
+    )
   })
 
   group.teardown(async () => {
@@ -124,11 +167,22 @@ test.group('Marking code write flow', (group) => {
       await db.from('marking_codes').whereIn('id', markingCodeIds).delete()
     }
 
-    const purchaseIds = [purchaseA1Id, purchaseA2Id, purchaseBId].filter(Boolean)
+    const purchaseIds = [
+      purchaseA1Id,
+      purchaseA2Id,
+      purchaseBId,
+      draftPurchaseId,
+      mismatchPurchaseId,
+    ].filter(Boolean)
     if (purchaseIds.length > 0) {
       await db.from('purchase_audit_events').whereIn('resource_id', purchaseIds).delete()
       await db.from('purchase_details').whereIn('supplier_purchase_id', purchaseIds).delete()
       await db.from('supplier_purchases').whereIn('id', purchaseIds).delete()
+    }
+
+    if (mismatchBatchId) {
+      await db.from('purchases').where('id', mismatchBatchId).delete()
+      await db.from('purchase_batches').where('id', mismatchBatchId).delete()
     }
 
     if (createdSupplierId) {
@@ -384,6 +438,143 @@ test.group('Marking code write flow', (group) => {
     if (header) {
       await db.from('marking_codes').where('id', id).delete()
     }
+  })
+
+  test('excludes draft purchases from options and rejects their details', async ({
+    client,
+    assert,
+  }) => {
+    const options = await client
+      .get('/api/marking-codes/purchase-options')
+      .qs({ search: draftPurchaseNumber })
+      .loginAs(procurement)
+    options.assertStatus(200)
+    assert.lengthOf(options.body(), 0)
+
+    const response = await client
+      .post('/api/marking-codes')
+      .loginAs(procurement)
+      .withCsrfToken()
+      .json({
+        cityCode: 'GZ',
+        shipmentMethod: 'SEA',
+        purchaseDetailIds: [draftDetailId],
+      })
+
+    const unexpectedId = response.body()?.id
+    if (unexpectedId) {
+      markingCodeIds.push(unexpectedId)
+    }
+
+    response.assertStatus(422)
+    assert.include(response.body().error, 'difinalisasi')
+  })
+
+  test('rejects a supplier purchase whose batch differs from the detail purchase', async ({
+    client,
+    assert,
+  }) => {
+    const response = await client
+      .post('/api/marking-codes')
+      .loginAs(procurement)
+      .withCsrfToken()
+      .json({
+        cityCode: 'GZ',
+        shipmentMethod: 'SEA',
+        purchaseDetailIds: [mismatchDetailId],
+      })
+
+    const unexpectedId = response.body()?.id
+    if (unexpectedId) {
+      markingCodeIds.push(unexpectedId)
+    }
+
+    response.assertStatus(422)
+    assert.include(response.body().error, 'tidak sesuai')
+  })
+
+  test('does not increment the download counter when only loading', async ({ client, assert }) => {
+    const created = await client
+      .post('/api/marking-codes')
+      .loginAs(procurement)
+      .withCsrfToken()
+      .json({
+        cityCode: 'GZ',
+        shipmentMethod: 'SEA',
+        purchaseDetailIds: [detailA1Id],
+      })
+    created.assertStatus(201)
+    const id = created.body().id
+    markingCodeIds.push(id)
+
+    await MarkingCodeService.loadForDownload(id)
+    let stored = await db.from('marking_codes').where('id', id).firstOrFail()
+    assert.equal(Number(stored.download_count), 0)
+
+    await MarkingCodeService.markDownloaded(id)
+    stored = await db.from('marking_codes').where('id', id).firstOrFail()
+    assert.equal(Number(stored.download_count), 1)
+  })
+
+  test('increments the download counter atomically for concurrent marks', async ({
+    client,
+    assert,
+  }) => {
+    const created = await client
+      .post('/api/marking-codes')
+      .loginAs(procurement)
+      .withCsrfToken()
+      .json({
+        cityCode: 'GZ',
+        shipmentMethod: 'SEA',
+        purchaseDetailIds: [detailA1Id],
+      })
+    created.assertStatus(201)
+    const id = created.body().id
+    markingCodeIds.push(id)
+
+    await Promise.all([
+      MarkingCodeService.markDownloaded(id),
+      MarkingCodeService.markDownloaded(id),
+    ])
+
+    const stored = await db.from('marking_codes').where('id', id).firstOrFail()
+    assert.equal(Number(stored.download_count), 2)
+  })
+
+  test('does not increment the counter and returns a clear error when PDF rendering fails', async ({
+    client,
+    assert,
+  }) => {
+    const created = await client
+      .post('/api/marking-codes')
+      .loginAs(procurement)
+      .withCsrfToken()
+      .json({
+        cityCode: 'GZ',
+        shipmentMethod: 'SEA',
+        purchaseDetailIds: [detailA1Id],
+      })
+    created.assertStatus(201)
+    const id = created.body().id
+    markingCodeIds.push(id)
+
+    const service = PdfService as unknown as { render: typeof PdfService.render }
+    const original = service.render
+    service.render = async () => {
+      throw new PdfRenderError('PDF gagal dibuat untuk pengujian.')
+    }
+
+    try {
+      const response = await client.get(`/api/marking-codes/${id}/download`).loginAs(procurement)
+      response.assertStatus(503)
+      assert.include(response.body().error, 'PDF gagal')
+    } finally {
+      service.render = original
+    }
+
+    const stored = await db.from('marking_codes').where('id', id).firstOrFail()
+    assert.equal(Number(stored.download_count), 0)
   })
 
   test('downloads a marking code as a PDF and increments the counter', async ({

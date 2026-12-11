@@ -1,11 +1,13 @@
 import db from '@adonisjs/lucid/services/db'
-import { DateTime } from 'luxon'
+import type { DateTime } from 'luxon'
 import type { TransactionClientContract } from '@adonisjs/lucid/types/database'
 import MarkingCode from '#models/marking_code'
 import MarkingCodeDetail from '#models/marking_code_detail'
+import PurchaseBatch from '#models/purchase_batch'
 import PurchaseDetail from '#models/purchase_detail'
 import SupplierPurchase from '#models/supplier_purchase'
 import PurchaseAuditService from '#services/purchase_audit_service'
+import { SupplierPurchaseStatus } from '#types/enums'
 import type User from '#models/user'
 
 export const MARKING_CODE_CITY_CODES = ['GZ', 'YW'] as const
@@ -100,6 +102,9 @@ export default class MarkingCodeService {
       if (foundDetails.length !== input.purchaseDetailIds.length) {
         throw new MarkingCodeError('Beberapa detail pembelian tidak ditemukan')
       }
+      if (new Set(input.purchaseDetailIds).size !== input.purchaseDetailIds.length) {
+        throw new MarkingCodeError('Detail pembelian tidak boleh duplikat')
+      }
 
       const detailsById = new Map(foundDetails.map((detail) => [detail.id, detail]))
       const details = input.purchaseDetailIds.map((id) => detailsById.get(id)!)
@@ -126,18 +131,31 @@ export default class MarkingCodeService {
       if (!supplierPurchase) {
         throw new MarkingCodeError('Pembelian tidak ditemukan', 404)
       }
+      if (supplierPurchase.status !== SupplierPurchaseStatus.finalized) {
+        throw new MarkingCodeError('Pembelian supplier belum difinalisasi')
+      }
       if (supplierPurchase.supplierId !== details[0].supplierId) {
         throw new MarkingCodeError('Supplier detail pembelian tidak sesuai dengan pembelian toko')
       }
 
-      const purchaseBatch = sanitizePurchaseBatch(supplierPurchase.batch?.batchNumber ?? '')
+      const purchaseIds = new Set(details.map((detail) => detail.purchaseId))
+      if (purchaseIds.size !== 1 || !details[0].purchaseId) {
+        throw new MarkingCodeError('Detail pembelian harus berada pada satu purchase yang sama')
+      }
+      const purchaseId = details[0].purchaseId!
+      if (supplierPurchase.purchaseBatchId && supplierPurchase.purchaseBatchId !== purchaseId) {
+        throw new MarkingCodeError('Batch pembelian tidak sesuai dengan detail pembelian')
+      }
+
+      const batch = await PurchaseBatch.query({ client: trx }).where('id', purchaseId).first()
+      if (!batch) {
+        throw new MarkingCodeError('Batch pembelian tidak ditemukan', 404)
+      }
+      const purchaseBatch = sanitizePurchaseBatch(batch.batchNumber)
       if (!purchaseBatch) {
         throw new MarkingCodeError('Nomor batch pembelian tidak valid')
       }
 
-      const purchaseIds = new Set(details.map((detail) => detail.purchaseId).filter(Boolean))
-      const purchaseId =
-        purchaseIds.size === 1 ? details[0].purchaseId : (supplierPurchase.purchaseBatchId ?? null)
       const purchaseDate = markingCodePurchaseDate(supplierPurchase.createdAt)
       const runningNumber = await nextDailyMarkingCodeNumber(purchaseDate, trx)
       const codeParts = {
@@ -223,30 +241,35 @@ export default class MarkingCodeService {
     })
   }
 
-  static async recordDownload(id: string) {
-    return db.transaction(async (trx) => {
-      const markingCode = await MarkingCode.query({ client: trx })
-        .where('id', id)
-        .preload('supplier')
-        .preload('details', (details) => {
-          details.orderBy('lineNo', 'asc').preload('purchaseDetail', (purchaseDetail) => {
-            purchaseDetail.preload('purchase').preload('product', (product) => {
-              product.preload('unit')
-            })
+  static async loadForDownload(id: string) {
+    const markingCode = await MarkingCode.query()
+      .where('id', id)
+      .preload('supplier')
+      .preload('details', (details) => {
+        details.orderBy('lineNo', 'asc').preload('purchaseDetail', (purchaseDetail) => {
+          purchaseDetail.preload('purchase').preload('product', (product) => {
+            product.preload('unit')
           })
         })
-        .first()
+      })
+      .first()
 
-      if (!markingCode) {
-        throw new MarkingCodeError('Marking code tidak ditemukan', 404)
-      }
+    if (!markingCode) {
+      throw new MarkingCodeError('Marking code tidak ditemukan', 404)
+    }
 
-      markingCode.downloadCount = Number(markingCode.downloadCount ?? 0) + 1
-      markingCode.lastDownloadedAt = DateTime.now()
-      await markingCode.save()
+    return markingCode
+  }
 
-      return markingCode
-    })
+  static async markDownloaded(id: string) {
+    await db
+      .from('marking_codes')
+      .where('id', id)
+      .update({
+        download_count: db.raw('COALESCE(download_count, 0) + 1'),
+        last_downloaded_at: db.raw('NOW()'),
+        updated_at: db.raw('NOW()'),
+      })
   }
 
   static async destroy(actor: User, id: string) {

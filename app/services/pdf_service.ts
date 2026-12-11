@@ -26,6 +26,8 @@ type Options = {
 }
 
 export class PdfRenderError extends Error {
+  public expose = true
+
   constructor(
     message: string,
     public status: number = 503
@@ -38,7 +40,12 @@ export default class PdfService {
   private static renderer: Edge | null = null
 
   static async render(templatePath: string, state: Record<string, unknown>, options?: Options) {
-    const html = await this.getRenderer().render(templatePath, state)
+    let html: string
+    try {
+      html = await this.getRenderer().render(templatePath, state)
+    } catch {
+      throw new PdfRenderError('Template PDF marking code gagal dirender.')
+    }
 
     let browser: Awaited<ReturnType<typeof chromium.launch>>
     try {
@@ -66,6 +73,8 @@ export default class PdfService {
         },
         ...options,
       })
+    } catch {
+      throw new PdfRenderError('PDF marking code gagal dibuat.')
     } finally {
       await browser.close()
     }
