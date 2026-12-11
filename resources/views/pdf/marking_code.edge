@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>
+      {{ title }}
+    </title>
+
+    <style>
+      @page {
+        size: A4;
+        margin: 12mm;
+      }
+
+      :root {
+        --text: #111827;
+        --muted: #6b7280;
+        --border: #d1d5db;
+        --surface-alt: #f9fafb;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        color: var(--text);
+        font-family: Arial, Helvetica, sans-serif;
+      }
+
+      .header {
+        display: flex;
+        justify-content: space-between;
+        gap: 16px;
+        margin-bottom: 18px;
+      }
+
+      .title {
+        margin: 0 0 8px;
+        font-size: 22px;
+      }
+
+      .code {
+        max-width: 128mm;
+        margin: 0;
+        font-size: 16px;
+        font-weight: 700;
+        line-height: 1.4;
+        word-break: break-word;
+      }
+
+      .qr {
+        width: 42mm;
+        height: 42mm;
+      }
+
+      .summary {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 8px;
+        margin-bottom: 18px;
+      }
+
+      .metric {
+        padding: 10px;
+        border: 1px solid var(--border);
+        background: var(--surface-alt);
+      }
+
+      .label {
+        margin: 0 0 4px;
+        color: var(--muted);
+        font-size: 10px;
+      }
+
+      .value {
+        margin: 0;
+        font-size: 13px;
+        font-weight: 700;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 11px;
+      }
+
+      th,
+      td {
+        border: 1px solid var(--border);
+        padding: 7px;
+        text-align: left;
+        vertical-align: top;
+      }
+
+      th {
+        background: var(--surface-alt);
+      }
+    </style>
+  </head>
+  <body>
+    <section class="header">
+      <div>
+        <h1 class="title">
+          {{ title }}
+        </h1>
+        <p class="code">
+          {{ markingCode.code }}
+        </p>
+      </div>
+      <img class="qr" src="{{ qrDataUrl }}" alt="{{ markingCode.code }}" />
+    </section>
+
+    <section class="summary">
+      <article class="metric">
+        <p class="label">Supplier</p>
+        <p class="value">{{ markingCode.supplier?.name || markingCode.supplierCode }}</p>
+      </article>
+      <article class="metric">
+        <p class="label">Total CBM</p>
+        <p class="value">{{ markingCode.totalCbm }}</p>
+      </article>
+      <article class="metric">
+        <p class="label">Kemasan Karton</p>
+        <p class="value">{{ markingCode.cartonQty }}</p>
+      </article>
+      <article class="metric">
+        <p class="label">Download</p>
+        <p class="value">{{ markingCode.downloadCount }}x</p>
+      </article>
+    </section>
+
+    <table>
+      <thead>
+        <tr>
+          <th>No</th>
+          <th>Purchase Detail</th>
+          <th>Produk</th>
+          <th>Qty</th>
+          <th>Satuan</th>
+          <th>CBM</th>
+        </tr>
+      </thead>
+      <tbody>
+        @each((detail) in markingCode.details)
+          <tr>
+            <td>{{ detail.lineNo }}</td>
+            <td>
+              {{ detail.purchaseDetail?.purchase?.purchaseNumber || '-' }}/{{ detail.purchaseDetail?.purchaseDetailNumber || '-' }}
+            </td>
+            <td>{{ detail.purchaseDetail?.product?.name || detail.product?.name || '-' }}</td>
+            <td>{{ detail.qty || '-' }}</td>
+            <td>{{ detail.purchaseDetail?.product?.unit?.name || '-' }}</td>
+            <td>{{ detail.totalCbm || '-' }}</td>
+          </tr>
+        @endeach
+      </tbody>
+    </table>
+  </body>
+</html>

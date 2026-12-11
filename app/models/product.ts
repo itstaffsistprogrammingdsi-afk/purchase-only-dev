@@ -1,6 +1,8 @@
 import { DateTime } from 'luxon'
-import { column } from '@adonisjs/lucid/orm'
+import { column, belongsTo } from '@adonisjs/lucid/orm'
+import type { BelongsTo } from '@adonisjs/lucid/types/relations'
 import ReadOnlyModel from '#models/read_only_model'
+import Unit from '#models/unit'
 
 export default class Product extends ReadOnlyModel {
   @column({ isPrimary: true })
@@ -29,4 +31,7 @@ export default class Product extends ReadOnlyModel {
 
   @column.dateTime({ autoCreate: true, autoUpdate: true })
   declare updatedAt: DateTime
+
+  @belongsTo(() => Unit, { foreignKey: 'unitId' })
+  declare unit: BelongsTo<typeof Unit>
 }

@@ -111,7 +111,7 @@ Saat audit awal, halaman detail Purchase, Marking Code, Audit Event, dan Rekonsi
 
 ## Temuan di luar scope
 
-1. **Halaman detail Purchase, Marking Code, Audit Event, dan Rekonsiliasi awalnya belum ada.** Sudah ditambahkan pada tahap lanjutan; fitur tulis marking code masih menunggu alur pembuatan kode.
+1. **Halaman detail Purchase, Marking Code, Audit Event, dan Rekonsiliasi awalnya belum ada.** Sudah ditambahkan pada tahap lanjutan. Fitur tulis marking code (generator, PDF/QR, hapus) sekarang tersedia untuk detail yang memiliki `supplier_purchase_id`; 38 detail legacy belum terhubung.
 2. **API daftar mengembalikan seluruh data tanpa pagination server-side.** UI melakukan pagination dan pencarian client-side; untuk 846 produk dan 434 pembelian ini cukup untuk sekarang, tetapi akan berat saat data bertambah.
 3. **Data received/remaining/stored belum tersedia di API purchase.** Progress monitoring belum bisa ditampilkan tanpa endpoint baru.
 4. **Kontrak README vs CRUD master data:** README menyatakan master data existing read-only, tetapi CRUD Divisi/Tipe/Satuan/Gudang menulis langsung. Perlu keputusan arsitektur; sudah di-commit terpisah sebelum pekerjaan UI.
@@ -197,16 +197,16 @@ Semua temuan Tinggi dan Sedang sudah ditangani. Temuan Rendah yang tersisa hanya
 |---|---|
 | Detail Purchase | Route `/purchase-batches/:id` dengan identitas batch, ringkasan pesanan/diterima/sisa/tersimpan, progres, tab detail, pembelian supplier, marking code, dan riwayat audit. |
 | Progress received/remaining/stored | Endpoint `GET /api/purchases/:id` memakai `WarehouseReadRepository` yang sudah ada (read-only) dan menghitung status turunan per detail. |
-| Marking Code | Route `/marking-codes` + API baca, tabel/kartu, pencarian, dan drawer baris marking code. |
+| Marking Code | Route `/marking-codes` + API baca/tulis, generator drawer (pilih pembelian dan detail, kode kota/metode/karton, preview), riwayat global, PDF ber-QR, hapus, dan audit. |
 | Audit Event | Route `/audit-events` + API baca/facets, filter aksi/resource, tabel/kartu, dan drawer JSON perubahan. |
 | Rekonsiliasi | Route `/reconciliation`, run rekonsiliasi, daftar temuan, acknowledge/resolve, statistik, dan drawer detail. Aturan exception diuji unit. |
 | Virtualisasi | Tabel produk memakai AntD virtual table pada desktop lebar (≥1200 px) saat data >200 baris; mobile tetap kartu berpaginasi. |
-| CI | Workflow memakai service PostgreSQL 18, memuat snapshot schema CI dan seed minimal, lalu menjalankan seluruh gate. Diuji pada cluster PostgreSQL sementara: 97 test lulus. |
+| CI | Workflow memakai service PostgreSQL 18, memuat snapshot schema CI dan seed minimal, lalu menjalankan seluruh gate. Diuji pada cluster PostgreSQL sementara: 120 test lulus, termasuk marking code create/PDF/delete. |
 | Build chunk | `advancedChunks` memecah React, data client, dan paket/komponen Ant Design. Build tidak lagi memberi peringatan >500 kB dan sudah diuji pada production build. |
 
 ## Sisa pekerjaan UI
 
-1. Halaman detail Purchase, Marking Code, Audit Event, dan Rekonsiliasi sudah tersedia sebagai halaman baca/operasional; fitur tulis tambahan untuk marking code belum dibuat karena belum ada alur pembuatan kode di repo ini.
+1. Halaman detail Purchase, Marking Code, Audit Event, dan Rekonsiliasi sudah tersedia sebagai halaman baca/operasional; generator marking code sudah tersedia, tetapi detail legacy tanpa `supplier_purchase_id` belum bisa dipilih.
 2. Virtualisasi produk hanya aktif pada desktop lebar; daftar produk mobile tetap memakai pagination kartu agar tetap ringan.
 3. CI sekarang memiliki schema/seed sendiri (`database/ci/`). Snapshot schema harus diperbarui bila schema shared berubah.
 4. Belum ada test browser otomatis untuk seluruh halaman baru; verifikasi saat ini memakai Playwright manual + screenshot dan test HTTP fungsional.

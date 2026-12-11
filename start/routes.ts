@@ -79,6 +79,13 @@ router
     router
       .group(() => {
         router.get('/', [MarkingCodes, 'index']).as('index')
+        router.get('/purchase-options', [MarkingCodes, 'purchaseOptions']).as('purchaseOptions')
+        router
+          .get('/purchase-options/:id/details', [MarkingCodes, 'purchaseDetails'])
+          .as('purchaseDetails')
+        router.get('/:id/download', [MarkingCodes, 'download']).as('download')
+        router.post('/', [MarkingCodes, 'store']).as('store')
+        router.delete('/:id', [MarkingCodes, 'destroy']).as('destroy')
       })
       .prefix('/api/marking-codes')
       .as('markingCodes')

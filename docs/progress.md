@@ -12,6 +12,7 @@
 | Database test | `purchase_test` (clone `dsi_purchase`) |
 | Database asal | tidak diubah; hanya dibaca |
 | PostgreSQL | 18.7 lokal |
+| PDF browser | Chromium Playwright; jalankan `node node_modules/playwright/cli.js install chromium` di environment baru |
 
 Database dev/test adalah clone terpisah. Aplikasi tidak pernah diarahkan ke database production.
 
@@ -38,7 +39,8 @@ Database dev/test adalah clone terpisah. Aplikasi tidak pernah diarahkan ke data
 - Master-data request: create/list/show/approve/reject/fulfill, validasi `resolved_master_id` ke tabel yang benar.
 - UI operasional responsif: sidebar/drawer, tabel desktop + kartu mobile, filter, form seksi, dark mode, StatusTag, dan format angka Indonesia.
 - Detail purchase: monitoring dipesan/diterima/sisa/tersimpan, tab detail, pembelian, marking code, dan audit.
-- Marking Code, Audit Event, dan Rekonsiliasi: halaman baca/operasional, run rekonsiliasi, akui/selesaikan temuan.
+- Marking Code: halaman baca/operasional, generator dari pembelian supplier, nomor urut harian, PDF ber-QR, hapus, dan audit.
+- Audit Event dan Rekonsiliasi: halaman baca/operasional, run rekonsiliasi, akui/selesaikan temuan.
 - Virtualisasi tabel produk desktop dan pemecahan chunk vendor.
 - CI: service PostgreSQL 18, snapshot schema/seed minimal di `database/ci/`.
 - Purchase batch: transaksi `purchase_batches` + `purchases` dengan ID sama, mirror field, conflict 409.
@@ -47,7 +49,7 @@ Database dev/test adalah clone terpisah. Aplikasi tidak pernah diarahkan ke data
 
 ## Test
 
-`npm test` → **97 test lulus** (unit, integration, functional). Gate `typecheck`, `lint`, `build` juga lulus. Build tidak lagi memberi peringatan chunk >500 kB.
+`npm test` → **120 test lulus** (unit, integration, functional). Gate `typecheck`, `lint`, `build` juga lulus. Build tidak lagi memberi peringatan chunk >500 kB.
 
 Test bridge membuktikan:
 
@@ -61,7 +63,7 @@ Test bridge membuktikan:
 1. Database memiliki migration `1783400000000`–`1783600000000` yang tidak ada di repo Gudang: `workflow_status`, `reviewed_at`, `approved_at`, `purchasing_audit_logs`, `purchasing_capture_*`.
 2. `purchase_payments.method` adalah `text` tanpa CHECK; enum `cash/bank_transfer/credit/other` harus divalidasi aplikasi.
 3. Enum TypeScript Gudang memakai `alipay`, bukan `other`; aplikasi ini memakai `other` sesuai keputusan.
-4. Baseline audit mencatat 38 `purchase_details` legacy tanpa `supplier_purchase_id`; clone dev/test saat ini berisi 549 detail dan seluruhnya sudah memiliki `supplier_purchase_id`.
+4. Baseline audit mencatat 38 `purchase_details` legacy tanpa `supplier_purchase_id`; clone dev/test saat ini juga berisi 38 detail dan seluruhnya belum memiliki `supplier_purchase_id`. Catatan lama tentang 549 detail yang sudah terhubung tidak terverifikasi pada environment ini.
 5. `purchases.batch_number` unik; mirror wajib unik.
 6. `inbound_items` tidak memiliki unique constraint per detail; duplicate inbound tidak dicegah DB.
 
@@ -76,7 +78,7 @@ Test bridge membuktikan:
 ## Belum selesai
 
 - Invoice, payment, dan attachment.
-- Marking code write/create flow (halaman baca sudah ada).
+- Marking code hanya bisa dibuat dari detail yang memiliki `supplier_purchase_id`; 38 detail legacy belum bisa dipilih. Perlu backfill relasi atau dukungan sumber `simple purchase`.
 - Legacy read-only (mekanisme cutover belum diputuskan).
 - Penjadwalan otomatis rekonsiliasi harian (run manual sudah ada).
 - Storage path/bucket dan batas 10×10 MB pada environment nyata.
@@ -87,5 +89,6 @@ Test bridge membuktikan:
 
 1. Password salah satu user dev untuk uji login manual.
 2. Path storage attachment dev.
-3. Penjadwalan rekonsiliasi harian otomatis.
-4. Acceptance test.
+3. Backfill `purchase_details.supplier_purchase_id` untuk 38 detail legacy atau setujui dukungan sumber `simple purchase` pada marking code.
+4. Penjadwalan rekonsiliasi harian otomatis.
+5. Acceptance test.

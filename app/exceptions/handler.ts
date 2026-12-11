@@ -33,13 +33,14 @@ export default class HttpExceptionHandler extends ExceptionHandler {
     if (ctx.request.url().startsWith('/api/')) {
       const status = (error as { status?: number }).status ?? 500
       const messages = (error as { messages?: unknown }).messages
+      const expose = (error as { expose?: boolean }).expose === true
 
       if (status >= 500) {
         ctx.logger.error({ err: error, requestId: ctx.request.id() }, 'unexpected api error')
       }
 
       return ctx.response.status(status).send({
-        error: status >= 500 ? 'Internal server error' : (error as Error).message,
+        error: status >= 500 && !expose ? 'Internal server error' : (error as Error).message,
         messages,
         requestId: ctx.request.id(),
       })
