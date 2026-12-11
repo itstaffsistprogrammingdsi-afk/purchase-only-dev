@@ -14,6 +14,7 @@ import StatCard from '~/components/stat_card'
 import StatusTag from '~/components/status_tag'
 import AuditTimeline, { type AuditEventRow } from '~/components/audit_timeline'
 import { apiGet, formatCurrency, formatDateTime, formatQuantity } from '~/lib/api'
+import { countryName } from '@shared/countries'
 
 type DetailRow = {
   id: string
@@ -67,6 +68,7 @@ type PurchaseDetailBundle = {
     purchaseNumber: string | null
     purchaseType: string
     country: string | null
+    countries: string[] | null
     departureDate: string | null
     exchangeRate: string | null
     targetCbm: string
@@ -306,7 +308,11 @@ export default function PurchaseDetailPage() {
               <h2 className="purchase-identity__title">{data.purchase.batchNumber}</h2>
               <p className="muted">
                 {data.purchase.purchaseType === 'import' ? 'Import' : 'Lokal'}
-                {data.purchase.country ? ` · ${data.purchase.country}` : ''}
+                {data.purchase.countries?.length
+                  ? ` · ${data.purchase.countries.map(countryName).join(', ')}`
+                  : data.purchase.country
+                    ? ` · ${countryName(data.purchase.country)}`
+                    : ''}
                 {data.purchase.departureDate
                   ? ` · berangkat ${formatDateTime(data.purchase.departureDate)}`
                   : ''}

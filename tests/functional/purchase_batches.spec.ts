@@ -54,7 +54,7 @@ test.group('Purchase batch and compatibility bridge', (group) => {
       .json({
         batchNumber,
         purchaseType: PurchaseType.import,
-        country: 'CHN',
+        countries: ['CHN', 'VNM'],
         exchangeRate: 16_000,
         targetCbm: 12.5,
       })
@@ -68,6 +68,9 @@ test.group('Purchase batch and compatibility bridge', (group) => {
     assert.equal(compatibility.batch_number, batchNumber)
     assert.equal(compatibility.purchase_type, PurchaseType.import)
     assert.equal(compatibility.country, 'CHN')
+    assert.deepEqual(batch.countries, ['CHN', 'VNM'])
+    const storedBatch = await db.from('purchase_batches').where('id', batch.id).firstOrFail()
+    assert.deepEqual(storedBatch.countries, ['CHN', 'VNM'])
     assert.equal(Number(compatibility.exchange_rate), 16_000)
     assert.equal(Number(compatibility.target_cbm), 12.5)
     assert.equal(compatibility.purchase_number, `BATCH/${batchNumber}`)
@@ -105,7 +108,7 @@ test.group('Purchase batch and compatibility bridge', (group) => {
     assert.equal(compatibilityRows[0].id, batches[0].id)
   })
 
-  test('import batches require a three-letter country', async ({ client }) => {
+  test('import batches require at least one country', async ({ client }) => {
     const response = await client
       .post('/api/purchase-batches')
       .loginAs(procurementUser)
@@ -113,6 +116,25 @@ test.group('Purchase batch and compatibility bridge', (group) => {
       .json({ purchaseType: PurchaseType.import })
 
     response.assertStatus(422)
+  })
+
+  test('visited country codes are uppercased and deduplicated', async ({ client, assert }) => {
+    const suffix = crypto.randomUUID().slice(0, 8)
+    const batchNumber = `TEST-BATCH-COUNTRIES-${suffix}`
+    createdBatchNumbers.push(batchNumber)
+
+    const response = await client
+      .post('/api/purchase-batches')
+      .loginAs(procurementUser)
+      .withCsrfToken()
+      .json({
+        batchNumber,
+        purchaseType: PurchaseType.import,
+        countries: ['chn', ' CHN ', 'vnm'],
+      })
+
+    response.assertStatus(201)
+    assert.deepEqual(response.body().countries, ['CHN', 'VNM'])
   })
 
   test('main warehouse staff cannot create a batch', async ({ client }) => {
@@ -148,7 +170,7 @@ test.group('Purchase batch and compatibility bridge', (group) => {
       .json({
         batchNumber: `${batchNumber}-UPD`,
         purchaseType: PurchaseType.import,
-        country: 'CHN',
+        countries: ['CHN'],
         targetCbm: 9.5,
       })
 
@@ -158,7 +180,13 @@ test.group('Purchase batch and compatibility bridge', (group) => {
     const mirror = await db.from('purchases').where('id', created.body().id).firstOrFail()
     assert.equal(mirror.batch_number, `${batchNumber}-UPD`)
     assert.equal(mirror.purchase_type, PurchaseType.import)
+    assert.equal(mirror.country, 'CHN')
     assert.equal(Number(mirror.target_cbm), 9.5)
+    const updatedBatch = await db
+      .from('purchase_batches')
+      .where('id', created.body().id)
+      .firstOrFail()
+    assert.deepEqual(updatedBatch.countries, ['CHN'])
 
     const deleted = await client
       .delete(`/api/purchase-batches/${created.body().id}`)

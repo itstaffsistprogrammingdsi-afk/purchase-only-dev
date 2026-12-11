@@ -19,7 +19,7 @@ export class BatchConflictError extends Error {
 export type CreateBatchInput = {
   batchNumber?: string
   purchaseType: PurchaseType
-  country?: string
+  countries?: string[]
   departureDate?: string
   exchangeRate?: number
   targetCbm?: number
@@ -36,8 +36,14 @@ export default class CompatibilityBridgeService {
     return `PB/${date}/${random}`
   }
 
+  static normalizeCountries(input: CreateBatchInput) {
+    const codes = input.countries ?? []
+    return [...new Set(codes.map((code) => code.trim().toUpperCase()).filter(Boolean))]
+  }
+
   static async createBatch(actor: User, input: CreateBatchInput) {
     const batchNumber = input.batchNumber?.trim() || this.generateBatchNumber()
+    const countries = this.normalizeCountries(input)
 
     try {
       return await db.transaction(async (trx) => {
@@ -48,7 +54,8 @@ export default class CompatibilityBridgeService {
             id,
             batchNumber,
             purchaseType: input.purchaseType,
-            country: input.country ?? null,
+            country: countries[0] ?? null,
+            countries,
             departureDate: input.departureDate ? DateTime.fromISO(input.departureDate) : null,
             exchangeRate: input.exchangeRate !== undefined ? String(input.exchangeRate) : null,
             targetCbm: String(input.targetCbm ?? 0),
@@ -62,7 +69,7 @@ export default class CompatibilityBridgeService {
             id,
             purchaseNumber: `BATCH/${batchNumber}`,
             purchaseType: input.purchaseType,
-            country: input.country ?? null,
+            country: countries[0] ?? null,
             batchNumber,
             exchangeRate: input.exchangeRate !== undefined ? String(input.exchangeRate) : null,
             targetCbm: String(input.targetCbm ?? 0),
@@ -80,6 +87,7 @@ export default class CompatibilityBridgeService {
             newValues: {
               batchNumber,
               purchaseType: input.purchaseType,
+              countries,
               compatibilityPurchaseId: id,
             },
           },
@@ -97,6 +105,8 @@ export default class CompatibilityBridgeService {
   }
 
   static async updateBatch(actor: User, batchId: string, input: CreateBatchInput) {
+    const countries = this.normalizeCountries(input)
+
     return db.transaction(async (trx) => {
       const batch = await PurchaseBatch.query({ client: trx })
         .where('id', batchId)
@@ -117,7 +127,8 @@ export default class CompatibilityBridgeService {
 
       batch.batchNumber = batchNumber
       batch.purchaseType = input.purchaseType
-      batch.country = input.country ?? null
+      batch.country = countries[0] ?? null
+      batch.countries = countries
       batch.departureDate = input.departureDate ? DateTime.fromISO(input.departureDate) : null
       batch.exchangeRate = input.exchangeRate !== undefined ? String(input.exchangeRate) : null
       batch.targetCbm = String(input.targetCbm ?? 0)
@@ -130,7 +141,7 @@ export default class CompatibilityBridgeService {
           purchase_number: `BATCH/${batchNumber}`,
           batch_number: batchNumber,
           purchase_type: input.purchaseType,
-          country: input.country ?? null,
+          country: countries[0] ?? null,
           exchange_rate: input.exchangeRate !== undefined ? String(input.exchangeRate) : null,
           target_cbm: String(input.targetCbm ?? 0),
           updated_at: new Date(),
@@ -142,7 +153,7 @@ export default class CompatibilityBridgeService {
           action: 'purchase_batch.updated',
           resourceType: 'purchase_batch',
           resourceId: batchId,
-          newValues: { batchNumber, purchaseType: input.purchaseType },
+          newValues: { batchNumber, purchaseType: input.purchaseType, countries },
         },
         trx
       )

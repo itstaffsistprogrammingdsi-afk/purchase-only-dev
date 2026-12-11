@@ -18,6 +18,9 @@ export default class PurchaseBatch extends BaseModel {
   @column()
   declare country: string | null
 
+  @column()
+  declare countries: string[] | null
+
   @column.date()
   declare departureDate: DateTime | null
 

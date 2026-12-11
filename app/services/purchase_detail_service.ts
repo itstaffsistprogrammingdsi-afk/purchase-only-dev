@@ -142,6 +142,9 @@ export default class PurchaseDetailService {
         purchaseNumber: purchase?.purchaseNumber ?? null,
         purchaseType: batch?.purchaseType ?? purchase?.purchaseType ?? 'local',
         country: batch?.country ?? purchase?.country ?? null,
+        countries:
+          batch?.countries ??
+          (batch?.country ? [batch.country] : purchase?.country ? [purchase.country] : []),
         departureDate: batch?.departureDate ?? null,
         exchangeRate: batch?.exchangeRate ?? purchase?.exchangeRate ?? null,
         targetCbm: batch?.targetCbm ?? purchase?.targetCbm ?? '0',

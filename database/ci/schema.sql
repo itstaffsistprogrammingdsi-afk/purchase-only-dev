@@ -614,6 +614,7 @@ CREATE TABLE public.purchase_batches (
     batch_number character varying(255) NOT NULL,
     purchase_type text NOT NULL,
     country character varying(3),
+    countries character varying(3)[],
     departure_date date,
     exchange_rate numeric(16,6),
     target_cbm numeric(18,6) DEFAULT '0'::numeric,

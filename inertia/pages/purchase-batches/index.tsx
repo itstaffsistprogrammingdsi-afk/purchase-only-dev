@@ -16,12 +16,14 @@ import { useConfirmAction } from '~/components/confirm_action'
 import { apiGet, apiSend, formatDateTime, formatQuantity } from '~/lib/api'
 import { useDebouncedValue } from '~/lib/hooks'
 import { focusFirstError } from '~/lib/forms'
+import { countryName, countryOptions } from '@shared/countries'
 
 type PurchaseBatchRow = {
   id: string
   batchNumber: string
   purchaseType: string
   country: string | null
+  countries: string[] | null
   departureDate: string | null
   exchangeRate: string | null
   targetCbm: string
@@ -32,10 +34,15 @@ type PurchaseBatchRow = {
 type BatchFormValues = {
   batchNumber?: string
   purchaseType: 'import' | 'local'
-  country?: string
+  countries?: string[]
   departureDate?: Dayjs
   exchangeRate?: number
   targetCbm?: number
+}
+
+function visitedCountries(row: PurchaseBatchRow) {
+  if (row.countries?.length) return row.countries
+  return row.country ? [row.country] : []
 }
 
 export default function PurchaseBatchesPage() {
@@ -61,6 +68,7 @@ export default function PurchaseBatchesPage() {
     mutationFn: (values: BatchFormValues) => {
       const payload = {
         ...values,
+        countries: values.countries?.length ? values.countries : undefined,
         departureDate: values.departureDate?.format('YYYY-MM-DD'),
       }
       return editing
@@ -91,10 +99,12 @@ export default function PurchaseBatchesPage() {
     return (batches.data ?? []).filter((row) => {
       if (typeFilter && row.purchaseType !== typeFilter) return false
       if (!needle) return true
-      return [row.batchNumber, row.country, row.purchaseType].some((value) =>
-        String(value ?? '')
-          .toLowerCase()
-          .includes(needle)
+      const values = visitedCountries(row)
+      return [row.batchNumber, row.purchaseType, ...values, ...values.map(countryName)].some(
+        (value) =>
+          String(value ?? '')
+            .toLowerCase()
+            .includes(needle)
       )
     })
   }, [batches.data, debouncedSearch, typeFilter])
@@ -111,7 +121,7 @@ export default function PurchaseBatchesPage() {
     form.setFieldsValue({
       batchNumber: row.batchNumber,
       purchaseType: row.purchaseType as 'import' | 'local',
-      country: row.country ?? undefined,
+      countries: visitedCountries(row),
       departureDate: row.departureDate ? dayjs(row.departureDate) : undefined,
       exchangeRate: row.exchangeRate ? Number(row.exchangeRate) : undefined,
       targetCbm: Number(row.targetCbm),
@@ -146,10 +156,16 @@ export default function PurchaseBatchesPage() {
     },
     {
       title: 'Negara',
-      dataIndex: 'country',
-      key: 'country',
-      width: 100,
-      render: (value) => value ?? <span className="muted">—</span>,
+      key: 'countries',
+      width: 180,
+      render: (_, row) => {
+        const countries = visitedCountries(row)
+        return countries.length > 0 ? (
+          countries.map(countryName).join(', ')
+        ) : (
+          <span className="muted">—</span>
+        )
+      },
     },
     {
       title: 'Target CBM',
@@ -260,7 +276,9 @@ export default function PurchaseBatchesPage() {
             <div className="data-card__body">
               <div className="data-card__row">
                 <span className="label">Negara</span>
-                <span className="value">{row.country ?? '—'}</span>
+                <span className="value">
+                  {visitedCountries(row).map(countryName).join(', ') || '—'}
+                </span>
               </div>
               <div className="data-card__row">
                 <span className="label">Target / total CBM</span>
@@ -342,18 +360,30 @@ export default function PurchaseBatchesPage() {
             title="Logistik"
             description="Tanggal dan kurs membantu tim menghitung nilai pembelian."
           >
-            {purchaseType === 'import' && (
-              <Form.Item
-                name="country"
-                label="Negara asal"
-                rules={[
-                  { required: true, message: 'Isi kode negara untuk batch import.' },
-                  { len: 3, message: 'Gunakan kode ISO alpha-3, misalnya CHN.' },
-                ]}
-              >
-                <Input maxLength={3} placeholder="CHN" />
-              </Form.Item>
-            )}
+            <Form.Item
+              name="countries"
+              label="Negara yang dikunjungi"
+              extra={
+                purchaseType === 'import'
+                  ? 'Wajib untuk batch import. Bisa pilih lebih dari satu negara.'
+                  : 'Opsional untuk batch lokal.'
+              }
+              rules={[
+                {
+                  required: purchaseType === 'import',
+                  message: 'Pilih minimal satu negara untuk batch import.',
+                },
+              ]}
+            >
+              <Select
+                mode="multiple"
+                showSearch
+                optionFilterProp="label"
+                maxTagCount="responsive"
+                placeholder="Pilih negara"
+                options={countryOptions}
+              />
+            </Form.Item>
             <Form.Item name="departureDate" label="Tanggal keberangkatan (opsional)">
               <DatePicker
                 format="DD MMM YYYY"
