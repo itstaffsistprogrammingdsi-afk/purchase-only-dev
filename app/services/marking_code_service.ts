@@ -223,4 +223,34 @@ export default class MarkingCodeService {
       return markingCode
     })
   }
+
+  static async destroy(actor: User, id: string) {
+    return db.transaction(async (trx) => {
+      const markingCode = await MarkingCode.query({ client: trx })
+        .where('id', id)
+        .forUpdate()
+        .first()
+
+      if (!markingCode) {
+        throw new MarkingCodeError('Marking code tidak ditemukan', 404)
+      }
+
+      await PurchaseAuditService.record(
+        {
+          actorUserId: actor.id,
+          action: 'marking_code.deleted',
+          resourceType: 'marking_code',
+          resourceId: markingCode.id,
+          oldValues: {
+            code: markingCode.code,
+            purchaseId: markingCode.purchaseId,
+            supplierId: markingCode.supplierId,
+          },
+        },
+        trx
+      )
+
+      await markingCode.delete()
+    })
+  }
 }

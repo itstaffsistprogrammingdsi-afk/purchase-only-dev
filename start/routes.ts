@@ -84,6 +84,7 @@ router
           .get('/purchase-options/:id/details', [MarkingCodes, 'purchaseDetails'])
           .as('purchaseDetails')
         router.post('/', [MarkingCodes, 'store']).as('store')
+        router.delete('/:id', [MarkingCodes, 'destroy']).as('destroy')
       })
       .prefix('/api/marking-codes')
       .as('markingCodes')

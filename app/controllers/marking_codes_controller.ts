@@ -82,4 +82,10 @@ export default class MarkingCodesController {
     const markingCode = await MarkingCodeService.create(auth.user!, payload)
     return response.created(markingCode)
   }
+
+  async destroy({ params, auth, bouncer, response }: HttpContext) {
+    await bouncer.with(PurchasePolicy).authorize('manageMarkingCode')
+    await MarkingCodeService.destroy(auth.user!, params.id)
+    return response.noContent()
+  }
 }

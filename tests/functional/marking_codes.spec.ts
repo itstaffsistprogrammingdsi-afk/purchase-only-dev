@@ -295,4 +295,80 @@ test.group('Marking code write flow', (group) => {
       .loginAs(staff)
     details.assertStatus(403)
   })
+
+  test('deletes a marking code, its details, and records an audit event', async ({
+    client,
+    assert,
+  }) => {
+    const created = await client
+      .post('/api/marking-codes')
+      .loginAs(procurement)
+      .withCsrfToken()
+      .json({
+        cityCode: 'GZ',
+        shipmentMethod: 'SEA',
+        purchaseDetailIds: [detailA1Id],
+      })
+    created.assertStatus(201)
+    const id = created.body().id
+    markingCodeIds.push(id)
+
+    const response = await client.delete(`/api/marking-codes/${id}`).withCsrfToken().loginAs(procurement)
+    response.assertStatus(204)
+
+    const header = await db.from('marking_codes').where('id', id).first()
+    const details = await db.from('marking_code_details').where('marking_code_id', id).select('id')
+    assert.isNull(header)
+    assert.lengthOf(details, 0)
+
+    const audit = await db
+      .from('purchase_audit_events')
+      .where({ resource_id: id, action: 'marking_code.deleted' })
+      .first()
+    assert.isNotNull(audit)
+  })
+
+  test('returns 404 when deleting a marking code twice', async ({ client }) => {
+    const created = await client
+      .post('/api/marking-codes')
+      .loginAs(procurement)
+      .withCsrfToken()
+      .json({
+        cityCode: 'GZ',
+        shipmentMethod: 'SEA',
+        purchaseDetailIds: [detailA1Id],
+      })
+    created.assertStatus(201)
+    const id = created.body().id
+    markingCodeIds.push(id)
+
+    const first = await client.delete(`/api/marking-codes/${id}`).withCsrfToken().loginAs(procurement)
+    first.assertStatus(204)
+
+    const second = await client.delete(`/api/marking-codes/${id}`).withCsrfToken().loginAs(procurement)
+    second.assertStatus(404)
+  })
+
+  test('requires permission to delete a marking code', async ({ client }) => {
+    const created = await client
+      .post('/api/marking-codes')
+      .loginAs(procurement)
+      .withCsrfToken()
+      .json({
+        cityCode: 'GZ',
+        shipmentMethod: 'SEA',
+        purchaseDetailIds: [detailA1Id],
+      })
+    created.assertStatus(201)
+    const id = created.body().id
+    markingCodeIds.push(id)
+
+    const response = await client.delete(`/api/marking-codes/${id}`).withCsrfToken().loginAs(staff)
+    response.assertStatus(403)
+
+    const header = await db.from('marking_codes').where('id', id).first()
+    if (header) {
+      await db.from('marking_codes').where('id', id).delete()
+    }
+  })
 })
