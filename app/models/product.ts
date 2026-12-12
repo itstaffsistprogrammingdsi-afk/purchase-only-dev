@@ -26,6 +26,9 @@ export default class Product extends ReadOnlyModel {
   @column()
   declare cbmPerUnit: string | null
 
+  @column()
+  declare basePrice: string | null
+
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
 

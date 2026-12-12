@@ -8,6 +8,7 @@ import Division from '#models/division'
 import Purchase from '#models/purchase'
 import SupplierPurchase from '#models/supplier_purchase'
 import PurchaseDetailComponent from '#models/purchase_detail_component'
+import PurchaseDetailMovement from '#models/purchase_detail_movement'
 import MarkingCodeDetail from '#models/marking_code_detail'
 
 export default class PurchaseDetail extends BaseModel {
@@ -119,6 +120,9 @@ export default class PurchaseDetail extends BaseModel {
 
   @hasMany(() => PurchaseDetailComponent, { foreignKey: 'purchaseDetailId' })
   declare components: HasMany<typeof PurchaseDetailComponent>
+
+  @hasMany(() => PurchaseDetailMovement, { foreignKey: 'purchaseDetailId' })
+  declare movements: HasMany<typeof PurchaseDetailMovement>
 
   @hasMany(() => MarkingCodeDetail, { foreignKey: 'purchaseDetailId' })
   declare markingCodeDetails: HasMany<typeof MarkingCodeDetail>

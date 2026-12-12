@@ -3,7 +3,8 @@
    ========================================================================== */
 
 :root {
-  --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --sans:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --serif: ui-serif, Georgia, Cambria, 'Times New Roman', serif;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
 
@@ -2305,4 +2306,22 @@ p {
   .detail-tabs .ant-tabs-nav-operations {
     display: none !important;
   }
+}
+
+.tracking-steps {
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+
+.tracking-steps .ant-steps-item-title {
+  font-size: 12px;
+}
+
+.tracking-steps .ant-steps-item-description,
+.tracking-steps .ant-steps-item-content {
+  font-size: 11px;
+}
+
+.tracking-steps .ant-steps-item {
+  min-width: 120px;
 }

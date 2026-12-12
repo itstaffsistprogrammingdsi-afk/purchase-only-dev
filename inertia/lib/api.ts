@@ -51,3 +51,22 @@ export async function apiSend<T>(
   if (response.status === 204) return undefined as T
   return response.json() as Promise<T>
 }
+
+export async function apiUpload<T>(url: string, formData: FormData): Promise<T> {
+  const response = await fetch(url, {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: {
+      'Accept': 'application/json',
+      'X-XSRF-TOKEN': xsrfToken(),
+    },
+    body: formData,
+  })
+
+  if (!response.ok) {
+    const payload = await response.json().catch(() => ({}))
+    throw new Error(payload.error ?? `Upload gagal dengan status ${response.status}`)
+  }
+
+  return response.json() as Promise<T>
+}

@@ -102,3 +102,10 @@ export enum DerivedPurchaseStatus {
   over_received = 'over_received',
   cancelled = 'cancelled',
 }
+
+export enum ImageOwnerType {
+  purchase_detail_movement = 'purchase_detail_movement',
+  product = 'product',
+  purchase_invoice = 'purchase_invoice',
+  ai_purchase_item = 'ai_purchase_item',
+}

@@ -65,6 +65,7 @@ test.group('Purchase detail and control pages', (group) => {
     for (const path of [
       `/purchase-batches/${batchId}`,
       '/marking-codes',
+      '/purchase-tracking',
       '/audit-events',
       '/reconciliation',
     ]) {

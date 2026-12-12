@@ -121,6 +121,7 @@ export default class PurchaseDetailService {
 
     const auditResourceIds = [
       purchaseId,
+      ...detailIds,
       ...supplierPurchaseIds,
       ...markingCodes.map((markingCode) => markingCode.id),
     ]

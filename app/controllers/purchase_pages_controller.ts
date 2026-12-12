@@ -29,6 +29,11 @@ export default class PurchasePagesController {
     return inertia.render('marking-codes/index', {})
   }
 
+  async purchaseTracking({ inertia, bouncer }: HttpContext) {
+    await bouncer.with(PurchasePolicy).authorize('manageTracking')
+    return inertia.render('purchase-tracking/index', {})
+  }
+
   async auditEvents({ inertia, bouncer }: HttpContext) {
     await bouncer.with(PurchasePolicy).authorize('view')
     return inertia.render('audit-events/index', {})

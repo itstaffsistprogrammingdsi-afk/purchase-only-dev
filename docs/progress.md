@@ -24,7 +24,7 @@ Database dev/test adalah clone terpisah. Aplikasi tidak pernah diarahkan ke data
 | 2 | Audit schema read-only | Selesai, drift didokumentasikan |
 | 3 | Migration Purchase-owned | Selesai di clone dev/test |
 | 4 | Login user existing + scrypt | Selesai di test; login manual menunggu password dev |
-| 5 | Storage attachment | Belum (menunggu path/bucket) |
+| 5 | Storage attachment | Sebagian (foto pergerakan lokal; attachment purchase menunggu path/bucket) |
 | 6 | Implementasi MVP + test plan | Sebagian (UI operasional dan halaman kontrol selesai) |
 | 7 | Deployment config | Belum (menunggu keputusan pemilik infra) |
 
@@ -39,6 +39,7 @@ Database dev/test adalah clone terpisah. Aplikasi tidak pernah diarahkan ke data
 - Master-data request: create/list/show/approve/reject/fulfill, validasi `resolved_master_id` ke tabel yang benar.
 - UI operasional responsif: sidebar/drawer, tabel desktop + kartu mobile, filter, form seksi, dark mode, StatusTag, dan format angka Indonesia.
 - Detail purchase: monitoring dipesan/diterima/sisa/tersimpan, tab detail, pembelian, marking code, dan audit.
+- Tracking pembelian: daftar lokasi terakhir, filter produk/batch/lokasi, ringkasan, riwayat pergerakan, tambah/ubah/hapus pergerakan, foto bukti, dan audit.
 - Marking Code: halaman baca/operasional, generator dari pembelian supplier, nomor urut harian, PDF ber-QR, hapus, dan audit.
 - Audit Event dan Rekonsiliasi: halaman baca/operasional, run rekonsiliasi, akui/selesaikan temuan.
 - Virtualisasi tabel produk desktop dan pemecahan chunk vendor.
@@ -49,7 +50,7 @@ Database dev/test adalah clone terpisah. Aplikasi tidak pernah diarahkan ke data
 
 ## Test
 
-`npm test` → **120 test lulus** (unit, integration, functional). Gate `typecheck`, `lint`, `build` juga lulus. Build tidak lagi memberi peringatan chunk >500 kB.
+`npm test` → **129 test lulus** (unit, integration, functional). Gate `typecheck`, `lint`, `build` juga lulus. Build tidak lagi memberi peringatan chunk >500 kB.
 
 Test bridge membuktikan:
 

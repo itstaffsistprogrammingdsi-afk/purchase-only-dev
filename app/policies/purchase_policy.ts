@@ -31,4 +31,8 @@ export default class PurchasePolicy extends BasePolicy {
   manageMarkingCode(user: User): AuthorizerResponse {
     return this.canManage(user)
   }
+
+  manageTracking(user: User): AuthorizerResponse {
+    return this.canManage(user)
+  }
 }

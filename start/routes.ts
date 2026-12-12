@@ -24,6 +24,8 @@ const Units = () => import('#controllers/units_controller')
 const Warehouses = () => import('#controllers/warehouses_controller')
 const PurchaseDetails = () => import('#controllers/purchase_details_controller')
 const MarkingCodes = () => import('#controllers/marking_codes_controller')
+const PurchaseTracking = () => import('#controllers/purchase_tracking_controller')
+const Images = () => import('#controllers/images_controller')
 const AuditEvents = () => import('#controllers/audit_events_controller')
 const Reconciliation = () => import('#controllers/reconciliation_controller')
 
@@ -54,6 +56,9 @@ router
       .get('/supplier-purchases', [PurchasePages, 'supplierPurchases'])
       .as('supplierPurchases.page')
     router.get('/marking-codes', [PurchasePages, 'markingCodes']).as('markingCodes.page')
+    router
+      .get('/purchase-tracking', [PurchasePages, 'purchaseTracking'])
+      .as('purchaseTracking.page')
     router.get('/audit-events', [PurchasePages, 'auditEvents']).as('auditEvents.page')
     router.get('/reconciliation', [PurchasePages, 'reconciliation']).as('reconciliation.page')
 
@@ -89,6 +94,25 @@ router
       })
       .prefix('/api/marking-codes')
       .as('markingCodes')
+
+    router
+      .group(() => {
+        router.get('/', [PurchaseTracking, 'index']).as('index')
+        router.post('/movements', [PurchaseTracking, 'store']).as('movements.store')
+        router.put('/movements/:id', [PurchaseTracking, 'update']).as('movements.update')
+        router.delete('/movements/:id', [PurchaseTracking, 'destroy']).as('movements.destroy')
+      })
+      .prefix('/api/purchase-tracking')
+      .as('purchaseTracking')
+
+    router
+      .group(() => {
+        router.get('/', [Images, 'index']).as('index')
+        router.post('/', [Images, 'store']).as('store')
+        router.delete('/:id', [Images, 'destroy']).as('destroy')
+      })
+      .prefix('/api/images')
+      .as('images')
 
     router
       .group(() => {

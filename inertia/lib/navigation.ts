@@ -50,6 +50,12 @@ export const navigation: NavItem[] = [
     roles: ['superadmin', 'procurement'],
   },
   {
+    href: '/purchase-tracking',
+    label: 'Tracking Pembelian',
+    group: 'Operasional',
+    roles: ['superadmin', 'procurement'],
+  },
+  {
     href: '/marking-codes',
     label: 'Marking Code',
     group: 'Data',

@@ -13,6 +13,7 @@ import {
   ScrollText,
   Tags,
   Scale,
+  Route,
 } from 'lucide-react'
 import { Form, Link } from '@adonisjs/inertia/react'
 import { router, usePage } from '@inertiajs/react'
@@ -25,6 +26,7 @@ const icons: Record<string, ReactNode> = {
   '/dashboard': <House size={18} strokeWidth={1.7} />,
   '/purchase-requests': <ShoppingCart size={18} strokeWidth={1.7} />,
   '/supplier-purchases': <ShoppingBasket size={18} strokeWidth={1.7} />,
+  '/purchase-tracking': <Route size={18} strokeWidth={1.7} />,
   '/purchase-batches': <Boxes size={18} strokeWidth={1.7} />,
   '/marking-codes': <Tags size={18} strokeWidth={1.7} />,
   '/master-data': <Database size={18} strokeWidth={1.7} />,

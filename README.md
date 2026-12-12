@@ -12,7 +12,48 @@ Gunakan Node.js 24 atau lebih baru dan `npm ci`. Isi `.env` dari `.env.example` 
 
 Unduh PDF marking code memakai Chromium Playwright. Di environment baru jalankan `node node_modules/playwright/cli.js install chromium` sebelum menguji unduhan PDF.
 
+Foto bukti pergerakan pembelian disimpan di `UPLOAD_PATH` (default `public/uploads`) dan disajikan lewat `/uploads`. Di production gunakan path volume persisten, bukan `public/`.
+
 **Jangan jalankan** `migration:fresh`, `migration:refresh`, migration baseline Gudang, atau test database terhadap database shared production. Repository ini tidak memiliki migration pembuat `users` atau tabel existing; migration baru nantinya hanya untuk tabel Purchase-owned dan harus direview terhadap clone schema existing terlebih dahulu.
+
+## Mode data development
+
+Database lokal bisa berisi data development, salinan produksi, atau data dummy.
+Semua mode memakai PostgreSQL lokal yang sama; `use.sh` hanya mengubah
+`DB_DATABASE` di `.env`, lalu server dev perlu direstart.
+
+```bash
+# data development yang sudah ada (default)
+./tunneling/use.sh dev
+
+# salinan data produksi (sekali saja atau saat mau refresh)
+./tunneling/pull-real.sh
+./tunneling/use.sh real
+
+# data dummy dari schema + seed CI
+./tunneling/reset-dummy.sh --yes   # sekali saja atau saat mau reset
+./tunneling/use.sh dummy
+
+# cek mode aktif dan jumlah data
+./tunneling/use.sh status
+```
+
+Setelah mengganti mode, hentikan `npm run dev` lalu jalankan ulang. Mode `real`
+memakai salinan lokal `purchase_real`, bukan koneksi langsung ke produksi.
+`pull-real.sh` hanya membaca database produksi lewat SSH; jangan mengarahkan
+aplikasi langsung ke database produksi.
+
+Tunnel SSH hanya untuk inspeksi manual, bukan untuk aplikasi:
+
+```bash
+./tunneling/tunnel.sh up
+./tunneling/tunnel.sh query "select count(*) from purchases"
+./tunneling/tunnel.sh down
+```
+
+Panduan lengkap, prasyarat, dan troubleshooting ada di `tunneling/README.md`.
+Dump dan backup `.env` diabaikan git; data real tetap mengandung data
+user/supplier, jadi jangan di-commit atau dibagikan.
 
 ## Kontrak
 
@@ -20,6 +61,7 @@ Unduh PDF marking code memakai Chromium Playwright. Di environment baru jalankan
 - `purchase_details.purchase_id = purchases.id`
 - `purchase_details.supplier_purchase_id = supplier_purchases.id`
 - `marking_codes.purchase_id = purchases.id`
+- `purchase_detail_movements` dan foto bukti pergerakan ditulis oleh Purchase App; `locations` tetap read-only.
 - Destination harus lengkap sebelum finalisasi agar detail tidak terlihat prematur pada inbound Gudang.
 - Purchase legacy read-only adalah gate cutover; mekanisme pembekuannya belum ditentukan.
 
