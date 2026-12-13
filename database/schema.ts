@@ -1254,6 +1254,207 @@ export class PurchaseSchema extends BaseModel {
   declare updatedAt: DateTime | null
 }
 
+export class PurchasingCaptureItemSchema extends BaseModel {
+  static $columns = ['categoryId', 'code', 'createdAt', 'currency', 'description', 'designLink', 'diameterMm', 'discount', 'forwarder', 'heightMm', 'id', 'lengthMm', 'mouldPrice', 'mouldQty', 'name', 'notes', 'pricePerUnit', 'productId', 'qty', 'reorderCode', 'shippingCost', 'supplierPurchaseId', 'tradeName', 'typeId', 'typeName', 'unit', 'updatedAt', 'variantCode', 'variantGroup', 'variantLabel', 'verificationStatus', 'version', 'visitId', 'widthMm'] as const
+  $columns = PurchasingCaptureItemSchema.$columns
+  @column()
+  declare categoryId: string | null
+  @column()
+  declare code: string | null
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare currency: string | null
+  @column()
+  declare description: string | null
+  @column()
+  declare designLink: string | null
+  @column()
+  declare diameterMm: string | null
+  @column()
+  declare discount: string | null
+  @column()
+  declare forwarder: string | null
+  @column()
+  declare heightMm: string | null
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare lengthMm: string | null
+  @column()
+  declare mouldPrice: string | null
+  @column()
+  declare mouldQty: number | null
+  @column()
+  declare name: string
+  @column()
+  declare notes: string | null
+  @column()
+  declare pricePerUnit: string
+  @column()
+  declare productId: string | null
+  @column()
+  declare qty: string
+  @column()
+  declare reorderCode: string | null
+  @column()
+  declare shippingCost: string | null
+  @column()
+  declare supplierPurchaseId: string | null
+  @column()
+  declare tradeName: string | null
+  @column()
+  declare typeId: string | null
+  @column()
+  declare typeName: string | null
+  @column()
+  declare unit: string | null
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime
+  @column()
+  declare variantCode: string | null
+  @column()
+  declare variantGroup: string | null
+  @column()
+  declare variantLabel: string | null
+  @column()
+  declare verificationStatus: string | null
+  @column()
+  declare version: number
+  @column()
+  declare visitId: string
+  @column()
+  declare widthMm: string | null
+}
+
+export class PurchasingCaptureMeasurementSchema extends BaseModel {
+  static $columns = ['correctedMm', 'createdAt', 'id', 'itemId', 'kind', 'label', 'measuredMm', 'method', 'photoId', 'points', 'quality', 'reference', 'updatedAt', 'version'] as const
+  $columns = PurchasingCaptureMeasurementSchema.$columns
+  @column()
+  declare correctedMm: string | null
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare itemId: string
+  @column()
+  declare kind: string
+  @column()
+  declare label: string | null
+  @column()
+  declare measuredMm: string | null
+  @column()
+  declare method: string
+  @column()
+  declare photoId: string | null
+  @column()
+  declare points: any | null
+  @column()
+  declare quality: string
+  @column()
+  declare reference: any | null
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime
+  @column()
+  declare version: number
+}
+
+export class PurchasingCapturePhotoSchema extends BaseModel {
+  static $columns = ['createdAt', 'id', 'itemId', 'path', 'sha256', 'side', 'updatedAt'] as const
+  $columns = PurchasingCapturePhotoSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare itemId: string
+  @column()
+  declare path: string
+  @column({ columnName: 'sha256' })
+  declare sha256: string
+  @column()
+  declare side: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime
+}
+
+export class PurchasingCaptureReferenceSchema extends BaseModel {
+  static $columns = ['createdAt', 'heightMm', 'id', 'name', 'updatedAt', 'userId', 'verified', 'widthMm'] as const
+  $columns = PurchasingCaptureReferenceSchema.$columns
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare heightMm: string
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare name: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime
+  @column()
+  declare userId: string
+  @column()
+  declare verified: boolean
+  @column()
+  declare widthMm: string
+}
+
+export class PurchasingCaptureVisitSchema extends BaseModel {
+  static $columns = ['batchNumber', 'createdAt', 'currency', 'divisionId', 'divisionName', 'exchangeRate', 'id', 'invoiceDate', 'name', 'notes', 'picName', 'purchaseBatchId', 'region', 'supplierAddress', 'supplierCity', 'supplierContact', 'supplierId', 'supplierInvoiceNumber', 'supplierName', 'supplierPhone', 'updatedAt', 'userId', 'version', 'warehouseId', 'warehouseName'] as const
+  $columns = PurchasingCaptureVisitSchema.$columns
+  @column()
+  declare batchNumber: string | null
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare currency: string | null
+  @column()
+  declare divisionId: string | null
+  @column()
+  declare divisionName: string | null
+  @column()
+  declare exchangeRate: string | null
+  @column({ isPrimary: true })
+  declare id: string
+  @column.date()
+  declare invoiceDate: DateTime | null
+  @column()
+  declare name: string
+  @column()
+  declare notes: string | null
+  @column()
+  declare picName: string | null
+  @column()
+  declare purchaseBatchId: string | null
+  @column()
+  declare region: string | null
+  @column()
+  declare supplierAddress: string | null
+  @column()
+  declare supplierCity: string | null
+  @column()
+  declare supplierContact: string | null
+  @column()
+  declare supplierId: string | null
+  @column()
+  declare supplierInvoiceNumber: string | null
+  @column()
+  declare supplierName: string | null
+  @column()
+  declare supplierPhone: string | null
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime
+  @column()
+  declare userId: string
+  @column()
+  declare version: number
+  @column()
+  declare warehouseId: string | null
+  @column()
+  declare warehouseName: string | null
+}
+
 export class QcSchema extends BaseModel {
   static $columns = ['createdAt', 'date', 'id', 'notes', 'purchaseId', 'qcBy', 'qcLocationId'] as const
   $columns = QcSchema.$columns

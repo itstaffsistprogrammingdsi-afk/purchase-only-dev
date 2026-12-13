@@ -46,12 +46,13 @@ Database dev/test adalah clone terpisah. Aplikasi tidak pernah diarahkan ke data
 - Virtualisasi tabel produk desktop dan pemecahan chunk vendor.
 - CI: service PostgreSQL 18, snapshot schema/seed minimal di `database/ci/`.
 - Purchase batch: transaksi `purchase_batches` + `purchases` dengan ID sama, mirror field, conflict 409.
+- Fondasi capture offline: tabel `purchasing_capture_*` tersedia di dev/test melalui migration guard; schema contract test memverifikasi kolom dan index foto multi-sisi.
 - Purchase request: form kiri + daftar kanan, multi-item, draft/update/submit, approve dengan qty per item (0 s.d. qty diminta), reject, cancel, fulfillable items, scope branch staff.
 - Error handler JSON untuk `/api/*`.
 
 ## Test
 
-`npm test` → **139 test lulus** (unit, integration, functional). Gate `typecheck`, `lint`, `build` juga lulus. Build tidak lagi memberi peringatan chunk >500 kB. Database test disiapkan dengan `npm run test:db:up` (purchase_test di port 5433).
+`npm test` → **147 test lulus** (unit, integration, functional). Gate `typecheck`, `lint`, `build` juga lulus. Build tidak lagi memberi peringatan chunk >500 kB. Database test disiapkan dengan `npm run test:db:up` (purchase_test di port 5433).
 
 Test bridge membuktikan:
 
@@ -62,7 +63,7 @@ Test bridge membuktikan:
 
 ## Temuan schema penting
 
-1. Database memiliki migration `1783400000000`–`1783600000000` yang tidak ada di repo Gudang: `workflow_status`, `reviewed_at`, `approved_at`, `purchasing_audit_logs`, `purchasing_capture_*`.
+1. Database memiliki migration `1783400000000`–`1783600000000` yang tidak ada di repo Gudang: `workflow_status`, `reviewed_at`, `approved_at`, `purchasing_audit_logs`, `purchasing_capture_*`. Migration capture sudah ditambahkan ke repo ini dengan guard idempoten dan masuk schema CI; database target tetap harus diverifikasi read-only.
 2. `purchase_payments.method` adalah `text` tanpa CHECK; enum `cash/bank_transfer/credit/other` harus divalidasi aplikasi.
 3. Enum TypeScript Gudang memakai `alipay`, bukan `other`; aplikasi ini memakai `other` sesuai keputusan.
 4. Baseline audit mencatat 38 `purchase_details` legacy tanpa `supplier_purchase_id`; clone dev/test saat ini juga berisi 38 detail dan seluruhnya belum memiliki `supplier_purchase_id`. Catatan lama tentang 549 detail yang sudah terhubung tidak terverifikasi pada environment ini.
@@ -84,7 +85,7 @@ Test bridge membuktikan:
 - Legacy read-only (mekanisme cutover belum diputuskan).
 - Penjadwalan otomatis rekonsiliasi harian (run manual sudah ada).
 - Volume produksi untuk `UPLOAD_PATH` dan batas 10×10 MB pada environment nyata.
-- Desain offline-first sudah diputuskan di `docs/superpowers/specs/2026-12-13-offline-purchasing-design.md` (master data hibrida, finalisasi offline bersyarat); implementasi belum dimulai.
+- Desain offline-first final di `docs/superpowers/specs/2026-12-13-offline-purchasing-design.md` (master data hibrida, finalisasi offline bersyarat, foto kondisional). Fase 0 (schema capture, migration guard, schema CI, contract test) selesai; implementasi PWA dan sync belum dimulai.
 - Login manual dengan password user dev.
 - Deployment: domain, port, SSL, process manager, health check.
 

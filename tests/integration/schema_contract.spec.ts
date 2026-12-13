@@ -79,4 +79,66 @@ test.group('Shared schema contract', () => {
     assert.include(rows.rows[0].indexdef, 'WHERE')
     assert.include(rows.rows[0].indexdef, 'open')
   })
+
+  test('field capture tables exist with the expected capture columns', async ({ assert }) => {
+    const tables = await db.rawQuery<{ rows: { table_name: string }[] }>(`
+      SELECT table_name
+      FROM information_schema.tables
+      WHERE table_schema = 'public'
+        AND table_name IN (
+          'purchasing_capture_visits',
+          'purchasing_capture_items',
+          'purchasing_capture_photos',
+          'purchasing_capture_measurements',
+          'purchasing_capture_references'
+        )
+    `)
+
+    assert.deepEqual(tables.rows.map((row) => row.table_name).sort(), [
+      'purchasing_capture_items',
+      'purchasing_capture_measurements',
+      'purchasing_capture_photos',
+      'purchasing_capture_references',
+      'purchasing_capture_visits',
+    ])
+
+    const columns = await db.rawQuery<{ rows: { table_name: string; column_name: string }[] }>(`
+      SELECT table_name, column_name
+      FROM information_schema.columns
+      WHERE table_schema = 'public'
+        AND (table_name, column_name) IN (
+          ('purchasing_capture_visits', 'version'),
+          ('purchasing_capture_items', 'qty'),
+          ('purchasing_capture_items', 'length_mm'),
+          ('purchasing_capture_items', 'diameter_mm'),
+          ('purchasing_capture_photos', 'side'),
+          ('purchasing_capture_photos', 'sha256'),
+          ('purchasing_capture_measurements', 'method')
+        )
+    `)
+
+    assert.deepEqual(columns.rows.map((row) => `${row.table_name}.${row.column_name}`).sort(), [
+      'purchasing_capture_items.diameter_mm',
+      'purchasing_capture_items.length_mm',
+      'purchasing_capture_items.qty',
+      'purchasing_capture_measurements.method',
+      'purchasing_capture_photos.sha256',
+      'purchasing_capture_photos.side',
+      'purchasing_capture_visits.version',
+    ])
+  })
+
+  test('capture photos allow multiple photos per side', async ({ assert }) => {
+    const rows = await db.rawQuery<{ rows: { indexdef: string }[] }>(`
+      SELECT indexdef
+      FROM pg_indexes
+      WHERE schemaname = 'public'
+        AND tablename = 'purchasing_capture_photos'
+        AND indexname = 'purchasing_capture_photos_item_id_side_index'
+    `)
+
+    assert.lengthOf(rows.rows, 1)
+    assert.include(rows.rows[0].indexdef, '(item_id, side)')
+    assert.notInclude(rows.rows[0].indexdef.toUpperCase(), 'UNIQUE')
+  })
 })

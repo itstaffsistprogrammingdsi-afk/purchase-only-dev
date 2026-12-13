@@ -1,6 +1,6 @@
 # Rancangan Fitur Pembelian Offline (Field Purchasing)
 
-**Status:** arah disetujui, siap dipecah menjadi rencana implementasi.
+**Status:** keputusan final; Fase 0 dev/test selesai, verifikasi production pending; Fase 1+ belum dimulai.
 **Tanggal:** 13 Desember 2026.
 **Konteks:** pembelian mayoritas dilakukan di luar negeri dengan koneksi tidak andal. Batch, supplier, produk, pembelian, item, foto sisi, dan ukuran harus bisa dibuat dari HP di lokasi, lalu tersinkron saat online.
 
@@ -22,7 +22,7 @@ Prinsip utama:
 - **Local-first, server-authoritative.** Data ditulis dulu ke IndexedDB, tetap ada saat aplikasi ditutup, lalu disinkronkan. Server tetap pemilik ID resmi, kode, dan validasi akhir.
 - **Idempoten.** Setiap record memakai UUID dari client. Retry tidak membuat duplikat.
 - **Satu visit = satu pembelian supplier.** Visit lapangan adalah draft pembelian; item lapangan adalah baris pembelian.
-- **Foto menempel pada item.** Empat sisi wajib (atas, bawah, kiri, kanan) dan dua sisi opsional (depan, belakang), dengan ukuran mm.
+- **Foto menempel pada item.** Enam sisi tersedia (atas, bawah, kiri, kanan, depan, belakang); **tidak ada sisi wajib global**. Foto bersifat kondisional dan tidak memblokir submit, tetapi UI menandai sisi yang relevan dan memberi peringatan bila belum ada foto.
 - **Konflik terlihat.** Tidak ada overwrite diam-diam. Konflik memblokir submit sampai diperbaiki.
 - **Review produk tidak boleh menghentikan pekerjaan lapangan.** Staff boleh menyelesaikan transaksi di lokasi; finalisasi kanonik menunggu produk disetujui.
 
@@ -61,8 +61,8 @@ Definisi **"lengkap"** yang boleh disubmit dari lapangan:
 - Nomor invoice supplier terisi; mata uang terisi; kurs bila mata uang bukan IDR.
 - Minimal satu item.
 - Setiap item punya produk (existing atau kandidat baru), qty bulat > 0, harga satuan >= 0, gudang tujuan, dan divisi tujuan.
-- Setiap item punya foto untuk sisi **atas, bawah, kiri, kanan**. Sisi depan dan belakang opsional.
 - Setiap item punya dimensi: **diameter > 0** atau **panjang, lebar, dan tinggi semuanya > 0**.
+- Foto bersifat kondisional: **tidak ada sisi wajib global**. Item boleh disubmit tanpa foto; jika ada foto, sisi dan file tetap divalidasi.
 - Tidak ada konflik data yang belum diselesaikan.
 
 Yang terjadi saat submit:
@@ -72,7 +72,7 @@ Yang terjadi saat submit:
 | Semua produk existing, data lengkap | `finalized` — `supplier_purchases`, `supplier_purchase_items`, dan `purchase_details` dibuat dalam satu transaksi.                       |
 | Ada produk baru, data lengkap       | `pending_review` — batch/supplier belum dibuat, request produk dibuat. Setelah request dipenuhi, sistem melanjutkan finalisasi otomatis. |
 | Batch number bentrok                | `conflict` — server mengembalikan batch yang sudah ada; pengguna memilih batch itu atau mengganti nomor.                                 |
-| Foto/ukuran/destination kurang      | Ditolak client; server juga menolak jika tetap dikirim.                                                                                  |
+| Ukuran/destination kurang           | Ditolak client; server juga menolak jika tetap dikirim. Foto tidak memblokir submit.                                                     |
 | Sesi kedaluwarsa                    | Submit ditahan di perangkat; data lokal aman; sync dilanjutkan setelah login.                                                            |
 
 **Penting:** "finalisasi offline" berarti **selesai di lapangan**, bukan langsung menjadi pembelian final di server. Server tetap menjalankan validasi dan pembuatan record kanonik. Ini mencegah data setengah jadi masuk ke antrean inbound Gudang.
@@ -108,7 +108,7 @@ Tanpa priming ini, mode offline tidak boleh dijanjikan. Jika storage tidak cukup
 3. **Supplier** — cari dari cache; jika tidak ada, buat baru: nama, alamat, kota, kontak, telepon, mata uang. Peringatan duplikat muncul dari pencarian lokal.
 4. **Header pembelian** — nomor invoice supplier, tanggal invoice, mata uang, kurs, jatuh tempo, catatan. Satu kunjungan menghasilkan satu pembelian supplier.
 5. **Item** — cari produk; jika tidak ada, buat kandidat produk: nama, trade name, kategori, tipe, satuan, deskripsi, dimensi mm, CBM, design link, varian. Lalu isi qty, harga satuan, gudang tujuan, divisi tujuan, catatan.
-6. **Foto per item** — grid enam sisi. Empat wajib, dua opsional. Ambil dari kamera atau galeri; kompres; simpan blob di IndexedDB. Retake mengganti foto sisi tersebut.
+6. **Foto per item** — grid enam sisi. Tidak ada sisi wajib; ambil sisi yang relevan. Ambil dari kamera atau galeri; kompres; simpan blob di IndexedDB. Retake mengganti foto sisi tersebut.
 7. **Dimensi** — panjang/lebar/tinggi/diameter dalam mm. Untuk barang bulat, diameter; untuk kotak, panjang/lebar/tinggi. Foto pengukuran dengan kartu acuan bersifat opsional (fase lanjutan).
 8. **Autosave** — setiap perubahan disimpan dengan debounce pendek; status per record terlihat.
 
@@ -245,10 +245,11 @@ Konflik tidak boleh diselesaikan dengan "last write wins" diam-diam. Setiap reso
 - **Kompresi:** sisi terpanjang 1600–1800 px, JPEG kualitas ~0.8, target 1–1.5 MB. Simpan blob, bukan base64.
 - **Hash:** SHA-256 dari blob via Web Crypto; dikirim untuk log, dihitung ulang server.
 - **Metadata:** `side`, `capturedAt`, `width`, `height`, `size`, `sha256`, `deviceId`.
+- **Tidak ada sisi wajib global.** Foto bersifat kondisional; item boleh disubmit tanpa foto. UI menandai sisi yang relevan dan memberi peringatan bila belum ada foto, tetapi tidak memblokir submit. Aturan per kategori/bentuk, jika nanti diperlukan, ditambahkan sebagai policy tanpa mengubah schema.
 - **Penyajian:** file disimpan di `UPLOAD_PATH/purchasing-capture/...`, di luar `public/`. Endpoint `GET /api/purchasing/capture/photos/:id` memeriksa sesi dan kepemilikan/akses pembelian. Tidak ada akses `/uploads`.
 - **Ukuran:** item menyimpan `length_mm`, `width_mm`, `height_mm`, `diameter_mm`. `purchasing_capture_measurements` menyimpan geometri opsional (titik, reference card, measured/corrected mm). Untuk v1, dimensi manual adalah sumber kelengkapan; pengukuran foto adalah fitur opsional.
-- **Satu foto utama per sisi:** schema mengizinkan banyak foto per sisi (unique constraint legacy sudah di-drop), tetapi UI v1 menampilkan satu foto aktif per sisi. Retake mengganti. Jika nanti butuh foto tambahan, schema sudah siap.
-- **Batas praktis:** enam foto per item, misalnya 60 item per kunjungan. Tampilkan storage meter dan peringatan di 80%. Angka ini bisa disesuaikan setelah pilot.
+- **Satu foto aktif per sisi:** schema mengizinkan banyak foto per sisi (unique constraint legacy sudah di-drop), tetapi UI v1 menampilkan satu foto aktif per sisi. Retake mengganti. Jika nanti butuh foto tambahan, schema sudah siap.
+- **Batas praktis:** maksimal enam foto per item (satu per sisi, semuanya opsional), maksimal 60 item per kunjungan. Tampilkan storage meter dan peringatan di 80%. Angka ini bisa disesuaikan setelah pilot.
 
 ### 4.6 Master data saat offline
 
@@ -465,7 +466,7 @@ Respons final:
 1. Pastikan `purchase_capture_links` untuk `visit_id` ada (`insert ... on conflict (visit_id) do nothing`), lalu lock baris link dengan `for update`.
 2. Cek `purchase_capture_submissions` berdasarkan `client_mutation_id`. Jika sudah ada, kembalikan `response` tersimpan; retry tidak memproses ulang.
 3. Jika link sudah `finalized`, kembalikan `response` tersimpan. Jika `pending_review` dan belum ada perubahan data, kembalikan blocker yang sama.
-4. Buat baris submission baru untuk percobaan ini, lalu validasi ulang dari data capture di server: header, item, qty bulat, harga, destination, foto wajib per sisi, dimensi, produk.
+4. Buat baris submission baru untuk percobaan ini, lalu validasi ulang dari data capture di server: header, item, qty bulat, harga, destination, dimensi, produk, dan sisi foto yang dikirim (jika ada).
 5. Untuk setiap `product_ref` baru: buat/ambil `purchase_master_data_requests` (`source = 'offline_capture'`, `source_entity_id = product_ref`). Jika ada yang belum `fulfilled`, set link `pending_review`, simpan blocker di submission + link, kembalikan tanpa menulis batch/supplier/purchase.
 6. Jika semua produk resolve, buka transaksi:
    - buat/ambil batch (UUID client, cek unique batch number),
@@ -564,9 +565,9 @@ Metrik/log:
 
 ### 6.3 Komponen foto sisi
 
-- Grid 2×3: Atas, Bawah, Kiri, Kanan (wajib), Depan, Belakang (opsional).
-- Tiap tile: preview/thumbnail, status terisi, tombol ambil/retake/hapus, label wajib.
-- Indikator progres "4/4 sisi wajib".
+- Grid 2×3: Atas, Bawah, Kiri, Kanan, Depan, Belakang. Semua opsional/kondisional; tidak ada label wajib.
+- Tiap tile: preview/thumbnail, status terisi, tombol ambil/retake/hapus.
+- Indikator progres "x/6 sisi" dan pesan "Ambil sisi yang relevan".
 - Kamera dan galeri; izin kamera ditolak → fallback galeri dengan pesan.
 - Preview besar dengan pinch/zoom; tombol ganti dan hapus.
 - Setelah upload, tampilkan badge "Tersinkron"; sebelum itu "Tersimpan di perangkat".
@@ -592,22 +593,22 @@ Metrik/log:
 
 ## 7. Aturan kelengkapan dan validasi
 
-| Bagian            | Aturan                                                         | Klien | Server |
-| ----------------- | -------------------------------------------------------------- | ----- | ------ |
-| Batch             | nomor 1–120 char; tipe impor/lokal; negara 3 char untuk impor  | ya    | ya     |
-| Supplier          | nama wajib; kode otomatis jika kosong                          | ya    | ya     |
-| Invoice           | nomor wajib saat submit; tanggal valid; mata uang 3 char       | ya    | ya     |
-| Kurs              | wajib jika mata uang ≠ IDR; > 0                                | ya    | ya     |
-| Item qty          | minimal 1 item; qty bilangan bulat > 0                         | ya    | ya     |
-| Harga             | >= 0                                                           | ya    | ya     |
-| Destination       | gudang + divisi wajib                                          | ya    | ya     |
-| Foto              | minimal 1 untuk top/bottom/left/right; JPG/PNG/WebP; <= 8 MB   | ya    | ya     |
-| Dimensi           | diameter > 0 ATAU (length > 0 DAN width > 0 DAN height > 0)    | ya    | ya     |
-| Produk existing   | `product_id` ada; produk punya kode + kategori saat finalisasi | ya    | ya     |
-| Produk baru       | nama wajib; kategori/satuan disarankan; review wajib           | ya    | ya     |
-| Duplikat batch    | dicek dari cache; server unique constraint                     | ya    | ya     |
-| Duplikat supplier | peringatan nama/kota; tidak memblokir                          | ya    | tidak  |
-| Session           | sync butuh sesi valid; data lokal tetap                        | ya    | ya     |
+| Bagian            | Aturan                                                                    | Klien | Server |
+| ----------------- | ------------------------------------------------------------------------- | ----- | ------ |
+| Batch             | nomor 1–120 char; tipe impor/lokal; negara 3 char untuk impor             | ya    | ya     |
+| Supplier          | nama wajib; kode otomatis jika kosong                                     | ya    | ya     |
+| Invoice           | nomor wajib saat submit; tanggal valid; mata uang 3 char                  | ya    | ya     |
+| Kurs              | wajib jika mata uang ≠ IDR; > 0                                           | ya    | ya     |
+| Item qty          | minimal 1 item; qty bilangan bulat > 0                                    | ya    | ya     |
+| Harga             | >= 0                                                                      | ya    | ya     |
+| Destination       | gudang + divisi wajib                                                     | ya    | ya     |
+| Foto              | tidak ada sisi wajib; jika ada foto, validasi sisi + JPG/PNG/WebP <= 8 MB | ya    | ya     |
+| Dimensi           | diameter > 0 ATAU (length > 0 DAN width > 0 DAN height > 0)               | ya    | ya     |
+| Produk existing   | `product_id` ada; produk punya kode + kategori saat finalisasi            | ya    | ya     |
+| Produk baru       | nama wajib; kategori/satuan disarankan; review wajib                      | ya    | ya     |
+| Duplikat batch    | dicek dari cache; server unique constraint                                | ya    | ya     |
+| Duplikat supplier | peringatan nama/kota; tidak memblokir                                     | ya    | tidak  |
+| Session           | sync butuh sesi valid; data lokal tetap                                   | ya    | ya     |
 
 Validasi server tidak boleh mempercayai checklist client. Server membaca ulang capture rows yang tersimpan dan menghitung ulang kelengkapan.
 
@@ -615,7 +616,7 @@ Validasi server tidak boleh mempercayai checklist client. Server membaca ulang c
 
 ## 8. Rencana implementasi
 
-### Fase 0 — Pre-flight schema (blocking)
+### Fase 0 — Pre-flight schema (dev/test selesai; production pending)
 
 - Verifikasi tabel/kolom/index capture di database target.
 - Copy migration legacy dengan guard; perbarui `database/ci/schema.sql`; jalankan test schema contract.
@@ -623,6 +624,8 @@ Validasi server tidak boleh mempercayai checklist client. Server membaca ulang c
 - Feature flag `offline_purchasing` untuk rollout.
 
 **Exit:** clone dev/test punya tabel capture; test DB bisa bootstrap; tidak ada migration destruktif.
+
+**Status implementasi:** migration `1783500000000`, `1783600000000`, dan `1796829431687` sudah ditambahkan dengan guard; schema CI memuat lima tabel capture; `schema_contract.spec.ts` memverifikasi kolom dan index multi-foto. Verifikasi database production masih menunggu akses read-only.
 
 ### Fase 1 — Fondasi PWA
 
@@ -639,7 +642,7 @@ Validasi server tidak boleh mempercayai checklist client. Server membaca ulang c
 - Checklist kelengkapan dan review lokal.
 - UI mobile-first, kamera/galeri, kompresi, thumbnail.
 
-**Exit:** satu kunjungan lengkap dengan 2 item dan 8 foto bisa dibuat offline, bertahan setelah aplikasi ditutup, dan belum membutuhkan server.
+**Exit:** satu kunjungan lengkap dengan 2 item dan 8 foto (opsional) bisa dibuat offline, bertahan setelah aplikasi ditutup, dan belum membutuhkan server.
 
 ### Fase 3 — Sync capture
 
@@ -674,7 +677,7 @@ Validasi server tidak boleh mempercayai checklist client. Server membaca ulang c
 
 ### Unit
 
-- Aturan kelengkapan: sisi wajib, dimensi alternatif, qty bulat, kurs.
+- Aturan kelengkapan: dimensi alternatif, qty bulat, kurs; foto tidak memblokir submit.
 - Perhitungan tanggal finalisasi dan fallback.
 - Idempotensi hash foto dan payload identik.
 - Pemetaan `productRef → productId` dan blocker `pending_review`.
@@ -689,7 +692,7 @@ Validasi server tidak boleh mempercayai checklist client. Server membaca ulang c
 - Supplier baru → row `suppliers` + kode + audit.
 - Produk baru → request dibuat; tidak ada `purchase_details`; setelah fulfill → detail dibuat.
 - Foto tidak bisa diakses user lain/tanpa sesi.
-- Submit dengan foto kurang/dimensi kurang/qty desimal → 422, tidak ada partial write.
+- Submit dengan ukuran/destination kurang atau qty desimal → 422, tidak ada partial write; submit tanpa foto tetap berhasil.
 - Transaksi gagal di tengah → rollback, tidak ada batch/supplier/detail yatim.
 
 ### Browser (Playwright)
@@ -709,13 +712,14 @@ Validasi server tidak boleh mempercayai checklist client. Server membaca ulang c
 
 ### Acceptance minimum
 
-1. Dengan airplane mode, staff dapat membuat kunjungan berisi batch baru, supplier baru, dua item (satu produk existing, satu produk baru), delapan foto, dan dimensi, lalu menekan **Selesai di lapangan**.
-2. Setelah online, server memiliki satu batch, satu supplier, satu request produk, satu pembelian supplier, dua item; setelah request produk dipenuhi, dua `purchase_details` dan delapan foto tertaut.
+1. Dengan airplane mode, staff dapat membuat kunjungan berisi batch baru, supplier baru, dua item (satu produk existing, satu produk baru), delapan foto (opsional), dan dimensi, lalu menekan **Selesai di lapangan**.
+2. Setelah online, server memiliki satu batch, satu supplier, satu request produk, satu pembelian supplier, dua item; setelah request produk dipenuhi, dua `purchase_details` dan delapan foto tertaut (jika diambil).
 3. Mengulang sync/submit tidak menambah batch, supplier, purchase, detail, atau foto.
 4. Menutup aplikasi di tengah capture kehilangan paling banyak satu interval autosave.
 5. Konflik dua device tidak pernah menimpa data tanpa pilihan pengguna.
 6. Foto tidak dapat diakses tanpa sesi yang berhak.
 7. Pembelian dengan produk pending review tidak pernah membuat `purchase_details` sebelum review selesai.
+8. Submit tanpa foto tetap berhasil; UI hanya memberi peringatan, bukan blocker.
 
 ---
 
@@ -724,6 +728,7 @@ Validasi server tidak boleh mempercayai checklist client. Server membaca ulang c
 | Risiko                             | Dampak                              | Mitigasi                                                                               |
 | ---------------------------------- | ----------------------------------- | -------------------------------------------------------------------------------------- |
 | Review produk lambat               | Pembelian tertahan `pending_review` | Auto-resume, notifikasi, SLA review, dashboard umur antrean.                           |
+| Foto tidak wajib                   | Bukti visual tidak lengkap          | Checklist kualitas, peringatan UI, sampling review, aturan kondisional per kategori.   |
 | Duplikat supplier/batch            | Master kotor                        | Pencarian lokal + peringatan; laporan master baru; routine merge; unique batch number. |
 | Storage HP penuh                   | Foto gagal disimpan                 | Kompresi, thumbnail, pembersihan blob tersinkron, storage meter, batas per kunjungan.  |
 | iOS eviction/service worker        | Data lokal hilang                   | Android-first, `storage.persist()`, sering sync, export cadangan, uji perangkat.       |
@@ -737,18 +742,28 @@ Validasi server tidak boleh mempercayai checklist client. Server membaca ulang c
 
 ---
 
-## 11. Hal yang perlu dikonfirmasi
+## 11. Keputusan final
 
-1. **Sisi wajib** — konfirmasi atas/bawah/kiri/kanan wajib, depan/belakang opsional.
-2. **Aturan dimensi** — diameter **atau** panjang+lebar+tinggi; apakah semua dimensi wajib untuk barang non-bulat?
-3. **Review produk** — siapa reviewer, SLA, dan apakah reviewer boleh membuat produk langsung dari aplikasi ini (superadmin) atau harus lewat master owner.
-4. **Produk baru + finalisasi** — setuju bahwa statusnya `pending_review` dan finalisasi kanonik menunggu review? Jika tidak, keputusan master data harus diubah.
-5. **Supplier langsung resmi** — setuju dengan penulisan langsung ke `suppliers` + audit + laporan merge?
-6. **Tanggal kode detail** — pakai tanggal lapangan (validasi ±14 hari) atau tanggal server?
-7. **Role lapangan** — hanya superadmin/procurement, atau branch warehouse staff juga?
-8. **Batas foto/storage** — enam foto per item dan berapa item per kunjungan?
-9. **Enkripsi lokal/PIN** — wajib di v1 atau fase hardening?
-10. **Batch creation** — semua staff lapangan boleh membuat batch baru, atau hanya role tertentu?
+| #   | Keputusan                                                                                                                                             |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Produk baru + finalisasi offline konsisten: staff “selesai di lapangan”, server `pending_review`, `purchase_details` dibuat setelah produk disetujui. |
+| 2   | PWA lapangan terpisah; aplikasi utama tetap server-first.                                                                                             |
+| 3   | **Foto tidak wajib** karena kondisional. Tidak ada sisi wajib global; foto tidak memblokir submit. UI memberi peringatan dan menandai sisi relevan.   |
+| 4   | Dimensi: diameter > 0 **atau** panjang+lebar+tinggi > 0. Barang bulat memakai diameter; barang kotak memakai L/W/H.                                   |
+| 5   | Role pilot: capture = superadmin/procurement; review = superadmin/main warehouse supervisor; buat produk master = superadmin. Branch staff belum.     |
+| 6   | Tanggal kode detail memakai tanggal lapangan dengan validasi; fallback ke server bila tidak valid.                                                    |
+| 7   | Reviewer: superadmin/main warehouse supervisor, target 1×24 jam, auto-resume setelah request dipenuhi.                                                |
+| 8   | Mulai 6 foto/item (opsional), maksimal 60 item/kunjungan, kompresi 1600–1800 px, target 1–1,5 MB.                                                     |
+| 9   | Enkripsi lokal/PIN di fase hardening. Pilot memakai device lock + session timeout + `storage.persist()`.                                              |
+| 10  | Semua role capture boleh membuat batch baru, dengan peringatan duplikat dan validasi unique batch number.                                             |
+| 11  | Supplier baru langsung resmi + audit + laporan “supplier dibuat dari lapangan” + routine merge.                                                       |
+
+### Sisa operasional
+
+- Tentukan (jika diperlukan) aturan kondisional foto per kategori/bentuk. Untuk pilot, tidak ada blokir.
+- Konfirmasi nama tim reviewer dan jalur eskalasi bila SLA 1×24 jam terlewat.
+- Verifikasi tabel `purchasing_capture_*` di database target dan pastikan tidak ada foto lama di `public/uploads/purchasing-capture`.
+- Tentukan siapa yang memegang akses read-only untuk verifikasi schema production.
 
 ---
 

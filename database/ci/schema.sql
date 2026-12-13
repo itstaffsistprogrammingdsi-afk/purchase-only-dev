@@ -1274,6 +1274,165 @@ CREATE TABLE public.warehouses (
 
 
 --
+-- Name: purchasing_capture_visits; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.purchasing_capture_visits (
+    id uuid NOT NULL,
+    user_id uuid NOT NULL,
+    name character varying(200) NOT NULL,
+    supplier_name character varying(200),
+    notes text,
+    version integer DEFAULT 1 NOT NULL,
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP,
+    updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP,
+    supplier_id uuid,
+    purchase_batch_id uuid,
+    batch_number character varying(120),
+    supplier_invoice_number character varying(120),
+    invoice_date date,
+    currency character varying(8),
+    exchange_rate numeric(15,4),
+    pic_name character varying(150),
+    region character varying(120),
+    warehouse_id uuid,
+    warehouse_name character varying(150),
+    division_id uuid,
+    division_name character varying(150),
+    supplier_address character varying(500),
+    supplier_contact character varying(150),
+    supplier_phone character varying(60),
+    supplier_city character varying(120),
+    CONSTRAINT purchasing_capture_visits_pkey PRIMARY KEY (id)
+);
+
+CREATE INDEX purchasing_capture_visits_user_id_updated_at_index
+    ON public.purchasing_capture_visits USING btree (user_id, updated_at);
+CREATE INDEX purchasing_capture_visits_supplier_id_index
+    ON public.purchasing_capture_visits USING btree (supplier_id);
+CREATE INDEX purchasing_capture_visits_purchase_batch_id_index
+    ON public.purchasing_capture_visits USING btree (purchase_batch_id);
+
+
+--
+-- Name: purchasing_capture_items; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.purchasing_capture_items (
+    id uuid NOT NULL,
+    visit_id uuid NOT NULL,
+    supplier_purchase_id uuid,
+    product_id uuid,
+    category_id uuid,
+    code character varying(120),
+    name character varying(250) NOT NULL,
+    notes text,
+    qty numeric(15,3) DEFAULT 1 NOT NULL,
+    price_per_unit numeric(18,2) DEFAULT 0 NOT NULL,
+    version integer DEFAULT 1 NOT NULL,
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP,
+    updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP,
+    trade_name character varying(250),
+    description text,
+    type_id uuid,
+    type_name character varying(150),
+    unit character varying(32),
+    variant_group character varying(250),
+    variant_label character varying(120),
+    variant_code character varying(120),
+    length_mm numeric(12,3),
+    width_mm numeric(12,3),
+    height_mm numeric(12,3),
+    diameter_mm numeric(12,3),
+    currency character varying(8),
+    discount numeric(18,2),
+    mould_price numeric(18,2),
+    mould_qty integer,
+    shipping_cost numeric(18,2),
+    forwarder character varying(150),
+    reorder_code character varying(120),
+    verification_status character varying(32),
+    design_link text,
+    CONSTRAINT purchasing_capture_items_pkey PRIMARY KEY (id)
+);
+
+CREATE INDEX purchasing_capture_items_visit_id_updated_at_index
+    ON public.purchasing_capture_items USING btree (visit_id, updated_at);
+CREATE INDEX purchasing_capture_items_supplier_purchase_id_index
+    ON public.purchasing_capture_items USING btree (supplier_purchase_id);
+CREATE INDEX purchasing_capture_items_variant_group_index
+    ON public.purchasing_capture_items USING btree (variant_group);
+CREATE INDEX purchasing_capture_items_type_id_index
+    ON public.purchasing_capture_items USING btree (type_id);
+
+
+--
+-- Name: purchasing_capture_photos; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.purchasing_capture_photos (
+    id uuid NOT NULL,
+    item_id uuid NOT NULL,
+    side character varying(255) NOT NULL,
+    path character varying(500) NOT NULL,
+    sha256 character varying(64) NOT NULL,
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP,
+    updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT purchasing_capture_photos_pkey PRIMARY KEY (id),
+    CONSTRAINT purchasing_capture_photos_side_check CHECK (((side)::text = ANY ((ARRAY['front'::character varying, 'back'::character varying, 'left'::character varying, 'right'::character varying, 'top'::character varying, 'bottom'::character varying])::text[])))
+);
+
+CREATE INDEX purchasing_capture_photos_item_id_side_index
+    ON public.purchasing_capture_photos USING btree (item_id, side);
+
+
+--
+-- Name: purchasing_capture_measurements; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.purchasing_capture_measurements (
+    id uuid NOT NULL,
+    item_id uuid NOT NULL,
+    photo_id uuid,
+    kind character varying(32) NOT NULL,
+    label character varying(100),
+    points jsonb,
+    reference jsonb,
+    measured_mm numeric(12,3),
+    corrected_mm numeric(12,3),
+    quality character varying(32) DEFAULT 'manual'::character varying NOT NULL,
+    version integer DEFAULT 1 NOT NULL,
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP,
+    updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP,
+    method character varying(32) DEFAULT 'reference'::character varying NOT NULL,
+    CONSTRAINT purchasing_capture_measurements_pkey PRIMARY KEY (id)
+);
+
+CREATE INDEX purchasing_capture_measurements_item_id_index
+    ON public.purchasing_capture_measurements USING btree (item_id);
+
+
+--
+-- Name: purchasing_capture_references; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.purchasing_capture_references (
+    id uuid NOT NULL,
+    user_id uuid NOT NULL,
+    name character varying(120) NOT NULL,
+    width_mm numeric(12,3) NOT NULL,
+    height_mm numeric(12,3) NOT NULL,
+    verified boolean DEFAULT false NOT NULL,
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP,
+    updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT purchasing_capture_references_pkey PRIMARY KEY (id)
+);
+
+CREATE INDEX purchasing_capture_references_user_id_index
+    ON public.purchasing_capture_references USING btree (user_id);
+
+
+--
 -- Name: adonis_schema id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -3880,6 +4039,118 @@ ALTER TABLE ONLY public.warehouse_locations
 
 ALTER TABLE ONLY public.warehouse_zones
     ADD CONSTRAINT warehouse_zones_warehouse_id_foreign FOREIGN KEY (warehouse_id) REFERENCES public.warehouses(id) ON DELETE CASCADE;
+
+
+--
+-- Name: purchasing_capture_visits purchasing_capture_visits_user_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.purchasing_capture_visits
+    ADD CONSTRAINT purchasing_capture_visits_user_id_foreign FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE RESTRICT;
+
+
+--
+-- Name: purchasing_capture_visits purchasing_capture_visits_supplier_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.purchasing_capture_visits
+    ADD CONSTRAINT purchasing_capture_visits_supplier_id_foreign FOREIGN KEY (supplier_id) REFERENCES public.suppliers(id) ON DELETE SET NULL;
+
+
+--
+-- Name: purchasing_capture_visits purchasing_capture_visits_purchase_batch_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.purchasing_capture_visits
+    ADD CONSTRAINT purchasing_capture_visits_purchase_batch_id_foreign FOREIGN KEY (purchase_batch_id) REFERENCES public.purchase_batches(id) ON DELETE SET NULL;
+
+
+--
+-- Name: purchasing_capture_visits purchasing_capture_visits_warehouse_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.purchasing_capture_visits
+    ADD CONSTRAINT purchasing_capture_visits_warehouse_id_foreign FOREIGN KEY (warehouse_id) REFERENCES public.warehouses(id) ON DELETE SET NULL;
+
+
+--
+-- Name: purchasing_capture_visits purchasing_capture_visits_division_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.purchasing_capture_visits
+    ADD CONSTRAINT purchasing_capture_visits_division_id_foreign FOREIGN KEY (division_id) REFERENCES public.divisions(id) ON DELETE SET NULL;
+
+
+--
+-- Name: purchasing_capture_items purchasing_capture_items_visit_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.purchasing_capture_items
+    ADD CONSTRAINT purchasing_capture_items_visit_id_foreign FOREIGN KEY (visit_id) REFERENCES public.purchasing_capture_visits(id) ON DELETE CASCADE;
+
+
+--
+-- Name: purchasing_capture_items purchasing_capture_items_supplier_purchase_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.purchasing_capture_items
+    ADD CONSTRAINT purchasing_capture_items_supplier_purchase_id_foreign FOREIGN KEY (supplier_purchase_id) REFERENCES public.supplier_purchases(id) ON DELETE SET NULL;
+
+
+--
+-- Name: purchasing_capture_items purchasing_capture_items_product_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.purchasing_capture_items
+    ADD CONSTRAINT purchasing_capture_items_product_id_foreign FOREIGN KEY (product_id) REFERENCES public.products(id) ON DELETE SET NULL;
+
+
+--
+-- Name: purchasing_capture_items purchasing_capture_items_category_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.purchasing_capture_items
+    ADD CONSTRAINT purchasing_capture_items_category_id_foreign FOREIGN KEY (category_id) REFERENCES public.product_categories(id) ON DELETE SET NULL;
+
+
+--
+-- Name: purchasing_capture_items purchasing_capture_items_type_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.purchasing_capture_items
+    ADD CONSTRAINT purchasing_capture_items_type_id_foreign FOREIGN KEY (type_id) REFERENCES public.product_types(id) ON DELETE SET NULL;
+
+
+--
+-- Name: purchasing_capture_photos purchasing_capture_photos_item_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.purchasing_capture_photos
+    ADD CONSTRAINT purchasing_capture_photos_item_id_foreign FOREIGN KEY (item_id) REFERENCES public.purchasing_capture_items(id) ON DELETE CASCADE;
+
+
+--
+-- Name: purchasing_capture_measurements purchasing_capture_measurements_item_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.purchasing_capture_measurements
+    ADD CONSTRAINT purchasing_capture_measurements_item_id_foreign FOREIGN KEY (item_id) REFERENCES public.purchasing_capture_items(id) ON DELETE CASCADE;
+
+
+--
+-- Name: purchasing_capture_measurements purchasing_capture_measurements_photo_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.purchasing_capture_measurements
+    ADD CONSTRAINT purchasing_capture_measurements_photo_id_foreign FOREIGN KEY (photo_id) REFERENCES public.purchasing_capture_photos(id) ON DELETE SET NULL;
+
+
+--
+-- Name: purchasing_capture_references purchasing_capture_references_user_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.purchasing_capture_references
+    ADD CONSTRAINT purchasing_capture_references_user_id_foreign FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
 
 
 --
