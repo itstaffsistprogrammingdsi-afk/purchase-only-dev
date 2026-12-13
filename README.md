@@ -6,6 +6,8 @@ Aplikasi Purchase terpisah berbasis AdonisJS 7, PostgreSQL, Inertia React, React
 
 Scaffold awal. Belum siap acceptance test atau production. Database development/staging anonim, account uji, dan storage produksi masih menunggu penyediaan environment.
 
+Instance debug HTTPS sudah berjalan di `https://purchase-only.103-42-244-197.sslip.io` memakai database seed CI. Ini bukan production dan tidak memakai data `dsi_purchase`. Detail operasional ada di `docs/deployment-sumopod.md`.
+
 ## Pengembangan
 
 Gunakan Node.js 24 atau lebih baru dan `npm ci`. Isi `.env` dari `.env.example` dengan **database development**; jangan gunakan credential production. Jalankan `npm run dev`. Sebelum merge jalankan `npm run typecheck`, `npm run lint`, `npm test`, dan `npm run build`.
