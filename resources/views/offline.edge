@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#12221d" />
+    <meta
+      name="description"
+      content="Pembelian lapangan — buat batch, supplier, item, dan foto barang langsung dari lokasi."
+    />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Beli Lapangan" />
+    <link rel="manifest" href="/offline.webmanifest" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/offline-icon-192.png" />
+    <title>Pembelian Lapangan</title>
+    @viteReactRefresh()
+    @vite(['inertia/offline/main.tsx'])
+  </head>
+  <body>
+    <div id="offline-root"></div>
+    <noscript>
+      <div style="padding: 24px; font-family: sans-serif">
+        Aplikasi pembelian lapangan membutuhkan JavaScript. Aktifkan JavaScript lalu muat ulang halaman.
+      </div>
+    </noscript>
+  </body>
+</html>

@@ -66,12 +66,27 @@ test.group('Purchase detail and control pages', (group) => {
       `/purchase-batches/${batchId}`,
       '/marking-codes',
       '/purchase-tracking',
+      '/purchasing/offline',
       '/audit-events',
       '/reconciliation',
     ]) {
       const response = await client.get(path).loginAs(superadmin)
       response.assertStatus(200)
     }
+  })
+
+  test('offline shell assets are publicly served', async ({ client, assert }) => {
+    const serviceWorker = await client.get('/offline-sw.js')
+    serviceWorker.assertStatus(200)
+    assert.include(serviceWorker.header('content-type') ?? '', 'javascript')
+
+    const manifest = await client.get('/offline.webmanifest')
+    manifest.assertStatus(200)
+    assert.include(manifest.header('content-type') ?? '', 'json')
+
+    const icon = await client.get('/offline-icon-192.png')
+    icon.assertStatus(200)
+    assert.include(icon.header('content-type') ?? '', 'image/png')
   })
 
   test('reconciliation run completes and can be read back', async ({ client, assert }) => {

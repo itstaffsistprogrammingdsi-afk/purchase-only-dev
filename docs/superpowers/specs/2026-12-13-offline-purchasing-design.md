@@ -1,6 +1,6 @@
 # Rancangan Fitur Pembelian Offline (Field Purchasing)
 
-**Status:** keputusan final; Fase 0 dev/test selesai, verifikasi production pending; Fase 1+ belum dimulai.
+**Status:** keputusan final; Fase 0 dev/test selesai, verifikasi production pending; Fase 1 (PWA shell, IndexedDB, priming) selesai; Fase 2+ belum dimulai.
 **Tanggal:** 13 Desember 2026.
 **Konteks:** pembelian mayoritas dilakukan di luar negeri dengan koneksi tidak andal. Batch, supplier, produk, pembelian, item, foto sisi, dan ukuran harus bisa dibuat dari HP di lokasi, lalu tersinkron saat online.
 
@@ -627,7 +627,7 @@ Validasi server tidak boleh mempercayai checklist client. Server membaca ulang c
 
 **Status implementasi:** migration `1783500000000`, `1783600000000`, dan `1796829431687` sudah ditambahkan dengan guard; schema CI memuat lima tabel capture; `schema_contract.spec.ts` memverifikasi kolom dan index multi-foto. Verifikasi database production masih menunggu akses read-only.
 
-### Fase 1 — Fondasi PWA
+### Fase 1 — Fondasi PWA (selesai)
 
 - Entry offline, Edge shell, manifest, service worker, cache policy.
 - IndexedDB schema + Dexie, `meta`/`deviceId`, master cache, priming checklist.
@@ -635,6 +635,15 @@ Validasi server tidak boleh mempercayai checklist client. Server membaca ulang c
 - Storage meter + `navigator.storage.persist()`.
 
 **Exit:** setelah priming, aplikasi bisa cold start offline, menampilkan data lokal, dan tidak memanggil API yang tidak tersedia.
+
+**Status implementasi:**
+
+- `/purchasing/offline` memakai Edge shell statis + entry Vite `inertia/offline/main.tsx`; service worker dan manifest tersedia di `public/`.
+- Dexie database `purchase-field-v1` menyiapkan store `meta`, `masters`, `visits`, `items`, `photos`, `measurements`, dan `outbox`; master data dan device ID sudah dipakai.
+- `GET /api/purchasing/capture/bootstrap` mengembalikan profil, master data, capture milik user, batas cache, dan status tabel capture. Akses dibatasi `manageFieldPurchase`.
+- Checklist kesiapan, storage meter, `storage.persist()`, status online/offline, dan tombol priming/sync sudah ada di UI.
+- Build production dan uji Playwright lulus: service worker aktif dan mengontrol halaman, 69 master tersimpan, reload saat offline menampilkan shell + data lokal, tanpa error halaman.
+- Form kunjungan/item/foto belum ada; itu Fase 2.
 
 ### Fase 2 — Capture lapangan
 

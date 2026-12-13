@@ -28,6 +28,16 @@ npm run test:db:down   # hentikan container (data dev tetap tersimpan)
 
 `npm run test:db:up` bersifat destruktif untuk `purchase_test` saja; script menolak database lain. Schema/seed yang dipakai sama dengan CI (`database/ci/`).
 
+## Pembelian lapangan (offline)
+
+Mode lapangan tersedia di `/purchasing/offline` untuk `superadmin` dan `procurement`. Fase 1 menyediakan shell PWA, service worker, IndexedDB (Dexie), priming master data, dan checklist kesiapan; form kunjungan/item/foto menyusul.
+
+- Buka halaman saat online, lalu tekan **Siapkan mode offline** untuk mengunduh master data ke perangkat.
+- Master dan draft disimpan di IndexedDB `purchase-field-v1`; API bootstrap ada di `GET /api/purchasing/capture/bootstrap`.
+- Service worker hanya didaftarkan pada build production/HTTPS, supaya cache tidak mengganggu HMR. Untuk menguji mode offline, jalankan `npm run build`, lalu server production dan buka halaman sekali saat online.
+- Shell dan aset di-cache oleh `public/offline-sw.js`; respons `/api/*` tidak pernah di-cache.
+- Foto bersifat kondisional dan tidak memblokir submit. Batas awal: 6 foto/item dan 60 item/kunjungan.
+
 ## Mode data development
 
 Database lokal bisa berisi data development, salinan produksi, atau data dummy.

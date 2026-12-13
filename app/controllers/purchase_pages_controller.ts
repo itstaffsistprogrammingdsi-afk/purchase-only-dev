@@ -34,6 +34,11 @@ export default class PurchasePagesController {
     return inertia.render('purchase-tracking/index', {})
   }
 
+  async offline({ view, bouncer }: HttpContext) {
+    await bouncer.with(PurchasePolicy).authorize('manageFieldPurchase')
+    return view.render('offline')
+  }
+
   async auditEvents({ inertia, bouncer }: HttpContext) {
     await bouncer.with(PurchasePolicy).authorize('view')
     return inertia.render('audit-events/index', {})

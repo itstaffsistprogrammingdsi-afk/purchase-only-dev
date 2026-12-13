@@ -47,12 +47,13 @@ Database dev/test adalah clone terpisah. Aplikasi tidak pernah diarahkan ke data
 - CI: service PostgreSQL 18, snapshot schema/seed minimal di `database/ci/`.
 - Purchase batch: transaksi `purchase_batches` + `purchases` dengan ID sama, mirror field, conflict 409.
 - Fondasi capture offline: tabel `purchasing_capture_*` tersedia di dev/test melalui migration guard; schema contract test memverifikasi kolom dan index foto multi-sisi.
+- Pembelian lapangan Fase 1: PWA `/purchasing/offline` dengan Edge shell, manifest, service worker, IndexedDB Dexie, priming master data, endpoint bootstrap, checklist kesiapan, storage meter, dan uji cold-start offline.
 - Purchase request: form kiri + daftar kanan, multi-item, draft/update/submit, approve dengan qty per item (0 s.d. qty diminta), reject, cancel, fulfillable items, scope branch staff.
 - Error handler JSON untuk `/api/*`.
 
 ## Test
 
-`npm test` → **147 test lulus** (unit, integration, functional). Gate `typecheck`, `lint`, `build` juga lulus. Build tidak lagi memberi peringatan chunk >500 kB. Database test disiapkan dengan `npm run test:db:up` (purchase_test di port 5433).
+`npm test` → **152 test lulus** (unit, integration, functional). Gate `typecheck`, `lint`, `build` juga lulus. Build tidak lagi memberi peringatan chunk >500 kB. Database test disiapkan dengan `npm run test:db:up` (purchase_test di port 5433).
 
 Test bridge membuktikan:
 
@@ -85,7 +86,8 @@ Test bridge membuktikan:
 - Legacy read-only (mekanisme cutover belum diputuskan).
 - Penjadwalan otomatis rekonsiliasi harian (run manual sudah ada).
 - Volume produksi untuk `UPLOAD_PATH` dan batas 10×10 MB pada environment nyata.
-- Desain offline-first final di `docs/superpowers/specs/2026-12-13-offline-purchasing-design.md` (master data hibrida, finalisasi offline bersyarat, foto kondisional). Fase 0 (schema capture, migration guard, schema CI, contract test) selesai; implementasi PWA dan sync belum dimulai.
+- Desain offline-first final di `docs/superpowers/specs/2026-12-13-offline-purchasing-design.md` (master data hibrida, finalisasi offline bersyarat, foto kondisional). Fase 0 (schema capture, migration guard, schema CI, contract test) dan Fase 1 (PWA shell, IndexedDB, bootstrap, priming) selesai; Fase 2 capture form/item/foto belum dimulai.
+- Verifikasi tabel capture dan foto lama di database production belum dilakukan; menunggu akses read-only.
 - Login manual dengan password user dev.
 - Deployment: domain, port, SSL, process manager, health check.
 
@@ -95,4 +97,6 @@ Test bridge membuktikan:
 2. Path storage attachment dev.
 3. Backfill `purchase_details.supplier_purchase_id` untuk 38 detail legacy atau setujui dukungan sumber `simple purchase` pada marking code.
 4. Penjadwalan rekonsiliasi harian otomatis.
-5. Acceptance test.
+5. Implementasi Fase 2 pembelian lapangan: form kunjungan, batch/supplier baru, item, foto opsional, dan dimensi.
+6. Uji perangkat fisik PWA (Android Chrome, iOS Safari, kamera, airplane mode).
+7. Acceptance test.

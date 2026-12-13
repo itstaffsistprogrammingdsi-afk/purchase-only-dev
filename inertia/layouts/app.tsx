@@ -14,6 +14,7 @@ import {
   Tags,
   Scale,
   Route,
+  Smartphone,
 } from 'lucide-react'
 import { Form, Link } from '@adonisjs/inertia/react'
 import { router, usePage } from '@inertiajs/react'
@@ -27,6 +28,7 @@ const icons: Record<string, ReactNode> = {
   '/purchase-requests': <ShoppingCart size={18} strokeWidth={1.7} />,
   '/supplier-purchases': <ShoppingBasket size={18} strokeWidth={1.7} />,
   '/purchase-tracking': <Route size={18} strokeWidth={1.7} />,
+  '/purchasing/offline': <Smartphone size={18} strokeWidth={1.7} />,
   '/purchase-batches': <Boxes size={18} strokeWidth={1.7} />,
   '/marking-codes': <Tags size={18} strokeWidth={1.7} />,
   '/master-data': <Database size={18} strokeWidth={1.7} />,
@@ -88,6 +90,10 @@ export default function AppLayout({ children }: { children: ReactNode }) {
 
   const navigate: MenuProps['onClick'] = ({ key }) => {
     setDrawerOpen(false)
+    if (key === '/purchasing/offline') {
+      window.location.assign(key)
+      return
+    }
     router.visit(key)
   }
 

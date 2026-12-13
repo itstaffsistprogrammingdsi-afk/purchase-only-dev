@@ -28,6 +28,10 @@ export default class PurchasePolicy extends BasePolicy {
     return this.canManage(user)
   }
 
+  manageFieldPurchase(user: User): AuthorizerResponse {
+    return this.canManage(user)
+  }
+
   manageMarkingCode(user: User): AuthorizerResponse {
     return this.canManage(user)
   }

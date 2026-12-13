@@ -21,6 +21,9 @@ test.group('Authorization matrix', () => {
     assert.isFalse(policy.create(userWithRole(UserRole.main_warehouse_staff)))
     assert.isFalse(policy.create(userWithRole(UserRole.branch_warehouse_staff)))
     assert.isFalse(policy.finalize(userWithRole(UserRole.cogs_staff)))
+    assert.isTrue(policy.manageFieldPurchase(userWithRole(UserRole.superadmin)))
+    assert.isTrue(policy.manageFieldPurchase(userWithRole(UserRole.procurement)))
+    assert.isFalse(policy.manageFieldPurchase(userWithRole(UserRole.main_warehouse_supervisor)))
   })
 
   test('purchase request follows the existing policy', ({ assert }) => {

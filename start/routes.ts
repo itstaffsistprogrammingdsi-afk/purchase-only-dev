@@ -26,6 +26,7 @@ const Warehouses = () => import('#controllers/warehouses_controller')
 const PurchaseDetails = () => import('#controllers/purchase_details_controller')
 const MarkingCodes = () => import('#controllers/marking_codes_controller')
 const PurchaseTracking = () => import('#controllers/purchase_tracking_controller')
+const PurchasingCapture = () => import('#controllers/purchasing_capture_controller')
 const Images = () => import('#controllers/images_controller')
 const AuditEvents = () => import('#controllers/audit_events_controller')
 const Reconciliation = () => import('#controllers/reconciliation_controller')
@@ -60,6 +61,7 @@ router
     router
       .get('/purchase-tracking', [PurchasePages, 'purchaseTracking'])
       .as('purchaseTracking.page')
+    router.get('/purchasing/offline', [PurchasePages, 'offline']).as('purchasingOffline.page')
     router.get('/audit-events', [PurchasePages, 'auditEvents']).as('auditEvents.page')
     router.get('/reconciliation', [PurchasePages, 'reconciliation']).as('reconciliation.page')
 
@@ -105,6 +107,13 @@ router
       })
       .prefix('/api/purchase-tracking')
       .as('purchaseTracking')
+
+    router
+      .group(() => {
+        router.get('/bootstrap', [PurchasingCapture, 'bootstrap']).as('bootstrap')
+      })
+      .prefix('/api/purchasing/capture')
+      .as('purchasingCapture')
 
     router
       .group(() => {

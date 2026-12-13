@@ -20,7 +20,17 @@ const staticServerConfig = defineConfig({
    */
   // /uploads is kept for legacy product photos. Purchase proof images are stored
   // outside public and served through /api/images/:id/file.
-  prefixes: ['/assets', '/favicon.ico', '/favicon.svg', '/robots.txt', '/uploads'],
+  prefixes: [
+    '/assets',
+    '/favicon.ico',
+    '/favicon.svg',
+    '/robots.txt',
+    '/uploads',
+    '/offline.webmanifest',
+    '/offline-sw.js',
+    '/offline-icon-192.png',
+    '/offline-icon-512.png',
+  ],
 
   /**
    * Generate ETag headers for client/proxy caching.

@@ -1,0 +1,32 @@
+{
+  "name": "Pembelian Lapangan",
+  "short_name": "Beli Lapangan",
+  "description": "Buat pembelian, item, dan foto barang langsung dari lokasi, lalu sinkronkan saat online.",
+  "start_url": "/purchasing/offline",
+  "scope": "/purchasing/offline",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f4f4ef",
+  "theme_color": "#12221d",
+  "lang": "id",
+  "icons": [
+    {
+      "src": "/offline-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/offline-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/offline-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
