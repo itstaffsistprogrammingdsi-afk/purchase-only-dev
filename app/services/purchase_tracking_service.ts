@@ -1,3 +1,4 @@
+import type { MultipartFile } from '@adonisjs/core/bodyparser'
 import db from '@adonisjs/lucid/services/db'
 import { DateTime } from 'luxon'
 import Location from '#models/location'
@@ -7,6 +8,9 @@ import PurchaseTrackingError from '#services/purchase_tracking_error'
 import PurchaseAuditService from '#services/purchase_audit_service'
 import ImageService from '#services/image_service'
 import type User from '#models/user'
+
+export const MAX_MOVEMENT_IMAGES = 8
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export type PurchaseTrackingFilters = {
   search?: string
@@ -24,6 +28,7 @@ export type CreateMovementInput = {
 export type UpdateMovementInput = {
   locationId: string
   date: string
+  keepImageIds?: string[]
 }
 
 export type PurchaseTrackingMovement = {
@@ -105,6 +110,40 @@ export default class PurchaseTrackingService {
       throw new PurchaseTrackingError('Tanggal tidak valid')
     }
     return date
+  }
+
+  static parseImageIds(value: string) {
+    let parsed: unknown
+
+    try {
+      parsed = JSON.parse(value)
+    } catch {
+      throw new PurchaseTrackingError('Daftar gambar tidak valid')
+    }
+
+    if (
+      !Array.isArray(parsed) ||
+      parsed.some((id) => typeof id !== 'string' || !UUID_PATTERN.test(id))
+    ) {
+      throw new PurchaseTrackingError('Daftar gambar tidak valid')
+    }
+
+    return [...new Set(parsed)]
+  }
+
+  static assertProofFiles(files: MultipartFile[]) {
+    if (files.length < 1) {
+      throw new PurchaseTrackingError('Minimal 1 gambar bukti pergerakan')
+    }
+
+    if (files.length > MAX_MOVEMENT_IMAGES) {
+      throw new PurchaseTrackingError(`Maksimal ${MAX_MOVEMENT_IMAGES} gambar per movement`)
+    }
+
+    const invalid = files.find((file) => !file.isValid)
+    if (invalid) {
+      throw new PurchaseTrackingError(invalid.errors[0]?.message ?? 'File bukti tidak valid')
+    }
   }
 
   static async list(input: PurchaseTrackingFilters = {}): Promise<PurchaseTrackingResult> {
@@ -243,110 +282,191 @@ export default class PurchaseTrackingService {
     }
   }
 
-  static async create(actor: User, input: CreateMovementInput) {
+  static async create(actor: User, input: CreateMovementInput, files: MultipartFile[]) {
     const date = this.parseDate(input.date)
+    this.assertProofFiles(files)
 
-    const movement = await db.transaction(async (trx) => {
-      const detail = await PurchaseDetail.query({ client: trx })
-        .where('id', input.purchaseDetailId)
-        .preload('product')
-        .first()
+    const savedPaths: string[] = []
+    let movement: PurchaseDetailMovement
 
-      if (!detail) throw new PurchaseTrackingError('Detail pembelian tidak ditemukan', 404)
+    try {
+      movement = await db.transaction(async (trx) => {
+        const detail = await PurchaseDetail.query({ client: trx })
+          .where('id', input.purchaseDetailId)
+          .preload('product')
+          .first()
 
-      const location = await Location.find(input.locationId)
-      if (!location) throw new PurchaseTrackingError('Lokasi tidak ditemukan', 404)
+        if (!detail) throw new PurchaseTrackingError('Detail pembelian tidak ditemukan', 404)
 
-      const created = await PurchaseDetailMovement.create(
-        {
-          purchaseDetailId: detail.id,
-          locationId: location.id,
-          date,
-          createdBy: actor.id,
-        },
-        { client: trx }
-      )
+        const location = await Location.query({ client: trx }).where('id', input.locationId).first()
+        if (!location) throw new PurchaseTrackingError('Lokasi tidak ditemukan', 404)
 
-      await PurchaseAuditService.record(
-        {
-          actorUserId: actor.id,
-          action: 'purchase_tracking.movement_created',
-          resourceType: 'purchase_detail',
-          resourceId: detail.id,
-          newValues: {
-            purchaseId: detail.purchaseId,
-            productId: detail.productId,
+        const created = await PurchaseDetailMovement.create(
+          {
+            purchaseDetailId: detail.id,
             locationId: location.id,
-            locationName: location.name,
-            date: date.toISODate(),
+            date,
+            createdBy: actor.id,
           },
-        },
-        trx
-      )
+          { client: trx }
+        )
 
-      return created
-    })
+        for (const file of files) {
+          const image = await ImageService.save(file, created.id, trx)
+          savedPaths.push(ImageService.absolutePath(image))
+        }
+
+        await PurchaseAuditService.record(
+          {
+            actorUserId: actor.id,
+            action: 'purchase_tracking.movement_created',
+            resourceType: 'purchase_detail',
+            resourceId: detail.id,
+            newValues: {
+              purchaseId: detail.purchaseId,
+              productId: detail.productId,
+              locationId: location.id,
+              locationName: location.name,
+              date: date.toISODate(),
+              imageCount: files.length,
+            },
+          },
+          trx
+        )
+
+        return created
+      })
+    } catch (error) {
+      await ImageService.unlinkPaths(savedPaths)
+      throw error
+    }
 
     await movement.load('location')
     return movement
   }
 
-  static async update(actor: User, id: string, input: UpdateMovementInput) {
+  static async update(actor: User, id: string, input: UpdateMovementInput, files: MultipartFile[]) {
     const date = this.parseDate(input.date)
 
-    const movement = await PurchaseDetailMovement.query()
-      .where('id', id)
-      .preload('purchaseDetail')
-      .first()
-
-    if (!movement) throw new PurchaseTrackingError('Pergerakan tidak ditemukan', 404)
-
-    const location = await Location.find(input.locationId)
-    if (!location) throw new PurchaseTrackingError('Lokasi tidak ditemukan', 404)
-
-    const oldValues = {
-      locationId: movement.locationId,
-      date: movement.date?.toISODate() ?? null,
+    if (files.length > MAX_MOVEMENT_IMAGES) {
+      throw new PurchaseTrackingError(`Maksimal ${MAX_MOVEMENT_IMAGES} gambar per movement`)
     }
 
-    await db.transaction(async (trx) => {
-      movement.useTransaction(trx)
-      movement.locationId = location.id
-      movement.date = date
-      await movement.save()
+    const invalid = files.find((file) => !file.isValid)
+    if (invalid) {
+      throw new PurchaseTrackingError(invalid.errors[0]?.message ?? 'File bukti tidak valid')
+    }
 
-      await PurchaseAuditService.record(
-        {
-          actorUserId: actor.id,
-          action: 'purchase_tracking.movement_updated',
-          resourceType: 'purchase_detail',
-          resourceId: movement.purchaseDetailId,
-          oldValues,
-          newValues: {
-            purchaseId: movement.purchaseDetail?.purchaseId ?? null,
-            productId: movement.purchaseDetail?.productId ?? null,
-            locationId: location.id,
-            locationName: location.name,
-            date: date.toISODate(),
+    const savedPaths: string[] = []
+    const removedPaths: string[] = []
+    let movement: PurchaseDetailMovement
+
+    try {
+      movement = await db.transaction(async (trx) => {
+        const current = await PurchaseDetailMovement.query({ client: trx })
+          .where('id', id)
+          .preload('purchaseDetail')
+          .forUpdate()
+          .first()
+
+        if (!current) throw new PurchaseTrackingError('Pergerakan tidak ditemukan', 404)
+
+        const images = await ImageService.list(id, trx)
+        const existingIds = new Set(images.map((image) => image.id))
+        const keepIds = [...new Set(input.keepImageIds ?? images.map((image) => image.id))]
+
+        for (const imageId of keepIds) {
+          if (!existingIds.has(imageId)) {
+            throw new PurchaseTrackingError('Gambar tidak ditemukan pada pergerakan ini')
+          }
+        }
+
+        const kept = images.filter((image) => keepIds.includes(image.id))
+        const removed = images.filter((image) => !keepIds.includes(image.id))
+        const totalImages = kept.length + files.length
+
+        if (totalImages < 1) {
+          throw new PurchaseTrackingError('Minimal 1 gambar bukti pergerakan')
+        }
+        if (totalImages > MAX_MOVEMENT_IMAGES) {
+          throw new PurchaseTrackingError(`Maksimal ${MAX_MOVEMENT_IMAGES} gambar per movement`)
+        }
+
+        const location = await Location.query({ client: trx }).where('id', input.locationId).first()
+        if (!location) throw new PurchaseTrackingError('Lokasi tidak ditemukan', 404)
+
+        const oldValues = {
+          locationId: current.locationId,
+          date: current.date?.toISODate() ?? null,
+          imageCount: images.length,
+        }
+
+        current.useTransaction(trx)
+        current.locationId = location.id
+        current.date = date
+        await current.save()
+
+        for (const image of removed) {
+          removedPaths.push(ImageService.absolutePath(image))
+          image.useTransaction(trx)
+          await image.delete()
+        }
+
+        for (const file of files) {
+          const image = await ImageService.save(file, current.id, trx)
+          savedPaths.push(ImageService.absolutePath(image))
+        }
+
+        await PurchaseAuditService.record(
+          {
+            actorUserId: actor.id,
+            action: 'purchase_tracking.movement_updated',
+            resourceType: 'purchase_detail',
+            resourceId: current.purchaseDetailId,
+            oldValues,
+            newValues: {
+              purchaseId: current.purchaseDetail?.purchaseId ?? null,
+              productId: current.purchaseDetail?.productId ?? null,
+              locationId: location.id,
+              locationName: location.name,
+              date: date.toISODate(),
+              imageCount: totalImages,
+            },
           },
-        },
-        trx
-      )
-    })
+          trx
+        )
 
+        return current
+      })
+    } catch (error) {
+      await ImageService.unlinkPaths(savedPaths)
+      throw error
+    }
+
+    await ImageService.unlinkPaths(removedPaths)
     await movement.load('location')
     return movement
   }
 
   static async destroy(actor: User, id: string) {
-    const movement = await PurchaseDetailMovement.query()
-      .where('id', id)
-      .preload('purchaseDetail')
-      .first()
-
-    if (!movement) throw new PurchaseTrackingError('Pergerakan tidak ditemukan', 404)
+    const removedPaths: string[] = []
 
     await db.transaction(async (trx) => {
+      const movement = await PurchaseDetailMovement.query({ client: trx })
+        .where('id', id)
+        .preload('purchaseDetail')
+        .forUpdate()
+        .first()
+
+      if (!movement) throw new PurchaseTrackingError('Pergerakan tidak ditemukan', 404)
+
+      const images = await ImageService.list(id, trx)
+      for (const image of images) {
+        removedPaths.push(ImageService.absolutePath(image))
+        image.useTransaction(trx)
+        await image.delete()
+      }
+
       movement.useTransaction(trx)
       await movement.delete()
 
@@ -361,12 +481,13 @@ export default class PurchaseTrackingService {
             productId: movement.purchaseDetail?.productId ?? null,
             locationId: movement.locationId,
             date: movement.date?.toISODate() ?? null,
+            imageCount: images.length,
           },
         },
         trx
       )
     })
 
-    await ImageService.deleteByOwner(movement.id).catch(() => undefined)
+    await ImageService.unlinkPaths(removedPaths)
   }
 }

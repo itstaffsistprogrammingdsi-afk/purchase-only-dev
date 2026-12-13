@@ -14,4 +14,5 @@ export const createMovementValidator = vine.create({
 export const updateMovementValidator = vine.create({
   locationId: vine.string().uuid(),
   date: dateOnly,
+  keepImageIds: vine.string().optional(),
 })

@@ -1,20 +1,28 @@
-import { useMemo, useState } from 'react'
-import { App, Button, Form, Input, InputNumber, Modal, Select } from 'antd'
-import { Plus } from 'lucide-react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect, useMemo, useState } from 'react'
+import { Alert, App, Button, Col, Form, Input, InputNumber, Modal, Row, Select, Space } from 'antd'
+import type { ColumnsType } from 'antd/es/table'
+import { Ban, CheckCircle2, FilePlus2, Plus, Save, Send, Trash2, XCircle } from 'lucide-react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { usePage } from '@inertiajs/react'
 import Page from '~/components/page'
 import AppLayout from '~/layouts/app'
 import DataTable from '~/components/data_table'
-import FilterBar from '~/components/filter_bar'
-import FormSection from '~/components/form_section'
-import RowActions from '~/components/row_actions'
 import StatusTag from '~/components/status_tag'
 import { useConfirmAction } from '~/components/confirm_action'
-import { apiGet, apiSend, formatDateTime } from '~/lib/api'
+import { apiGet, apiSend, formatDateTime, formatQuantity } from '~/lib/api'
 import { useDebouncedValue } from '~/lib/hooks'
-import type { ColumnsType } from 'antd/es/table'
-import { focusFirstError } from '~/lib/forms'
+
+type Person = { username: string; fullName?: string | null }
+
+type PurchaseRequestItem = {
+  id?: string
+  productId?: string
+  requestedQty: string
+  approvedQty: string
+  fulfilledQty?: string
+  notes?: string | null
+  product?: { name: string; code: string | null } | null
+}
 
 type PurchaseRequestRow = {
   id: string
@@ -22,14 +30,34 @@ type PurchaseRequestRow = {
   status: string
   notes: string | null
   createdAt: string
-  requester?: { username: string } | null
-  items?: { id: string; requestedQty: string; approvedQty: string; fulfilledQty: string }[]
+  requesterWarehouseId: string
+  sourceWarehouseId: string
+  requesterDivisionId: string
+  requester?: Person | null
+  approver?: Person | null
+  items?: PurchaseRequestItem[]
 }
 
-type Option = { id: string; name: string; code?: string | null }
+type Option = { id: string; name: string; code?: string | null; type?: string | null }
+
+type FormItem = {
+  id?: string
+  productId: string
+  requestedQty: number
+  approvedQty: number
+  notes?: string
+}
+
+type FormValues = {
+  requesterWarehouseId: string
+  sourceWarehouseId: string
+  requesterDivisionId: string
+  notes?: string
+  items: FormItem[]
+}
 
 const manageRoles = ['superadmin', 'branch_warehouse_staff', 'main_warehouse_supervisor']
-const approveRoles = ['superadmin', 'branch_warehouse_staff', 'main_warehouse_supervisor']
+const approveRoles = ['superadmin', 'main_warehouse_supervisor']
 
 const statusOptions = [
   { value: 'draft', label: 'Draft' },
@@ -40,22 +68,52 @@ const statusOptions = [
   { value: 'fulfilled', label: 'Dipenuhi' },
 ]
 
+function personName(person?: Person | null) {
+  return person?.fullName?.trim() || person?.username || '-'
+}
+
+function emptyItem(): FormItem {
+  return { productId: '', requestedQty: 1, approvedQty: 1 }
+}
+
+function toFormValues(row: PurchaseRequestRow, mirrorApproved = false): FormValues {
+  const items = (row.items ?? []).map((item) => ({
+    id: item.id,
+    productId: item.productId ?? '',
+    requestedQty: Number(item.requestedQty),
+    approvedQty: mirrorApproved ? Number(item.requestedQty) : Number(item.approvedQty),
+    notes: item.notes ?? undefined,
+  }))
+
+  return {
+    requesterWarehouseId: row.requesterWarehouseId,
+    sourceWarehouseId: row.sourceWarehouseId,
+    requesterDivisionId: row.requesterDivisionId,
+    notes: row.notes ?? undefined,
+    items: items.length > 0 ? items : [emptyItem()],
+  }
+}
+
 export default function PurchaseRequestsPage() {
   const page = usePage()
   const role = page.props.user?.role ?? ''
   const { message } = App.useApp()
   const confirm = useConfirmAction()
   const queryClient = useQueryClient()
-  const [createOpen, setCreateOpen] = useState(false)
+  const [selected, setSelected] = useState<PurchaseRequestRow | null>(null)
   const [rejecting, setRejecting] = useState<PurchaseRequestRow | null>(null)
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<string | undefined>()
   const debouncedSearch = useDebouncedValue(search)
-  const [form] = Form.useForm()
+  const [saving, setSaving] = useState(false)
+  const [form] = Form.useForm<FormValues>()
   const [rejectForm] = Form.useForm()
 
   const canManage = manageRoles.includes(role)
   const canApprove = approveRoles.includes(role)
+  const isDraft = !selected || selected.status === 'draft'
+  const canEdit = isDraft && canManage
+  const approvedEditable = selected?.status === 'submitted' && canApprove
 
   const requests = useQuery({
     queryKey: ['purchase-requests'],
@@ -74,377 +132,638 @@ export default function PurchaseRequestsPage() {
     queryFn: () => apiGet<Option[]>('/api/master/products'),
   })
 
+  const defaultSourceWarehouseId = useMemo(() => {
+    const rows = warehouses.data ?? []
+    return rows.find((row) => row.type === 'main')?.id ?? rows[0]?.id
+  }, [warehouses.data])
+
+  useEffect(() => {
+    if (selected || !defaultSourceWarehouseId) return
+    if (!form.getFieldValue('sourceWarehouseId')) {
+      form.setFieldValue('sourceWarehouseId', defaultSourceWarehouseId)
+    }
+  }, [defaultSourceWarehouseId, form, selected])
+
+  useEffect(() => {
+    if (rejecting) rejectForm.resetFields()
+  }, [rejectForm, rejecting])
+
+  function handleValuesChange(changedValues: { items?: Partial<FormItem>[] }) {
+    if (!isDraft || !canEdit || !Array.isArray(changedValues.items)) return
+
+    changedValues.items.forEach((item, index) => {
+      if (typeof item?.requestedQty === 'number') {
+        form.setFieldValue(['items', index, 'approvedQty'], item.requestedQty)
+      }
+    })
+  }
+
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['purchase-requests'] })
 
-  const create = useMutation({
-    mutationFn: (values: Record<string, unknown>) =>
-      apiSend('POST', '/api/purchase-requests', values),
-    onSuccess: async () => {
-      message.success('Purchase request dibuat')
-      setCreateOpen(false)
-      form.resetFields()
-      await refresh()
-    },
-    onError: (error: Error) => message.error(error.message),
-  })
+  async function loadRequest(id: string) {
+    const row = await apiGet<PurchaseRequestRow>(`/api/purchase-requests/${id}`)
+    setSelected(row)
+    form.setFieldsValue(toFormValues(row, row.status === 'draft'))
+  }
 
-  const action = useMutation({
-    mutationFn: ({ id, path, body }: { id: string; path: string; body?: unknown }) =>
-      apiSend('POST', `/api/purchase-requests/${id}/${path}`, body ?? {}),
-    onSuccess: async (_data, variables) => {
-      const labels: Record<string, string> = {
-        submit: 'Request diajukan',
-        approve: 'Request disetujui',
-        reject: 'Request ditolak',
-        cancel: 'Request dibatalkan',
+  function startNew() {
+    setSelected(null)
+    setRejecting(null)
+    form.resetFields()
+    form.setFieldsValue({
+      sourceWarehouseId: defaultSourceWarehouseId,
+      items: [emptyItem()],
+    })
+  }
+
+  async function saveDraft(submit: boolean) {
+    if (!canEdit) return
+
+    const values = await form.validateFields().catch(() => null)
+    if (!values) return
+    if (!values.sourceWarehouseId) {
+      message.error('Gudang sumber belum tersedia.')
+      return
+    }
+
+    setSaving(true)
+    try {
+      const payload = {
+        requesterWarehouseId: values.requesterWarehouseId,
+        sourceWarehouseId: values.sourceWarehouseId,
+        requesterDivisionId: values.requesterDivisionId,
+        notes: values.notes,
+        items: values.items.map((item) => ({
+          productId: item.productId,
+          requestedQty: item.requestedQty,
+          notes: item.notes || undefined,
+        })),
       }
-      message.success(labels[variables.path] ?? 'Status diperbarui')
-      setRejecting(null)
-      await refresh()
-    },
-    onError: (error: Error) => message.error(error.message),
-  })
 
-  const remove = useMutation({
-    mutationFn: (id: string) => apiSend('DELETE', `/api/purchase-requests/${id}`),
-    onSuccess: async () => {
-      message.success('Purchase request dihapus')
+      const saved =
+        selected?.status === 'draft' && selected.id
+          ? await apiSend<PurchaseRequestRow>(
+              'PUT',
+              `/api/purchase-requests/${selected.id}`,
+              payload
+            )
+          : await apiSend<PurchaseRequestRow>('POST', '/api/purchase-requests', payload)
+
+      if (submit) {
+        await apiSend('POST', `/api/purchase-requests/${saved.id}/submit`, {})
+      }
+
       await refresh()
-    },
-    onError: (error: Error) => message.error(error.message),
-  })
+      await loadRequest(saved.id)
+      message.success(submit ? 'Request diajukan' : 'Draft disimpan')
+    } catch (error) {
+      message.error(error instanceof Error ? error.message : 'Gagal menyimpan purchase request')
+      await refresh()
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function approveRequest() {
+    if (!selected || selected.status !== 'submitted') return
+
+    const values = await form.validateFields().catch(() => null)
+    if (!values) return
+    if (values.items.some((item) => !item.id)) {
+      message.error('Item request belum lengkap.')
+      return
+    }
+    if (values.items.every((item) => Number(item.approvedQty) <= 0)) {
+      message.error('Minimal satu item harus disetujui lebih dari 0.')
+      return
+    }
+
+    setSaving(true)
+    try {
+      await apiSend('POST', `/api/purchase-requests/${selected.id}/approve`, {
+        items: values.items.map((item) => ({
+          id: item.id,
+          approvedQty: Number(item.approvedQty),
+        })),
+      })
+      await refresh()
+      await loadRequest(selected.id)
+      message.success('Request disetujui')
+    } catch (error) {
+      message.error(error instanceof Error ? error.message : 'Gagal menyetujui request')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  function openReject() {
+    if (!selected) return
+    setRejecting(selected)
+  }
+
+  async function rejectRequest(values: { notes: string }) {
+    if (!rejecting) return
+
+    setSaving(true)
+    try {
+      await apiSend('POST', `/api/purchase-requests/${rejecting.id}/reject`, values)
+      await refresh()
+      await loadRequest(rejecting.id)
+      setRejecting(null)
+      message.success('Request ditolak')
+    } catch (error) {
+      message.error(error instanceof Error ? error.message : 'Gagal menolak request')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  function cancelRequest() {
+    if (!selected) return
+
+    confirm({
+      title: `Batalkan ${selected.requestNumber}?`,
+      description:
+        'Status request berubah menjadi dibatalkan. Request tidak bisa dilanjutkan sebelum dibuat ulang.',
+      okText: 'Batalkan request',
+      danger: true,
+      onConfirm: async () => {
+        setSaving(true)
+        try {
+          await apiSend('POST', `/api/purchase-requests/${selected.id}/cancel`, {})
+          await refresh()
+          await loadRequest(selected.id)
+          message.success('Request dibatalkan')
+        } catch (error) {
+          message.error(error instanceof Error ? error.message : 'Gagal membatalkan request')
+        } finally {
+          setSaving(false)
+        }
+      },
+    })
+  }
+
+  function deleteRequest() {
+    if (!selected) return
+
+    confirm({
+      title: `Hapus ${selected.requestNumber}?`,
+      description:
+        'Request beserta item dan riwayat statusnya akan dihapus permanen. Tindakan ini tidak bisa dibatalkan.',
+      okText: 'Hapus permanen',
+      danger: true,
+      onConfirm: async () => {
+        setSaving(true)
+        try {
+          await apiSend('DELETE', `/api/purchase-requests/${selected.id}`)
+          startNew()
+          await refresh()
+          message.success('Purchase request dihapus')
+        } catch (error) {
+          message.error(error instanceof Error ? error.message : 'Gagal menghapus request')
+        } finally {
+          setSaving(false)
+        }
+      },
+    })
+  }
 
   const filtered = useMemo(() => {
     const needle = debouncedSearch.trim().toLowerCase()
     return (requests.data ?? []).filter((row) => {
       if (statusFilter && row.status !== statusFilter) return false
       if (!needle) return true
-      return [row.requestNumber, row.requester?.username, row.notes]
+      return [row.requestNumber, personName(row.requester), personName(row.approver), row.notes]
         .filter(Boolean)
         .some((value) => String(value).toLowerCase().includes(needle))
     })
-  }, [requests.data, debouncedSearch, statusFilter])
-
-  function runAction(row: PurchaseRequestRow, path: string) {
-    if (path === 'submit') {
-      confirm({
-        title: `Ajukan ${row.requestNumber}?`,
-        description:
-          'Request akan masuk antrean persetujuan dan tidak bisa diedit sampai ditolak atau dibatalkan.',
-        okText: 'Ajukan',
-        onConfirm: () => action.mutate({ id: row.id, path }),
-      })
-      return
-    }
-
-    if (path === 'approve') {
-      confirm({
-        title: `Setujui ${row.requestNumber}?`,
-        description: 'Request yang disetujui bisa dipenuhi dan tidak dapat dikembalikan ke draft.',
-        okText: 'Setujui',
-        onConfirm: () => action.mutate({ id: row.id, path }),
-      })
-      return
-    }
-
-    if (path === 'cancel') {
-      confirm({
-        title: `Batalkan ${row.requestNumber}?`,
-        description:
-          'Status request berubah menjadi dibatalkan. Request tidak bisa dilanjutkan sebelum dibuat ulang.',
-        okText: 'Batalkan request',
-        danger: true,
-        onConfirm: () => action.mutate({ id: row.id, path }),
-      })
-      return
-    }
-
-    confirm({
-      title: `Hapus ${row.requestNumber}?`,
-      description:
-        'Request beserta item dan riwayat statusnya akan dihapus permanen. Tindakan ini tidak bisa dibatalkan.',
-      okText: 'Hapus permanen',
-      danger: true,
-      onConfirm: () => remove.mutate(row.id),
-    })
-  }
-
-  function actionsFor(row: PurchaseRequestRow) {
-    const items = []
-    if (row.status === 'draft' && canManage) {
-      items.push({ key: 'submit', label: 'Ajukan', onClick: () => runAction(row, 'submit') })
-    }
-    if (row.status === 'submitted' && canApprove) {
-      items.push({ key: 'approve', label: 'Setujui', onClick: () => runAction(row, 'approve') })
-      items.push({ key: 'reject', label: 'Tolak', onClick: () => setRejecting(row) })
-    }
-    if (['draft', 'submitted', 'approved'].includes(row.status) && canManage) {
-      items.push({
-        key: 'cancel',
-        label: 'Batalkan',
-        danger: true,
-        onClick: () => runAction(row, 'cancel'),
-      })
-    }
-    if (['draft', 'rejected', 'cancelled'].includes(row.status) && canManage) {
-      items.push({
-        key: 'delete',
-        label: 'Hapus',
-        danger: true,
-        onClick: () => runAction(row, 'delete'),
-      })
-    }
-    return items
-  }
+  }, [debouncedSearch, requests.data, statusFilter])
 
   const columns: ColumnsType<PurchaseRequestRow> = [
     {
-      title: 'Nomor',
+      title: 'Nomor Request',
       dataIndex: 'requestNumber',
-      key: 'requestNumber',
-      render: (value: string) => <span style={{ fontWeight: 500 }}>{value}</span>,
-    },
-    {
-      title: 'Pemohon',
-      key: 'requester',
-      render: (_, row) => row.requester?.username ?? '-',
-    },
-    {
-      title: 'Item',
-      key: 'items',
-      align: 'right',
-      width: 80,
-      render: (_, row) => <span className="tabular">{row.items?.length ?? 0}</span>,
+      render: (value: string, row) => (
+        <Button
+          type="link"
+          style={{ padding: 0, height: 'auto' }}
+          onClick={() => void loadRequest(row.id)}
+        >
+          {value}
+        </Button>
+      ),
     },
     {
       title: 'Status',
       dataIndex: 'status',
-      key: 'status',
-      width: 130,
+      width: 88,
       render: (status: string) => <StatusTag status={status} />,
     },
     {
-      title: 'Dibuat',
-      dataIndex: 'createdAt',
-      key: 'createdAt',
-      width: 170,
-      render: (value: string) => <span className="tabular">{formatDateTime(value)}</span>,
+      title: 'Jumlah Item',
+      align: 'right',
+      width: 64,
+      render: (_, row) => row.items?.length ?? 0,
     },
     {
-      title: 'Aksi',
-      key: 'actions',
-      width: 64,
-      align: 'right',
-      render: (_, row) => (
-        <RowActions items={actionsFor(row)} label={`Aksi ${row.requestNumber}`} />
-      ),
+      title: 'Requested By',
+      render: (_, row) => personName(row.requester),
+    },
+    {
+      title: 'Approved By',
+      render: (_, row) => (row.approver ? personName(row.approver) : '-'),
+    },
+    {
+      title: 'Tanggal',
+      dataIndex: 'createdAt',
+      width: 105,
+      render: (value: string) => <span className="tabular">{formatDateTime(value)}</span>,
     },
   ]
 
+  const statusMessage = selected
+    ? selected.status === 'approved'
+      ? 'Request sudah disetujui dan tidak bisa diedit. Qty approved di bawah adalah hasil persetujuan.'
+      : selected.status === 'submitted' && canApprove
+        ? 'Sesuaikan Qty Approved per item, lalu klik Approve.'
+        : selected.status === 'submitted'
+          ? 'Request menunggu persetujuan. Hanya supervisor yang dapat mengubah Qty Approved.'
+          : ['rejected', 'cancelled', 'fulfilled'].includes(selected.status)
+            ? 'Request ini bersifat read-only.'
+            : null
+    : null
+
   return (
     <Page
-      title="Purchase request"
-      description="Ajukan kebutuhan, setujui, lalu pantau status pemenuhannya."
+      title="Purchase Request"
+      description="PR oleh gudang cabang"
+      wide
       actions={
-        canManage ? (
-          <Button type="primary" icon={<Plus size={16} />} onClick={() => setCreateOpen(true)}>
-            Buat request
-          </Button>
-        ) : undefined
+        <Button icon={<FilePlus2 size={16} />} onClick={startNew}>
+          Baru
+        </Button>
       }
     >
-      <FilterBar
-        search={search}
-        onSearchChange={setSearch}
-        searchPlaceholder="Cari nomor, pemohon, atau catatan"
-        activeCount={(search ? 1 : 0) + (statusFilter ? 1 : 0)}
-        onReset={() => setStatusFilter(undefined)}
-        filters={
-          <Select
-            allowClear
-            placeholder="Semua status"
-            value={statusFilter}
-            onChange={setStatusFilter}
-            options={statusOptions}
-            style={{ width: 180 }}
-            aria-label="Filter status purchase request"
-          />
-        }
-      />
-
-      <DataTable
-        rows={filtered}
-        columns={columns}
-        rowKey="id"
-        loading={requests.isLoading}
-        error={requests.error as Error | null}
-        onRetry={() => requests.refetch()}
-        isFiltered={Boolean(search.trim() || statusFilter)}
-        emptyTitle="Belum ada purchase request"
-        emptyDescription={
-          canManage
-            ? 'Mulai dengan membuat request pertama untuk kebutuhan gudang atau divisi.'
-            : 'Request yang masuk akan tampil di sini setelah dibuat oleh pemohon.'
-        }
-        emptyAction={
-          canManage ? (
-            <Button type="primary" icon={<Plus size={16} />} onClick={() => setCreateOpen(true)}>
-              Buat request pertama
-            </Button>
-          ) : undefined
-        }
-        mobileCard={(row) => (
-          <>
-            <div className="data-card__head">
-              <div className="data-card__identity">
-                <span className="data-card__eyebrow">Purchase request</span>
-                <span className="data-card__title">{row.requestNumber}</span>
-              </div>
-              <StatusTag status={row.status} />
+      <Row gutter={[16, 16]}>
+        <Col xs={24} xl={12}>
+          <section className="panel-card">
+            <div className="section-heading">
+              <h2>
+                {selected ? `Purchase Request ${selected.requestNumber}` : 'Form Purchase Request'}
+              </h2>
+              <span className="muted" style={{ fontSize: 12 }}>
+                {selected ? selected.status : 'Draft baru'}
+              </span>
             </div>
-            <div className="data-card__body">
-              <div className="data-card__row">
-                <span className="label">Pemohon</span>
-                <span className="value">{row.requester?.username ?? '-'}</span>
-              </div>
-              <div className="data-card__row">
-                <span className="label">Item</span>
-                <span className="value">{row.items?.length ?? 0} item</span>
-              </div>
-              <div className="data-card__row">
-                <span className="label">Dibuat</span>
-                <span className="value">{formatDateTime(row.createdAt)}</span>
-              </div>
-            </div>
-            <div className="data-card__actions">
-              <RowActions items={actionsFor(row)} label={`Aksi ${row.requestNumber}`} />
-            </div>
-          </>
-        )}
-      />
 
-      <Modal
-        title="Buat purchase request"
-        open={createOpen}
-        onCancel={() => setCreateOpen(false)}
-        onOk={() => form.submit()}
-        okText="Buat request"
-        cancelText="Batal"
-        confirmLoading={create.isPending}
-        destroyOnHidden
-        width={680}
-        className="app-modal"
-      >
-        <Form
-          form={form}
-          layout="vertical"
-          onFinish={(values) =>
-            create.mutate({
-              requesterWarehouseId: values.requesterWarehouseId,
-              sourceWarehouseId: values.sourceWarehouseId,
-              requesterDivisionId: values.requesterDivisionId,
-              notes: values.notes,
-              items: [{ productId: values.productId, requestedQty: values.requestedQty }],
-            })
-          }
-          onFinishFailed={(errorInfo) => focusFirstError(form, errorInfo)}
-        >
-          <FormSection
-            title="Rute permintaan"
-            description="Tentukan gudang pemohon dan gudang asal barang."
-          >
-            <Form.Item
-              name="requesterWarehouseId"
-              label="Gudang pemohon"
-              rules={[{ required: true, message: 'Pilih gudang pemohon.' }]}
-            >
-              <Select
-                showSearch
-                optionFilterProp="label"
-                placeholder="Pilih gudang pemohon"
-                options={(warehouses.data ?? []).map((row) => ({
-                  value: row.id,
-                  label: `${row.name} (${row.code ?? '-'})`,
-                }))}
+            {statusMessage && (
+              <Alert
+                type={selected?.status === 'approved' ? 'success' : 'info'}
+                showIcon
+                title={statusMessage}
+                style={{ marginBottom: 16 }}
               />
-            </Form.Item>
-            <Form.Item
-              name="sourceWarehouseId"
-              label="Gudang sumber"
-              rules={[{ required: true, message: 'Pilih gudang sumber barang.' }]}
-            >
-              <Select
-                showSearch
-                optionFilterProp="label"
-                placeholder="Pilih gudang sumber"
-                options={(warehouses.data ?? []).map((row) => ({
-                  value: row.id,
-                  label: `${row.name} (${row.code ?? '-'})`,
-                }))}
-              />
-            </Form.Item>
-          </FormSection>
+            )}
 
-          <FormSection
-            title="Kebutuhan"
-            description="Satu request berisi satu produk. Buat request terpisah untuk produk lain."
-          >
-            <Form.Item
-              name="requesterDivisionId"
-              label="Divisi pemohon"
-              rules={[{ required: true, message: 'Pilih divisi pemohon.' }]}
-            >
-              <Select
-                showSearch
-                optionFilterProp="label"
-                placeholder="Pilih divisi"
-                options={(divisions.data ?? []).map((row) => ({
-                  value: row.id,
-                  label: `${row.name} (${row.code ?? '-'})`,
-                }))}
+            {!defaultSourceWarehouseId && !selected?.sourceWarehouseId && (
+              <Alert
+                type="warning"
+                showIcon
+                title="Gudang sumber belum tersedia. Tambahkan gudang utama terlebih dahulu."
+                style={{ marginBottom: 16 }}
               />
-            </Form.Item>
-            <Form.Item
-              name="productId"
-              label="Produk"
-              rules={[{ required: true, message: 'Pilih produk yang diminta.' }]}
+            )}
+
+            <Form
+              form={form}
+              layout="vertical"
+              initialValues={{ items: [emptyItem()] }}
+              onValuesChange={handleValuesChange}
             >
-              <Select
-                showSearch
-                optionFilterProp="label"
-                placeholder="Cari produk"
-                options={(products.data ?? []).map((row) => ({
-                  value: row.id,
-                  label: `${row.name} (${row.code ?? '-'})`,
-                }))}
-              />
-            </Form.Item>
-            <Form.Item
-              name="requestedQty"
-              label="Jumlah diminta"
-              rules={[{ required: true, message: 'Isi jumlah yang diminta.' }]}
-            >
-              <InputNumber
-                min={1}
-                precision={0}
-                inputMode="numeric"
-                placeholder="Contoh: 12"
-                style={{ width: '100%' }}
-              />
-            </Form.Item>
-            <div className="form-span-2">
-              <Form.Item name="notes" label="Catatan (opsional)" style={{ marginBottom: 0 }}>
-                <Input.TextArea
-                  rows={3}
-                  maxLength={500}
-                  showCount
-                  placeholder="Kebutuhan, tenggat, atau konteks tambahan"
-                />
+              <Form.Item name="sourceWarehouseId" hidden rules={[{ required: true }]}>
+                <Input />
               </Form.Item>
+
+              <Row gutter={16}>
+                <Col xs={24} md={12}>
+                  <Form.Item
+                    name="requesterWarehouseId"
+                    label="Gudang request"
+                    rules={[{ required: true, message: 'Pilih gudang request.' }]}
+                  >
+                    <Select
+                      showSearch
+                      optionFilterProp="label"
+                      placeholder="Cari gudang"
+                      disabled={!canEdit}
+                      options={(warehouses.data ?? []).map((row) => ({
+                        value: row.id,
+                        label: `${row.name} (${row.code ?? '-'})`,
+                      }))}
+                    />
+                  </Form.Item>
+                </Col>
+                <Col xs={24} md={12}>
+                  <Form.Item
+                    name="requesterDivisionId"
+                    label="Divisi request"
+                    rules={[{ required: true, message: 'Pilih divisi request.' }]}
+                  >
+                    <Select
+                      showSearch
+                      optionFilterProp="label"
+                      placeholder="Cari divisi"
+                      disabled={!canEdit}
+                      options={(divisions.data ?? []).map((row) => ({
+                        value: row.id,
+                        label: `${row.name} (${row.code ?? '-'})`,
+                      }))}
+                    />
+                  </Form.Item>
+                </Col>
+                <Col span={24}>
+                  <Form.Item name="notes" label="Catatan">
+                    <Input.TextArea
+                      rows={2}
+                      maxLength={2000}
+                      disabled={!canEdit}
+                      placeholder="Kebutuhan, tenggat, atau konteks tambahan"
+                    />
+                  </Form.Item>
+                </Col>
+              </Row>
+
+              <Form.List name="items">
+                {(fields, { add, remove }) => (
+                  <>
+                    <Space orientation="vertical" size={12} style={{ width: '100%' }}>
+                      {fields.map((field, index) => (
+                        <div className="purchase-request-item" key={field.key}>
+                          <div className="purchase-request-item__head">
+                            <strong>Item {index + 1}</strong>
+                            <Button
+                              type="text"
+                              danger
+                              aria-label={`Hapus item ${index + 1}`}
+                              icon={<Trash2 size={16} />}
+                              disabled={!canEdit || fields.length === 1}
+                              onClick={() => remove(field.name)}
+                            />
+                          </div>
+
+                          <Form.Item name={[field.name, 'id']} hidden>
+                            <Input />
+                          </Form.Item>
+
+                          <Form.Item
+                            name={[field.name, 'productId']}
+                            label="Produk"
+                            rules={[{ required: true, message: 'Pilih produk.' }]}
+                          >
+                            <Select
+                              showSearch
+                              optionFilterProp="label"
+                              placeholder="Cari produk"
+                              disabled={!canEdit}
+                              options={(products.data ?? []).map((row) => ({
+                                value: row.id,
+                                label: `${row.name} (${row.code ?? '-'})`,
+                              }))}
+                            />
+                          </Form.Item>
+
+                          <Row gutter={12}>
+                            <Col xs={24} md={8}>
+                              <Form.Item
+                                name={[field.name, 'requestedQty']}
+                                label="Qty request"
+                                rules={[
+                                  { required: true, message: 'Isi qty request.' },
+                                  { type: 'number', min: 1, message: 'Minimal 1.' },
+                                ]}
+                              >
+                                <InputNumber
+                                  min={1}
+                                  precision={0}
+                                  disabled={!canEdit}
+                                  style={{ width: '100%' }}
+                                />
+                              </Form.Item>
+                            </Col>
+                            <Col xs={24} md={8}>
+                              <Form.Item
+                                name={[field.name, 'approvedQty']}
+                                label="Qty approved"
+                                dependencies={[['items', field.name, 'requestedQty']]}
+                                rules={[
+                                  { required: true, message: 'Isi qty approved.' },
+                                  ({ getFieldValue }) => ({
+                                    validator(_, value) {
+                                      const requested = Number(
+                                        getFieldValue(['items', field.name, 'requestedQty']) ?? 0
+                                      )
+                                      if (value === undefined || value === null) {
+                                        return Promise.resolve()
+                                      }
+                                      if (Number(value) < 0) {
+                                        return Promise.reject(new Error('Minimal 0.'))
+                                      }
+                                      if (Number(value) > requested) {
+                                        return Promise.reject(
+                                          new Error(`Maksimal ${formatQuantity(requested)}.`)
+                                        )
+                                      }
+                                      return Promise.resolve()
+                                    },
+                                  }),
+                                ]}
+                              >
+                                <InputNumber
+                                  min={0}
+                                  precision={0}
+                                  disabled={!approvedEditable}
+                                  style={{ width: '100%' }}
+                                />
+                              </Form.Item>
+                            </Col>
+                            <Col xs={24} md={8}>
+                              <Form.Item name={[field.name, 'notes']} label="Catatan item">
+                                <Input disabled={!canEdit} placeholder="Opsional" />
+                              </Form.Item>
+                            </Col>
+                          </Row>
+                        </div>
+                      ))}
+                    </Space>
+
+                    {canEdit && (
+                      <Button
+                        icon={<Plus size={16} />}
+                        style={{ marginTop: 12 }}
+                        onClick={() => add(emptyItem())}
+                      >
+                        Tambah Item
+                      </Button>
+                    )}
+                  </>
+                )}
+              </Form.List>
+
+              <Space wrap style={{ marginTop: 20 }}>
+                {canEdit && (
+                  <Button
+                    icon={<Save size={16} />}
+                    loading={saving}
+                    onClick={() => void saveDraft(false)}
+                  >
+                    Simpan Draft
+                  </Button>
+                )}
+                {canEdit && (
+                  <Button
+                    type="primary"
+                    icon={<Send size={16} />}
+                    loading={saving}
+                    onClick={() => void saveDraft(true)}
+                  >
+                    Submit
+                  </Button>
+                )}
+                {selected?.status === 'submitted' && canApprove && (
+                  <Button
+                    type="primary"
+                    icon={<CheckCircle2 size={16} />}
+                    loading={saving}
+                    onClick={() => void approveRequest()}
+                  >
+                    Approve
+                  </Button>
+                )}
+                {selected?.status === 'submitted' && canApprove && (
+                  <Button
+                    danger
+                    icon={<XCircle size={16} />}
+                    disabled={saving}
+                    onClick={openReject}
+                  >
+                    Tolak
+                  </Button>
+                )}
+                {selected &&
+                  ['draft', 'submitted', 'approved'].includes(selected.status) &&
+                  canManage && (
+                    <Button icon={<Ban size={16} />} disabled={saving} onClick={cancelRequest}>
+                      Batalkan
+                    </Button>
+                  )}
+                {selected &&
+                  ['draft', 'rejected', 'cancelled'].includes(selected.status) &&
+                  canManage && (
+                    <Button
+                      danger
+                      icon={<Trash2 size={16} />}
+                      disabled={saving}
+                      onClick={deleteRequest}
+                    >
+                      Hapus
+                    </Button>
+                  )}
+              </Space>
+            </Form>
+          </section>
+        </Col>
+
+        <Col xs={24} xl={12}>
+          <section className="panel-card">
+            <div className="section-heading">
+              <h2>Daftar Purchase Request</h2>
+              <span className="muted" style={{ fontSize: 12 }}>
+                {filtered.length} request
+              </span>
             </div>
-          </FormSection>
-        </Form>
-      </Modal>
+
+            <Space wrap style={{ marginBottom: 12 }}>
+              <Input
+                allowClear
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Cari nomor atau pemohon"
+                aria-label="Cari purchase request"
+                style={{ width: 200 }}
+              />
+              <Select
+                allowClear
+                value={statusFilter}
+                onChange={setStatusFilter}
+                placeholder="Semua status"
+                options={statusOptions}
+                aria-label="Filter status purchase request"
+                style={{ width: 150 }}
+              />
+            </Space>
+
+            <div className="purchase-request-list">
+              <DataTable
+                rows={filtered}
+                columns={columns}
+                rowKey="id"
+                loading={requests.isLoading}
+                error={requests.error as Error | null}
+                onRetry={() => requests.refetch()}
+                isFiltered={Boolean(search.trim() || statusFilter)}
+                emptyTitle="Belum ada purchase request"
+                emptyDescription={
+                  canManage
+                    ? 'Mulai dengan membuat request pertama untuk kebutuhan gudang atau divisi.'
+                    : 'Request yang masuk akan tampil di sini setelah dibuat oleh pemohon.'
+                }
+                emptyAction={
+                  canManage ? (
+                    <Button type="primary" icon={<Plus size={16} />} onClick={startNew}>
+                      Buat request pertama
+                    </Button>
+                  ) : undefined
+                }
+                pageSize={6}
+                mobileCard={(row) => (
+                  <>
+                    <div className="data-card__head">
+                      <div className="data-card__identity">
+                        <span className="data-card__eyebrow">Purchase request</span>
+                        <span className="data-card__title">{row.requestNumber}</span>
+                      </div>
+                      <StatusTag status={row.status} />
+                    </div>
+                    <div className="data-card__body">
+                      <div className="data-card__row">
+                        <span className="label">Item</span>
+                        <span className="value">{row.items?.length ?? 0} item</span>
+                      </div>
+                      <div className="data-card__row">
+                        <span className="label">Requested by</span>
+                        <span className="value">{personName(row.requester)}</span>
+                      </div>
+                      <div className="data-card__row">
+                        <span className="label">Approved by</span>
+                        <span className="value">
+                          {row.approver ? personName(row.approver) : '-'}
+                        </span>
+                      </div>
+                      <div className="data-card__row">
+                        <span className="label">Tanggal</span>
+                        <span className="value">{formatDateTime(row.createdAt)}</span>
+                      </div>
+                    </div>
+                    <div className="data-card__actions">
+                      <Button onClick={() => void loadRequest(row.id)}>Buka</Button>
+                    </div>
+                  </>
+                )}
+              />
+            </div>
+          </section>
+        </Col>
+      </Row>
 
       <Modal
         title={rejecting ? `Tolak ${rejecting.requestNumber}` : 'Tolak request'}
@@ -454,25 +773,14 @@ export default function PurchaseRequestsPage() {
         okText="Tolak request"
         cancelText="Batal"
         okButtonProps={{ danger: true }}
-        confirmLoading={action.isPending}
+        confirmLoading={saving}
         destroyOnHidden
         className="app-modal"
       >
         <p className="muted" style={{ marginBottom: 16 }}>
           Sertakan alasan yang bisa dibaca pemohon. Status request akan berubah menjadi ditolak.
         </p>
-        <Form
-          form={rejectForm}
-          layout="vertical"
-          onFinish={(values) => {
-            if (!rejecting) return
-            action.mutate({
-              id: rejecting.id,
-              path: 'reject',
-              body: { notes: values.notes },
-            })
-          }}
-        >
+        <Form form={rejectForm} layout="vertical" onFinish={rejectRequest}>
           <Form.Item
             name="notes"
             label="Alasan penolakan"

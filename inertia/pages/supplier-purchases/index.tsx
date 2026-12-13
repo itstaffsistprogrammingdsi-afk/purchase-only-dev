@@ -4,6 +4,7 @@ import {
   App,
   Button,
   DatePicker,
+  Divider,
   Drawer,
   Form,
   Input,
@@ -22,14 +23,28 @@ import AppLayout from '~/layouts/app'
 import DataTable from '~/components/data_table'
 import FilterBar from '~/components/filter_bar'
 import FormSection from '~/components/form_section'
+import { CurrencySelect } from '~/components/currency_select'
 import StatusTag from '~/components/status_tag'
 import WorkflowSteps from '~/components/workflow_steps'
 import { ConfirmAction, useConfirmAction } from '~/components/confirm_action'
-import { apiGet, apiSend, formatCurrency, formatDateTime, formatQuantity } from '~/lib/api'
+import {
+  apiGet,
+  apiSend,
+  formatCurrency,
+  formatDate,
+  formatDateTime,
+  formatQuantity,
+} from '~/lib/api'
 import { useDebouncedValue, useMediaQuery } from '~/lib/hooks'
 import { focusFirstError } from '~/lib/forms'
 
-type Option = { id: string; name: string; code?: string | null; batchNumber?: string }
+type Option = {
+  id: string
+  name: string
+  code?: string | null
+  batchNumber?: string | null
+  purchaseType?: 'import' | 'local' | null
+}
 
 type SupplierPurchaseRow = {
   id: string
@@ -39,6 +54,7 @@ type SupplierPurchaseRow = {
   totalAmount: string
   totalPaid: string
   supplierInvoiceNumber: string | null
+  invoiceDate: string | null
   createdAt: string
   supplier?: { name: string } | null
   batch?: { batchNumber: string } | null
@@ -68,10 +84,17 @@ type CreateFormValues = {
   purchaseBatchId: string
   supplierId: string
   supplierInvoiceNumber: string
+  invoiceDate?: Dayjs
   currency: string
   exchangeRate?: number
   dueDate?: Dayjs
   notes?: string
+}
+
+type SupplierFormValues = {
+  name: string
+  code?: string
+  city?: string
 }
 
 const statusOptions = [
@@ -87,12 +110,15 @@ export default function SupplierPurchasesPage() {
   const page = usePage()
   const mobile = useMediaQuery('(max-width: 1023px)')
   const [createOpen, setCreateOpen] = useState(false)
+  const [supplierOpen, setSupplierOpen] = useState(false)
+  const [supplierSelectOpen, setSupplierSelectOpen] = useState(false)
   const initialPurchase = new URLSearchParams(page.url.split('?')[1] ?? '').get('purchase')
   const [selectedId, setSelectedId] = useState<string | null>(initialPurchase)
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<string | undefined>()
   const debouncedSearch = useDebouncedValue(search)
   const [form] = Form.useForm<CreateFormValues>()
+  const [supplierForm] = Form.useForm<SupplierFormValues>()
   const [itemForm] = Form.useForm()
 
   const purchases = useQuery({
@@ -137,6 +163,7 @@ export default function SupplierPurchasesPage() {
     mutationFn: (values: CreateFormValues) =>
       apiSend('POST', '/api/supplier-purchases', {
         ...values,
+        invoiceDate: values.invoiceDate?.format('YYYY-MM-DD'),
         dueDate: values.dueDate?.format('YYYY-MM-DD'),
       }),
     onSuccess: async () => {
@@ -144,6 +171,22 @@ export default function SupplierPurchasesPage() {
       setCreateOpen(false)
       form.resetFields()
       await refresh()
+    },
+    onError: (error: Error) => message.error(error.message),
+  })
+
+  const createSupplier = useMutation({
+    mutationFn: (values: SupplierFormValues) =>
+      apiSend<Option>('POST', '/api/master/suppliers', values),
+    onSuccess: (supplier) => {
+      queryClient.setQueryData<Option[]>(['master', 'suppliers'], (rows) => {
+        const next = [...(rows ?? []).filter((row) => row.id !== supplier.id), supplier]
+        return next.sort((a, b) => a.name.localeCompare(b.name, 'id'))
+      })
+      form.setFieldValue('supplierId', supplier.id)
+      setSupplierOpen(false)
+      supplierForm.resetFields()
+      message.success('Toko baru ditambahkan dan dipilih')
     },
     onError: (error: Error) => message.error(error.message),
   })
@@ -214,6 +257,18 @@ export default function SupplierPurchasesPage() {
       title: 'Supplier',
       key: 'supplier',
       render: (_, row) => row.supplier?.name ?? '-',
+    },
+    {
+      title: 'Tgl invoice',
+      dataIndex: 'invoiceDate',
+      key: 'invoiceDate',
+      width: 130,
+      render: (value: string | null) =>
+        value ? (
+          <span className="tabular">{formatDate(value)}</span>
+        ) : (
+          <span className="muted">—</span>
+        ),
     },
     {
       title: 'Status',
@@ -404,6 +459,10 @@ export default function SupplierPurchasesPage() {
                 <span className="value">{formatCurrency(row.totalAmount, row.currency)}</span>
               </div>
               <div className="data-card__row">
+                <span className="label">Tgl invoice</span>
+                <span className="value">{row.invoiceDate ? formatDate(row.invoiceDate) : '—'}</span>
+              </div>
+              <div className="data-card__row">
                 <span className="label">Dibuat</span>
                 <span className="value">{formatDateTime(row.createdAt)}</span>
               </div>
@@ -438,31 +497,61 @@ export default function SupplierPurchasesPage() {
             <Form.Item
               name="purchaseBatchId"
               label="Batch keberangkatan"
+              extra="Tipe pembelian (impor/lokal) mengikuti batch yang dipilih."
               rules={[{ required: true, message: 'Pilih batch keberangkatan.' }]}
             >
               <Select
                 showSearch
                 optionFilterProp="label"
                 placeholder="Pilih batch"
-                options={(batches.data ?? []).map((row) => ({
-                  value: row.id,
-                  label: row.batchNumber ?? row.name,
-                }))}
+                options={(batches.data ?? []).map((row) => {
+                  const type =
+                    row.purchaseType === 'import'
+                      ? 'Impor'
+                      : row.purchaseType === 'local'
+                        ? 'Lokal'
+                        : null
+                  return {
+                    value: row.id,
+                    label: `${row.batchNumber ?? row.name}${type ? ` · ${type}` : ''}`,
+                  }
+                })}
               />
             </Form.Item>
             <Form.Item
               name="supplierId"
-              label="Supplier"
-              rules={[{ required: true, message: 'Pilih supplier.' }]}
+              label="Supplier / toko"
+              extra="Toko baru bisa ditambahkan langsung dari daftar ini."
+              rules={[{ required: true, message: 'Pilih supplier atau toko.' }]}
             >
               <Select
                 showSearch
                 optionFilterProp="label"
-                placeholder="Cari supplier"
+                placeholder="Cari supplier atau toko terdaftar"
+                open={supplierSelectOpen}
+                onOpenChange={setSupplierSelectOpen}
                 options={(suppliers.data ?? []).map((row) => ({
                   value: row.id,
                   label: `${row.name} (${row.code ?? '-'})`,
                 }))}
+                popupRender={(menu) => (
+                  <>
+                    {menu}
+                    <Divider style={{ margin: '8px 0' }} />
+                    <Button
+                      type="text"
+                      icon={<Plus size={16} />}
+                      style={{ width: '100%', textAlign: 'left' }}
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={() => {
+                        setSupplierSelectOpen(false)
+                        setSupplierOpen(true)
+                      }}
+                    >
+                      Tambah toko baru
+                    </Button>
+                  </>
+                )}
               />
             </Form.Item>
             <Form.Item
@@ -470,15 +559,21 @@ export default function SupplierPurchasesPage() {
               label="Nomor invoice supplier"
               rules={[{ required: true, message: 'Isi nomor invoice supplier.' }]}
             >
-              <Input placeholder="Nomor dari dokumen supplier" />
+              <Input maxLength={120} placeholder="Contoh: INV-2026-001" />
+            </Form.Item>
+            <Form.Item name="invoiceDate" label="Tanggal invoice (opsional)">
+              <DatePicker
+                format="DD MMM YYYY"
+                placeholder="Pilih tanggal invoice"
+                style={{ width: '100%' }}
+              />
             </Form.Item>
             <Form.Item
               name="currency"
               label="Mata uang"
-              normalize={(value: string) => value?.toUpperCase()}
-              rules={[{ required: true, message: 'Isi kode mata uang.' }]}
+              rules={[{ required: true, message: 'Pilih mata uang.' }]}
             >
-              <Input maxLength={3} placeholder="IDR" />
+              <CurrencySelect />
             </Form.Item>
           </FormSection>
 
@@ -510,6 +605,45 @@ export default function SupplierPurchasesPage() {
               </Form.Item>
             </div>
           </FormSection>
+        </Form>
+      </Modal>
+
+      <Modal
+        title="Tambah toko baru"
+        open={supplierOpen}
+        onCancel={() => setSupplierOpen(false)}
+        onOk={() => supplierForm.submit()}
+        okText="Simpan toko"
+        cancelText="Batal"
+        confirmLoading={createSupplier.isPending}
+        destroyOnHidden
+        width={480}
+        className="app-modal"
+      >
+        <Form
+          form={supplierForm}
+          layout="vertical"
+          onFinish={(values) => createSupplier.mutate(values)}
+          onFinishFailed={(errorInfo) => focusFirstError(supplierForm, errorInfo)}
+        >
+          <Form.Item
+            name="name"
+            label="Nama toko / supplier"
+            extra="Toko langsung tersedia dan otomatis dipilih untuk pembelian ini."
+            rules={[{ required: true, message: 'Isi nama toko atau supplier.' }]}
+          >
+            <Input maxLength={255} placeholder="Contoh: Toko Sinar Jaya" />
+          </Form.Item>
+          <Form.Item
+            name="code"
+            label="Kode (opsional)"
+            extra="Kosongkan untuk membuat kode otomatis."
+          >
+            <Input maxLength={255} placeholder="Contoh: SUP-001" />
+          </Form.Item>
+          <Form.Item name="city" label="Kota (opsional)">
+            <Input maxLength={255} placeholder="Contoh: Jakarta" />
+          </Form.Item>
         </Form>
       </Modal>
 
@@ -586,6 +720,12 @@ export default function SupplierPurchasesPage() {
                 <span className="drawer-summary__label">Invoice</span>
                 <span className="drawer-summary__value">
                   {current.supplierInvoiceNumber ?? '—'}
+                </span>
+              </div>
+              <div className="drawer-summary__item">
+                <span className="drawer-summary__label">Tanggal invoice</span>
+                <span className="drawer-summary__value">
+                  {current.invoiceDate ? formatDate(current.invoiceDate) : '—'}
                 </span>
               </div>
               <div className="drawer-summary__item">

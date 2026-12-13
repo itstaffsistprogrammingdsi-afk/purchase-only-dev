@@ -101,7 +101,7 @@ test.group('Supplier purchase draft and finalization', (group) => {
     await db.from('users').whereIn('id', [procurementUser.id, staffUser.id]).delete()
   })
 
-  async function createPurchase(client: any, options?: { invoice?: string }) {
+  async function createPurchase(client: any, options?: { invoice?: string; invoiceDate?: string }) {
     const response = await client
       .post('/api/supplier-purchases')
       .loginAs(procurementUser)
@@ -110,6 +110,7 @@ test.group('Supplier purchase draft and finalization', (group) => {
         purchaseBatchId: batchId,
         supplierId,
         supplierInvoiceNumber: options?.invoice ?? `INV-${crypto.randomUUID().slice(0, 8)}`,
+        invoiceDate: options?.invoiceDate,
         currency: 'IDR',
         exchangeRate: 1,
         notes: 'Test purchase',
@@ -149,6 +150,15 @@ test.group('Supplier purchase draft and finalization', (group) => {
       .where('supplier_purchase_id', purchase.id)
     assert.lengthOf(items, 1)
     assert.equal(items[0].qty, 5)
+  })
+
+  test('draft purchase stores the supplier invoice date', async ({ client, assert }) => {
+    const purchase = await createPurchase(client, { invoiceDate: '2026-12-01' })
+
+    assert.equal(purchase.invoiceDate, '2026-12-01')
+
+    const stored = await db.from('supplier_purchases').where('id', purchase.id).firstOrFail()
+    assert.equal(new Date(stored.invoice_date).toISOString().slice(0, 10), '2026-12-01')
   })
 
   test('finalization creates compatible details, snapshot, and totals', async ({

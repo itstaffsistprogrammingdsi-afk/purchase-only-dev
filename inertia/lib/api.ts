@@ -52,9 +52,13 @@ export async function apiSend<T>(
   return response.json() as Promise<T>
 }
 
-export async function apiUpload<T>(url: string, formData: FormData): Promise<T> {
+export async function apiUpload<T>(
+  url: string,
+  formData: FormData,
+  method: 'POST' | 'PUT' = 'POST'
+): Promise<T> {
   const response = await fetch(url, {
-    method: 'POST',
+    method,
     credentials: 'same-origin',
     headers: {
       'Accept': 'application/json',

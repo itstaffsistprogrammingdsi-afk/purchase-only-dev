@@ -6,7 +6,6 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import User from '#models/user'
 import ImageService from '#services/image_service'
-import { resolveUploadPath } from '#services/upload_path'
 import { UserRole } from '#types/enums'
 
 const PNG_BASE64 =
@@ -20,6 +19,8 @@ test.group('Purchase tracking', (group) => {
   let locationAId: string
   let locationBId: string
   let movementId: string
+  let firstImageId: string
+  let firstImagePath: string
   let imageId: string
   let proofPath: string
   const suffix = crypto.randomUUID().slice(0, 8)
@@ -142,22 +143,33 @@ test.group('Purchase tracking', (group) => {
     assert.isTrue(row.nominalIdr > 0)
   })
 
-  test('creates a movement and writes an audit event', async ({ client, assert }) => {
+  test('creates a movement with proof and writes an audit event', async ({ client, assert }) => {
     const response = await client
       .post('/api/purchase-tracking/movements')
       .loginAs(procurement)
       .withCsrfToken()
-      .json({
+      .fields({
         purchaseDetailId: detailId,
         locationId: locationAId,
         date: '2026-12-12',
       })
+      .file('files', proofPath, { filename: 'proof.png', contentType: 'image/png' })
 
     response.assertStatus(201)
     movementId = response.body().id
     assert.equal(response.body().locationId, locationAId)
     assert.equal(response.body().location.name, `Tracking A ${suffix}`)
     assert.include(String(response.body().date), '2026-12-12')
+
+    const images = await client
+      .get('/api/images')
+      .qs({ ownerType: 'purchase_detail_movement', ownerId: movementId })
+      .loginAs(procurement)
+    images.assertStatus(200)
+    assert.lengthOf(images.body(), 1)
+    firstImageId = images.body()[0].id
+    firstImagePath = images.body()[0].path
+    assert.match(firstImagePath, /^purchase_detail_movement\//)
 
     const audit = await db
       .from('purchase_audit_events')
@@ -170,31 +182,64 @@ test.group('Purchase tracking', (group) => {
     assert.isNotNull(audit)
   })
 
+  test('rejects a movement without proof and with too many proofs', async ({ client }) => {
+    const withoutProof = await client
+      .post('/api/purchase-tracking/movements')
+      .loginAs(procurement)
+      .withCsrfToken()
+      .fields({
+        purchaseDetailId: detailId,
+        locationId: locationAId,
+        date: '2026-12-12',
+      })
+    withoutProof.assertStatus(422)
+
+    const tooMany = client
+      .post('/api/purchase-tracking/movements')
+      .loginAs(procurement)
+      .withCsrfToken()
+      .fields({
+        purchaseDetailId: detailId,
+        locationId: locationAId,
+        date: '2026-12-12',
+      })
+    for (let index = 0; index < 9; index++) {
+      tooMany.file('files', proofPath, { filename: `proof-${index}.png`, contentType: 'image/png' })
+    }
+    const tooManyResponse = await tooMany
+    tooManyResponse.assertStatus(422)
+  })
+
   test('rejects an unknown location and invalid date', async ({ client }) => {
     const unknown = await client
       .post('/api/purchase-tracking/movements')
       .loginAs(procurement)
       .withCsrfToken()
-      .json({
+      .fields({
         purchaseDetailId: detailId,
         locationId: crypto.randomUUID(),
         date: '2026-12-12',
       })
+      .file('files', proofPath, { filename: 'proof.png', contentType: 'image/png' })
     unknown.assertStatus(404)
 
     const invalidDate = await client
       .post('/api/purchase-tracking/movements')
       .loginAs(procurement)
       .withCsrfToken()
-      .json({
+      .fields({
         purchaseDetailId: detailId,
         locationId: locationAId,
         date: '12-12-2026',
       })
+      .file('files', proofPath, { filename: 'proof.png', contentType: 'image/png' })
     invalidDate.assertStatus(422)
   })
 
-  test('uploads proof images and lists them', async ({ client, assert }) => {
+  test('uploads proof images, lists them, and serves them through the protected route', async ({
+    client,
+    assert,
+  }) => {
     const response = await client
       .post('/api/images')
       .loginAs(procurement)
@@ -203,13 +248,13 @@ test.group('Purchase tracking', (group) => {
         ownerType: 'purchase_detail_movement',
         ownerId: movementId,
       })
-      .file('file', proofPath, { filename: 'proof.png', contentType: 'image/png' })
+      .file('file', proofPath, { filename: 'proof-2.png', contentType: 'image/png' })
 
     response.assertStatus(201)
     imageId = response.body().id
-    assert.match(response.body().path, /^uploads\/purchase_detail_movement\//)
+    assert.match(response.body().path, /^purchase_detail_movement\//)
 
-    const absolutePath = join(resolveUploadPath(), response.body().path.replace(/^uploads\//, ''))
+    const absolutePath = ImageService.absolutePath(response.body().path)
     assert.isTrue(existsSync(absolutePath))
 
     const list = await client
@@ -217,8 +262,12 @@ test.group('Purchase tracking', (group) => {
       .qs({ ownerType: 'purchase_detail_movement', ownerId: movementId })
       .loginAs(procurement)
     list.assertStatus(200)
-    assert.lengthOf(list.body(), 1)
-    assert.equal(list.body()[0].id, imageId)
+    assert.lengthOf(list.body(), 2)
+    assert.equal(list.body()[1].id, imageId)
+
+    const file = await client.get(`/api/images/${imageId}/file`).loginAs(procurement)
+    file.assertStatus(200)
+    assert.match(String(file.header('content-type')), /^image\/png/)
   })
 
   test('filters by latest location and updates the movement', async ({ client, assert }) => {
@@ -233,11 +282,26 @@ test.group('Purchase tracking', (group) => {
       .put(`/api/purchase-tracking/movements/${movementId}`)
       .loginAs(procurement)
       .withCsrfToken()
-      .json({ locationId: locationBId, date: '2026-12-13' })
+      .fields({
+        locationId: locationBId,
+        date: '2026-12-13',
+        keepImageIds: JSON.stringify([firstImageId, imageId]),
+      })
 
     response.assertStatus(200)
     assert.equal(response.body().locationId, locationBId)
     assert.include(String(response.body().date), '2026-12-13')
+
+    const removeAll = await client
+      .put(`/api/purchase-tracking/movements/${movementId}`)
+      .loginAs(procurement)
+      .withCsrfToken()
+      .fields({
+        locationId: locationBId,
+        date: '2026-12-13',
+        keepImageIds: JSON.stringify([]),
+      })
+    removeAll.assertStatus(422)
 
     const audit = await db
       .from('purchase_audit_events')
@@ -250,17 +314,75 @@ test.group('Purchase tracking', (group) => {
     assert.isNotNull(audit)
   })
 
-  test('deletes an individual proof and then the movement with its images', async ({
+  test('replaces proofs atomically when updating a movement', async ({ client, assert }) => {
+    const created = await client
+      .post('/api/purchase-tracking/movements')
+      .loginAs(procurement)
+      .withCsrfToken()
+      .fields({
+        purchaseDetailId: detailId,
+        locationId: locationAId,
+        date: '2026-12-14',
+      })
+      .file('files', proofPath, { filename: 'replace-me.png', contentType: 'image/png' })
+    created.assertStatus(201)
+    const replaceMovementId = created.body().id
+
+    const before = await client
+      .get('/api/images')
+      .qs({ ownerType: 'purchase_detail_movement', ownerId: replaceMovementId })
+      .loginAs(procurement)
+    const oldImage = before.body()[0]
+    const oldPath = ImageService.absolutePath(oldImage.path)
+
+    const updated = await client
+      .put(`/api/purchase-tracking/movements/${replaceMovementId}`)
+      .loginAs(procurement)
+      .withCsrfToken()
+      .fields({
+        locationId: locationBId,
+        date: '2026-12-15',
+        keepImageIds: JSON.stringify([]),
+      })
+      .file('files', proofPath, { filename: 'replacement.png', contentType: 'image/png' })
+    updated.assertStatus(200)
+
+    const after = await client
+      .get('/api/images')
+      .qs({ ownerType: 'purchase_detail_movement', ownerId: replaceMovementId })
+      .loginAs(procurement)
+    after.assertStatus(200)
+    assert.lengthOf(after.body(), 1)
+    assert.notEqual(after.body()[0].id, oldImage.id)
+    assert.isFalse(existsSync(oldPath))
+
+    const removed = await client
+      .delete(`/api/purchase-tracking/movements/${replaceMovementId}`)
+      .loginAs(procurement)
+      .withCsrfToken()
+    removed.assertStatus(204)
+  })
+
+  test('keeps at least one proof, then deletes the movement with its images', async ({
     client,
     assert,
   }) => {
+    const secondPath = ImageService.absolutePath(imageId)
+
     const removeImage = await client
       .delete(`/api/images/${imageId}`)
       .loginAs(procurement)
       .withCsrfToken()
     removeImage.assertStatus(204)
+    assert.isFalse(existsSync(secondPath))
 
-    const second = await client
+    const removeLast = await client
+      .delete(`/api/images/${firstImageId}`)
+      .loginAs(procurement)
+      .withCsrfToken()
+    removeLast.assertStatus(422)
+
+    const third = await client
       .post('/api/images')
       .loginAs(procurement)
       .withCsrfToken()
@@ -268,10 +390,10 @@ test.group('Purchase tracking', (group) => {
         ownerType: 'purchase_detail_movement',
         ownerId: movementId,
       })
-      .file('file', proofPath, { filename: 'proof-2.png', contentType: 'image/png' })
-    second.assertStatus(201)
-    const secondPath = join(resolveUploadPath(), second.body().path.replace(/^uploads\//, ''))
-    imageId = second.body().id
+      .file('file', proofPath, { filename: 'proof-3.png', contentType: 'image/png' })
+    third.assertStatus(201)
+    const thirdPath = ImageService.absolutePath(third.body().path)
+    imageId = third.body().id
 
     const removeMovement = await client
       .delete(`/api/purchase-tracking/movements/${movementId}`)
@@ -281,7 +403,8 @@ test.group('Purchase tracking', (group) => {
 
     const image = await db.from('images').where('id', imageId).first()
     assert.isNull(image)
-    assert.isFalse(existsSync(secondPath))
+    assert.isFalse(existsSync(ImageService.absolutePath(firstImagePath)))
+    assert.isFalse(existsSync(thirdPath))
 
     const audit = await db
       .from('purchase_audit_events')
@@ -310,7 +433,12 @@ test.group('Purchase tracking', (group) => {
       .post('/api/purchase-tracking/movements')
       .loginAs(staff)
       .withCsrfToken()
-      .json({ purchaseDetailId: detailId, locationId: locationAId, date: '2026-12-12' })
+      .fields({
+        purchaseDetailId: detailId,
+        locationId: locationAId,
+        date: '2026-12-12',
+      })
+      .file('files', proofPath, { filename: 'proof.png', contentType: 'image/png' })
     create.assertStatus(403)
 
     const upload = await client
@@ -320,6 +448,9 @@ test.group('Purchase tracking', (group) => {
       .fields({ ownerType: 'purchase_detail_movement', ownerId: movementId })
       .file('file', proofPath, { filename: 'proof.png', contentType: 'image/png' })
     upload.assertStatus(403)
+
+    const file = await client.get(`/api/images/${imageId}/file`).loginAs(staff)
+    file.assertStatus(403)
   })
 
   test('renders the tracking page', async ({ client }) => {

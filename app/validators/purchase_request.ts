@@ -22,6 +22,18 @@ export const updatePurchaseRequestValidator = vine.create({
   items: vine.array(item).minLength(1),
 })
 
+export const approvePurchaseRequestValidator = vine.create({
+  items: vine
+    .array(
+      vine.object({
+        id: vine.string().uuid(),
+        approvedQty: vine.number().min(0),
+      })
+    )
+    .minLength(1)
+    .optional(),
+})
+
 export const rejectPurchaseRequestValidator = vine.create({
   notes: vine.string().trim().minLength(1).maxLength(2000),
 })

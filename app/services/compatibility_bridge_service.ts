@@ -17,7 +17,7 @@ export class BatchConflictError extends Error {
 }
 
 export type CreateBatchInput = {
-  batchNumber?: string
+  batchNumber: string
   purchaseType: PurchaseType
   countries?: string[]
   departureDate?: string
@@ -30,19 +30,13 @@ export type CreateBatchInput = {
  * in one transaction so a batch can never exist without its compatibility row.
  */
 export default class CompatibilityBridgeService {
-  static generateBatchNumber(now = new Date()) {
-    const date = now.toISOString().slice(0, 10).replaceAll('-', '')
-    const random = crypto.randomUUID().replaceAll('-', '').slice(0, 6).toUpperCase()
-    return `PB/${date}/${random}`
-  }
-
   static normalizeCountries(input: CreateBatchInput) {
     const codes = input.countries ?? []
     return [...new Set(codes.map((code) => code.trim().toUpperCase()).filter(Boolean))]
   }
 
   static async createBatch(actor: User, input: CreateBatchInput) {
-    const batchNumber = input.batchNumber?.trim() || this.generateBatchNumber()
+    const batchNumber = input.batchNumber.trim()
     const countries = this.normalizeCountries(input)
 
     try {
@@ -123,7 +117,7 @@ export default class CompatibilityBridgeService {
         throw new BatchConflictError('Batch already has supplier purchases and cannot be edited')
       }
 
-      const batchNumber = input.batchNumber?.trim() || batch.batchNumber
+      const batchNumber = input.batchNumber.trim()
 
       batch.batchNumber = batchNumber
       batch.purchaseType = input.purchaseType

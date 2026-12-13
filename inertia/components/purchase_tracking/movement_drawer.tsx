@@ -91,7 +91,7 @@ export default function MovementDrawer({
             uid: image.id,
             name: image.path.split('/').pop() ?? image.path,
             status: 'done',
-            url: `/${image.path}`,
+            url: `/api/images/${image.id}/file`,
           }))
         )
       })
@@ -115,16 +115,7 @@ export default function MovementDrawer({
     }
   }
 
-  async function handleRemove(file: UploadFile) {
-    if (file.url) {
-      try {
-        await apiSend('DELETE', `/api/images/${file.uid}`)
-      } catch (error) {
-        message.error(error instanceof Error ? error.message : 'Gagal menghapus gambar')
-        return false
-      }
-    }
-
+  function handleRemove(file: UploadFile) {
     setFileList((current) => current.filter((item) => item.uid !== file.uid))
     return false
   }
@@ -145,17 +136,6 @@ export default function MovementDrawer({
     return false
   }
 
-  async function uploadPending(id: string) {
-    const pending = fileList.filter((file) => file.originFileObj)
-    for (const file of pending) {
-      const formData = new FormData()
-      formData.append('ownerType', 'purchase_detail_movement')
-      formData.append('ownerId', id)
-      formData.append('file', file.originFileObj as File)
-      await apiUpload('/api/images', formData)
-    }
-  }
-
   async function handleSubmit() {
     if (!detail) {
       message.error('Detail pembelian tidak ditemukan')
@@ -171,40 +151,35 @@ export default function MovementDrawer({
     }
 
     setSaving(true)
-    let createdId: string | null = null
 
     try {
-      let targetMovementId = movement?.id
+      const formData = new FormData()
+      formData.append('locationId', values.locationId)
+      formData.append('date', values.date.format('YYYY-MM-DD'))
 
       if (movement) {
-        await apiSend('PUT', `/api/purchase-tracking/movements/${movement.id}`, {
-          locationId: values.locationId,
-          date: values.date.format('YYYY-MM-DD'),
-        })
+        const keepImageIds = fileList.filter((file) => !file.originFileObj).map((file) => file.uid)
+        formData.append('keepImageIds', JSON.stringify(keepImageIds))
       } else {
-        const created = await apiSend<{ id: string }>('POST', '/api/purchase-tracking/movements', {
-          purchaseDetailId: detail.id,
-          locationId: values.locationId,
-          date: values.date.format('YYYY-MM-DD'),
-        })
-        createdId = created.id
-        targetMovementId = created.id
+        formData.append('purchaseDetailId', detail.id)
       }
 
-      if (!targetMovementId) {
-        throw new Error('Pergerakan tidak tersimpan')
+      for (const file of fileList) {
+        if (file.originFileObj) {
+          formData.append('files', file.originFileObj)
+        }
       }
 
-      await uploadPending(targetMovementId)
+      if (movement) {
+        await apiUpload(`/api/purchase-tracking/movements/${movement.id}`, formData, 'PUT')
+      } else {
+        await apiUpload('/api/purchase-tracking/movements', formData)
+      }
+
       message.success(movement ? 'Pergerakan diperbarui' : 'Pergerakan ditambahkan')
       onSaved()
       onClose()
     } catch (error) {
-      if (createdId) {
-        await apiSend('DELETE', `/api/purchase-tracking/movements/${createdId}`).catch(
-          () => undefined
-        )
-      }
       message.error(error instanceof Error ? error.message : 'Gagal menyimpan pergerakan')
     } finally {
       setSaving(false)

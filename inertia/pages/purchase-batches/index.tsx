@@ -32,7 +32,7 @@ type PurchaseBatchRow = {
 }
 
 type BatchFormValues = {
-  batchNumber?: string
+  batchNumber: string
   purchaseType: 'import' | 'local'
   countries?: string[]
   departureDate?: Dayjs
@@ -337,10 +337,14 @@ export default function PurchaseBatchesPage() {
         >
           <FormSection
             title="Identitas batch"
-            description="Nomor batch boleh dikosongkan agar dibuat otomatis oleh sistem."
+            description="Nomor batch menjadi identitas pengelompokan pembelian."
           >
-            <Form.Item name="batchNumber" label="Nomor batch (opsional)">
-              <Input placeholder="Kosongkan untuk otomatis" maxLength={100} />
+            <Form.Item
+              name="batchNumber"
+              label="Nomor batch"
+              rules={[{ required: true, message: 'Nomor batch wajib diisi.' }]}
+            >
+              <Input placeholder="Contoh: PB/2026/001" maxLength={100} />
             </Form.Item>
             <Form.Item
               name="purchaseType"

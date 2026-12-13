@@ -18,6 +18,7 @@ const PurchaseRequests = () => import('#controllers/purchase_requests_controller
 const PurchasePages = () => import('#controllers/purchase_pages_controller')
 const SupplierPurchases = () => import('#controllers/supplier_purchases_controller')
 const MasterData = () => import('#controllers/master_data_controller')
+const Suppliers = () => import('#controllers/suppliers_controller')
 const Divisions = () => import('#controllers/divisions_controller')
 const ProductTypes = () => import('#controllers/product_types_controller')
 const Units = () => import('#controllers/units_controller')
@@ -109,6 +110,7 @@ router
       .group(() => {
         router.get('/', [Images, 'index']).as('index')
         router.post('/', [Images, 'store']).as('store')
+        router.get('/:id/file', [Images, 'file']).as('file')
         router.delete('/:id', [Images, 'destroy']).as('destroy')
       })
       .prefix('/api/images')
@@ -183,6 +185,7 @@ router
       .group(() => {
         router.get('/products', [MasterData, 'products']).as('products')
         router.get('/suppliers', [MasterData, 'suppliers']).as('suppliers')
+        router.post('/suppliers', [Suppliers, 'store']).as('suppliers.store')
         router.get('/warehouses', [Warehouses, 'index']).as('warehouses')
         router.post('/warehouses', [Warehouses, 'store']).as('warehouses.store')
         router.put('/warehouses/:id', [Warehouses, 'update']).as('warehouses.update')
@@ -192,6 +195,16 @@ router
         router.put('/divisions/:id', [Divisions, 'update']).as('divisions.update')
         router.delete('/divisions/:id', [Divisions, 'destroy']).as('divisions.destroy')
         router.get('/categories', [MasterData, 'categories']).as('categories')
+        router.get('/locations', [MasterData, 'locations']).as('locations')
+        router.get('/persons', [MasterData, 'persons']).as('persons')
+        router.get('/supplier-contacts', [MasterData, 'supplierContacts']).as('supplierContacts')
+        router
+          .get('/calculation-templates', [MasterData, 'calculationTemplates'])
+          .as('calculationTemplates')
+        router.get('/calculation-items', [MasterData, 'calculationItems']).as('calculationItems')
+        router
+          .get('/calculation-operands', [MasterData, 'calculationOperands'])
+          .as('calculationOperands')
         router.get('/types', [ProductTypes, 'index']).as('types')
         router.post('/types', [ProductTypes, 'store']).as('types.store')
         router.put('/types/:id', [ProductTypes, 'update']).as('types.update')

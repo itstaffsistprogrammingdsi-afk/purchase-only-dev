@@ -9,7 +9,8 @@ ENV_FILE="${ENV_FILE:-$PROJECT_DIR/.env}"
 
 SSH_HOST="${TUNNEL_SSH_HOST:-diserver}"
 PROD_DB="${TUNNEL_PROD_DB:-dsi_purchase}"
-PROD_USER="${TUNNEL_PROD_USER:-postgres}"
+PROD_USER="${TUNNEL_PROD_USER:-purchase_readonly}"
+DUMP_USER="${TUNNEL_DUMP_USER:-postgres}"
 LOCAL_PORT="${TUNNEL_LOCAL_PORT:-55432}"
 REMOTE_PORT="${TUNNEL_REMOTE_PORT:-5432}"
 
@@ -52,6 +53,36 @@ assert_local_db() {
     127.0.0.1 | localhost | ::1) ;;
     *) die "DB_HOST bukan database lokal. Script ini menolak menyentuh host lain." ;;
   esac
+
+  if [[ "$(local_db_port)" == "$LOCAL_PORT" ]]; then
+    die "DB_PORT $LOCAL_PORT adalah port tunnel SSH, bukan database lokal langsung."
+  fi
+}
+
+# Verify that the server on DB_HOST:DB_PORT really is the local instance.
+# Docker maps host 5433 to container 5432, so server port 5432 alone is fine
+# when a local container publishes the port. A SSH tunnel has no such mapping.
+assert_local_server() {
+  local server_port mapped db_port
+  db_port="$(local_db_port)"
+  server_port="$(local_admin_psql -Atc "select current_setting('port')" 2>/dev/null || true)"
+
+  if [[ -z "$server_port" ]]; then
+    die "Tidak bisa memverifikasi server database lokal. Periksa koneksi .env."
+  fi
+
+  if command -v docker >/dev/null 2>&1; then
+    mapped="$(docker ps --format '{{.Ports}}' 2>/dev/null | grep -E ":${db_port}->5432/tcp" | head -1 || true)"
+    if [[ -n "$mapped" ]]; then
+      return 0
+    fi
+  fi
+
+  if [[ "$server_port" == "$db_port" ]]; then
+    return 0
+  fi
+
+  die "Server database bukan instance lokal yang diharapkan (port server $server_port, DB_PORT $db_port)."
 }
 
 # Run psql against a local database using credentials from .env.

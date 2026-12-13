@@ -18,6 +18,8 @@ const staticServerConfig = defineConfig({
    * skips the filesystem and goes to your routes. Add the path of each
    * file or folder that you put in the "public" directory.
    */
+  // /uploads is kept for legacy product photos. Purchase proof images are stored
+  // outside public and served through /api/images/:id/file.
   prefixes: ['/assets', '/favicon.ico', '/favicon.svg', '/robots.txt', '/uploads'],
 
   /**

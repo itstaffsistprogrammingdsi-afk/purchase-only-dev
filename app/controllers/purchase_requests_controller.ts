@@ -2,6 +2,7 @@ import type { HttpContext } from '@adonisjs/core/http'
 import PurchaseRequestPolicy from '#policies/purchase_request_policy'
 import PurchaseRequestService from '#services/purchase_request_service'
 import {
+  approvePurchaseRequestValidator,
   createPurchaseRequestValidator,
   rejectPurchaseRequestValidator,
   updatePurchaseRequestValidator,
@@ -40,9 +41,10 @@ export default class PurchaseRequestsController {
     return response.ok(updated)
   }
 
-  async approve({ params, bouncer, response, auth }: HttpContext) {
+  async approve({ params, request, bouncer, response, auth }: HttpContext) {
     await bouncer.with(PurchaseRequestPolicy).authorize('approve')
-    const updated = await PurchaseRequestService.approve(auth.user!, params.id)
+    const payload = await request.validateUsing(approvePurchaseRequestValidator)
+    const updated = await PurchaseRequestService.approve(auth.user!, params.id, payload)
     return response.ok(updated)
   }
 

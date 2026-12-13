@@ -17,6 +17,9 @@ public/assets
 # Local master-data uploads copied from the development server
 public/uploads
 
+# Local proof-image storage (kept outside public)
+storage/
+
 # Build tools specific
 npm-debug.log
 yarn-error.log

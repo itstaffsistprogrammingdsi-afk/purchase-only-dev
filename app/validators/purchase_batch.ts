@@ -2,7 +2,7 @@ import vine from '@vinejs/vine'
 import { PurchaseType } from '#types/enums'
 
 export const createPurchaseBatchValidator = vine.create({
-  batchNumber: vine.string().trim().minLength(1).maxLength(120).optional(),
+  batchNumber: vine.string().trim().minLength(1).maxLength(120),
   purchaseType: vine.enum(Object.values(PurchaseType)),
   countries: vine
     .array(vine.string().trim().fixedLength(3))

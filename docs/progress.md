@@ -24,7 +24,7 @@ Database dev/test adalah clone terpisah. Aplikasi tidak pernah diarahkan ke data
 | 2 | Audit schema read-only | Selesai, drift didokumentasikan |
 | 3 | Migration Purchase-owned | Selesai di clone dev/test |
 | 4 | Login user existing + scrypt | Selesai di test; login manual menunggu password dev |
-| 5 | Storage attachment | Sebagian (foto pergerakan lokal; attachment purchase menunggu path/bucket) |
+| 5 | Storage attachment | Sebagian (foto pergerakan lokal di luar public + endpoint terautentikasi; attachment purchase menunggu path/bucket) |
 | 6 | Implementasi MVP + test plan | Sebagian (UI operasional dan halaman kontrol selesai) |
 | 7 | Deployment config | Belum (menunggu keputusan pemilik infra) |
 
@@ -39,18 +39,19 @@ Database dev/test adalah clone terpisah. Aplikasi tidak pernah diarahkan ke data
 - Master-data request: create/list/show/approve/reject/fulfill, validasi `resolved_master_id` ke tabel yang benar.
 - UI operasional responsif: sidebar/drawer, tabel desktop + kartu mobile, filter, form seksi, dark mode, StatusTag, dan format angka Indonesia.
 - Detail purchase: monitoring dipesan/diterima/sisa/tersimpan, tab detail, pembelian, marking code, dan audit.
-- Tracking pembelian: daftar lokasi terakhir, filter produk/batch/lokasi, ringkasan, riwayat pergerakan, tambah/ubah/hapus pergerakan, foto bukti, dan audit.
+- Tracking pembelian: daftar lokasi terakhir, filter produk/batch/lokasi, ringkasan, riwayat pergerakan, tambah/ubah/hapus pergerakan, foto bukti (1–8 gambar, validasi server, create/update atomik), endpoint file terautentikasi, dan audit.
 - Marking Code: halaman baca/operasional, generator dari pembelian supplier, nomor urut harian, PDF ber-QR, hapus, dan audit.
+- Form pembelian supplier: dropdown mata uang ISO, label supplier/toko, nomor invoice supplier, dan tipe pembelian yang mengikuti batch.
 - Audit Event dan Rekonsiliasi: halaman baca/operasional, run rekonsiliasi, akui/selesaikan temuan.
 - Virtualisasi tabel produk desktop dan pemecahan chunk vendor.
 - CI: service PostgreSQL 18, snapshot schema/seed minimal di `database/ci/`.
 - Purchase batch: transaksi `purchase_batches` + `purchases` dengan ID sama, mirror field, conflict 409.
-- Purchase request: draft, update, submit, approve, reject, cancel, fulfillable items, scope branch staff.
+- Purchase request: form kiri + daftar kanan, multi-item, draft/update/submit, approve dengan qty per item (0 s.d. qty diminta), reject, cancel, fulfillable items, scope branch staff.
 - Error handler JSON untuk `/api/*`.
 
 ## Test
 
-`npm test` → **129 test lulus** (unit, integration, functional). Gate `typecheck`, `lint`, `build` juga lulus. Build tidak lagi memberi peringatan chunk >500 kB.
+`npm test` → **139 test lulus** (unit, integration, functional). Gate `typecheck`, `lint`, `build` juga lulus. Build tidak lagi memberi peringatan chunk >500 kB. Database test disiapkan dengan `npm run test:db:up` (purchase_test di port 5433).
 
 Test bridge membuktikan:
 
@@ -82,7 +83,8 @@ Test bridge membuktikan:
 - Marking code hanya bisa dibuat dari detail yang memiliki `supplier_purchase_id`; 38 detail legacy belum bisa dipilih. Perlu backfill relasi atau dukungan sumber `simple purchase`.
 - Legacy read-only (mekanisme cutover belum diputuskan).
 - Penjadwalan otomatis rekonsiliasi harian (run manual sudah ada).
-- Storage path/bucket dan batas 10×10 MB pada environment nyata.
+- Volume produksi untuk `UPLOAD_PATH` dan batas 10×10 MB pada environment nyata.
+- Desain offline-first sudah diputuskan di `docs/superpowers/specs/2026-12-13-offline-purchasing-design.md` (master data hibrida, finalisasi offline bersyarat); implementasi belum dimulai.
 - Login manual dengan password user dev.
 - Deployment: domain, port, SSL, process manager, health check.
 

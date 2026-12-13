@@ -108,12 +108,26 @@ test.group('Purchase batch and compatibility bridge', (group) => {
     assert.equal(compatibilityRows[0].id, batches[0].id)
   })
 
+  test('batch number is required', async ({ client, assert }) => {
+    const response = await client
+      .post('/api/purchase-batches')
+      .loginAs(procurementUser)
+      .withCsrfToken()
+      .json({ purchaseType: PurchaseType.local })
+
+    response.assertStatus(422)
+    assert.equal(response.body().messages[0].field, 'batchNumber')
+  })
+
   test('import batches require at least one country', async ({ client }) => {
     const response = await client
       .post('/api/purchase-batches')
       .loginAs(procurementUser)
       .withCsrfToken()
-      .json({ purchaseType: PurchaseType.import })
+      .json({
+        batchNumber: `TEST-BATCH-NOCOUNTRY-${crypto.randomUUID().slice(0, 8)}`,
+        purchaseType: PurchaseType.import,
+      })
 
     response.assertStatus(422)
   })

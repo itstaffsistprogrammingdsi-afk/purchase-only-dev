@@ -11,6 +11,7 @@ test.group('Purchase request workflow', (group) => {
   let warehouseId: string
   let divisionId: string
   let productId: string
+  let secondProductId: string
   const createdIds: string[] = []
 
   group.setup(async () => {
@@ -48,6 +49,13 @@ test.group('Purchase request workflow', (group) => {
     warehouseId = warehouse.id
     divisionId = division.id
     productId = product.id
+
+    secondProductId = crypto.randomUUID()
+    await db.table('products').insert({
+      id: secondProductId,
+      name: `CI Second Product ${suffix}`,
+      code: `CI-2-${suffix}`,
+    })
   })
 
   group.teardown(async () => {
@@ -63,13 +71,18 @@ test.group('Purchase request workflow', (group) => {
       await db.from('purchase_requests').whereIn('id', ids).delete()
     }
 
+    await db.from('products').where('id', secondProductId).delete()
     await db
       .from('users')
       .whereIn('id', [branchUser.id, otherBranchUser.id, supervisorUser.id, procurementUser.id])
       .delete()
   })
 
-  async function createDraft(client: any, user: User) {
+  async function createDraftWithItems(
+    client: any,
+    user: User,
+    items: { productId: string; requestedQty: number }[]
+  ) {
     const response = await client
       .post('/api/purchase-requests')
       .loginAs(user)
@@ -79,12 +92,16 @@ test.group('Purchase request workflow', (group) => {
         sourceWarehouseId: warehouseId,
         requesterDivisionId: divisionId,
         notes: 'Butuh segera',
-        items: [{ productId, requestedQty: 5 }],
+        items,
       })
 
     response.assertStatus(201)
     createdIds.push(response.body().id)
     return response.body()
+  }
+
+  async function createDraft(client: any, user: User) {
+    return createDraftWithItems(client, user, [{ productId, requestedQty: 5 }])
   }
 
   test('create draft stores header and items', async ({ client, assert }) => {
@@ -123,6 +140,92 @@ test.group('Purchase request workflow', (group) => {
 
     const items = await db.from('purchase_request_items').where('purchase_request_id', created.id)
     assert.equal(Number(items[0].approved_qty), Number(items[0].requested_qty))
+  })
+
+  test('approves per-item quantities within requested limits', async ({ client, assert }) => {
+    const created = await createDraftWithItems(client, branchUser, [
+      { productId, requestedQty: 5 },
+      { productId: secondProductId, requestedQty: 3 },
+    ])
+
+    await client
+      .post(`/api/purchase-requests/${created.id}/submit`)
+      .loginAs(branchUser)
+      .withCsrfToken()
+      .json({})
+
+    const items = await db
+      .from('purchase_request_items')
+      .where('purchase_request_id', created.id)
+      .select('id', 'product_id')
+    const first = items.find((item) => item.product_id === productId)
+    const second = items.find((item) => item.product_id === secondProductId)
+    assert.isDefined(first)
+    assert.isDefined(second)
+
+    const approved = await client
+      .post(`/api/purchase-requests/${created.id}/approve`)
+      .loginAs(supervisorUser)
+      .withCsrfToken()
+      .json({
+        items: [
+          { id: first!.id, approvedQty: 2 },
+          { id: second!.id, approvedQty: 3 },
+        ],
+      })
+    approved.assertStatus(200)
+    assert.equal(approved.body().status, PurchaseRequestStatus.approved)
+
+    const stored = await db.from('purchase_request_items').where('purchase_request_id', created.id)
+    const approvedFirst = stored.find((item) => item.product_id === productId)
+    const approvedSecond = stored.find((item) => item.product_id === secondProductId)
+    assert.equal(Number(approvedFirst!.approved_qty), 2)
+    assert.equal(Number(approvedSecond!.approved_qty), 3)
+  })
+
+  test('rejects invalid approved quantity payloads', async ({ client, assert }) => {
+    const created = await createDraft(client, branchUser)
+    await client
+      .post(`/api/purchase-requests/${created.id}/submit`)
+      .loginAs(branchUser)
+      .withCsrfToken()
+      .json({})
+
+    const item = await db
+      .from('purchase_request_items')
+      .where('purchase_request_id', created.id)
+      .firstOrFail()
+
+    const overRequested = await client
+      .post(`/api/purchase-requests/${created.id}/approve`)
+      .loginAs(supervisorUser)
+      .withCsrfToken()
+      .json({ items: [{ id: item.id, approvedQty: 6 }] })
+    overRequested.assertStatus(422)
+
+    const allZero = await client
+      .post(`/api/purchase-requests/${created.id}/approve`)
+      .loginAs(supervisorUser)
+      .withCsrfToken()
+      .json({ items: [{ id: item.id, approvedQty: 0 }] })
+    allZero.assertStatus(422)
+
+    const empty = await client
+      .post(`/api/purchase-requests/${created.id}/approve`)
+      .loginAs(supervisorUser)
+      .withCsrfToken()
+      .json({ items: [] })
+    empty.assertStatus(422)
+
+    const unknownItem = await client
+      .post(`/api/purchase-requests/${created.id}/approve`)
+      .loginAs(supervisorUser)
+      .withCsrfToken()
+      .json({ items: [{ id: crypto.randomUUID(), approvedQty: 1 }] })
+    unknownItem.assertStatus(422)
+
+    const stored = await db.from('purchase_requests').where('id', created.id).firstOrFail()
+    assert.equal(stored.status, PurchaseRequestStatus.submitted)
   })
 
   test('an approved request can no longer be edited', async ({ client }) => {

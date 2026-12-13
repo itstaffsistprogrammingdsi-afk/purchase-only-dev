@@ -29,6 +29,7 @@ done
 
 assert_local_db
 require_cmd psql
+assert_local_server
 
 SCHEMA_FILE="$PROJECT_DIR/database/ci/schema.sql"
 SEED_FILE="$PROJECT_DIR/database/ci/seed.sql"

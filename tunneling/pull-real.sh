@@ -21,7 +21,7 @@ Usage: ./tunneling/pull-real.sh [--yes] [--no-keep-dump]
 Environment:
   TUNNEL_SSH_HOST   default: diserver
   TUNNEL_PROD_DB    default: dsi_purchase
-  TUNNEL_PROD_USER  default: postgres (memakai ~/.pgpass di server)
+  TUNNEL_DUMP_USER  default: postgres (memakai ~/.pgpass di server)
 EOF
 }
 
@@ -40,6 +40,7 @@ require_cmd ssh
 require_cmd pg_restore
 require_cmd psql
 require_cmd node
+assert_local_server
 
 mkdir -p "$DUMP_DIR"
 STAMP="$(date +%Y%m%d-%H%M%S)"
@@ -52,7 +53,7 @@ trap cleanup_partial EXIT
 
 info "Mengambil dump read-only dari $SSH_HOST:$PROD_DB ..."
 ssh "$SSH_HOST" \
-  "pg_dump -w -h localhost -U '$PROD_USER' -d '$PROD_DB' --format=custom --compress=9 --no-owner --no-privileges --no-comments" \
+  "pg_dump -w -h localhost -U '$DUMP_USER' -d '$PROD_DB' --format=custom --compress=9 --no-owner --no-privileges --no-comments" \
   >"$DUMP_FILE.partial"
 
 [[ -s "$DUMP_FILE.partial" ]] || die "Dump kosong; periksa akses SSH dan ~/.pgpass di server."

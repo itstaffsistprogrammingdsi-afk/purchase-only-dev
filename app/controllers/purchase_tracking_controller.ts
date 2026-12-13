@@ -20,14 +20,34 @@ export default class PurchaseTrackingController {
   async store({ request, bouncer, response, auth }: HttpContext) {
     await bouncer.with(PurchasePolicy).authorize('manageTracking')
     const payload = await request.validateUsing(createMovementValidator)
-    const movement = await PurchaseTrackingService.create(auth.user!, payload)
+    const files = request.files('files', {
+      size: '10mb',
+      extnames: ['jpg', 'jpeg', 'png', 'webp'],
+    })
+    const movement = await PurchaseTrackingService.create(auth.user!, payload, files)
     return response.created(movement)
   }
 
   async update({ params, request, bouncer, response, auth }: HttpContext) {
     await bouncer.with(PurchasePolicy).authorize('manageTracking')
     const payload = await request.validateUsing(updateMovementValidator)
-    const movement = await PurchaseTrackingService.update(auth.user!, params.id, payload)
+    const files = request.files('files', {
+      size: '10mb',
+      extnames: ['jpg', 'jpeg', 'png', 'webp'],
+    })
+    const movement = await PurchaseTrackingService.update(
+      auth.user!,
+      params.id,
+      {
+        locationId: payload.locationId,
+        date: payload.date,
+        keepImageIds:
+          payload.keepImageIds === undefined
+            ? undefined
+            : PurchaseTrackingService.parseImageIds(payload.keepImageIds),
+      },
+      files
+    )
     return response.ok(movement)
   }
 

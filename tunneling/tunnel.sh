@@ -4,9 +4,8 @@
 #   up      start the tunnel on 127.0.0.1:$TUNNEL_LOCAL_PORT
 #   down    stop the tunnel
 #   status  show tunnel state
-#   psql    interactive psql on production, read-only, no local credentials
+#   psql    interactive psql on production as a read-only role
 #   query   run a read-only SQL query on production
-#   shell   open a shell on the remote server
 #
 # The tunnel is for inspection only. Application development must use a local
 # copy (see pull-real.sh), never this tunnel.
@@ -29,8 +28,15 @@ port_open() {
   (exec 3<>"/dev/tcp/127.0.0.1/$LOCAL_PORT") 2>/dev/null
 }
 
+assert_readonly_user() {
+  if [[ "$PROD_USER" == "postgres" && "${TUNNEL_ALLOW_SUPERUSER:-}" != "1" ]]; then
+    die "Menolak memakai superuser postgres. Set TUNNEL_PROD_USER ke role read-only, atau TUNNEL_ALLOW_SUPERUSER=1 bila benar-benar diperlukan."
+  fi
+}
+
 remote_readonly_psql() {
   local sql="${1:-}"
+  assert_readonly_user
   if [[ -n "$sql" ]]; then
     printf '%s\n' "$sql" | ssh "$SSH_HOST" \
       "PGOPTIONS='-c default_transaction_read_only=on' psql -h localhost -U '$PROD_USER' -d '$PROD_DB' -v ON_ERROR_STOP=1 -P pager=off -f -"
@@ -127,14 +133,13 @@ Commands:
   up             buka SSH tunnel di 127.0.0.1:55432
   down           tutup tunnel
   status         cek status tunnel
-  psql           psql interaktif ke produksi (read-only)
+  psql           psql interaktif ke produksi sebagai role read-only
   query "<sql>"  jalankan query read-only ke produksi
-  shell          buka shell di server
 
 Environment:
   TUNNEL_SSH_HOST     default: diserver
   TUNNEL_PROD_DB      default: dsi_purchase
-  TUNNEL_PROD_USER    default: postgres (memakai ~/.pgpass di server)
+  TUNNEL_PROD_USER    default: purchase_readonly (memakai ~/.pgpass di server)
   TUNNEL_LOCAL_PORT   default: 55432
   TUNNEL_REMOTE_PORT  default: 5432
 EOF
@@ -152,7 +157,6 @@ case "$command" in
     [[ $# -gt 0 ]] || die "query membutuhkan SQL, contoh: ./tunneling/tunnel.sh query 'select 1'"
     remote_readonly_psql "$*"
     ;;
-  shell) exec ssh -t "$SSH_HOST" ;;
   -h | --help | help | "") usage ;;
   *) usage; exit 1 ;;
 esac

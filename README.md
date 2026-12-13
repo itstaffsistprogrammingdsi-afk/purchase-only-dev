@@ -1,10 +1,10 @@
 # Purchase App
 
-Aplikasi Purchase terpisah berbasis AdonisJS 7, PostgreSQL, Inertia React, React Query, dan Ant Design. Fase 1 menggunakan schema PostgreSQL bersama Sistem Gudang, tetapi Purchase App tidak menulis tabel Gudang atau master data existing.
+Aplikasi Purchase terpisah berbasis AdonisJS 7, PostgreSQL, Inertia React, React Query, dan Ant Design. Fase 1 menggunakan schema PostgreSQL bersama Sistem Gudang, tetapi Purchase App tidak menulis tabel Gudang atau master data existing, kecuali supplier baru yang ditambahkan langsung dari form pembelian.
 
 ## Status
 
-Scaffold awal. Belum siap acceptance test atau production. Database development/staging anonim, account uji, dan storage masih menunggu penyediaan environment.
+Scaffold awal. Belum siap acceptance test atau production. Database development/staging anonim, account uji, dan storage produksi masih menunggu penyediaan environment.
 
 ## Pengembangan
 
@@ -12,9 +12,21 @@ Gunakan Node.js 24 atau lebih baru dan `npm ci`. Isi `.env` dari `.env.example` 
 
 Unduh PDF marking code memakai Chromium Playwright. Di environment baru jalankan `node node_modules/playwright/cli.js install chromium` sebelum menguji unduhan PDF.
 
-Foto bukti pergerakan pembelian disimpan di `UPLOAD_PATH` (default `public/uploads`) dan disajikan lewat `/uploads`. Di production gunakan path volume persisten, bukan `public/`.
+Foto bukti pergerakan pembelian disimpan di `UPLOAD_PATH` (default `storage/uploads`) dan disajikan lewat endpoint terautentikasi `/api/images/:id/file`. Jangan menyimpan bukti di `public/`; `/uploads` hanya dipertahankan untuk foto produk lama. Di production gunakan volume persisten yang dapat dibaca aplikasi.
 
 **Jangan jalankan** `migration:fresh`, `migration:refresh`, migration baseline Gudang, atau test database terhadap database shared production. Repository ini tidak memiliki migration pembuat `users` atau tabel existing; migration baru nantinya hanya untuk tabel Purchase-owned dan harus direview terhadap clone schema existing terlebih dahulu.
+
+## Database test
+
+Test memakai `purchase_test` di PostgreSQL lokal port **5433**, dengan kredensial dari `.env.test`. Satu perintah menyiapkan container dan memuat schema + seed CI:
+
+```bash
+npm run test:db:up     # start container + rebuild purchase_test
+npm test
+npm run test:db:down   # hentikan container (data dev tetap tersimpan)
+```
+
+`npm run test:db:up` bersifat destruktif untuk `purchase_test` saja; script menolak database lain. Schema/seed yang dipakai sama dengan CI (`database/ci/`).
 
 ## Mode data development
 

@@ -12,6 +12,14 @@ import DivisionPanel from '~/components/division_panel'
 import ProductTypePanel from '~/components/product_type_panel'
 import UnitPanel from '~/components/unit_panel'
 import WarehousePanel from '~/components/warehouse_panel'
+import {
+  CalculationItemsPanel,
+  CalculationOperandsPanel,
+  CalculationTemplatesPanel,
+  LocationsPanel,
+  PersonsPanel,
+  SupplierContactsPanel,
+} from '~/components/master_data_catalogs'
 import { apiGet } from '~/lib/api'
 import { useDebouncedValue, useMediaQuery } from '~/lib/hooks'
 
@@ -114,8 +122,6 @@ export default function MasterDataPage() {
 
   const products = useMaster('products?include=images')
   const suppliers = useMaster('suppliers')
-  const warehouses = useMaster('warehouses')
-  const divisions = useMaster('divisions')
   const categories = useMaster('categories')
   const types = useMaster('types')
   const units = useMaster('units')
@@ -239,7 +245,7 @@ export default function MasterDataPage() {
   const tabs = [
     {
       key: 'products',
-      label: `Produk (${products.data?.length ?? 0})`,
+      label: 'Produk',
       children: (
         <MasterTable
           rows={products.data ?? []}
@@ -290,8 +296,63 @@ export default function MasterDataPage() {
       ),
     },
     {
+      key: 'categories',
+      label: 'Kategori Produk',
+      children: (
+        <MasterTable
+          rows={categories.data ?? []}
+          columns={codeNameColumns}
+          loading={categories.isLoading}
+          error={categories.error as Error | null}
+          search={debouncedSearch}
+          emptyTitle="Belum ada kategori"
+          mobileCard={(row) => (
+            <>
+              <div className="data-card__head">
+                <div className="data-card__identity">
+                  <span className="data-card__eyebrow">Kategori produk</span>
+                  <span className="data-card__title">{String(row.name ?? '—')}</span>
+                  <span className="data-card__subtitle">{String(row.code ?? '—')}</span>
+                </div>
+              </div>
+            </>
+          )}
+        />
+      ),
+    },
+    {
+      key: 'types',
+      label: 'Tipe Produk',
+      children: <ProductTypePanel search={debouncedSearch} />,
+    },
+    {
+      key: 'units',
+      label: 'Satuan Produk',
+      children: <UnitPanel search={debouncedSearch} />,
+    },
+    {
+      key: 'locations',
+      label: 'Lokasi',
+      children: <LocationsPanel search={debouncedSearch} />,
+    },
+    {
+      key: 'warehouses',
+      label: 'Data Gudang',
+      children: <WarehousePanel search={debouncedSearch} />,
+    },
+    {
+      key: 'persons',
+      label: 'Person',
+      children: <PersonsPanel search={debouncedSearch} />,
+    },
+    {
+      key: 'divisions',
+      label: 'Divisi',
+      children: <DivisionPanel search={debouncedSearch} />,
+    },
+    {
       key: 'suppliers',
-      label: `Supplier (${suppliers.data?.length ?? 0})`,
+      label: 'Supplier',
       children: (
         <MasterTable
           rows={suppliers.data ?? []}
@@ -329,49 +390,24 @@ export default function MasterDataPage() {
       ),
     },
     {
-      key: 'warehouses',
-      label: `Gudang (${warehouses.data?.length ?? 0})`,
-      children: <WarehousePanel search={debouncedSearch} />,
+      key: 'supplier-contacts',
+      label: 'Kontak Supplier',
+      children: <SupplierContactsPanel search={debouncedSearch} />,
     },
     {
-      key: 'divisions',
-      label: `Divisi (${divisions.data?.length ?? 0})`,
-      children: <DivisionPanel search={debouncedSearch} />,
+      key: 'calculation-templates',
+      label: 'Template Kalkulasi',
+      children: <CalculationTemplatesPanel search={debouncedSearch} />,
     },
     {
-      key: 'categories',
-      label: `Kategori (${categories.data?.length ?? 0})`,
-      children: (
-        <MasterTable
-          rows={categories.data ?? []}
-          columns={codeNameColumns}
-          loading={categories.isLoading}
-          error={categories.error as Error | null}
-          search={debouncedSearch}
-          emptyTitle="Belum ada kategori"
-          mobileCard={(row) => (
-            <>
-              <div className="data-card__head">
-                <div className="data-card__identity">
-                  <span className="data-card__eyebrow">Kategori produk</span>
-                  <span className="data-card__title">{String(row.name ?? '—')}</span>
-                  <span className="data-card__subtitle">{String(row.code ?? '—')}</span>
-                </div>
-              </div>
-            </>
-          )}
-        />
-      ),
+      key: 'calculation-items',
+      label: 'Item Kalkulasi',
+      children: <CalculationItemsPanel search={debouncedSearch} />,
     },
     {
-      key: 'types',
-      label: `Tipe (${types.data?.length ?? 0})`,
-      children: <ProductTypePanel search={debouncedSearch} />,
-    },
-    {
-      key: 'units',
-      label: `Satuan (${units.data?.length ?? 0})`,
-      children: <UnitPanel search={debouncedSearch} />,
+      key: 'calculation-operands',
+      label: 'Operand Kalkulasi',
+      children: <CalculationOperandsPanel search={debouncedSearch} />,
     },
     {
       key: 'requests',
@@ -386,7 +422,7 @@ export default function MasterDataPage() {
     <Page
       wide
       title="Master data"
-      description="Produk dan supplier tetap read-only. Divisi, tipe produk, satuan, dan gudang dikelola langsung di sini; perubahan master lain diajukan lewat pengajuan."
+      description="Produk, kontak supplier, lokasi, person, dan kalkulasi HPP tetap read-only. Supplier baru dapat ditambahkan langsung saat membuat pembelian. Divisi, tipe produk, satuan, dan gudang dikelola langsung di sini; perubahan master lain diajukan lewat pengajuan."
     >
       <FilterBar
         search={search}

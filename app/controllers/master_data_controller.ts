@@ -90,4 +90,113 @@ export default class MasterDataController {
         .limit(this.limit)
     )
   }
+
+  async locations({ response }: HttpContext) {
+    return response.ok(
+      await db
+        .from('locations')
+        .select('id', 'name', 'type', 'address', 'sort_order')
+        .orderBy('sort_order', 'asc')
+        .orderBy('name', 'asc')
+        .limit(this.limit)
+    )
+  }
+
+  async persons({ response }: HttpContext) {
+    return response.ok(
+      await db
+        .from('persons')
+        .select('id', 'name', 'category', 'description')
+        .orderBy('name', 'asc')
+        .limit(this.limit)
+    )
+  }
+
+  async supplierContacts({ response }: HttpContext) {
+    return response.ok(
+      await db
+        .from('supplier_contacts as sc')
+        .join('suppliers as s', 's.id', 'sc.supplier_id')
+        .select(
+          'sc.id',
+          'sc.name',
+          'sc.phone',
+          'sc.description',
+          'sc.supplier_id',
+          's.name as supplier_name'
+        )
+        .orderBy('s.name', 'asc')
+        .orderBy('sc.name', 'asc')
+        .limit(this.limit)
+    )
+  }
+
+  async calculationTemplates({ response }: HttpContext) {
+    return response.ok(
+      await db
+        .from('calculation_templates')
+        .select('id', 'name', 'type', 'version', 'is_active', 'description')
+        .orderBy('name', 'asc')
+        .orderBy('version', 'desc')
+        .limit(this.limit)
+    )
+  }
+
+  async calculationItems({ response }: HttpContext) {
+    return response.ok(
+      await db
+        .from('calculation_items as ci')
+        .join('calculation_templates as ct', 'ct.id', 'ci.template_id')
+        .leftJoin('calculation_templates as ref', 'ref.id', 'ci.template_ref_id')
+        .leftJoin('calculation_items as parent', 'parent.id', 'ci.parent_id')
+        .select(
+          'ci.id',
+          'ci.template_id',
+          'ci.code',
+          'ci.name',
+          'ci.order_index',
+          'ci.calc_type',
+          'ci.operator',
+          'ci.fixed_value',
+          'ci.percentage_value',
+          'ci.description',
+          'ci.is_result',
+          'ct.name as template_name',
+          'parent.code as parent_code',
+          'parent.name as parent_name',
+          'ref.name as template_ref_name'
+        )
+        .orderBy('ct.name', 'asc')
+        .orderBy('ci.order_index', 'asc')
+        .limit(this.limit)
+    )
+  }
+
+  async calculationOperands({ response }: HttpContext) {
+    return response.ok(
+      await db
+        .from('calculation_operands as co')
+        .leftJoin('calculation_items as ci', 'ci.id', 'co.item_id')
+        .leftJoin('calculation_templates as ct', 'ct.id', 'ci.template_id')
+        .leftJoin('calculation_items as ref', 'ref.id', 'co.operand_ref')
+        .select(
+          'co.id',
+          'co.item_id',
+          'co.position',
+          'co.operand_type',
+          'co.operand_ref',
+          'co.fixed_value',
+          'co.percentage_value',
+          'ci.code as item_code',
+          'ci.name as item_name',
+          'ct.name as template_name',
+          'ref.code as operand_ref_code',
+          'ref.name as operand_ref_name'
+        )
+        .orderBy('ct.name', 'asc')
+        .orderBy('ci.name', 'asc')
+        .orderBy('co.position', 'asc')
+        .limit(this.limit)
+    )
+  }
 }

@@ -12,6 +12,9 @@
     "build": "node ace build",
     "dev": "node ace serve --hmr",
     "test": "node ace test",
+    "test:db:up": "database/ci/test-db.sh up",
+    "test:db:down": "database/ci/test-db.sh down",
+    "test:db:status": "database/ci/test-db.sh status",
     "lint": "eslint .",
     "format": "prettier --write .",
     "typecheck": "tsc --noEmit && tsc --noEmit --project inertia/tsconfig.json"

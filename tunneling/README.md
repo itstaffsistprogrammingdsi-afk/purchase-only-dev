@@ -2,11 +2,11 @@
 
 Folder ini menyiapkan tiga cara menjalankan aplikasi Purchase di lokal:
 
-| Mode | Database lokal | Sumber data | Perintah |
-| --- | --- | --- | --- |
-| `dev` | `purchase_dev` | data development yang sudah ada | `./tunneling/use.sh dev` |
-| `real` | `purchase_real` | dump read-only database produksi | `./tunneling/pull-real.sh` lalu `./tunneling/use.sh real` |
-| `dummy` | `purchase_dummy` | schema + seed CI (sintetis) | `./tunneling/reset-dummy.sh` lalu `./tunneling/use.sh dummy` |
+| Mode    | Database lokal   | Sumber data                      | Perintah                                                     |
+| ------- | ---------------- | -------------------------------- | ------------------------------------------------------------ |
+| `dev`   | `purchase_dev`   | data development yang sudah ada  | `./tunneling/use.sh dev`                                     |
+| `real`  | `purchase_real`  | dump read-only database produksi | `./tunneling/pull-real.sh` lalu `./tunneling/use.sh real`    |
+| `dummy` | `purchase_dummy` | schema + seed CI (sintetis)      | `./tunneling/reset-dummy.sh` lalu `./tunneling/use.sh dummy` |
 
 Aplikasi **tidak pernah** diarahkan langsung ke database produksi. Tunnel hanya
 untuk inspeksi manual. Data produksi yang dipakai aplikasi selalu berupa salinan
@@ -14,11 +14,11 @@ lokal di `purchase_real`.
 
 ## Sumber database
 
-| Lingkungan | Lokasi | Database | User |
-| --- | --- | --- | --- |
-| Produksi | `diserver` (`116.254.112.196:22022`), PostgreSQL 18 `127.0.0.1:5432` | `dsi_purchase` (~251 MB) | `dsi_purchase_user` |
-| Dev server | host yang sama | `dsi_purchase_test1` | `dsi_purchase_dev_user` |
-| Lokal | Docker `purchase-only-dev-db`, `127.0.0.1:5433` | `purchase_dev`, `purchase_test` | dari `.env` |
+| Lingkungan | Lokasi                                                               | Database                        | User                    |
+| ---------- | -------------------------------------------------------------------- | ------------------------------- | ----------------------- |
+| Produksi   | `diserver` (`116.254.112.196:22022`), PostgreSQL 18 `127.0.0.1:5432` | `dsi_purchase` (~251 MB)        | `dsi_purchase_user`     |
+| Dev server | host yang sama                                                       | `dsi_purchase_test1`            | `dsi_purchase_dev_user` |
+| Lokal      | Docker `purchase-only-dev-db`, `127.0.0.1:5433`                      | `purchase_dev`, `purchase_test` | dari `.env`             |
 
 Aplikasi produksi ada di `/home/dsiserver/dsi-purchase` pada server tersebut.
 Dump diambil sebagai user `postgres` memakai `~/.pgpass` server, sehingga
@@ -58,6 +58,9 @@ Opsi:
 ./tunneling/pull-real.sh --no-keep-dump    # hapus dump setelah restore
 ```
 
+`TUNNEL_DUMP_USER` (default `postgres`) menentukan user `pg_dump` di server.
+Ini terpisah dari `TUNNEL_PROD_USER` yang dipakai untuk inspeksi read-only.
+
 Dump berisi data nyata (termasuk data user/supplier). Jangan di-commit, jangan
 dibagikan, dan hapus bila sudah tidak dipakai.
 
@@ -86,16 +89,31 @@ produksi. Untuk data yang lebih lengkap, pakai `purchase_dev` atau `real`.
 ```
 
 Tunnel membuka `127.0.0.1:55432` ke PostgreSQL server. Untuk GUI seperti DBeaver,
-gunakan host `127.0.0.1`, port `55432`, database `dsi_purchase`, dan kredensial
-produksi. Wajib aktifkan mode read-only di GUI. Untuk pemakaian normal, lebih
-aman memakai `tunnel.sh psql` yang otomatis memasang
-`default_transaction_read_only=on`.
+gunakan role **read-only**, bukan `postgres`. Buat role tersebut sekali di server
+sebagai superuser:
+
+```sql
+CREATE ROLE purchase_readonly LOGIN;
+\password purchase_readonly
+
+GRANT CONNECT ON DATABASE dsi_purchase TO purchase_readonly;
+GRANT USAGE ON SCHEMA public TO purchase_readonly;
+GRANT SELECT ON ALL TABLES IN SCHEMA public TO purchase_readonly;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public
+  GRANT SELECT ON TABLES TO purchase_readonly;
+```
+
+Simpan password role itu di `~/.pgpass` server. Script memakai
+`TUNNEL_PROD_USER=purchase_readonly` secara default dan menolak `postgres`
+kecuali `TUNNEL_ALLOW_SUPERUSER=1` di-set. Perintah `tunnel.sh` juga memasang
+`default_transaction_read_only=on` sebagai lapisan tambahan.
 
 Override bila perlu:
 
 ```bash
 TUNNEL_SSH_HOST=diserver \
 TUNNEL_PROD_DB=dsi_purchase \
+TUNNEL_PROD_USER=purchase_readonly \
 TUNNEL_LOCAL_PORT=55432 \
 ./tunneling/tunnel.sh up
 ```
@@ -112,8 +130,10 @@ password tetap. File `.env` lama dicadangkan ke `tunneling/backups/`.
 ./tunneling/use.sh dummy
 ```
 
-Script menolak berjalan bila `NODE_ENV=production` atau `DB_HOST` bukan
-localhost.
+Script menolak berjalan bila `NODE_ENV=production`, `DB_HOST` bukan localhost,
+`DB_PORT` sama dengan port tunnel (`55432`), atau server database di balik
+koneksi bukan instance lokal. Container lokal yang mempublikasikan port
+(misalnya `5433->5432`) tetap diterima.
 
 ## Troubleshooting
 

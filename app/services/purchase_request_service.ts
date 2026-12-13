@@ -24,6 +24,10 @@ export type PurchaseRequestInput = {
   items: { productId: string; requestedQty: number; notes?: string }[]
 }
 
+export type PurchaseRequestApprovalInput = {
+  items?: { id: string; approvedQty: number }[]
+}
+
 export default class PurchaseRequestService {
   static generateRequestNumber(now = new Date()) {
     const date = now.toISOString().slice(0, 10).replaceAll('-', '')
@@ -105,7 +109,7 @@ export default class PurchaseRequestService {
     })
   }
 
-  static async approve(actor: User, requestId: string) {
+  static async approve(actor: User, requestId: string, input: PurchaseRequestApprovalInput = {}) {
     return db.transaction(async (trx) => {
       const request = await this.lock(requestId, trx)
       if (request.status !== PurchaseRequestStatus.submitted) {
@@ -120,12 +124,62 @@ export default class PurchaseRequestService {
         throw new PurchaseRequestError('Request has no items', 422)
       }
 
-      for (const item of items) {
-        item.approvedQty = item.requestedQty
-        await item.save()
+      const submittedQty = new Map(
+        input.items?.map((item) => [item.id, Number(item.approvedQty)]) ?? []
+      )
+
+      if (input.items) {
+        if (submittedQty.size !== items.length) {
+          throw new PurchaseRequestError('Semua item request harus disertakan saat approve', 422)
+        }
+
+        for (const item of items) {
+          if (!submittedQty.has(item.id)) {
+            throw new PurchaseRequestError('Item request tidak lengkap saat approve', 422)
+          }
+        }
+      }
+
+      const approvals = items.map((item) => {
+        const requestedQty = Number(item.requestedQty)
+        const approvedQty = input.items ? (submittedQty.get(item.id) as number) : requestedQty
+
+        if (!Number.isFinite(approvedQty) || approvedQty < 0) {
+          throw new PurchaseRequestError('Qty disetujui tidak valid', 422)
+        }
+        if (approvedQty > requestedQty) {
+          throw new PurchaseRequestError(
+            `Qty disetujui untuk produk ${item.productId} melebihi qty diminta`,
+            422
+          )
+        }
+
+        return {
+          item,
+          requestedQty,
+          approvedQty: Math.round(approvedQty * 10000) / 10000,
+        }
+      })
+
+      if (approvals.every((approval) => approval.approvedQty === 0)) {
+        throw new PurchaseRequestError(
+          'Minimal satu item harus disetujui lebih dari 0; gunakan Tolak jika tidak ada yang disetujui',
+          422
+        )
       }
 
       const previous = request.status
+      const previousItems = approvals.map(({ item, requestedQty }) => ({
+        id: item.id,
+        requestedQty,
+        approvedQty: Number(item.approvedQty),
+      }))
+
+      for (const approval of approvals) {
+        approval.item.approvedQty = String(approval.approvedQty)
+        await approval.item.save()
+      }
+
       request.status = PurchaseRequestStatus.approved
       request.approvedBy = actor.id
       request.approvedAt = DateTime.now()
@@ -137,8 +191,16 @@ export default class PurchaseRequestService {
           action: 'purchase_request.approved',
           resourceType: 'purchase_request',
           resourceId: request.id,
-          oldValues: { status: previous },
-          newValues: { status: request.status },
+          oldValues: { status: previous, items: previousItems },
+          newValues: {
+            status: request.status,
+            items: approvals.map(({ item, requestedQty, approvedQty }) => ({
+              id: item.id,
+              productId: item.productId,
+              requestedQty,
+              approvedQty,
+            })),
+          },
         },
         trx
       )
@@ -231,8 +293,9 @@ export default class PurchaseRequestService {
    */
   static list(actor: User) {
     const query = PurchaseRequest.query()
-      .preload('items')
+      .preload('items', (itemsQuery) => itemsQuery.preload('product'))
       .preload('requester')
+      .preload('approver')
       .orderBy('createdAt', 'desc')
 
     if (actor.role === UserRole.branch_warehouse_staff) {
@@ -245,8 +308,9 @@ export default class PurchaseRequestService {
   static async findScoped(actor: User, requestId: string) {
     const request = await PurchaseRequest.query()
       .where('id', requestId)
-      .preload('items')
+      .preload('items', (itemsQuery) => itemsQuery.preload('product'))
       .preload('requester')
+      .preload('approver')
       .firstOrFail()
 
     if (actor.role === UserRole.branch_warehouse_staff && request.requestedBy !== actor.id) {

@@ -52,11 +52,12 @@ esac
 
 [[ -f "$ENV_FILE" ]] || die ".env tidak ditemukan di $ENV_FILE"
 assert_local_db
-require_cmd psql
-
 if [[ "$(env_value NODE_ENV || true)" == "production" ]]; then
   die "NODE_ENV=production. Menolak mengganti database development."
 fi
+
+require_cmd psql
+assert_local_server
 
 local_db_exists "$db" || die "Database $db belum ada. Jalankan pull-real.sh atau reset-dummy.sh dulu."
 
