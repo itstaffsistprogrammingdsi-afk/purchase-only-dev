@@ -48,7 +48,7 @@ Database dev/test adalah clone terpisah. Aplikasi tidak pernah diarahkan ke data
 - Purchase batch: transaksi `purchase_batches` + `purchases` dengan ID sama, mirror field, conflict 409.
 - Fondasi capture offline: tabel `purchasing_capture_*` tersedia di dev/test melalui migration guard; schema contract test memverifikasi kolom dan index foto multi-sisi.
 - Pembelian lapangan Fase 1: PWA `/purchasing/offline` dengan Edge shell, manifest, service worker, IndexedDB Dexie, priming master data, endpoint bootstrap, checklist kesiapan, storage meter, dan uji cold-start offline.
-- Pembelian lapangan Fase 2: tab **Lapangan** di halaman Pembelian, daftar draft lokal, form kunjungan/batch/supplier, editor item/produk kandidat, dimensi mm, grid foto enam sisi dengan kompresi + hash, autosave, dan uji E2E lokal termasuk reload offline.
+- Pembelian lapangan Fase 2: tab **Lapangan** di halaman Pembelian, daftar draft lokal, form kunjungan/batch/supplier, editor item/produk kandidat, dimensi mm, grid foto enam sisi dengan kompresi + hash, autosave, dan uji E2E lokal termasuk reload offline. Deploy debug sudah memuat fase ini; E2E HTTPS (tab, kunjungan, item, foto, reload offline) lulus.
 - Deploy debug Sumopod: systemd `purchase-only.service`, nginx + Certbot HTTPS, PostgreSQL `purchase_only` dari schema/seed CI, Chromium Playwright, dan PWA teruji cold-start offline. Panduan ada di `docs/deployment-sumopod.md`.
 - Purchase request: form kiri + daftar kanan, multi-item, draft/update/submit, approve dengan qty per item (0 s.d. qty diminta), reject, cancel, fulfillable items, scope branch staff.
 - Error handler JSON untuk `/api/*`.
