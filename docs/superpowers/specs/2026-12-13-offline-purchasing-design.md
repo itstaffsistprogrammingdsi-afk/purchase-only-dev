@@ -1,6 +1,6 @@
 # Rancangan Fitur Pembelian Offline (Field Purchasing)
 
-**Status:** keputusan final; Fase 0 dev/test selesai, verifikasi production pending; Fase 1 (PWA shell, IndexedDB, priming) selesai; Fase 2+ belum dimulai.
+**Status:** keputusan final; Fase 0 dev/test selesai, verifikasi production pending; Fase 1 (PWA shell, IndexedDB, priming) dan Fase 2 (capture kunjungan/item/foto lokal) selesai; Fase 3+ belum dimulai.
 **Tanggal:** 13 Desember 2026.
 **Konteks:** pembelian mayoritas dilakukan di luar negeri dengan koneksi tidak andal. Batch, supplier, produk, pembelian, item, foto sisi, dan ukuran harus bisa dibuat dari HP di lokasi, lalu tersinkron saat online.
 
@@ -645,13 +645,23 @@ Validasi server tidak boleh mempercayai checklist client. Server membaca ulang c
 - Build production dan uji Playwright lulus: service worker aktif dan mengontrol halaman, 69 master tersimpan, reload saat offline menampilkan shell + data lokal, tanpa error halaman.
 - Form kunjungan/item/foto belum ada; itu Fase 2.
 
-### Fase 2 — Capture lapangan
+### Fase 2 — Capture lapangan (selesai untuk capture lokal)
 
 - Visit/header, batch/supplier baru, item/produk kandidat, foto enam sisi, dimensi, autosave.
 - Checklist kelengkapan dan review lokal.
 - UI mobile-first, kamera/galeri, kompresi, thumbnail.
 
 **Exit:** satu kunjungan lengkap dengan 2 item dan 8 foto (opsional) bisa dibuat offline, bertahan setelah aplikasi ditutup, dan belum membutuhkan server.
+
+**Status implementasi:**
+
+- Tab **Lapangan** di `/supplier-purchases` menampilkan draft lokal, jumlah item/foto, dan tombol membuka PWA.
+- Form kunjungan: batch/supplier existing atau baru, invoice, mata uang/kurs, tujuan default.
+- Editor item: produk existing atau kandidat baru, qty, harga, tujuan, dimensi mm, dan catatan.
+- Grid foto enam sisi: kamera/galeri, kompresi 1600 px, SHA-256, satu foto aktif per sisi, foto tidak wajib.
+- Autosave item dan foto ke IndexedDB; draft bertahan setelah reload/aplikasi ditutup.
+- E2E lokal lulus: buat kunjungan, item, foto, cek draft di tab Pembelian, lalu buka detail kunjungan saat offline.
+- Sync ke server belum ada; draft masih lokal.
 
 ### Fase 3 — Sync capture
 

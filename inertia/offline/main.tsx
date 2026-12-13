@@ -1,6 +1,7 @@
 import { createRoot } from 'react-dom/client'
 import '../css/app.css'
 import './offline.css'
+import './capture.css'
 import OfflineApp from './app'
 
 function assetUrls() {

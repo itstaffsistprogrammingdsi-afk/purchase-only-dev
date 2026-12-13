@@ -10,12 +10,13 @@ import {
   Input,
   InputNumber,
   Modal,
+  Segmented,
   Select,
   Table,
 } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import type { Dayjs } from 'dayjs'
-import { Plus, Trash2 } from 'lucide-react'
+import { ArrowRight, Plus, Smartphone, Trash2 } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { usePage } from '@inertiajs/react'
 import Page from '~/components/page'
@@ -37,6 +38,7 @@ import {
 } from '~/lib/api'
 import { useDebouncedValue, useMediaQuery } from '~/lib/hooks'
 import { focusFirstError } from '~/lib/forms'
+import { localDraftSummaries, type VisitDraftSummary } from '~/offline/store'
 
 type Option = {
   id: string
@@ -109,6 +111,11 @@ export default function SupplierPurchasesPage() {
   const queryClient = useQueryClient()
   const page = usePage()
   const mobile = useMediaQuery('(max-width: 1023px)')
+  const initialMode =
+    new URLSearchParams(page.url.split('?')[1] ?? '').get('mode') === 'lapangan'
+      ? 'lapangan'
+      : 'online'
+  const [mode, setMode] = useState<'online' | 'lapangan'>(initialMode)
   const [createOpen, setCreateOpen] = useState(false)
   const [supplierOpen, setSupplierOpen] = useState(false)
   const [supplierSelectOpen, setSupplierSelectOpen] = useState(false)
@@ -124,6 +131,12 @@ export default function SupplierPurchasesPage() {
   const purchases = useQuery({
     queryKey: ['supplier-purchases'],
     queryFn: () => apiGet<SupplierPurchaseRow[]>('/api/supplier-purchases'),
+  })
+  const fieldDrafts = useQuery({
+    queryKey: ['field-drafts'],
+    queryFn: () => localDraftSummaries(),
+    retry: false,
+    refetchOnWindowFocus: true,
   })
   const batches = useQuery({
     queryKey: ['purchase-batches'],
@@ -395,84 +408,194 @@ export default function SupplierPurchasesPage() {
     },
   ]
 
+  const openField = (path: string) => {
+    window.location.assign(`/purchasing/offline#${path}`)
+  }
+  const currentUserId = page.props.user?.id
+  const localDrafts = (fieldDrafts.data ?? []).filter(
+    (draft) => !currentUserId || draft.ownerId === currentUserId
+  )
+  const draftCount = localDrafts.length
+
+  const fieldPanel = (
+    <section className="panel-card field-purchase-panel">
+      <div className="field-purchase-panel__head">
+        <div>
+          <span className="field-purchase-eyebrow">
+            <Smartphone size={15} /> Mode lapangan
+          </span>
+          <h2>Pembelian tanpa jaringan</h2>
+          <p>
+            Buat batch, supplier, item, dan foto barang di perangkat. Draft tetap tersimpan saat
+            aplikasi ditutup dan bisa dilanjutkan nanti.
+          </p>
+        </div>
+        <div className="field-purchase-actions">
+          <Button type="primary" icon={<Plus size={16} />} onClick={() => openField('/new')}>
+            Buat baru
+          </Button>
+          <Button onClick={() => openField('/')}>Buka mode lapangan</Button>
+        </div>
+      </div>
+
+      {fieldDrafts.isLoading ? (
+        <div className="field-purchase-empty">Memuat draft lapangan…</div>
+      ) : fieldDrafts.error ? (
+        <div className="field-purchase-empty field-purchase-empty--error">
+          <span>Draft lokal tidak dapat dibaca di browser ini.</span>
+          <Button size="small" onClick={() => fieldDrafts.refetch()}>
+            Coba lagi
+          </Button>
+        </div>
+      ) : draftCount === 0 ? (
+        <div className="field-purchase-empty">
+          <Smartphone size={28} />
+          <strong>Belum ada draft lapangan</strong>
+          <span>Mulai kunjungan pertama; tidak perlu koneksi setelah master tersimpan.</span>
+          <Button type="primary" icon={<Plus size={16} />} onClick={() => openField('/new')}>
+            Buat pembelian lapangan
+          </Button>
+        </div>
+      ) : (
+        <div className="field-draft-list">
+          {localDrafts.map((draft: VisitDraftSummary) => (
+            <button
+              type="button"
+              key={draft.id}
+              className="field-draft-row"
+              onClick={() => openField(`/visit/${draft.id}`)}
+            >
+              <span className="field-draft-row__main">
+                <strong>{draft.name || 'Kunjungan tanpa nama'}</strong>
+                <span>
+                  {draft.batchNumber ?? 'Batch baru'} · {draft.supplierName ?? 'Supplier baru'}
+                </span>
+                <span>
+                  {draft.itemCount} item · {draft.photoCount} foto ·{' '}
+                  {formatDateTime(new Date(draft.updatedAt).toISOString())}
+                </span>
+              </span>
+              <span className="field-draft-row__side">
+                <span className={`field-draft-state${draft.status === 'ready' ? ' is-ready' : ''}`}>
+                  {draft.status === 'ready' ? 'Siap sync' : 'Draft'}
+                </span>
+                <ArrowRight size={16} />
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      <p className="field-purchase-note">
+        Draft lapangan tersimpan di browser perangkat ini. Setelah disinkronkan, pembelian masuk ke
+        tab Online dan mengikuti alur finalisasi yang sama.
+      </p>
+    </section>
+  )
+
   return (
     <Page
       title="Pembelian"
-      description="Buat draft, tambah item, lalu finalisasi untuk membuat purchase detail dan snapshot BOM."
+      description="Kelola pembelian online, atau lanjutkan draft lapangan yang tersimpan di perangkat ini."
       actions={
-        <Button type="primary" icon={<Plus size={16} />} onClick={() => setCreateOpen(true)}>
-          Buat pembelian
-        </Button>
+        mode === 'lapangan' ? (
+          <Button type="primary" icon={<Plus size={16} />} onClick={() => openField('/new')}>
+            Buat pembelian lapangan
+          </Button>
+        ) : (
+          <Button type="primary" icon={<Plus size={16} />} onClick={() => setCreateOpen(true)}>
+            Buat pembelian
+          </Button>
+        )
       }
     >
-      <FilterBar
-        search={search}
-        onSearchChange={setSearch}
-        searchPlaceholder="Cari nomor, supplier, atau batch"
-        activeCount={(search ? 1 : 0) + (statusFilter ? 1 : 0)}
-        onReset={() => setStatusFilter(undefined)}
-        filters={
-          <Select
-            allowClear
-            placeholder="Semua status"
-            value={statusFilter}
-            onChange={setStatusFilter}
-            options={statusOptions}
-            style={{ width: 170 }}
-            aria-label="Filter status pembelian"
-          />
-        }
+      <Segmented
+        block
+        className="purchase-mode-switch"
+        value={mode}
+        onChange={(value) => setMode(value as 'online' | 'lapangan')}
+        options={[
+          { label: 'Online', value: 'online' },
+          { label: `Lapangan${draftCount > 0 ? ` (${draftCount})` : ''}`, value: 'lapangan' },
+        ]}
       />
 
-      <DataTable
-        rows={filtered}
-        columns={columns}
-        rowKey="id"
-        loading={purchases.isLoading}
-        error={purchases.error as Error | null}
-        onRetry={() => purchases.refetch()}
-        isFiltered={Boolean(search.trim() || statusFilter)}
-        emptyTitle="Belum ada pembelian supplier"
-        emptyDescription="Mulai draft pembelian, tambahkan item, lalu finalisasi setelah destination lengkap."
-        emptyAction={
-          <Button type="primary" icon={<Plus size={16} />} onClick={() => setCreateOpen(true)}>
-            Buat pembelian pertama
-          </Button>
-        }
-        mobileCard={(row) => (
-          <>
-            <div className="data-card__head">
-              <div className="data-card__identity">
-                <span className="data-card__eyebrow">Pembelian supplier</span>
-                <span className="data-card__title">{row.internalNumber}</span>
-                <span className="data-card__subtitle">{row.supplier?.name ?? 'Supplier'}</span>
-              </div>
-              <StatusTag status={row.status} />
-            </div>
-            <div className="data-card__body">
-              <div className="data-card__row">
-                <span className="label">Batch</span>
-                <span className="value">{row.batch?.batchNumber ?? '—'}</span>
-              </div>
-              <div className="data-card__row">
-                <span className="label">Total</span>
-                <span className="value">{formatCurrency(row.totalAmount, row.currency)}</span>
-              </div>
-              <div className="data-card__row">
-                <span className="label">Tgl invoice</span>
-                <span className="value">{row.invoiceDate ? formatDate(row.invoiceDate) : '—'}</span>
-              </div>
-              <div className="data-card__row">
-                <span className="label">Dibuat</span>
-                <span className="value">{formatDateTime(row.createdAt)}</span>
-              </div>
-            </div>
-            <div className="data-card__actions">
-              <Button onClick={() => setSelectedId(row.id)}>Kelola</Button>
-            </div>
-          </>
-        )}
-      />
+      {mode === 'online' ? (
+        <>
+          <FilterBar
+            search={search}
+            onSearchChange={setSearch}
+            searchPlaceholder="Cari nomor, supplier, atau batch"
+            activeCount={(search ? 1 : 0) + (statusFilter ? 1 : 0)}
+            onReset={() => setStatusFilter(undefined)}
+            filters={
+              <Select
+                allowClear
+                placeholder="Semua status"
+                value={statusFilter}
+                onChange={setStatusFilter}
+                options={statusOptions}
+                style={{ width: 170 }}
+                aria-label="Filter status pembelian"
+              />
+            }
+          />
+
+          <DataTable
+            rows={filtered}
+            columns={columns}
+            rowKey="id"
+            loading={purchases.isLoading}
+            error={purchases.error as Error | null}
+            onRetry={() => purchases.refetch()}
+            isFiltered={Boolean(search.trim() || statusFilter)}
+            emptyTitle="Belum ada pembelian supplier"
+            emptyDescription="Mulai draft pembelian, tambahkan item, lalu finalisasi setelah destination lengkap."
+            emptyAction={
+              <Button type="primary" icon={<Plus size={16} />} onClick={() => setCreateOpen(true)}>
+                Buat pembelian pertama
+              </Button>
+            }
+            mobileCard={(row) => (
+              <>
+                <div className="data-card__head">
+                  <div className="data-card__identity">
+                    <span className="data-card__eyebrow">Pembelian supplier</span>
+                    <span className="data-card__title">{row.internalNumber}</span>
+                    <span className="data-card__subtitle">{row.supplier?.name ?? 'Supplier'}</span>
+                  </div>
+                  <StatusTag status={row.status} />
+                </div>
+                <div className="data-card__body">
+                  <div className="data-card__row">
+                    <span className="label">Batch</span>
+                    <span className="value">{row.batch?.batchNumber ?? '—'}</span>
+                  </div>
+                  <div className="data-card__row">
+                    <span className="label">Total</span>
+                    <span className="value">{formatCurrency(row.totalAmount, row.currency)}</span>
+                  </div>
+                  <div className="data-card__row">
+                    <span className="label">Tgl invoice</span>
+                    <span className="value">
+                      {row.invoiceDate ? formatDate(row.invoiceDate) : '—'}
+                    </span>
+                  </div>
+                  <div className="data-card__row">
+                    <span className="label">Dibuat</span>
+                    <span className="value">{formatDateTime(row.createdAt)}</span>
+                  </div>
+                </div>
+                <div className="data-card__actions">
+                  <Button onClick={() => setSelectedId(row.id)}>Kelola</Button>
+                </div>
+              </>
+            )}
+          />
+        </>
+      ) : (
+        fieldPanel
+      )}
 
       <Modal
         title="Buat pembelian supplier"

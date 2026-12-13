@@ -56,12 +56,6 @@ export const navigation: NavItem[] = [
     roles: ['superadmin', 'procurement'],
   },
   {
-    href: '/purchasing/offline',
-    label: 'Pembelian Lapangan',
-    group: 'Operasional',
-    roles: ['superadmin', 'procurement'],
-  },
-  {
     href: '/marking-codes',
     label: 'Marking Code',
     group: 'Data',

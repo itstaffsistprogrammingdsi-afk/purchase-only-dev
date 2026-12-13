@@ -1,11 +1,5 @@
 import Dexie, { type Table } from 'dexie'
-import type {
-  BootstrapPayload,
-  CaptureItem,
-  CaptureMeasurement,
-  CapturePhoto,
-  CaptureVisit,
-} from './types'
+import type { BootstrapPayload } from './types'
 
 export type SyncState = 'local' | 'pending' | 'syncing' | 'synced' | 'conflict' | 'failed'
 
@@ -27,30 +21,109 @@ export type MasterRecord = {
   updatedAt: string | null
 }
 
-export type LocalVisit = CaptureVisit & {
+export type LocalVisit = {
+  id: string
   ownerId: string
+  name: string
+  supplierId: string | null
+  supplierName: string | null
+  supplierCity: string | null
+  supplierAddress: string | null
+  supplierPhone: string | null
+  purchaseBatchId: string | null
+  batchNumber: string | null
+  purchaseType: 'import' | 'local'
+  countries: string[]
+  departureDate: string | null
+  targetCbm: number | null
+  supplierInvoiceNumber: string | null
+  invoiceDate: string | null
+  dueDate: string | null
+  currency: string
+  exchangeRate: number | null
+  warehouseId: string | null
+  warehouseName: string | null
+  divisionId: string | null
+  divisionName: string | null
+  notes: string | null
+  status: 'draft' | 'ready'
+  version: number
   dirty: boolean
   syncState: SyncState
+  updatedAt: number
 }
 
-export type LocalItem = CaptureItem & {
+export type LocalItem = {
+  id: string
   ownerId: string
+  visitId: string
+  name: string
+  code: string | null
+  productId: string | null
+  productRef: string | null
+  categoryId: string | null
+  typeId: string | null
+  typeName: string | null
+  unit: string | null
+  tradeName: string | null
+  description: string | null
+  qty: number
+  pricePerUnit: number
+  currency: string
+  notes: string | null
+  lengthMm: number | null
+  widthMm: number | null
+  heightMm: number | null
+  diameterMm: number | null
+  targetWarehouseId: string | null
+  targetDivisionId: string | null
+  version: number
   dirty: boolean
   syncState: SyncState
+  updatedAt: number
 }
 
-export type LocalPhoto = CapturePhoto & {
+export type LocalPhoto = {
+  id: string
   ownerId: string
+  itemId: string
+  side: string
+  path: string
+  sha256: string
   blob?: Blob
+  width: number | null
+  height: number | null
+  size: number | null
+  capturedAt: string | null
+  version: number
   dirty: boolean
   syncState: SyncState
+  updatedAt: number
 }
 
-export type LocalMeasurement = CaptureMeasurement & {
+export type LocalMeasurement = {
+  id: string
   ownerId: string
+  itemId: string
+  photoId: string | null
+  kind: string
+  label: string | null
+  measuredMm: number | null
+  correctedMm: number | null
+  quality: string
+  method: string
+  version: number
   dirty: boolean
   syncState: SyncState
+  updatedAt: number
 }
+
+export type VisitDraftSummary = LocalVisit & {
+  itemCount: number
+  photoCount: number
+}
+
+export type MasterOptions = Record<MasterKind, MasterRecord[]>
 
 export type OutboxRecord = {
   id?: number
@@ -272,6 +345,192 @@ export async function localCounts() {
 
 export async function listLocalVisits() {
   return fieldDb.visits.orderBy('updatedAt').reverse().toArray()
+}
+
+export async function loadMasterOptions(): Promise<MasterOptions> {
+  const rows = await fieldDb.masters.toArray()
+  const options: MasterOptions = {
+    supplier: [],
+    product: [],
+    batch: [],
+    warehouse: [],
+    division: [],
+    category: [],
+    type: [],
+    unit: [],
+  }
+
+  for (const row of rows) {
+    options[row.kind].push(row)
+  }
+
+  for (const rowsOfKind of Object.values(options)) {
+    rowsOfKind.sort((left, right) => left.name.localeCompare(right.name))
+  }
+
+  return options
+}
+
+export async function getVisit(id: string) {
+  return fieldDb.visits.get(id)
+}
+
+export async function saveVisit(visit: LocalVisit) {
+  await fieldDb.visits.put(visit)
+}
+
+export async function getItem(id: string) {
+  return fieldDb.items.get(id)
+}
+
+export async function listItems(visitId: string) {
+  return fieldDb.items.where('visitId').equals(visitId).sortBy('updatedAt')
+}
+
+export async function saveItem(item: LocalItem) {
+  await fieldDb.items.put(item)
+}
+
+export async function listPhotos(itemId: string) {
+  return fieldDb.photos.where('itemId').equals(itemId).toArray()
+}
+
+export async function listPhotosForItems(itemIds: string[]) {
+  if (itemIds.length === 0) return []
+  return fieldDb.photos.where('itemId').anyOf(itemIds).toArray()
+}
+
+export async function savePhoto(photo: LocalPhoto) {
+  await fieldDb.photos.put(photo)
+}
+
+export async function replacePhotoForSide(photo: LocalPhoto) {
+  await fieldDb.transaction('rw', fieldDb.photos, async () => {
+    const existing = await fieldDb.photos.where('itemId').equals(photo.itemId).toArray()
+    const stale = existing.filter((row) => row.side === photo.side && row.id !== photo.id)
+    if (stale.length > 0) {
+      await fieldDb.photos.bulkDelete(stale.map((row) => row.id))
+    }
+    await fieldDb.photos.put(photo)
+  })
+}
+
+export async function deletePhoto(id: string) {
+  await fieldDb.photos.delete(id)
+}
+
+export async function deleteItemWithPhotos(itemId: string) {
+  await fieldDb.transaction('rw', fieldDb.items, fieldDb.photos, async () => {
+    await fieldDb.photos.where('itemId').equals(itemId).delete()
+    await fieldDb.items.delete(itemId)
+  })
+}
+
+export async function deleteVisitWithChildren(visitId: string) {
+  await fieldDb.transaction('rw', fieldDb.visits, fieldDb.items, fieldDb.photos, async () => {
+    const items = await fieldDb.items.where('visitId').equals(visitId).toArray()
+    const itemIds = items.map((item) => item.id)
+    if (itemIds.length > 0) {
+      await fieldDb.photos.where('itemId').anyOf(itemIds).delete()
+    }
+    await fieldDb.items.where('visitId').equals(visitId).delete()
+    await fieldDb.visits.delete(visitId)
+  })
+}
+
+export async function touchVisit(visitId: string) {
+  const visit = await getVisit(visitId)
+  if (!visit) return
+  visit.updatedAt = Date.now()
+  visit.dirty = true
+  if (visit.syncState === 'synced' || visit.syncState === 'local') {
+    visit.syncState = 'pending'
+  }
+  await saveVisit(visit)
+}
+
+export async function localDraftSummaries(): Promise<VisitDraftSummary[]> {
+  const [visits, items, photos] = await Promise.all([
+    listLocalVisits(),
+    fieldDb.items.toArray(),
+    fieldDb.photos.toArray(),
+  ])
+
+  return visits.map((visit) => {
+    const visitItems = items.filter((item) => item.visitId === visit.id)
+    const itemIds = new Set(visitItems.map((item) => item.id))
+    return {
+      ...visit,
+      itemCount: visitItems.length,
+      photoCount: photos.filter((photo) => itemIds.has(photo.itemId)).length,
+    }
+  })
+}
+
+export function emptyVisit(ownerId: string): LocalVisit {
+  return {
+    id: crypto.randomUUID(),
+    ownerId,
+    name: '',
+    supplierId: null,
+    supplierName: null,
+    supplierCity: null,
+    supplierAddress: null,
+    supplierPhone: null,
+    purchaseBatchId: null,
+    batchNumber: null,
+    purchaseType: 'local',
+    countries: [],
+    departureDate: null,
+    targetCbm: null,
+    supplierInvoiceNumber: null,
+    invoiceDate: null,
+    dueDate: null,
+    currency: 'IDR',
+    exchangeRate: null,
+    warehouseId: null,
+    warehouseName: null,
+    divisionId: null,
+    divisionName: null,
+    notes: null,
+    status: 'draft',
+    version: 1,
+    dirty: true,
+    syncState: 'pending',
+    updatedAt: Date.now(),
+  }
+}
+
+export function emptyItem(visit: LocalVisit, ownerId: string): LocalItem {
+  return {
+    id: crypto.randomUUID(),
+    ownerId,
+    visitId: visit.id,
+    name: '',
+    code: null,
+    productId: null,
+    productRef: crypto.randomUUID(),
+    categoryId: null,
+    typeId: null,
+    typeName: null,
+    unit: null,
+    tradeName: null,
+    description: null,
+    qty: 1,
+    pricePerUnit: 0,
+    currency: visit.currency,
+    notes: null,
+    lengthMm: null,
+    widthMm: null,
+    heightMm: null,
+    diameterMm: null,
+    targetWarehouseId: visit.warehouseId,
+    targetDivisionId: visit.divisionId,
+    version: 1,
+    dirty: true,
+    syncState: 'pending',
+    updatedAt: Date.now(),
+  }
 }
 
 export type StorageStatus = {

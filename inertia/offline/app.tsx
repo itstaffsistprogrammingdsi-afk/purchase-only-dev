@@ -3,9 +3,11 @@ import {
   AlertTriangle,
   ArrowLeft,
   Check,
+  ChevronRight,
   CloudOff,
   Database,
   HardDrive,
+  Plus,
   RefreshCw,
   ShieldCheck,
   Smartphone,
@@ -15,22 +17,45 @@ import {
 import { AuthExpiredError, fetchBootstrap } from './api'
 import { roleLabels, type AppRole } from '~/lib/navigation'
 import {
+  deleteVisitWithChildren,
+  emptyItem,
+  emptyVisit,
   formatBytes,
+  getItem,
   getMeta,
+  getVisit,
   initializeDevice,
-  listLocalVisits,
+  listItems,
+  loadMasterOptions,
   localCounts,
+  localDraftSummaries,
   masterCounts,
   replaceMasters,
   requestPersistentStorage,
+  saveItem,
   setMeta,
   storageStatus,
-  type BootstrapSummary,
+  touchVisit,
+  type LocalItem,
   type LocalVisit,
   type MasterKind,
+  type MasterOptions,
+  type BootstrapSummary,
   type StorageStatus,
+  type VisitDraftSummary,
 } from './store'
+import ItemEditor from './item_editor'
+import VisitDetail from './visit_detail'
+import VisitForm from './visit_form'
+import { formatDateTime } from './ui'
 import type { BootstrapUser } from './types'
+
+type Route =
+  | { name: 'home' }
+  | { name: 'new' }
+  | { name: 'visit'; visitId: string }
+  | { name: 'editVisit'; visitId: string }
+  | { name: 'item'; visitId: string; itemId: string }
 
 type Counts = Record<MasterKind, number>
 type LocalCounts = Awaited<ReturnType<typeof localCounts>>
@@ -46,11 +71,31 @@ const emptyCounts: Counts = {
   unit: 0,
 }
 
-function formatDateTime(value: string | null | undefined) {
-  if (!value) return '—'
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return '—'
-  return new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' }).format(date)
+const emptyOptions: MasterOptions = {
+  supplier: [],
+  product: [],
+  batch: [],
+  warehouse: [],
+  division: [],
+  category: [],
+  type: [],
+  unit: [],
+}
+
+function parseRoute(hash: string): Route {
+  const path = hash.replace(/^#/, '') || '/'
+  const parts = path.split('/').filter(Boolean)
+
+  if (parts[0] === 'new') return { name: 'new' }
+  if (parts[0] === 'visit' && parts[1]) {
+    if (parts[2] === 'edit') return { name: 'editVisit', visitId: parts[1] }
+    if (parts[2] === 'item' && parts[3]) {
+      return { name: 'item', visitId: parts[1], itemId: parts[3] }
+    }
+    return { name: 'visit', visitId: parts[1] }
+  }
+
+  return { name: 'home' }
 }
 
 function totalMasters(counts: Counts) {
@@ -82,15 +127,40 @@ function ReadinessRow({
   )
 }
 
-export default function OfflineApp() {
-  const [online, setOnline] = useState(() =>
-    typeof navigator === 'undefined' ? true : navigator.onLine
+function VisitCard({ visit, onClick }: { visit: VisitDraftSummary; onClick: () => void }) {
+  return (
+    <button type="button" className="field-visit-card" onClick={onClick}>
+      <span className="field-visit-card__main">
+        <strong>{visit.name}</strong>
+        <span>
+          {visit.batchNumber ?? 'Batch baru'} · {visit.supplierName ?? 'Supplier baru'}
+        </span>
+        <span className="field-visit-card__meta">
+          {visit.itemCount} item · {visit.photoCount} foto · {formatDateTime(visit.updatedAt)}
+        </span>
+      </span>
+      <span className="field-visit-card__side">
+        <span className={`field-state${visit.status === 'ready' ? ' is-ready' : ''}`}>
+          {visit.status === 'ready' ? 'Siap sync' : 'Draft'}
+        </span>
+        <ChevronRight size={17} />
+      </span>
+    </button>
   )
+}
+
+export default function OfflineApp() {
+  const [route, setRoute] = useState<Route>(() => parseRoute(window.location.hash))
+  const [online, setOnline] = useState(() => navigator.onLine)
   const [user, setUser] = useState<BootstrapUser | null>(null)
   const [summary, setSummary] = useState<BootstrapSummary | null>(null)
   const [counts, setCounts] = useState<Counts>(emptyCounts)
   const [local, setLocal] = useState<LocalCounts>({ visits: 0, items: 0, photos: 0, pending: 0 })
-  const [visits, setVisits] = useState<LocalVisit[]>([])
+  const [drafts, setDrafts] = useState<VisitDraftSummary[]>([])
+  const [options, setOptions] = useState<MasterOptions>(emptyOptions)
+  const [visit, setVisit] = useState<LocalVisit | null>(null)
+  const [items, setItems] = useState<LocalItem[]>([])
+  const [currentItem, setCurrentItem] = useState<LocalItem | null>(null)
   const [storage, setStorage] = useState<StorageStatus | null>(null)
   const [deviceId, setDeviceId] = useState('')
   const [serviceWorkerReady, setServiceWorkerReady] = useState(!import.meta.env.PROD)
@@ -98,18 +168,34 @@ export default function OfflineApp() {
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
 
-  const refreshLocalState = useCallback(async () => {
-    const [nextCounts, nextLocal, nextVisits, nextStorage] = await Promise.all([
+  const navigate = useCallback((path: string) => {
+    const next = path.startsWith('/') ? path : `/${path}`
+    if (window.location.hash === `#${next}`) {
+      setRoute(parseRoute(`#${next}`))
+      return
+    }
+    window.location.hash = next
+  }, [])
+
+  useEffect(() => {
+    const onHashChange = () => setRoute(parseRoute(window.location.hash))
+    window.addEventListener('hashchange', onHashChange)
+    return () => window.removeEventListener('hashchange', onHashChange)
+  }, [])
+
+  const refreshHome = useCallback(async () => {
+    const [nextCounts, nextLocal, nextDrafts, nextStorage, nextOptions] = await Promise.all([
       masterCounts(),
       localCounts(),
-      listLocalVisits(),
+      localDraftSummaries(),
       storageStatus(),
+      loadMasterOptions(),
     ])
-
     setCounts(nextCounts)
     setLocal(nextLocal)
-    setVisits(nextVisits)
+    setDrafts(nextDrafts)
     setStorage(nextStorage)
+    setOptions(nextOptions)
   }, [])
 
   useEffect(() => {
@@ -126,7 +212,7 @@ export default function OfflineApp() {
       setDeviceId(nextDeviceId)
       setUser(cachedUser ?? null)
       setSummary(cachedSummary ?? null)
-      await refreshLocalState()
+      await refreshHome()
 
       if ('serviceWorker' in navigator && import.meta.env.PROD) {
         const registration = await navigator.serviceWorker.getRegistration()
@@ -137,6 +223,10 @@ export default function OfflineApp() {
           })
           .catch(() => undefined)
       }
+
+      const params = new URLSearchParams(window.location.search)
+      const linkedVisit = params.get('visit')
+      if (!window.location.hash && linkedVisit) navigate(`/visit/${linkedVisit}`)
     }
 
     load().catch(() => {
@@ -153,7 +243,54 @@ export default function OfflineApp() {
       window.removeEventListener('online', goOnline)
       window.removeEventListener('offline', goOffline)
     }
-  }, [refreshLocalState])
+  }, [navigate, refreshHome])
+
+  useEffect(() => {
+    let active = true
+
+    async function loadRoute() {
+      if (route.name === 'home' || route.name === 'new') {
+        setVisit(null)
+        setItems([])
+        setCurrentItem(null)
+        if (route.name === 'home') await refreshHome()
+        return
+      }
+
+      const nextVisit = await getVisit(route.visitId)
+      if (!nextVisit) {
+        if (!active) return
+        setError('Kunjungan tidak ditemukan.')
+        navigate('/')
+        return
+      }
+
+      const nextItems = await listItems(nextVisit.id)
+      if (!active) return
+      setVisit(nextVisit)
+      setItems(nextItems)
+
+      if (route.name === 'item') {
+        const nextItem = await getItem(route.itemId)
+        if (!nextItem) {
+          setError('Item tidak ditemukan.')
+          navigate(`/visit/${nextVisit.id}`)
+          return
+        }
+        if (active) setCurrentItem(nextItem)
+      } else {
+        setCurrentItem(null)
+      }
+    }
+
+    loadRoute().catch(() => {
+      if (active) setError('Data kunjungan tidak dapat dibaca.')
+    })
+
+    return () => {
+      active = false
+    }
+  }, [navigate, refreshHome, route])
 
   async function prime() {
     if (!online) {
@@ -169,7 +306,7 @@ export default function OfflineApp() {
       const payload = await fetchBootstrap()
       await replaceMasters(payload.masters)
 
-      const nextSummary: BootstrapSummary = {
+      const nextSummary = {
         serverTime: payload.serverTime,
         syncedAt: new Date().toISOString(),
         captureTablesReady: payload.captureTablesReady,
@@ -186,7 +323,7 @@ export default function OfflineApp() {
 
       setUser(payload.user)
       setSummary(nextSummary)
-      await refreshLocalState()
+      await refreshHome()
       setNotice(
         `Master data siap. ${payload.counts.products.toLocaleString('id-ID')} produk, ${payload.counts.suppliers.toLocaleString('id-ID')} supplier, ${payload.counts.batches.toLocaleString('id-ID')} batch tersimpan di perangkat.`
       )
@@ -206,7 +343,7 @@ export default function OfflineApp() {
     setError(null)
     try {
       const persisted = await requestPersistentStorage()
-      await refreshLocalState()
+      await refreshHome()
       setNotice(
         persisted
           ? 'Penyimpanan persisten aktif. Data lebih sulit dihapus browser.'
@@ -234,6 +371,23 @@ export default function OfflineApp() {
     }
   }
 
+  async function addItemToVisit(currentVisit: LocalVisit) {
+    if (!user) return
+    setBusy(true)
+    setError(null)
+    try {
+      const item = emptyItem(currentVisit, user.id)
+      await saveItem(item)
+      await touchVisit(currentVisit.id)
+      setItems(await listItems(currentVisit.id))
+      navigate(`/visit/${currentVisit.id}/item/${item.id}`)
+    } catch {
+      setError('Item baru gagal dibuat.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const masterTotal = totalMasters(counts)
   const appReady = serviceWorkerReady
   const masterReady = Boolean(summary) && masterTotal > 0
@@ -241,8 +395,250 @@ export default function OfflineApp() {
   const storageReady = Boolean(storage?.supported && storage.quota > 0 && usagePercent < 80)
   const sessionReady = Boolean(user)
   const ready = appReady && masterReady && storageReady && sessionReady
+  const canCapture = Boolean(user && summary)
+  const lastSync = summary?.syncedAt ?? null
+  const draftVisit = useMemo(
+    () => (user && route.name === 'new' ? emptyVisit(user.id) : null),
+    [route.name, user]
+  )
+  const myDrafts = useMemo(
+    () => drafts.filter((draft) => !user || draft.ownerId === user.id),
+    [drafts, user]
+  )
 
-  const lastSync = useMemo(() => summary?.syncedAt ?? null, [summary?.syncedAt])
+  const home = (
+    <>
+      <section className="field-hero">
+        <div>
+          <span className="field-hero__eyebrow">Persiapan perangkat</span>
+          <h2>{ready ? 'Siap dipakai di lokasi' : 'Siapkan sebelum berangkat'}</h2>
+          <p>
+            Unduh master data sekali saat online. Setelah itu batch, supplier, item, dan foto bisa
+            dibuat tanpa jaringan.
+          </p>
+        </div>
+        <div className="field-hero__actions">
+          {canCapture ? (
+            <button
+              type="button"
+              className="field-button field-button--primary"
+              onClick={() => navigate('/new')}
+            >
+              <Plus size={16} />
+              Buat pembelian lapangan
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="field-button field-button--primary"
+              onClick={prime}
+              disabled={!online || busy}
+            >
+              <RefreshCw size={16} className={busy ? 'is-spinning' : undefined} />
+              Siapkan mode offline
+            </button>
+          )}
+          {canCapture && (
+            <button
+              type="button"
+              className="field-button"
+              onClick={prime}
+              disabled={!online || busy}
+            >
+              <RefreshCw size={16} className={busy ? 'is-spinning' : undefined} />
+              Sinkronkan master
+            </button>
+          )}
+        </div>
+      </section>
+
+      <section className="field-card" aria-labelledby="readiness-title">
+        <div className="field-card__head">
+          <div>
+            <span className="field-eyebrow">Checklist</span>
+            <h3 id="readiness-title">Kesiapan offline</h3>
+          </div>
+          <span className={`field-state${ready ? ' is-ready' : ''}`}>
+            {ready ? 'Siap' : 'Belum siap'}
+          </span>
+        </div>
+
+        <div className="field-readiness">
+          <ReadinessRow
+            ready={appReady}
+            title="Aplikasi tersimpan"
+            description={
+              serviceWorkerReady
+                ? 'Shell aplikasi tersedia untuk dibuka tanpa jaringan.'
+                : 'Aktif setelah aplikasi dibuka sekali pada build production.'
+            }
+          />
+          <ReadinessRow
+            ready={masterReady}
+            title="Master data"
+            description={
+              summary
+                ? `${masterTotal.toLocaleString('id-ID')} baris · sinkron ${formatDateTime(lastSync)}`
+                : 'Belum ada master data di perangkat.'
+            }
+          />
+          <ReadinessRow
+            ready={storageReady}
+            title="Penyimpanan perangkat"
+            description={
+              storage
+                ? `${formatBytes(storage.usage)} terpakai dari ${formatBytes(storage.quota)}${storage.persisted ? ' · persisten' : ''}`
+                : 'Memeriksa ruang penyimpanan…'
+            }
+            action={
+              storage?.supported && !storage.persisted ? (
+                <button
+                  type="button"
+                  className="field-link-button"
+                  onClick={makePersistent}
+                  disabled={busy}
+                >
+                  Aktifkan
+                </button>
+              ) : undefined
+            }
+          />
+          <ReadinessRow
+            ready={sessionReady}
+            title="Sesi pengguna"
+            description={
+              user
+                ? `${user.fullName ?? user.username} · ${roleLabels[user.role as AppRole] ?? user.role}`
+                : 'Masuk saat online untuk menyimpan sesi di perangkat.'
+            }
+          />
+        </div>
+
+        {!serviceWorkerReady && (
+          <button type="button" className="field-link-button" onClick={updateApp} disabled={busy}>
+            Periksa versi aplikasi
+          </button>
+        )}
+      </section>
+
+      <section className="field-stats" aria-label="Ringkasan data">
+        <article className="field-stat">
+          <Database size={18} />
+          <strong>{counts.supplier.toLocaleString('id-ID')}</strong>
+          <span>Supplier</span>
+        </article>
+        <article className="field-stat">
+          <Database size={18} />
+          <strong>{counts.product.toLocaleString('id-ID')}</strong>
+          <span>Produk</span>
+        </article>
+        <article className="field-stat">
+          <Database size={18} />
+          <strong>{counts.batch.toLocaleString('id-ID')}</strong>
+          <span>Batch</span>
+        </article>
+        <article className="field-stat">
+          <HardDrive size={18} />
+          <strong>{local.items.toLocaleString('id-ID')}</strong>
+          <span>Item lokal</span>
+        </article>
+      </section>
+
+      <section className="field-card" aria-labelledby="visits-title">
+        <div className="field-card__head">
+          <div>
+            <span className="field-eyebrow">Draft lapangan</span>
+            <h3 id="visits-title">Kunjungan di perangkat</h3>
+          </div>
+          <span className="field-count">{myDrafts.length}</span>
+        </div>
+
+        {myDrafts.length === 0 ? (
+          <div className="field-empty">
+            <ShieldCheck size={26} />
+            <strong>Belum ada kunjungan lokal</strong>
+            <span>
+              Buat kunjungan pertama untuk mencatat batch, supplier, item, dan foto barang tanpa
+              jaringan.
+            </span>
+            {canCapture ? (
+              <button
+                type="button"
+                className="field-button field-button--primary"
+                onClick={() => navigate('/new')}
+              >
+                Buat kunjungan
+              </button>
+            ) : (
+              <span className="field-empty__hint">Siapkan master data terlebih dahulu.</span>
+            )}
+          </div>
+        ) : (
+          <ul className="field-visit-list">
+            {myDrafts.map((draft) => (
+              <li key={draft.id}>
+                <VisitCard visit={draft} onClick={() => navigate(`/visit/${draft.id}`)} />
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {myDrafts.length > 0 && canCapture && (
+          <button type="button" className="field-add-button" onClick={() => navigate('/new')}>
+            <Plus size={16} /> Buat kunjungan baru
+          </button>
+        )}
+      </section>
+
+      <section className="field-card field-card--quiet">
+        <div className="field-card__head">
+          <div>
+            <span className="field-eyebrow">Perangkat</span>
+            <h3>Informasi sesi</h3>
+          </div>
+        </div>
+        <dl className="field-meta">
+          <div>
+            <dt>Device ID</dt>
+            <dd className="field-mono">{deviceId.slice(0, 18)}…</dd>
+          </div>
+          <div>
+            <dt>Terakhir sinkron</dt>
+            <dd>{formatDateTime(lastSync)}</dd>
+          </div>
+          <div>
+            <dt>Status tabel capture</dt>
+            <dd>{summary?.captureTablesReady ? 'Siap' : 'Belum terverifikasi'}</dd>
+          </div>
+          <div>
+            <dt>Ruang terpakai</dt>
+            <dd>{storage ? formatBytes(storage.usage) : '—'}</dd>
+          </div>
+        </dl>
+        {storage && (
+          <div
+            className="field-meter"
+            aria-label={`Penyimpanan terpakai ${usagePercent.toFixed(0)} persen`}
+          >
+            <span style={{ width: `${usagePercent}%` }} />
+          </div>
+        )}
+      </section>
+
+      <footer className="field-footer">
+        {online ? (
+          <a href="/supplier-purchases?mode=lapangan" className="field-back">
+            <ArrowLeft size={15} /> Kembali ke Pembelian
+          </a>
+        ) : (
+          <span className="field-back field-back--muted">
+            <ArrowLeft size={15} /> Kembali saat online
+          </span>
+        )}
+        <span>Fase 2 · capture lapangan</span>
+      </footer>
+    </>
+  )
 
   return (
     <div className="field-app">
@@ -293,210 +689,92 @@ export default function OfflineApp() {
       )}
 
       <main className="field-main">
-        <section className="field-hero">
-          <div>
-            <span className="field-hero__eyebrow">Persiapan perangkat</span>
-            <h2>{ready ? 'Siap dipakai di lokasi' : 'Siapkan sebelum berangkat'}</h2>
-            <p>
-              Unduh master data sekali saat online. Setelah itu batch, supplier, item, dan foto bisa
-              dibuat tanpa jaringan.
-            </p>
-          </div>
-          <div className="field-hero__actions">
+        {route.name === 'home' && home}
+
+        {route.name === 'new' && draftVisit && (
+          <VisitForm
+            visit={draftVisit}
+            options={options}
+            isNew
+            onSaved={(next) => {
+              setVisit(next)
+              setNotice('Kunjungan tersimpan di perangkat.')
+              navigate(`/visit/${next.id}`)
+            }}
+            onCancel={() => navigate('/')}
+            setError={setError}
+          />
+        )}
+
+        {route.name === 'editVisit' && visit && (
+          <VisitForm
+            visit={visit}
+            options={options}
+            isNew={false}
+            onSaved={(next) => {
+              setVisit(next)
+              setNotice('Kunjungan diperbarui.')
+              navigate(`/visit/${next.id}`)
+            }}
+            onCancel={() => navigate(`/visit/${visit.id}`)}
+            setError={setError}
+          />
+        )}
+
+        {route.name === 'visit' && visit && (
+          <VisitDetail
+            visit={visit}
+            items={items}
+            onEditVisit={() => navigate(`/visit/${visit.id}/edit`)}
+            onAddItem={() => void addItemToVisit(visit)}
+            onEditItem={(itemId) => navigate(`/visit/${visit.id}/item/${itemId}`)}
+            onBack={() => navigate('/')}
+            onDeleteVisit={async () => {
+              try {
+                await deleteVisitWithChildren(visit.id)
+                setVisit(null)
+                await refreshHome()
+                setNotice('Kunjungan dihapus dari perangkat.')
+                navigate('/')
+              } catch {
+                setError('Kunjungan gagal dihapus.')
+              }
+            }}
+            setError={setError}
+          />
+        )}
+
+        {route.name === 'item' && visit && currentItem && (
+          <ItemEditor
+            visit={visit}
+            item={currentItem}
+            options={options}
+            onSaved={(next) => {
+              setCurrentItem(next)
+              setNotice('Item tersimpan di perangkat.')
+              navigate(`/visit/${visit.id}`)
+            }}
+            onDeleted={() => navigate(`/visit/${visit.id}`)}
+            onBack={() => navigate(`/visit/${visit.id}`)}
+            setError={setError}
+            setNotice={setNotice}
+          />
+        )}
+
+        {route.name !== 'home' && !canCapture && (
+          <div className="field-empty">
+            <AlertTriangle size={26} />
+            <strong>Mode lapangan belum siap</strong>
+            <span>Siapkan master data terlebih dahulu saat perangkat online.</span>
             <button
               type="button"
               className="field-button field-button--primary"
-              onClick={prime}
-              disabled={!online || busy}
+              onClick={() => navigate('/')}
             >
-              <RefreshCw size={16} className={busy ? 'is-spinning' : undefined} />
-              {summary ? 'Sinkronkan master' : 'Siapkan mode offline'}
+              Kembali ke persiapan
             </button>
-            {!serviceWorkerReady && (
-              <button type="button" className="field-button" onClick={updateApp} disabled={busy}>
-                Periksa versi aplikasi
-              </button>
-            )}
           </div>
-        </section>
-
-        <section className="field-card" aria-labelledby="readiness-title">
-          <div className="field-card__head">
-            <div>
-              <span className="field-eyebrow">Checklist</span>
-              <h3 id="readiness-title">Kesiapan offline</h3>
-            </div>
-            <span className={`field-state${ready ? ' is-ready' : ''}`}>
-              {ready ? 'Siap' : 'Belum siap'}
-            </span>
-          </div>
-
-          <div className="field-readiness">
-            <ReadinessRow
-              ready={appReady}
-              title="Aplikasi tersimpan"
-              description={
-                serviceWorkerReady
-                  ? 'Shell aplikasi tersedia untuk dibuka tanpa jaringan.'
-                  : 'Aktif setelah aplikasi dibuka sekali pada build production.'
-              }
-            />
-            <ReadinessRow
-              ready={masterReady}
-              title="Master data"
-              description={
-                summary
-                  ? `${masterTotal.toLocaleString('id-ID')} baris · sinkron ${formatDateTime(lastSync)}`
-                  : 'Belum ada master data di perangkat.'
-              }
-            />
-            <ReadinessRow
-              ready={storageReady}
-              title="Penyimpanan perangkat"
-              description={
-                storage
-                  ? `${formatBytes(storage.usage)} terpakai dari ${formatBytes(storage.quota)}${storage.persisted ? ' · persisten' : ''}`
-                  : 'Memeriksa ruang penyimpanan…'
-              }
-              action={
-                storage?.supported && !storage.persisted ? (
-                  <button
-                    type="button"
-                    className="field-link-button"
-                    onClick={makePersistent}
-                    disabled={busy}
-                  >
-                    Aktifkan
-                  </button>
-                ) : undefined
-              }
-            />
-            <ReadinessRow
-              ready={sessionReady}
-              title="Sesi pengguna"
-              description={
-                user
-                  ? `${user.fullName ?? user.username} · ${roleLabels[user.role as AppRole] ?? user.role}`
-                  : 'Masuk saat online untuk menyimpan sesi di perangkat.'
-              }
-            />
-          </div>
-
-          {summary?.truncated.products && (
-            <p className="field-note">
-              Daftar produk mencapai batas cache. Produk lain dapat dicari saat online atau dibuat
-              sebagai kandidat baru.
-            </p>
-          )}
-        </section>
-
-        <section className="field-stats" aria-label="Ringkasan data">
-          <article className="field-stat">
-            <Database size={18} />
-            <strong>{counts.supplier.toLocaleString('id-ID')}</strong>
-            <span>Supplier</span>
-          </article>
-          <article className="field-stat">
-            <Database size={18} />
-            <strong>{counts.product.toLocaleString('id-ID')}</strong>
-            <span>Produk</span>
-          </article>
-          <article className="field-stat">
-            <Database size={18} />
-            <strong>{counts.batch.toLocaleString('id-ID')}</strong>
-            <span>Batch</span>
-          </article>
-          <article className="field-stat">
-            <HardDrive size={18} />
-            <strong>{local.visits.toLocaleString('id-ID')}</strong>
-            <span>Kunjungan lokal</span>
-          </article>
-        </section>
-
-        <section className="field-card" aria-labelledby="visits-title">
-          <div className="field-card__head">
-            <div>
-              <span className="field-eyebrow">Draft lapangan</span>
-              <h3 id="visits-title">Kunjungan di perangkat</h3>
-            </div>
-            <span className="field-count">{visits.length}</span>
-          </div>
-
-          {visits.length === 0 ? (
-            <div className="field-empty">
-              <ShieldCheck size={26} />
-              <strong>Belum ada kunjungan lokal</strong>
-              <span>
-                Form kunjungan, item, dan foto sisi akan tersedia pada fase capture berikutnya.
-                Fondasi penyimpanan dan master data sudah siap.
-              </span>
-            </div>
-          ) : (
-            <ul className="field-visit-list">
-              {visits.map((visit) => (
-                <li key={visit.id} className="field-visit">
-                  <div>
-                    <strong>{visit.name}</strong>
-                    <span>
-                      {visit.batchNumber ?? 'Batch baru'} · {visit.supplierName ?? 'Supplier baru'}
-                    </span>
-                  </div>
-                  <span className={`field-sync field-sync--${visit.syncState}`}>
-                    {visit.syncState === 'synced' ? 'Tersinkron' : 'Tersimpan di perangkat'}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-
-        <section className="field-card field-card--quiet">
-          <div className="field-card__head">
-            <div>
-              <span className="field-eyebrow">Perangkat</span>
-              <h3>Informasi sesi</h3>
-            </div>
-          </div>
-          <dl className="field-meta">
-            <div>
-              <dt>Device ID</dt>
-              <dd className="field-mono">{deviceId.slice(0, 18)}…</dd>
-            </div>
-            <div>
-              <dt>Terakhir sinkron</dt>
-              <dd>{formatDateTime(lastSync)}</dd>
-            </div>
-            <div>
-              <dt>Status tabel capture</dt>
-              <dd>{summary?.captureTablesReady ? 'Siap' : 'Belum terverifikasi'}</dd>
-            </div>
-            <div>
-              <dt>Ruang terpakai</dt>
-              <dd>{storage ? formatBytes(storage.usage) : '—'}</dd>
-            </div>
-          </dl>
-          {storage && (
-            <div
-              className="field-meter"
-              aria-label={`Penyimpanan terpakai ${usagePercent.toFixed(0)} persen`}
-            >
-              <span style={{ width: `${usagePercent}%` }} />
-            </div>
-          )}
-        </section>
-
-        <footer className="field-footer">
-          {online ? (
-            <a href="/dashboard" className="field-back">
-              <ArrowLeft size={15} /> Kembali ke aplikasi
-            </a>
-          ) : (
-            <span className="field-back field-back--muted">
-              <ArrowLeft size={15} /> Kembali saat online
-            </span>
-          )}
-          <span>Fase 1 · fondasi offline</span>
-        </footer>
+        )}
       </main>
     </div>
   )

@@ -4,29 +4,29 @@
 
 ## Environment
 
-| Item | Nilai |
-|---|---|
-| Repository | `/var/www/purchase-only-dev` |
-| Remote | `github.com/itstaffsistprogrammingdsi-afk/purchase-only-dev` (lokal ahead, belum di-push) |
-| Database dev | `purchase_dev` (clone `dsi_purchase`) |
-| Database test | `purchase_test` (clone `dsi_purchase`) |
-| Database asal | tidak diubah; hanya dibaca |
-| PostgreSQL | 18.7 lokal |
-| PDF browser | Chromium Playwright; jalankan `node node_modules/playwright/cli.js install chromium` di environment baru |
+| Item          | Nilai                                                                                                    |
+| ------------- | -------------------------------------------------------------------------------------------------------- |
+| Repository    | `/var/www/purchase-only-dev`                                                                             |
+| Remote        | `github.com/itstaffsistprogrammingdsi-afk/purchase-only-dev` (lokal ahead, belum di-push)                |
+| Database dev  | `purchase_dev` (clone `dsi_purchase`)                                                                    |
+| Database test | `purchase_test` (clone `dsi_purchase`)                                                                   |
+| Database asal | tidak diubah; hanya dibaca                                                                               |
+| PostgreSQL    | 18.7 lokal                                                                                               |
+| PDF browser   | Chromium Playwright; jalankan `node node_modules/playwright/cli.js install chromium` di environment baru |
 
 Database dev/test adalah clone terpisah. Aplikasi tidak pernah diarahkan ke database production.
 
 ## Milestone
 
-| # | Milestone | Status |
-|---|---|---|
-| 1 | Scaffold AdonisJS 7 + React + PostgreSQL | Selesai |
-| 2 | Audit schema read-only | Selesai, drift didokumentasikan |
-| 3 | Migration Purchase-owned | Selesai di clone dev/test |
-| 4 | Login user existing + scrypt | Selesai di test; login manual menunggu password dev |
-| 5 | Storage attachment | Sebagian (foto pergerakan lokal di luar public + endpoint terautentikasi; attachment purchase menunggu path/bucket) |
-| 6 | Implementasi MVP + test plan | Sebagian (UI operasional dan halaman kontrol selesai) |
-| 7 | Deployment config | Debug/staging live di `purchase-only.103-42-244-197.sslip.io`; production belum |
+| #   | Milestone                                | Status                                                                                                              |
+| --- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| 1   | Scaffold AdonisJS 7 + React + PostgreSQL | Selesai                                                                                                             |
+| 2   | Audit schema read-only                   | Selesai, drift didokumentasikan                                                                                     |
+| 3   | Migration Purchase-owned                 | Selesai di clone dev/test                                                                                           |
+| 4   | Login user existing + scrypt             | Selesai di test; login manual menunggu password dev                                                                 |
+| 5   | Storage attachment                       | Sebagian (foto pergerakan lokal di luar public + endpoint terautentikasi; attachment purchase menunggu path/bucket) |
+| 6   | Implementasi MVP + test plan             | Sebagian (UI operasional dan halaman kontrol selesai)                                                               |
+| 7   | Deployment config                        | Debug/staging live di `purchase-only.103-42-244-197.sslip.io`; production belum                                     |
 
 ## Yang sudah diimplementasikan
 
@@ -48,6 +48,7 @@ Database dev/test adalah clone terpisah. Aplikasi tidak pernah diarahkan ke data
 - Purchase batch: transaksi `purchase_batches` + `purchases` dengan ID sama, mirror field, conflict 409.
 - Fondasi capture offline: tabel `purchasing_capture_*` tersedia di dev/test melalui migration guard; schema contract test memverifikasi kolom dan index foto multi-sisi.
 - Pembelian lapangan Fase 1: PWA `/purchasing/offline` dengan Edge shell, manifest, service worker, IndexedDB Dexie, priming master data, endpoint bootstrap, checklist kesiapan, storage meter, dan uji cold-start offline.
+- Pembelian lapangan Fase 2: tab **Lapangan** di halaman Pembelian, daftar draft lokal, form kunjungan/batch/supplier, editor item/produk kandidat, dimensi mm, grid foto enam sisi dengan kompresi + hash, autosave, dan uji E2E lokal termasuk reload offline.
 - Deploy debug Sumopod: systemd `purchase-only.service`, nginx + Certbot HTTPS, PostgreSQL `purchase_only` dari schema/seed CI, Chromium Playwright, dan PWA teruji cold-start offline. Panduan ada di `docs/deployment-sumopod.md`.
 - Purchase request: form kiri + daftar kanan, multi-item, draft/update/submit, approve dengan qty per item (0 s.d. qty diminta), reject, cancel, fulfillable items, scope branch staff.
 - Error handler JSON untuk `/api/*`.
@@ -87,7 +88,7 @@ Test bridge membuktikan:
 - Legacy read-only (mekanisme cutover belum diputuskan).
 - Penjadwalan otomatis rekonsiliasi harian (run manual sudah ada).
 - Volume produksi untuk `UPLOAD_PATH` dan batas 10×10 MB pada environment nyata.
-- Desain offline-first final di `docs/superpowers/specs/2026-12-13-offline-purchasing-design.md` (master data hibrida, finalisasi offline bersyarat, foto kondisional). Fase 0 (schema capture, migration guard, schema CI, contract test) dan Fase 1 (PWA shell, IndexedDB, bootstrap, priming) selesai; Fase 2 capture form/item/foto belum dimulai.
+- Desain offline-first final di `docs/superpowers/specs/2026-12-13-offline-purchasing-design.md` (master data hibrida, finalisasi offline bersyarat, foto kondisional). Fase 0 (schema), Fase 1 (PWA shell/IndexedDB/priming), dan Fase 2 (capture kunjungan/item/foto lokal) selesai; Fase 3 (sync capture) dan Fase 4 (finalisasi) belum dimulai.
 - Verifikasi tabel capture dan foto lama di database production belum dilakukan; menunggu akses read-only.
 - Login manual dengan password user dev.
 - Deployment production: domain, port, SSL, process manager, health check. Instance debug sudah live di `https://purchase-only.103-42-244-197.sslip.io` dengan database seed CI, bukan data production.
@@ -98,7 +99,7 @@ Test bridge membuktikan:
 2. Path storage attachment dev.
 3. Backfill `purchase_details.supplier_purchase_id` untuk 38 detail legacy atau setujui dukungan sumber `simple purchase` pada marking code.
 4. Penjadwalan rekonsiliasi harian otomatis.
-5. Implementasi Fase 2 pembelian lapangan: form kunjungan, batch/supplier baru, item, foto opsional, dan dimensi.
+5. Implementasi Fase 3 pembelian lapangan: sync capture ke server (visit/item/foto) dan status antrean.
 6. Uji perangkat fisik PWA (Android Chrome, iOS Safari, kamera, airplane mode).
 7. Acceptance test.
 8. Putuskan apakah instance debug tetap memakai seed atau diisi salinan data; siapkan deployment production terpisah.

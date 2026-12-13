@@ -1,0 +1,557 @@
+import { useEffect, useRef, useState } from 'react'
+import { Trash2 } from 'lucide-react'
+import PhotoGrid from './photo_grid'
+import {
+  deleteItemWithPhotos,
+  saveItem,
+  touchVisit,
+  type LocalItem,
+  type LocalVisit,
+  type MasterOptions,
+} from './store'
+import { Field, InlineNotice, ScreenHeader, Section } from './ui'
+
+type ProductMode = 'existing' | 'new'
+
+type FormState = {
+  productMode: ProductMode
+  productId: string
+  productRef: string
+  name: string
+  code: string
+  tradeName: string
+  description: string
+  categoryId: string
+  typeId: string
+  typeName: string
+  unit: string
+  qty: string
+  pricePerUnit: string
+  targetWarehouseId: string
+  targetDivisionId: string
+  lengthMm: string
+  widthMm: string
+  heightMm: string
+  diameterMm: string
+  notes: string
+}
+
+function text(value: unknown) {
+  return typeof value === 'string' ? value : ''
+}
+
+function numberText(value: number | null | undefined) {
+  return typeof value === 'number' && Number.isFinite(value) ? String(value) : ''
+}
+
+function numberOrNull(value: string) {
+  const parsed = Number(value.replace(',', '.'))
+  return value.trim() !== '' && Number.isFinite(parsed) ? parsed : null
+}
+
+function initialForm(item: LocalItem, options: MasterOptions): FormState {
+  return {
+    productMode: 'existing',
+    productId: item.productId ?? '',
+    productRef: item.productRef ?? crypto.randomUUID(),
+    name: item.name,
+    code: item.code ?? '',
+    tradeName: item.tradeName ?? '',
+    description: item.description ?? '',
+    categoryId: item.categoryId ?? '',
+    typeId: item.typeId ?? '',
+    typeName: item.typeName ?? '',
+    unit: options.unit.find((row) => row.name === item.unit)?.refId ?? '',
+    qty: String(item.qty || 1),
+    pricePerUnit: numberText(item.pricePerUnit),
+    targetWarehouseId: item.targetWarehouseId ?? '',
+    targetDivisionId: item.targetDivisionId ?? '',
+    lengthMm: numberText(item.lengthMm),
+    widthMm: numberText(item.widthMm),
+    heightMm: numberText(item.heightMm),
+    diameterMm: numberText(item.diameterMm),
+    notes: item.notes ?? '',
+  }
+}
+
+export default function ItemEditor({
+  visit,
+  item,
+  options,
+  onSaved,
+  onDeleted,
+  onBack,
+  setError,
+  setNotice,
+}: {
+  visit: LocalVisit
+  item: LocalItem
+  options: MasterOptions
+  onSaved: (item: LocalItem) => void
+  onDeleted: () => void
+  onBack: () => void
+  setError: (message: string | null) => void
+  setNotice: (message: string | null) => void
+}) {
+  const [form, setForm] = useState<FormState>(() => initialForm(item, options))
+  const [formError, setFormError] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
+  const formRef = useRef(form)
+  const timerRef = useRef<number | null>(null)
+  const skipCleanupRef = useRef(false)
+  const itemRef = useRef(item)
+
+  useEffect(() => {
+    itemRef.current = item
+  }, [item])
+
+  function buildItem(current: FormState): LocalItem {
+    const base = itemRef.current
+    const product = options.product.find((row) => row.refId === current.productId)
+    const name =
+      current.name.trim() ||
+      product?.name ||
+      (current.productMode === 'new' ? 'Produk baru' : 'Item baru')
+    const type = options.type.find((row) => row.refId === current.typeId)
+    const unit = options.unit.find((row) => row.refId === current.unit)
+
+    return {
+      ...base,
+      name,
+      code: current.code.trim() || product?.code || null,
+      productId: current.productMode === 'existing' ? current.productId || null : null,
+      productRef: current.productMode === 'new' ? current.productRef : null,
+      categoryId: current.categoryId || null,
+      typeId: current.typeId || null,
+      typeName: type?.name ?? null,
+      unit: unit?.name ?? (current.unit || null),
+      tradeName: current.tradeName.trim() || null,
+      description: current.description.trim() || null,
+      qty: Math.max(1, Math.floor(Number(current.qty) || 1)),
+      pricePerUnit: Math.max(0, Number(current.pricePerUnit.replace(',', '.')) || 0),
+      currency: visit.currency || 'IDR',
+      notes: current.notes.trim() || null,
+      lengthMm: numberOrNull(current.lengthMm),
+      widthMm: numberOrNull(current.widthMm),
+      heightMm: numberOrNull(current.heightMm),
+      diameterMm: numberOrNull(current.diameterMm),
+      targetWarehouseId: current.targetWarehouseId || null,
+      targetDivisionId: current.targetDivisionId || null,
+      version: base.version + 1,
+      dirty: true,
+      syncState: 'pending',
+      updatedAt: Date.now(),
+    }
+  }
+
+  async function persist(current: FormState) {
+    const next = buildItem(current)
+    await saveItem(next)
+    await touchVisit(visit.id)
+    itemRef.current = next
+    return next
+  }
+
+  function schedule(current: FormState) {
+    if (timerRef.current) window.clearTimeout(timerRef.current)
+    timerRef.current = window.setTimeout(() => {
+      timerRef.current = null
+      persist(current).catch(() => setError('Perubahan item gagal disimpan.'))
+    }, 600)
+  }
+
+  function update<K extends keyof FormState>(key: K, value: FormState[K]) {
+    setForm((current) => {
+      const next = { ...current, [key]: value }
+      formRef.current = next
+      schedule(next)
+      return next
+    })
+  }
+
+  useEffect(() => {
+    return () => {
+      if (skipCleanupRef.current) return
+      if (timerRef.current) {
+        window.clearTimeout(timerRef.current)
+        timerRef.current = null
+      }
+      persist(formRef.current).catch(() => undefined)
+    }
+    // The cleanup must run only when the editor unmounts.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  function chooseProduct(productId: string) {
+    const product = options.product.find((row) => row.refId === productId)
+    const categoryId = text(product?.data.categoryId)
+    const typeId = text(product?.data.typeId)
+    const unitId = text(product?.data.unitId)
+    update('productId', productId)
+    if (product) {
+      setForm((current) => {
+        const next: FormState = {
+          ...current,
+          productId,
+          name: product.name,
+          code: product.code ?? '',
+          categoryId: categoryId || current.categoryId,
+          typeId: typeId || current.typeId,
+          unit: unitId || current.unit,
+          tradeName: text(product.data.tradeName) || current.tradeName,
+        }
+        formRef.current = next
+        schedule(next)
+        return next
+      })
+    }
+  }
+
+  function switchMode(mode: ProductMode) {
+    setForm((current) => {
+      const next: FormState = {
+        ...current,
+        productMode: mode,
+        productRef: mode === 'new' ? current.productRef || crypto.randomUUID() : current.productRef,
+      }
+      formRef.current = next
+      schedule(next)
+      return next
+    })
+  }
+
+  async function flushAndBack() {
+    if (timerRef.current) {
+      window.clearTimeout(timerRef.current)
+      timerRef.current = null
+    }
+    skipCleanupRef.current = true
+    await persist(formRef.current).catch(() => undefined)
+    onBack()
+  }
+
+  async function saveAndBack() {
+    if (form.productMode === 'existing' && !form.productId) {
+      setFormError('Pilih produk existing atau ubah ke produk baru.')
+      return
+    }
+    if (!form.name.trim() && form.productMode === 'new') {
+      setFormError('Isi nama produk baru.')
+      return
+    }
+    if (!form.targetWarehouseId || !form.targetDivisionId) {
+      setFormError('Pilih gudang dan divisi tujuan item.')
+      return
+    }
+    const diameter = numberOrNull(form.diameterMm)
+    const length = numberOrNull(form.lengthMm)
+    const width = numberOrNull(form.widthMm)
+    const height = numberOrNull(form.heightMm)
+    const diameterValid = diameter !== null && diameter > 0
+    const boxValid =
+      length !== null && length > 0 && width !== null && width > 0 && height !== null && height > 0
+    if (!diameterValid && !boxValid) {
+      setFormError('Isi diameter, atau panjang + lebar + tinggi.')
+      return
+    }
+
+    setSaving(true)
+    setFormError(null)
+    setError(null)
+    skipCleanupRef.current = true
+    try {
+      const next = await persist(formRef.current)
+      setNotice('Item tersimpan di perangkat.')
+      onSaved(next)
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Item gagal disimpan.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function remove() {
+    if (!window.confirm('Hapus item ini beserta fotonya?')) return
+    skipCleanupRef.current = true
+    try {
+      await deleteItemWithPhotos(item.id)
+      await touchVisit(visit.id)
+      onDeleted()
+    } catch {
+      setError('Item gagal dihapus.')
+    }
+  }
+
+  const photoCountLabel = form.productMode === 'new' ? 'Produk baru' : 'Produk existing'
+
+  return (
+    <div className="field-screen">
+      <ScreenHeader
+        title={item.name || 'Item baru'}
+        subtitle={`${visit.name} · ${photoCountLabel}`}
+        onBack={flushAndBack}
+      />
+
+      {formError && <InlineNotice tone="error">{formError}</InlineNotice>}
+
+      <Section title="Produk" hint="Pilih produk master atau buat kandidat produk baru.">
+        <Field label="Sumber produk" wide as="div">
+          <div className="field-choice-row">
+            <button
+              type="button"
+              className={`field-choice${form.productMode === 'existing' ? ' is-active' : ''}`}
+              onClick={() => switchMode('existing')}
+            >
+              Produk existing
+            </button>
+            <button
+              type="button"
+              className={`field-choice${form.productMode === 'new' ? ' is-active' : ''}`}
+              onClick={() => switchMode('new')}
+            >
+              Produk baru
+            </button>
+          </div>
+        </Field>
+
+        {form.productMode === 'existing' ? (
+          <Field label="Produk" required wide>
+            <select
+              className="field-input"
+              value={form.productId}
+              onChange={(event) => chooseProduct(event.target.value)}
+            >
+              <option value="">Pilih produk…</option>
+              {options.product.map((row) => (
+                <option key={row.id} value={row.refId}>
+                  {row.name}
+                  {row.code ? ` (${row.code})` : ''}
+                </option>
+              ))}
+            </select>
+          </Field>
+        ) : (
+          <>
+            <Field label="Nama produk" required wide>
+              <input
+                className="field-input"
+                value={form.name}
+                onChange={(event) => update('name', event.target.value)}
+                placeholder="Contoh: Lampu LED 12V"
+              />
+            </Field>
+            <Field label="Kode / SKU">
+              <input
+                className="field-input"
+                value={form.code}
+                onChange={(event) => update('code', event.target.value)}
+              />
+            </Field>
+            <Field label="Nama dagang">
+              <input
+                className="field-input"
+                value={form.tradeName}
+                onChange={(event) => update('tradeName', event.target.value)}
+              />
+            </Field>
+            <Field label="Kategori">
+              <select
+                className="field-input"
+                value={form.categoryId}
+                onChange={(event) => update('categoryId', event.target.value)}
+              >
+                <option value="">Pilih kategori…</option>
+                {options.category.map((row) => (
+                  <option key={row.id} value={row.refId}>
+                    {row.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Tipe">
+              <select
+                className="field-input"
+                value={form.typeId}
+                onChange={(event) => update('typeId', event.target.value)}
+              >
+                <option value="">Pilih tipe…</option>
+                {options.type.map((row) => (
+                  <option key={row.id} value={row.refId}>
+                    {row.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Satuan">
+              <select
+                className="field-input"
+                value={form.unit}
+                onChange={(event) => update('unit', event.target.value)}
+              >
+                <option value="">Pilih satuan…</option>
+                {options.unit.map((row) => (
+                  <option key={row.id} value={row.refId}>
+                    {row.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Deskripsi" wide>
+              <textarea
+                className="field-input field-textarea"
+                rows={2}
+                value={form.description}
+                onChange={(event) => update('description', event.target.value)}
+              />
+            </Field>
+          </>
+        )}
+      </Section>
+
+      <Section title="Harga dan jumlah" hint="Qty harus bilangan bulat.">
+        <Field label="Qty" required>
+          <input
+            className="field-input"
+            type="number"
+            min="1"
+            step="1"
+            inputMode="numeric"
+            value={form.qty}
+            onChange={(event) => update('qty', event.target.value)}
+          />
+        </Field>
+        <Field label={`Harga satuan (${visit.currency || 'IDR'})`} required>
+          <input
+            className="field-input"
+            type="number"
+            min="0"
+            step="0.01"
+            inputMode="decimal"
+            value={form.pricePerUnit}
+            onChange={(event) => update('pricePerUnit', event.target.value)}
+          />
+        </Field>
+        <Field label="Gudang tujuan" required>
+          <select
+            className="field-input"
+            value={form.targetWarehouseId}
+            onChange={(event) => update('targetWarehouseId', event.target.value)}
+          >
+            <option value="">Pilih gudang…</option>
+            {options.warehouse.map((row) => (
+              <option key={row.id} value={row.refId}>
+                {row.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field label="Divisi tujuan" required>
+          <select
+            className="field-input"
+            value={form.targetDivisionId}
+            onChange={(event) => update('targetDivisionId', event.target.value)}
+          >
+            <option value="">Pilih divisi…</option>
+            {options.division.map((row) => (
+              <option key={row.id} value={row.refId}>
+                {row.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+      </Section>
+
+      <Section
+        title="Dimensi (mm)"
+        hint="Isi diameter untuk barang bulat, atau panjang + lebar + tinggi untuk barang kotak."
+      >
+        <Field label="Diameter">
+          <input
+            className="field-input"
+            type="number"
+            min="0"
+            step="0.1"
+            inputMode="decimal"
+            value={form.diameterMm}
+            onChange={(event) => update('diameterMm', event.target.value)}
+          />
+        </Field>
+        <Field label="Panjang">
+          <input
+            className="field-input"
+            type="number"
+            min="0"
+            step="0.1"
+            inputMode="decimal"
+            value={form.lengthMm}
+            onChange={(event) => update('lengthMm', event.target.value)}
+          />
+        </Field>
+        <Field label="Lebar">
+          <input
+            className="field-input"
+            type="number"
+            min="0"
+            step="0.1"
+            inputMode="decimal"
+            value={form.widthMm}
+            onChange={(event) => update('widthMm', event.target.value)}
+          />
+        </Field>
+        <Field label="Tinggi">
+          <input
+            className="field-input"
+            type="number"
+            min="0"
+            step="0.1"
+            inputMode="decimal"
+            value={form.heightMm}
+            onChange={(event) => update('heightMm', event.target.value)}
+          />
+        </Field>
+      </Section>
+
+      <section className="field-form__section">
+        <PhotoGrid
+          itemId={item.id}
+          visitId={visit.id}
+          ownerId={visit.ownerId}
+          setError={setError}
+          setNotice={setNotice}
+        />
+      </section>
+
+      <Section title="Catatan item">
+        <Field label="Catatan" wide>
+          <textarea
+            className="field-input field-textarea"
+            rows={3}
+            value={form.notes}
+            onChange={(event) => update('notes', event.target.value)}
+            placeholder="Warna, varian, atau instruksi khusus"
+          />
+        </Field>
+      </Section>
+
+      <div className="field-item-actions">
+        <button type="button" className="field-danger-link" onClick={remove}>
+          <Trash2 size={15} /> Hapus item
+        </button>
+      </div>
+
+      <div className="field-sticky-actions">
+        <button type="button" className="field-button" onClick={flushAndBack}>
+          Kembali
+        </button>
+        <button
+          type="button"
+          className="field-button field-button--primary"
+          onClick={saveAndBack}
+          disabled={saving}
+        >
+          {saving ? 'Menyimpan…' : 'Simpan & kembali'}
+        </button>
+      </div>
+    </div>
+  )
+}

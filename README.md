@@ -32,13 +32,15 @@ npm run test:db:down   # hentikan container (data dev tetap tersimpan)
 
 ## Pembelian lapangan (offline)
 
-Mode lapangan tersedia di `/purchasing/offline` untuk `superadmin` dan `procurement`. Fase 1 menyediakan shell PWA, service worker, IndexedDB (Dexie), priming master data, dan checklist kesiapan; form kunjungan/item/foto menyusul.
+Mode lapangan tersedia dari tab **Lapangan** di halaman **Pembelian**, dan route `/purchasing/offline` untuk `superadmin` dan `procurement`. Tersedia form kunjungan/batch/supplier, editor item, dimensi mm, dan foto enam sisi; draft disimpan di perangkat.
 
 - Buka halaman saat online, lalu tekan **Siapkan mode offline** untuk mengunduh master data ke perangkat.
 - Master dan draft disimpan di IndexedDB `purchase-field-v1`; API bootstrap ada di `GET /api/purchasing/capture/bootstrap`.
 - Service worker hanya didaftarkan pada build production/HTTPS, supaya cache tidak mengganggu HMR. Untuk menguji mode offline, jalankan `npm run build`, lalu server production dan buka halaman sekali saat online.
 - Shell dan aset di-cache oleh `public/offline-sw.js`; respons `/api/*` tidak pernah di-cache.
 - Foto bersifat kondisional dan tidak memblokir submit. Batas awal: 6 foto/item dan 60 item/kunjungan.
+- Foto item saat ini disimpan lokal di IndexedDB. Upload ke server dan tampilan foto di detail Pembelian menyusul pada fase sync.
+- Di halaman Pembelian, tab **Lapangan** membaca draft dari IndexedDB di browser yang sama; draft tidak terlihat dari perangkat lain sampai disinkronkan.
 
 ## Mode data development
 
