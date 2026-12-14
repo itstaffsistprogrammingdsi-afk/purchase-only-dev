@@ -142,4 +142,35 @@ test.group('Measure quality', () => {
     assert.equal(result.quality, 'good')
     assert.deepEqual(result.reasons, [])
   })
+
+  test('downgrades a photo whose x/y scale differs by more than 5%', ({ assert }) => {
+    const result = assessView({
+      referencePx: rect(100, 100, 300, 190),
+      imageSize,
+      scale: { x: 0.5, y: 0.53 },
+    })
+
+    assert.equal(result.quality, 'fair')
+    assert.include(result.reasons.join(' ').toLowerCase(), 'miring')
+  })
+
+  test('rejects a photo whose x/y scale differs by more than 12%', ({ assert }) => {
+    const result = assessView({
+      referencePx: rect(100, 100, 300, 190),
+      imageSize,
+      scale: { x: 0.5, y: 0.58 },
+    })
+
+    assert.equal(result.quality, 'rejected')
+  })
+
+  test('keeps good quality when x/y scale is consistent', ({ assert }) => {
+    const result = assessView({
+      referencePx: rect(100, 100, 300, 190),
+      imageSize,
+      scale: { x: 0.5, y: 0.51 },
+    })
+
+    assert.equal(result.quality, 'good')
+  })
 })

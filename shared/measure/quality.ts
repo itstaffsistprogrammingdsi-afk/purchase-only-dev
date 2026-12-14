@@ -1,4 +1,4 @@
-import { quadAreaPx, quadIsConvex, type Point } from './geometry.js'
+import { quadAreaPx, quadIsConvex, scaleMismatch, type Point, type Scale } from './geometry.js'
 
 export type Quality = 'good' | 'fair' | 'estimate' | 'rejected'
 
@@ -37,6 +37,7 @@ export function assessView(input: {
   referencePx: Point[]
   imageSize: { w: number; h: number }
   tiltDeg?: number | null
+  scale?: Scale | null
 }): ViewAssessment {
   const { referencePx: points, imageSize, tiltDeg } = input
   const reasons: string[] = []
@@ -89,6 +90,25 @@ export function assessView(input: {
       cardWidthRatio,
       areaRatio,
       edgeRatio,
+    }
+  }
+
+  if (input.scale) {
+    const mismatch = scaleMismatch(input.scale)
+
+    if (mismatch > 0.12) {
+      return {
+        quality: 'rejected',
+        reasons: ['Foto terlalu miring. Tegakkan kamera atau pakai mode presisi.'],
+        cardWidthRatio,
+        areaRatio,
+        edgeRatio,
+      }
+    }
+
+    if (mismatch > 0.05) {
+      quality = worstQuality(quality, 'fair')
+      reasons.push('Foto agak miring, coba mode presisi.')
     }
   }
 
