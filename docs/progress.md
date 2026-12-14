@@ -105,3 +105,12 @@ Test bridge membuktikan:
 6. Uji perangkat fisik PWA (Android Chrome, iOS Safari, kamera, airplane mode).
 7. Acceptance test.
 8. Putuskan apakah instance debug tetap memakai seed atau diisi salinan data; siapkan deployment production terpisah.
+
+## Photo measurement (14 Des 2026)
+
+- Modul murni di shared/measure/: homografi 4 titik, penilaian kualitas kartu, dan aturan bentuk ox/cylinder/sphere/irregular.
+- UI **Ukur dari foto** di item editor: tandai 4 sudut kartu + 2 sudut barang, hasil mm dan kualitas langsung tampil, bisa diterapkan atau dikoreksi manual.
+- Satu baris purchasing_capture_measurements per dimensi (tanpa migration), disinkronkan setelah foto lewat endpoint web dan mobile.
+- Retake foto menandai measurement lama stale sehingga diminta ukur ulang.
+- Batas saat ini: sensor kemiringan belum dipakai, E2E Playwright dan uji perangkat fisik belum, deteksi marker otomatis ditunda.
+- Bukti: 19 unit test geometri/bentuk lulus, 4 functional test capture sync lulus, E2E browser sintetis 200 × 120 mm tersimpan dan tersinkron.
