@@ -205,6 +205,15 @@ export async function setMeta(key: string, value: unknown) {
   await fieldDb.meta.put({ key, value })
 }
 
+/**
+ * Sebuah perangkat dianggap siap bila master data dan sesi user sudah pernah
+ * diunduh. Dipakai untuk mencegah deep link langsung ke form kunjungan.
+ */
+export async function isPrimed(): Promise<boolean> {
+  const [user, summary] = await Promise.all([getMeta('user'), getMeta('bootstrapSummary')])
+  return Boolean(user && summary)
+}
+
 export async function initializeDevice() {
   const existing = await getMeta<string>('deviceId')
   if (existing) return existing
