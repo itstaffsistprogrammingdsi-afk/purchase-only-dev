@@ -6,6 +6,10 @@ import type User from '#models/user'
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 const SIDES = new Set(['front', 'back', 'left', 'right', 'top', 'bottom'])
 const PURCHASE_TYPES = new Set(['import', 'local'])
+const MEASUREMENT_KINDS = new Set(['length', 'width', 'height', 'diameter', 'custom'])
+const MEASUREMENT_QUALITIES = new Set(['good', 'fair', 'estimate', 'rejected'])
+const MEASUREMENT_METHODS = new Set(['photo_manual', 'photo_marker'])
+const MAX_MEASUREMENT_MM = 5000
 
 type RawRow = Record<string, unknown>
 
@@ -156,6 +160,111 @@ function mapItem(row: RawRow) {
     targetDivisionId: row.target_division_id ? String(row.target_division_id) : null,
     version: Number(row.version),
     updatedAt: iso(row.updated_at),
+  }
+}
+
+function measurementPoint(value: unknown, field: string) {
+  const raw = value as { x?: unknown; y?: unknown } | null
+  const x = Number(raw?.x)
+  const y = Number(raw?.y)
+
+  if (!Number.isFinite(x) || !Number.isFinite(y) || x < 0 || x > 1 || y < 0 || y > 1) {
+    throw new PurchasingCaptureError(`${field} tidak valid.`)
+  }
+
+  return { x, y }
+}
+
+function measurementPoints(value: unknown) {
+  const raw = value as { corners?: unknown; start?: unknown; end?: unknown } | null
+  if (!raw || !Array.isArray(raw.corners) || raw.corners.length !== 4) {
+    throw new PurchasingCaptureError('Empat sudut kartu wajib diisi.')
+  }
+
+  return {
+    corners: raw.corners.map((point, index) => measurementPoint(point, `Sudut kartu ${index + 1}`)),
+    start: measurementPoint(raw.start, 'Titik awal ukur'),
+    end: measurementPoint(raw.end, 'Titik akhir ukur'),
+  }
+}
+
+function measurementReference(value: unknown) {
+  const raw = value as { name?: unknown; widthMm?: unknown; heightMm?: unknown } | null
+  const widthMm = Number(raw?.widthMm)
+  const heightMm = Number(raw?.heightMm)
+
+  if (!Number.isFinite(widthMm) || widthMm <= 0 || widthMm > MAX_MEASUREMENT_MM) {
+    throw new PurchasingCaptureError('Lebar kartu acuan tidak valid.')
+  }
+  if (!Number.isFinite(heightMm) || heightMm <= 0 || heightMm > MAX_MEASUREMENT_MM) {
+    throw new PurchasingCaptureError('Tinggi kartu acuan tidak valid.')
+  }
+
+  return { name: text(raw?.name, 80) || 'Kartu acuan', widthMm, heightMm }
+}
+
+function mapMeasurement(row: RawRow) {
+  const parse = (value: unknown) => {
+    if (typeof value !== 'string') return value ?? null
+    try {
+      return JSON.parse(value)
+    } catch {
+      return null
+    }
+  }
+
+  return {
+    id: String(row.id),
+    itemId: String(row.item_id),
+    photoId: row.photo_id ? String(row.photo_id) : null,
+    kind: String(row.kind),
+    label: row.label ? String(row.label) : null,
+    points: parse(row.points),
+    reference: parse(row.reference),
+    measuredMm: row.measured_mm === null ? null : Number(row.measured_mm),
+    correctedMm: row.corrected_mm === null ? null : Number(row.corrected_mm),
+    quality: String(row.quality),
+    method: String(row.method),
+    version: Number(row.version),
+    updatedAt: iso(row.updated_at),
+  }
+}
+
+function measurementMatches(
+  current: RawRow,
+  payload: {
+    photo_id: string | null
+    kind: string
+    label: string | null
+    points: string
+    reference: string
+    measured_mm: number
+    corrected_mm: number | null
+    quality: string
+    method: string
+  }
+) {
+  try {
+    const currentPhoto = current.photo_id ? String(current.photo_id) : null
+    const currentCorrected =
+      current.corrected_mm === null || current.corrected_mm === undefined
+        ? null
+        : Number(current.corrected_mm)
+    const currentLabel = current.label ? String(current.label) : null
+
+    return (
+      currentPhoto === payload.photo_id &&
+      String(current.kind) === payload.kind &&
+      currentLabel === payload.label &&
+      Number(current.measured_mm) === payload.measured_mm &&
+      currentCorrected === payload.corrected_mm &&
+      String(current.quality) === payload.quality &&
+      String(current.method) === payload.method &&
+      JSON.stringify(measurementPoints(current.points)) === payload.points &&
+      JSON.stringify(measurementReference(current.reference)) === payload.reference
+    )
+  } catch {
+    return false
   }
 }
 
@@ -371,6 +480,138 @@ export default class PurchasingCaptureService {
         .update({ ...payload, version, updated_at: new Date() })
         .returning('*')
       return mapItem(updated)
+    })
+  }
+
+  /**
+   * Upsert idempoten untuk hasil ukur foto. Server tidak menghitung ulang
+   * homografi; nilai mm dan titik disimpan sebagai bukti dan audit.
+   */
+  static async upsertMeasurement(actor: User, id: string, input: Record<string, unknown>) {
+    const measurementId = uuid(id, 'ID pengukuran')
+    const version = positiveInteger(input.version, 'Versi', 1)
+    const itemId = uuid(input.itemId, 'Item')
+    const photoId = optionalUuid(input.photoId, 'Foto')
+
+    const kind = text(input.kind, 16)
+    if (!MEASUREMENT_KINDS.has(kind)) {
+      throw new PurchasingCaptureError('Jenis ukuran tidak valid.')
+    }
+
+    const quality = text(input.quality, 16) || 'estimate'
+    if (!MEASUREMENT_QUALITIES.has(quality)) {
+      throw new PurchasingCaptureError('Kualitas ukuran tidak valid.')
+    }
+
+    const method = text(input.method, 24) || 'photo_manual'
+    if (!MEASUREMENT_METHODS.has(method)) {
+      throw new PurchasingCaptureError('Metode ukur tidak valid.')
+    }
+
+    const measuredMm = number(input.measuredMm, 0, 'Ukuran')
+    if (measuredMm <= 0 || measuredMm > MAX_MEASUREMENT_MM) {
+      throw new PurchasingCaptureError('Ukuran harus antara 0 dan 5000 mm.')
+    }
+
+    const correctedRaw = input.correctedMm
+    const correctedMm =
+      correctedRaw === null || correctedRaw === undefined || correctedRaw === ''
+        ? null
+        : number(correctedRaw, 0, 'Koreksi ukuran')
+    if (correctedMm !== null && (correctedMm <= 0 || correctedMm > MAX_MEASUREMENT_MM)) {
+      throw new PurchasingCaptureError('Koreksi harus antara 0 dan 5000 mm.')
+    }
+
+    const points = measurementPoints(input.points)
+    const reference = measurementReference(input.reference)
+    const label = optionalText(input.label, 120)
+
+    const owned = await db
+      .from('purchasing_capture_items')
+      .join(
+        'purchasing_capture_visits',
+        'purchasing_capture_visits.id',
+        'purchasing_capture_items.visit_id'
+      )
+      .where('purchasing_capture_items.id', itemId)
+      .where('purchasing_capture_visits.user_id', actor.id)
+      .select('purchasing_capture_items.id')
+      .first()
+    if (!owned) throw new PurchasingCaptureError('Item tidak ditemukan.', 404)
+
+    if (photoId) {
+      const photo = await db
+        .from('purchasing_capture_photos')
+        .where('id', photoId)
+        .where('item_id', itemId)
+        .first()
+      if (!photo) throw new PurchasingCaptureError('Foto tidak ditemukan.', 422)
+    }
+
+    const payload = {
+      item_id: itemId,
+      photo_id: photoId,
+      kind,
+      label,
+      points: JSON.stringify(points),
+      reference: JSON.stringify(reference),
+      measured_mm: measuredMm,
+      corrected_mm: correctedMm,
+      quality,
+      method,
+    }
+
+    return db.transaction(async (trx) => {
+      const current = await trx
+        .from('purchasing_capture_measurements')
+        .where('id', measurementId)
+        .forUpdate()
+        .first()
+
+      if (current && String(current.item_id) !== itemId) {
+        throw new PurchasingCaptureError(
+          'Pengukuran terhubung ke item lain.',
+          409,
+          mapMeasurement(current)
+        )
+      }
+
+      if (!current) {
+        const [inserted] = await trx
+          .table('purchasing_capture_measurements')
+          .insert({
+            id: measurementId,
+            version,
+            ...payload,
+            created_at: new Date(),
+            updated_at: new Date(),
+          })
+          .returning('*')
+        return mapMeasurement(inserted)
+      }
+
+      const unchanged = measurementMatches(current, payload)
+      if (
+        version < Number(current.version) ||
+        (version === Number(current.version) && !unchanged)
+      ) {
+        throw new PurchasingCaptureError(
+          'Pengukuran sudah diperbarui di perangkat lain.',
+          409,
+          mapMeasurement(current)
+        )
+      }
+
+      if (version === Number(current.version)) {
+        return mapMeasurement(current)
+      }
+
+      const [updated] = await trx
+        .from('purchasing_capture_measurements')
+        .where('id', measurementId)
+        .update({ ...payload, version, updated_at: new Date() })
+        .returning('*')
+      return mapMeasurement(updated)
     })
   }
 

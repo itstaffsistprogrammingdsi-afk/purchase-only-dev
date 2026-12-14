@@ -229,6 +229,16 @@ export default class PurchasingCaptureController {
     return response.ok(item)
   }
 
+  async measurement({ params, request, bouncer, response, auth }: HttpContext) {
+    await bouncer.with(PurchasePolicy).authorize('manageFieldPurchase')
+    const measurement = await PurchasingCaptureService.upsertMeasurement(
+      auth.user!,
+      params.id,
+      request.all()
+    )
+    return response.ok(measurement)
+  }
+
   async photo({ params, request, bouncer, response, auth }: HttpContext) {
     await bouncer.with(PurchasePolicy).authorize('manageFieldPurchase')
 

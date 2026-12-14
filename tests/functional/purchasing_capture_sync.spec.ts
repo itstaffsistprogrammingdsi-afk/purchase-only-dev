@@ -58,6 +58,9 @@ test.group('Field capture sync', (group) => {
   })
 
   group.teardown(async () => {
+    if (itemId) {
+      await db.from('purchasing_capture_measurements').where('item_id', itemId).delete()
+    }
     if (photoPath) {
       await unlink(CapturePhotoService.absolutePath(photoPath)).catch(() => undefined)
     }
@@ -194,5 +197,92 @@ test.group('Field capture sync', (group) => {
 
     const anonymous = await client.get(`/api/purchasing/capture/photos/${photoId}`)
     anonymous.assertStatus(401)
+  })
+
+  test('upserts photo measurements idempotently and rejects stale versions', async ({
+    client,
+    assert,
+  }) => {
+    const measurementId = crypto.randomUUID()
+    const base = {
+      itemId,
+      photoId,
+      kind: 'width',
+      label: 'Lebar depan',
+      points: {
+        corners: [
+          { x: 0.1, y: 0.1 },
+          { x: 0.4, y: 0.1 },
+          { x: 0.4, y: 0.3 },
+          { x: 0.1, y: 0.3 },
+        ],
+        start: { x: 0.12, y: 0.12 },
+        end: { x: 0.38, y: 0.12 },
+      },
+      reference: { name: 'KTP', widthMm: 85.6, heightMm: 54 },
+      measuredMm: 123.4,
+      correctedMm: null,
+      quality: 'good',
+      method: 'photo_manual',
+      version: 1,
+    }
+
+    const created = await client
+      .put(`/api/purchasing/capture/measurements/${measurementId}`)
+      .loginAs(procurement)
+      .withCsrfToken()
+      .json(base)
+    created.assertStatus(200)
+    assert.equal(created.body().id, measurementId)
+    assert.equal(created.body().measuredMm, 123.4)
+    assert.equal(created.body().version, 1)
+    assert.equal(created.body().points.start.x, 0.12)
+
+    const retry = await client
+      .put(`/api/purchasing/capture/measurements/${measurementId}`)
+      .loginAs(procurement)
+      .withCsrfToken()
+      .json(base)
+    retry.assertStatus(200)
+    assert.equal(retry.body().version, 1)
+
+    const stale = await client
+      .put(`/api/purchasing/capture/measurements/${measurementId}`)
+      .loginAs(procurement)
+      .withCsrfToken()
+      .json({ ...base, measuredMm: 130 })
+    stale.assertStatus(409)
+    assert.equal(stale.body().current.version, 1)
+
+    const updated = await client
+      .put(`/api/purchasing/capture/measurements/${measurementId}`)
+      .loginAs(procurement)
+      .withCsrfToken()
+      .json({ ...base, correctedMm: 125, version: 2 })
+    updated.assertStatus(200)
+    assert.equal(updated.body().version, 2)
+    assert.equal(updated.body().correctedMm, 125)
+    assert.equal(updated.body().measuredMm, 123.4)
+
+    const zero = await client
+      .put(`/api/purchasing/capture/measurements/${crypto.randomUUID()}`)
+      .loginAs(procurement)
+      .withCsrfToken()
+      .json({ ...base, measuredMm: 0 })
+    zero.assertStatus(422)
+
+    const unknownItem = await client
+      .put(`/api/purchasing/capture/measurements/${crypto.randomUUID()}`)
+      .loginAs(procurement)
+      .withCsrfToken()
+      .json({ ...base, itemId: crypto.randomUUID() })
+    unknownItem.assertStatus(404)
+
+    const denied = await client
+      .put(`/api/purchasing/capture/measurements/${crypto.randomUUID()}`)
+      .loginAs(staff)
+      .withCsrfToken()
+      .json(base)
+    denied.assertStatus(403)
   })
 })

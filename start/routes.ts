@@ -117,6 +117,7 @@ router
         router.get('/bootstrap', [PurchasingCapture, 'bootstrap']).as('bootstrap')
         router.put('/visits/:id', [PurchasingCapture, 'visit']).as('visit')
         router.put('/items/:id', [PurchasingCapture, 'item']).as('item')
+        router.put('/measurements/:id', [PurchasingCapture, 'measurement']).as('measurement')
         router.put('/items/:id/photos/:side', [PurchasingCapture, 'photo']).as('photo')
         router.post('/visits/:id/submit', [PurchasingCapture, 'submit']).as('submit')
         router.get('/photos/:id', [PurchasingCapture, 'showPhoto']).as('showPhoto')
@@ -256,6 +257,9 @@ router
     router.get('/capture/bootstrap', [PurchasingCapture, 'bootstrap']).as('capture.bootstrap')
     router.put('/capture/visits/:id', [PurchasingCapture, 'visit']).as('capture.visit')
     router.put('/capture/items/:id', [PurchasingCapture, 'item']).as('capture.item')
+    router
+      .put('/capture/measurements/:id', [PurchasingCapture, 'measurement'])
+      .as('capture.measurement')
     router.put('/capture/items/:id/photos/:side', [PurchasingCapture, 'photo']).as('capture.photo')
     router.post('/capture/visits/:id/submit', [PurchasingCapture, 'submit']).as('capture.submit')
     router.get('/capture/photos/:id', [PurchasingCapture, 'showPhoto']).as('capture.showPhoto')
