@@ -541,7 +541,7 @@ export default function PurchaseDetailPage() {
               },
               {
                 key: 'field-photos',
-                label: `Foto lapangan (${data.fieldPhotos.length})`,
+                label: `Foto offline (${data.fieldPhotos.length})`,
                 children:
                   data.fieldPhotos.length > 0 ? (
                     <div className="detail-field-photos">
@@ -568,8 +568,8 @@ export default function PurchaseDetailPage() {
                     </div>
                   ) : (
                     <EmptyState
-                      title="Belum ada foto lapangan"
-                      description="Foto item dari pembelian lapangan akan tampil di sini setelah finalisasi."
+                      title="Belum ada foto offline"
+                      description="Foto item dari pembelian offline akan tampil di sini setelah finalisasi."
                     />
                   ),
               },

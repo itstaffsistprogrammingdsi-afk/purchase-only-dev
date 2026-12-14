@@ -422,7 +422,7 @@ export default function SupplierPurchasesPage() {
       <div className="field-purchase-panel__head">
         <div>
           <span className="field-purchase-eyebrow">
-            <Smartphone size={15} /> Mode lapangan
+            <Smartphone size={15} /> Mode offline
           </span>
           <h2>Pembelian tanpa jaringan</h2>
           <p>
@@ -434,12 +434,12 @@ export default function SupplierPurchasesPage() {
           <Button type="primary" icon={<Plus size={16} />} onClick={() => openField('/new')}>
             Buat baru
           </Button>
-          <Button onClick={() => openField('/')}>Buka mode lapangan</Button>
+          <Button onClick={() => openField('/')}>Buka mode offline</Button>
         </div>
       </div>
 
       {fieldDrafts.isLoading ? (
-        <div className="field-purchase-empty">Memuat draft lapangan…</div>
+        <div className="field-purchase-empty">Memuat draft offline…</div>
       ) : fieldDrafts.error ? (
         <div className="field-purchase-empty field-purchase-empty--error">
           <span>Draft lokal tidak dapat dibaca di browser ini.</span>
@@ -450,10 +450,10 @@ export default function SupplierPurchasesPage() {
       ) : draftCount === 0 ? (
         <div className="field-purchase-empty">
           <Smartphone size={28} />
-          <strong>Belum ada draft lapangan</strong>
+          <strong>Belum ada draft offline</strong>
           <span>Mulai kunjungan pertama; tidak perlu koneksi setelah master tersimpan.</span>
           <Button type="primary" icon={<Plus size={16} />} onClick={() => openField('/new')}>
-            Buat pembelian lapangan
+            Buat pembelian offline
           </Button>
         </div>
       ) : (
@@ -516,7 +516,7 @@ export default function SupplierPurchasesPage() {
       )}
 
       <p className="field-purchase-note">
-        Draft lapangan tersimpan di browser perangkat ini. Setelah disinkronkan, pembelian masuk ke
+        Draft offline tersimpan di browser perangkat ini. Setelah disinkronkan, pembelian masuk ke
         tab Online dan mengikuti alur finalisasi yang sama.
       </p>
     </section>
@@ -525,11 +525,11 @@ export default function SupplierPurchasesPage() {
   return (
     <Page
       title="Pembelian"
-      description="Kelola pembelian online, atau lanjutkan draft lapangan yang tersimpan di perangkat ini."
+      description="Kelola pembelian online, atau lanjutkan draft offline yang tersimpan di perangkat ini."
       actions={
         mode === 'lapangan' ? (
           <Button type="primary" icon={<Plus size={16} />} onClick={() => openField('/new')}>
-            Buat pembelian lapangan
+            Buat pembelian offline
           </Button>
         ) : (
           <Button type="primary" icon={<Plus size={16} />} onClick={() => setCreateOpen(true)}>
@@ -545,7 +545,7 @@ export default function SupplierPurchasesPage() {
         onChange={(value) => setMode(value as 'online' | 'lapangan')}
         options={[
           { label: 'Online', value: 'online' },
-          { label: `Lapangan${draftCount > 0 ? ` (${draftCount})` : ''}`, value: 'lapangan' },
+          { label: `Offline${draftCount > 0 ? ` (${draftCount})` : ''}`, value: 'lapangan' },
         ]}
       />
 

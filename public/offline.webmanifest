@@ -1,6 +1,6 @@
 {
-  "name": "Pembelian Lapangan",
-  "short_name": "Beli Lapangan",
+  "name": "Pembelian Offline",
+  "short_name": "Beli Offline",
   "description": "Buat pembelian, item, dan foto barang langsung dari lokasi, lalu sinkronkan saat online.",
   "start_url": "/purchasing/offline",
   "scope": "/purchasing/offline",

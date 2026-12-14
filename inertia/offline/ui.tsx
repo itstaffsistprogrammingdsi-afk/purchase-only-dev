@@ -52,7 +52,7 @@ export function ScreenHeader({
         <ChevronLeft size={20} />
       </button>
       <div className="field-screen-head__copy">
-        <span className="field-eyebrow">Pembelian lapangan</span>
+        <span className="field-eyebrow">Pembelian offline</span>
         <h2>{title}</h2>
         {subtitle && <p>{subtitle}</p>}
       </div>

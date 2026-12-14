@@ -245,7 +245,7 @@ export default function VisitForm({
 
       {formError && <InlineNotice tone="error">{formError}</InlineNotice>}
 
-      <Section title="Kunjungan" hint="Nama yang mudah dikenali tim di lapangan.">
+      <Section title="Kunjungan" hint="Nama yang mudah dikenali tim.">
         <Field label="Nama kunjungan" required wide>
           <input
             className="field-input"
@@ -473,7 +473,7 @@ export default function VisitForm({
             rows={3}
             value={form.notes}
             onChange={(event) => update('notes', event.target.value)}
-            placeholder="Termin, instruksi pengiriman, atau catatan lapangan"
+            placeholder="Termin, instruksi pengiriman, atau catatan tambahan"
           />
         </Field>
       </Section>

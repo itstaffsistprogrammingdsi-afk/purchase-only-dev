@@ -370,7 +370,7 @@ export default class PurchasingCaptureSubmitService {
         supplierId: supplier.id,
         details,
         fieldFinalizedAt: finalizedAt.toISO(),
-        message: 'Pembelian lapangan berhasil difinalisasi.',
+        message: 'Pembelian offline berhasil difinalisasi.',
       }
 
       await trx.from('purchase_capture_links').where('id', link.id).update({

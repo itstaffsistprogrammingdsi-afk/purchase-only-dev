@@ -186,7 +186,7 @@ export default function VisitDetail({
           <Check size={20} />
           <div>
             <strong>Pembelian final dibuat</strong>
-            <span>{visit.submitMessage ?? 'Data lapangan sudah masuk ke pembelian.'}</span>
+            <span>{visit.submitMessage ?? 'Data offline sudah masuk ke pembelian.'}</span>
           </div>
           {visit.supplierPurchaseId && navigator.onLine && (
             <button
@@ -254,7 +254,7 @@ export default function VisitDetail({
       {!visit.submitStatus && (
         <section className="field-submit-card">
           <div>
-            <strong>Selesaikan di lapangan?</strong>
+            <strong>Selesaikan offline?</strong>
             <span>
               {ready
                 ? 'Data wajib sudah lengkap. Finalisasi akan membuat pembelian final di server.'
@@ -267,7 +267,7 @@ export default function VisitDetail({
             onClick={onSubmit}
             disabled={!ready || submitting}
           >
-            {submitting ? 'Menyinkronkan…' : 'Selesaikan di lapangan'}
+            {submitting ? 'Menyinkronkan…' : 'Selesaikan offline'}
           </button>
         </section>
       )}

@@ -567,7 +567,7 @@ export default function OfflineApp() {
               onClick={() => navigate('/new')}
             >
               <Plus size={16} />
-              Buat pembelian lapangan
+              Buat pembelian offline
             </button>
           ) : (
             <button
@@ -712,7 +712,7 @@ export default function OfflineApp() {
       <section className="field-card" aria-labelledby="visits-title">
         <div className="field-card__head">
           <div>
-            <span className="field-eyebrow">Draft lapangan</span>
+            <span className="field-eyebrow">Draft offline</span>
             <h3 id="visits-title">Kunjungan di perangkat</h3>
           </div>
           <span className="field-count">{myDrafts.length}</span>
@@ -800,7 +800,7 @@ export default function OfflineApp() {
             <ArrowLeft size={15} /> Kembali saat online
           </span>
         )}
-        <span>Fase 2 · capture lapangan</span>
+        <span>Fase 2 · capture offline</span>
       </footer>
     </>
   )
@@ -813,8 +813,8 @@ export default function OfflineApp() {
             <Smartphone size={19} />
           </span>
           <div>
-            <span className="field-brand__eyebrow">Purchase / Lapangan</span>
-            <h1>Pembelian Lapangan</h1>
+            <span className="field-brand__eyebrow">Purchase / Offline</span>
+            <h1>Pembelian Offline</h1>
           </div>
         </div>
         <div className={`field-network${online ? ' is-online' : ''}`}>
@@ -931,7 +931,7 @@ export default function OfflineApp() {
         {route.name !== 'home' && !canCapture && (
           <div className="field-empty">
             <AlertTriangle size={26} />
-            <strong>Mode lapangan belum siap</strong>
+            <strong>Mode offline belum siap</strong>
             <span>Siapkan master data terlebih dahulu saat perangkat online.</span>
             <button
               type="button"

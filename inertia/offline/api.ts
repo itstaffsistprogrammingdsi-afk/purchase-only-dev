@@ -27,7 +27,7 @@ export async function fetchBootstrap(): Promise<BootstrapPayload> {
   }
 
   if (response.status === 403) {
-    throw new BootstrapError('Akun ini tidak punya akses ke pembelian lapangan.', 403)
+    throw new BootstrapError('Akun ini tidak punya akses ke pembelian offline.', 403)
   }
 
   if (!response.ok) {

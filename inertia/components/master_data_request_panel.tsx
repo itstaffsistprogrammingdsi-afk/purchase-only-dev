@@ -430,7 +430,7 @@ export default function MasterDataRequestPanel({ search = '' }: { search?: strin
       >
         <p className="muted" style={{ marginBottom: 16 }}>
           Lengkapi kode dan kategori agar produk bisa dipakai untuk finalisasi pembelian. Setelah
-          disimpan, pengajuan dipenuhi dan pembelian lapangan dilanjutkan otomatis.
+          disimpan, pengajuan dipenuhi dan pembelian offline dilanjutkan otomatis.
         </p>
         <Form
           form={productForm}
