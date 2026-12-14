@@ -51,6 +51,7 @@ jobs:
           docker exec -i -e PGPASSWORD=purchase_local_dev "${{ job.services.postgres.id }}" \
             psql -h 127.0.0.1 -U purchase_app -d purchase_test -v ON_ERROR_STOP=1 < database/ci/seed.sql
       - run: npm ci
+      - run: node ace codegen
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
