@@ -235,7 +235,7 @@ export default function MeasureScreen({
   }, [card, mode, cardBox, corners, viewBoxHeight])
 
   const measurement = useMemo(() => {
-    if (!card || step !== 'result') return null
+    if (!card || step === 'card') return null
 
     if (mode === 'quick') {
       const scale = scaleFromReferenceBox(pixelBox(cardBox, viewBoxHeight), card)
