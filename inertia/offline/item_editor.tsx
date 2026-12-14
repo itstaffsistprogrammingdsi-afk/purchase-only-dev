@@ -459,9 +459,7 @@ export default function ItemEditor({
             onChange={(event) => update('targetWarehouseId', event.target.value)}
           >
             <option value="">
-              {options.warehouse.length > 0
-                ? 'Pilih gudang…'
-                : 'Belum ada master — pilih nanti'}
+              {options.warehouse.length > 0 ? 'Pilih gudang…' : 'Belum ada master — pilih nanti'}
             </option>
             {options.warehouse.map((row) => (
               <option key={row.id} value={row.refId}>
