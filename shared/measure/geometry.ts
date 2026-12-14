@@ -1,6 +1,10 @@
 export type Point = { x: number; y: number }
 export type Corners = [Point, Point, Point, Point]
 export type Homography = number[]
+export type BoxRect = { x: number; y: number; width: number; height: number }
+export type Scale = { x: number; y: number }
+export type MmSize = { widthMm: number; heightMm: number }
+export type CardSize = { widthMm: number; heightMm: number }
 
 type Matrix3 = [number, number, number, number, number, number, number, number, number]
 
@@ -242,4 +246,52 @@ export function boundingBoxMm(homography: Homography, points: Point[]) {
   }
 
   return { widthMm: maxX - minX, heightMm: maxY - minY }
+}
+
+function validLength(value: number) {
+  return Number.isFinite(value) && value > 0
+}
+
+/**
+ * Skala mm per piksel untuk mode cepat. Sisi panjang kartu selalu dipetakan ke
+ * sumbu panjang kotak, sehingga kartu portrait/landscape terdeteksi otomatis
+ * dari rasio kotak.
+ */
+export function scaleFromReferenceBox(boxPx: BoxRect, cardMm: CardSize): Scale | null {
+  if (!validLength(boxPx.width) || !validLength(boxPx.height)) return null
+  if (!validLength(cardMm.widthMm) || !validLength(cardMm.heightMm)) return null
+
+  const longSide = Math.max(cardMm.widthMm, cardMm.heightMm)
+  const shortSide = Math.min(cardMm.widthMm, cardMm.heightMm)
+  const landscape = boxPx.width >= boxPx.height
+
+  const horizontalMm = landscape ? longSide : shortSide
+  const verticalMm = landscape ? shortSide : longSide
+
+  const scale = {
+    x: horizontalMm / boxPx.width,
+    y: verticalMm / boxPx.height,
+  }
+
+  if (!validLength(scale.x) || !validLength(scale.y)) return null
+  return scale
+}
+
+/** Ukuran mm sebuah kotak barang memakai skala per sumbu dari kartu. */
+export function sizeFromBoxMm(scale: Scale, boxPx: BoxRect): MmSize | null {
+  if (!validLength(scale.x) || !validLength(scale.y)) return null
+  if (!validLength(boxPx.width) || !validLength(boxPx.height)) return null
+
+  const widthMm = boxPx.width * scale.x
+  const heightMm = boxPx.height * scale.y
+  if (!validLength(widthMm) || !validLength(heightMm)) return null
+
+  return { widthMm, heightMm }
+}
+
+/** Selisih relatif skala X dan Y; dipakai untuk menilai kemiringan foto. */
+export function scaleMismatch(scale: Scale): number {
+  const largest = Math.max(scale.x, scale.y)
+  if (!validLength(largest)) return 1
+  return Math.abs(scale.x - scale.y) / largest
 }

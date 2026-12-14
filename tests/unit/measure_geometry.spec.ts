@@ -7,6 +7,8 @@ import {
   quadAreaPx,
   quadIsConvex,
   referenceCorners,
+  scaleFromReferenceBox,
+  sizeFromBoxMm,
 } from '../../shared/measure/geometry.js'
 
 // Proyeksi sintetis: bidang mm -> piksel (perspektif ringan)
@@ -112,5 +114,55 @@ test.group('Measure geometry', () => {
     const back = applyHomography(homography, px[2])
     assert.closeTo(back.x, 100, 0.01)
     assert.closeTo(back.y, 50, 0.01)
+  })
+
+  test('derives per-axis scale from a landscape reference box', ({ assert }) => {
+    const scale = scaleFromReferenceBox(
+      { x: 0, y: 0, width: 171.2, height: 107.96 },
+      { widthMm: 85.6, heightMm: 53.98 }
+    )
+
+    assert.isNotNull(scale)
+    assert.closeTo(scale!.x, 0.5, 0.001)
+    assert.closeTo(scale!.y, 0.5, 0.001)
+  })
+
+  test('swaps card sides for a portrait reference box', ({ assert }) => {
+    const scale = scaleFromReferenceBox(
+      { x: 0, y: 0, width: 107.96, height: 171.2 },
+      { widthMm: 85.6, heightMm: 53.98 }
+    )
+
+    assert.isNotNull(scale)
+    assert.closeTo(scale!.x, 53.98 / 107.96, 0.001)
+    assert.closeTo(scale!.y, 85.6 / 171.2, 0.001)
+  })
+
+  test('rejects an empty reference box', ({ assert }) => {
+    assert.isNull(
+      scaleFromReferenceBox(
+        { x: 0, y: 0, width: 0, height: 100 },
+        { widthMm: 85.6, heightMm: 53.98 }
+      )
+    )
+    assert.isNull(
+      scaleFromReferenceBox(
+        { x: 0, y: 0, width: 100, height: 100 },
+        { widthMm: 0, heightMm: 53.98 }
+      )
+    )
+  })
+
+  test('converts an object box to mm with per-axis scale', ({ assert }) => {
+    const size = sizeFromBoxMm({ x: 0.5, y: 0.5 }, { x: 0, y: 0, width: 400, height: 240 })
+
+    assert.isNotNull(size)
+    assert.closeTo(size!.widthMm, 200, 0.001)
+    assert.closeTo(size!.heightMm, 120, 0.001)
+  })
+
+  test('rejects an empty object box or invalid scale', ({ assert }) => {
+    assert.isNull(sizeFromBoxMm({ x: 0.5, y: 0.5 }, { x: 0, y: 0, width: 0, height: 100 }))
+    assert.isNull(sizeFromBoxMm({ x: 0, y: 0.5 }, { x: 0, y: 0, width: 100, height: 100 }))
   })
 })
