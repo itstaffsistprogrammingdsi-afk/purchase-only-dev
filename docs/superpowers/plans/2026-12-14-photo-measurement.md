@@ -46,10 +46,10 @@ Sumber: `/var/www/dsi-purchase/inertia/measure/` (bukan `dsi-purchase-dev`).
 - [x] 3. Penyimpanan lokal (Dexie measurements + stale saat retake)
 - [x] 4. Endpoint sync `PUT /api/purchasing/capture/measurements/:id` + route mobile
 - [x] 5. UI ukur (canvas, titik, loupe) + integrasi item editor + sync
-- [ ] 6. Spike deteksi marker (opsional)
-- [ ] 7. E2E Playwright
+- [ ] 6. Spike deteksi marker (opsional, ditunda)
+- [ ] 7. E2E Playwright otomatis (manual browser E2E sudah lulus)
 - [ ] 8. Uji perangkat fisik + kalibrasi
-- [ ] 9. Dokumentasi + deploy
+- [x] 9. Dokumentasi + deploy (dokumen, deploy debug, E2E HTTPS manual)
 
 ## Acceptance inti
 
