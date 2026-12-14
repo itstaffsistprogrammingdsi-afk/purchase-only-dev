@@ -1303,6 +1303,13 @@ CREATE TABLE public.purchasing_capture_visits (
     supplier_contact character varying(150),
     supplier_phone character varying(60),
     supplier_city character varying(120),
+    device_id uuid,
+    app_version character varying(32),
+    due_date date,
+    purchase_type character varying(16),
+    countries character varying(3)[],
+    departure_date date,
+    target_cbm numeric(18,6),
     CONSTRAINT purchasing_capture_visits_pkey PRIMARY KEY (id)
 );
 
@@ -1353,6 +1360,9 @@ CREATE TABLE public.purchasing_capture_items (
     reorder_code character varying(120),
     verification_status character varying(32),
     design_link text,
+    product_ref uuid,
+    target_warehouse_id uuid,
+    target_division_id uuid,
     CONSTRAINT purchasing_capture_items_pkey PRIMARY KEY (id)
 );
 
@@ -4119,6 +4129,22 @@ ALTER TABLE ONLY public.purchasing_capture_items
 
 ALTER TABLE ONLY public.purchasing_capture_items
     ADD CONSTRAINT purchasing_capture_items_type_id_foreign FOREIGN KEY (type_id) REFERENCES public.product_types(id) ON DELETE SET NULL;
+
+
+--
+-- Name: purchasing_capture_items purchasing_capture_items_target_warehouse_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.purchasing_capture_items
+    ADD CONSTRAINT purchasing_capture_items_target_warehouse_id_foreign FOREIGN KEY (target_warehouse_id) REFERENCES public.warehouses(id) ON DELETE SET NULL;
+
+
+--
+-- Name: purchasing_capture_items purchasing_capture_items_target_division_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.purchasing_capture_items
+    ADD CONSTRAINT purchasing_capture_items_target_division_id_foreign FOREIGN KEY (target_division_id) REFERENCES public.divisions(id) ON DELETE SET NULL;
 
 
 --

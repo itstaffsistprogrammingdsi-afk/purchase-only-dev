@@ -40,3 +40,74 @@ export async function fetchBootstrap(): Promise<BootstrapPayload> {
 
   return (await response.json()) as BootstrapPayload
 }
+
+export class CaptureApiError extends Error {
+  constructor(
+    message: string,
+    public status: number,
+    public current?: Record<string, unknown>
+  ) {
+    super(message)
+  }
+}
+
+function xsrfToken() {
+  const match = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/)
+  return match ? decodeURIComponent(match[1]) : ''
+}
+
+async function captureResponse<T>(response: Response): Promise<T> {
+  if (response.status === 401) throw new AuthExpiredError()
+
+  if (!response.ok) {
+    const payload = await response.json().catch(() => ({}))
+    throw new CaptureApiError(
+      payload.error ?? `Sinkronisasi gagal (status ${response.status})`,
+      response.status,
+      payload.current
+    )
+  }
+
+  return (await response.json()) as T
+}
+
+export async function putJson<T>(url: string, body: unknown): Promise<T> {
+  const response = await fetch(url, {
+    method: 'PUT',
+    credentials: 'same-origin',
+    headers: {
+      'Accept': 'application/json',
+      'Content-Type': 'application/json',
+      'X-XSRF-TOKEN': xsrfToken(),
+    },
+    body: JSON.stringify(body),
+  })
+
+  return captureResponse<T>(response)
+}
+
+export async function uploadPhoto<T>(
+  itemId: string,
+  side: string,
+  photoId: string,
+  blob: Blob
+): Promise<T> {
+  const form = new FormData()
+  form.append('id', photoId)
+  form.append('file', blob, `${side}.jpg`)
+
+  const response = await fetch(
+    `/api/purchasing/capture/items/${itemId}/photos/${encodeURIComponent(side)}`,
+    {
+      method: 'PUT',
+      credentials: 'same-origin',
+      headers: {
+        'Accept': 'application/json',
+        'X-XSRF-TOKEN': xsrfToken(),
+      },
+      body: form,
+    }
+  )
+
+  return captureResponse<T>(response)
+}

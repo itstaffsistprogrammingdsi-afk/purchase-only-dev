@@ -108,9 +108,13 @@ test.group('Shared schema contract', () => {
       WHERE table_schema = 'public'
         AND (table_name, column_name) IN (
           ('purchasing_capture_visits', 'version'),
+          ('purchasing_capture_visits', 'device_id'),
+          ('purchasing_capture_visits', 'purchase_type'),
           ('purchasing_capture_items', 'qty'),
           ('purchasing_capture_items', 'length_mm'),
           ('purchasing_capture_items', 'diameter_mm'),
+          ('purchasing_capture_items', 'product_ref'),
+          ('purchasing_capture_items', 'target_warehouse_id'),
           ('purchasing_capture_photos', 'side'),
           ('purchasing_capture_photos', 'sha256'),
           ('purchasing_capture_measurements', 'method')
@@ -120,10 +124,14 @@ test.group('Shared schema contract', () => {
     assert.deepEqual(columns.rows.map((row) => `${row.table_name}.${row.column_name}`).sort(), [
       'purchasing_capture_items.diameter_mm',
       'purchasing_capture_items.length_mm',
+      'purchasing_capture_items.product_ref',
       'purchasing_capture_items.qty',
+      'purchasing_capture_items.target_warehouse_id',
       'purchasing_capture_measurements.method',
       'purchasing_capture_photos.sha256',
       'purchasing_capture_photos.side',
+      'purchasing_capture_visits.device_id',
+      'purchasing_capture_visits.purchase_type',
       'purchasing_capture_visits.version',
     ])
   })

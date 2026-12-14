@@ -111,6 +111,10 @@ router
     router
       .group(() => {
         router.get('/bootstrap', [PurchasingCapture, 'bootstrap']).as('bootstrap')
+        router.put('/visits/:id', [PurchasingCapture, 'visit']).as('visit')
+        router.put('/items/:id', [PurchasingCapture, 'item']).as('item')
+        router.put('/items/:id/photos/:side', [PurchasingCapture, 'photo']).as('photo')
+        router.get('/photos/:id', [PurchasingCapture, 'showPhoto']).as('showPhoto')
       })
       .prefix('/api/purchasing/capture')
       .as('purchasingCapture')

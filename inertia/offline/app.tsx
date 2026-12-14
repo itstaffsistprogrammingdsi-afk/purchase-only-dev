@@ -47,6 +47,7 @@ import {
 import ItemEditor from './item_editor'
 import VisitDetail from './visit_detail'
 import VisitForm from './visit_form'
+import { pendingSyncCount, syncLocalDrafts, type SyncProgress } from './sync'
 import { formatDateTime } from './ui'
 import type { BootstrapUser } from './types'
 
@@ -140,8 +141,26 @@ function VisitCard({ visit, onClick }: { visit: VisitDraftSummary; onClick: () =
         </span>
       </span>
       <span className="field-visit-card__side">
-        <span className={`field-state${visit.status === 'ready' ? ' is-ready' : ''}`}>
-          {visit.status === 'ready' ? 'Siap sync' : 'Draft'}
+        <span
+          className={`field-state${
+            visit.syncState === 'synced'
+              ? ' is-ready'
+              : visit.syncState === 'conflict' || visit.syncState === 'failed'
+                ? ' is-danger'
+                : ''
+          }`}
+        >
+          {visit.syncState === 'synced'
+            ? 'Tersinkron'
+            : visit.syncState === 'conflict'
+              ? 'Konflik'
+              : visit.syncState === 'failed'
+                ? 'Gagal'
+                : visit.syncState === 'syncing'
+                  ? 'Mengirim'
+                  : visit.status === 'ready'
+                    ? 'Siap sync'
+                    : 'Draft'}
         </span>
         <ChevronRight size={17} />
       </span>
@@ -162,6 +181,9 @@ export default function OfflineApp() {
   const [items, setItems] = useState<LocalItem[]>([])
   const [currentItem, setCurrentItem] = useState<LocalItem | null>(null)
   const [storage, setStorage] = useState<StorageStatus | null>(null)
+  const [pendingSync, setPendingSync] = useState(0)
+  const [syncing, setSyncing] = useState(false)
+  const [syncProgress, setSyncProgress] = useState<SyncProgress | null>(null)
   const [deviceId, setDeviceId] = useState('')
   const [serviceWorkerReady, setServiceWorkerReady] = useState(!import.meta.env.PROD)
   const [busy, setBusy] = useState(false)
@@ -197,6 +219,21 @@ export default function OfflineApp() {
     setStorage(nextStorage)
     setOptions(nextOptions)
   }, [])
+
+  useEffect(() => {
+    let active = true
+    if (!user) {
+      return
+    }
+    pendingSyncCount(user.id)
+      .then((count) => {
+        if (active) setPendingSync(count.total)
+      })
+      .catch(() => undefined)
+    return () => {
+      active = false
+    }
+  }, [user, drafts, local, items])
 
   useEffect(() => {
     let active = true
@@ -371,6 +408,38 @@ export default function OfflineApp() {
     }
   }
 
+  async function syncDrafts() {
+    if (!user) return
+    if (!online) {
+      setError('Perangkat sedang offline. Data tetap tersimpan di perangkat.')
+      return
+    }
+
+    setSyncing(true)
+    setError(null)
+    setNotice(null)
+    setSyncProgress(null)
+
+    try {
+      const result = await syncLocalDrafts(user.id, (progress) => setSyncProgress(progress))
+      await refreshHome()
+      const syncMessage = `${result.visits} kunjungan, ${result.items} item, ${result.photos} foto tersinkron.`
+      if (result.conflicts > 0 || result.failed > 0 || result.skipped > 0) {
+        setNotice(syncMessage)
+        setError(
+          `${result.conflicts} konflik, ${result.failed} gagal, ${result.skipped} berubah saat sync. Buka draft berstatus konflik/gagal atau sinkronkan lagi.`
+        )
+      } else {
+        setNotice(syncMessage)
+      }
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Sinkronisasi gagal.')
+    } finally {
+      setSyncing(false)
+      setSyncProgress(null)
+    }
+  }
+
   async function addItemToVisit(currentVisit: LocalVisit) {
     if (!user) return
     setBusy(true)
@@ -520,6 +589,29 @@ export default function OfflineApp() {
           </button>
         )}
       </section>
+
+      {pendingSync > 0 && (
+        <section className="field-card field-sync-card">
+          <div className="field-sync-card__copy">
+            <span className="field-eyebrow">Sinkronisasi</span>
+            <strong>{pendingSync} perubahan belum tersinkron</strong>
+            <span>
+              {syncing && syncProgress
+                ? `${syncProgress.label} · ${syncProgress.current}/${syncProgress.total}`
+                : 'Kunjungan, item, dan foto akan diunggah ke server.'}
+            </span>
+          </div>
+          <button
+            type="button"
+            className="field-button field-button--primary"
+            onClick={syncDrafts}
+            disabled={!online || syncing}
+          >
+            <RefreshCw size={16} className={syncing ? 'is-spinning' : undefined} />
+            {syncing ? 'Menyinkronkan…' : 'Sinkronkan draft'}
+          </button>
+        </section>
+      )}
 
       <section className="field-stats" aria-label="Ringkasan data">
         <article className="field-stat">

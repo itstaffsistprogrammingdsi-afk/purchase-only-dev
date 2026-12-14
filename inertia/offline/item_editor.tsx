@@ -152,8 +152,15 @@ export default function ItemEditor({
     return next
   }
 
+  function cancelScheduledSave() {
+    if (timerRef.current) {
+      window.clearTimeout(timerRef.current)
+      timerRef.current = null
+    }
+  }
+
   function schedule(current: FormState) {
-    if (timerRef.current) window.clearTimeout(timerRef.current)
+    cancelScheduledSave()
     timerRef.current = window.setTimeout(() => {
       timerRef.current = null
       persist(current).catch(() => setError('Perubahan item gagal disimpan.'))
@@ -171,11 +178,8 @@ export default function ItemEditor({
 
   useEffect(() => {
     return () => {
+      cancelScheduledSave()
       if (skipCleanupRef.current) return
-      if (timerRef.current) {
-        window.clearTimeout(timerRef.current)
-        timerRef.current = null
-      }
       persist(formRef.current).catch(() => undefined)
     }
     // The cleanup must run only when the editor unmounts.
@@ -221,10 +225,7 @@ export default function ItemEditor({
   }
 
   async function flushAndBack() {
-    if (timerRef.current) {
-      window.clearTimeout(timerRef.current)
-      timerRef.current = null
-    }
+    cancelScheduledSave()
     skipCleanupRef.current = true
     await persist(formRef.current).catch(() => undefined)
     onBack()
@@ -259,6 +260,7 @@ export default function ItemEditor({
     setFormError(null)
     setError(null)
     skipCleanupRef.current = true
+    cancelScheduledSave()
     try {
       const next = await persist(formRef.current)
       setNotice('Item tersimpan di perangkat.')
@@ -273,6 +275,7 @@ export default function ItemEditor({
   async function remove() {
     if (!window.confirm('Hapus item ini beserta fotonya?')) return
     skipCleanupRef.current = true
+    cancelScheduledSave()
     try {
       await deleteItemWithPhotos(item.id)
       await touchVisit(visit.id)

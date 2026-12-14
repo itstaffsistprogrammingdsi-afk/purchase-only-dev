@@ -33,6 +33,7 @@ export default class HttpExceptionHandler extends ExceptionHandler {
     if (ctx.request.url().startsWith('/api/')) {
       const status = (error as { status?: number }).status ?? 500
       const messages = (error as { messages?: unknown }).messages
+      const current = (error as { current?: unknown }).current
       const expose = (error as { expose?: boolean }).expose === true
 
       if (status >= 500) {
@@ -42,6 +43,7 @@ export default class HttpExceptionHandler extends ExceptionHandler {
       return ctx.response.status(status).send({
         error: status >= 500 && !expose ? 'Internal server error' : (error as Error).message,
         messages,
+        ...(current !== undefined ? { current } : {}),
         requestId: ctx.request.id(),
       })
     }

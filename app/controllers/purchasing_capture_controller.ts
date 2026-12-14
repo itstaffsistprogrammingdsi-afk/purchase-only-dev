@@ -1,6 +1,12 @@
 import type { HttpContext } from '@adonisjs/core/http'
 import db from '@adonisjs/lucid/services/db'
+import { createReadStream } from 'node:fs'
+import { stat } from 'node:fs/promises'
 import PurchasePolicy from '#policies/purchase_policy'
+import CapturePhotoService from '#services/capture_photo_service'
+import PurchasingCaptureService, {
+  PurchasingCaptureError,
+} from '#services/purchasing_capture_service'
 
 type RawRow = Record<string, unknown>
 
@@ -208,6 +214,61 @@ export default class PurchasingCaptureController {
         photos: capture.photos.length,
       },
     })
+  }
+
+  async visit({ params, request, bouncer, response, auth }: HttpContext) {
+    await bouncer.with(PurchasePolicy).authorize('manageFieldPurchase')
+    const visit = await PurchasingCaptureService.upsertVisit(auth.user!, params.id, request.all())
+    return response.ok(visit)
+  }
+
+  async item({ params, request, bouncer, response, auth }: HttpContext) {
+    await bouncer.with(PurchasePolicy).authorize('manageFieldPurchase')
+    const item = await PurchasingCaptureService.upsertItem(auth.user!, params.id, request.all())
+    return response.ok(item)
+  }
+
+  async photo({ params, request, bouncer, response, auth }: HttpContext) {
+    await bouncer.with(PurchasePolicy).authorize('manageFieldPurchase')
+
+    const file = request.file('file', {
+      size: '8mb',
+      extnames: ['jpg', 'jpeg', 'png', 'webp'],
+    })
+    if (!file) throw new PurchasingCaptureError('File foto wajib diunggah.')
+    if (!file.isValid) {
+      throw new PurchasingCaptureError(file.errors[0]?.message ?? 'File foto tidak valid.')
+    }
+
+    const photoId = String(request.input('id', ''))
+    const photo = await PurchasingCaptureService.uploadPhoto(
+      auth.user!,
+      params.id,
+      params.side,
+      photoId,
+      file
+    )
+    return response.ok(photo)
+  }
+
+  async showPhoto({ params, bouncer, response }: HttpContext) {
+    await bouncer.with(PurchasePolicy).authorize('viewFieldPurchase')
+
+    const photo = await PurchasingCaptureService.photoForViewer(params.id)
+    const absolutePath = CapturePhotoService.absolutePath(photo.path)
+    const fileStat = await stat(absolutePath).catch(() => null)
+    if (!fileStat?.isFile()) {
+      throw new PurchasingCaptureError('File foto tidak ditemukan.', 404)
+    }
+
+    const contentType = CapturePhotoService.mimeType(absolutePath)
+    if (!contentType) {
+      throw new PurchasingCaptureError('Tipe foto tidak didukung.')
+    }
+
+    response.header('Content-Type', contentType)
+    response.header('Cache-Control', 'private, max-age=60')
+    return response.stream(createReadStream(absolutePath), () => ['Gambar tidak dapat dibaca', 500])
   }
 
   private async hasCaptureTables() {

@@ -1,6 +1,6 @@
 # Rancangan Fitur Pembelian Offline (Field Purchasing)
 
-**Status:** keputusan final; Fase 0 dev/test selesai, verifikasi production pending; Fase 1 (PWA shell, IndexedDB, priming) dan Fase 2 (capture kunjungan/item/foto lokal) selesai; Fase 3+ belum dimulai.
+**Status:** keputusan final; Fase 0 dev/test selesai, verifikasi production pending; Fase 1 (PWA shell, IndexedDB, priming), Fase 2 (capture lokal), dan Fase 3 (sync capture + foto) selesai; Fase 4+ belum dimulai.
 **Tanggal:** 13 Desember 2026.
 **Konteks:** pembelian mayoritas dilakukan di luar negeri dengan koneksi tidak andal. Batch, supplier, produk, pembelian, item, foto sisi, dan ukuran harus bisa dibuat dari HP di lokasi, lalu tersinkron saat online.
 
@@ -663,7 +663,7 @@ Validasi server tidak boleh mempercayai checklist client. Server membaca ulang c
 - E2E lokal lulus: buat kunjungan, item, foto, cek draft di tab Pembelian, lalu buka detail kunjungan saat offline.
 - Sync ke server belum ada; draft masih lokal.
 
-### Fase 3 — Sync capture
+### Fase 3 — Sync capture (selesai)
 
 - Bootstrap + delta master; endpoint upsert visit/item/measurement.
 - Upload foto idempoten, hash, cleanup, endpoint serve terautentikasi.
@@ -671,6 +671,15 @@ Validasi server tidak boleh mempercayai checklist client. Server membaca ulang c
 - Test jaringan putus di tengah upload dan retry.
 
 **Exit:** sync berulang tidak membuat duplikat; konflik versi terdeteksi; foto tidak bisa diakses tanpa auth.
+
+**Status implementasi:**
+
+- `PUT /api/purchasing/capture/visits/:id`, `PUT /api/purchasing/capture/items/:id`, dan `PUT /api/purchasing/capture/items/:id/photos/:side`.
+- Versi optimistic: versi client lebih kecil dari server menghasilkan `409` + snapshot `current`; versi sama dianggap idempotent; versi lebih besar memperbarui.
+- Foto disimpan privat di `UPLOAD_PATH/purchasing-capture`, hash SHA-256 mencegah duplikat, file lama dihapus saat retake.
+- `GET /api/purchasing/capture/photos/:id` terautentikasi; hanya role field/view yang berhak.
+- Tombol **Sinkronkan draft** di PWA mengirim visit → item → foto, menampilkan progress, status synced/conflict/failed, dan mempertahankan blob lokal.
+- E2E lokal + HTTPS lulus: sync 1 kunjungan, 1 item, 1 foto; endpoint foto 200; reload offline setelah sync.
 
 ### Fase 4 — Submit dan materialisasi
 

@@ -50,6 +50,8 @@ export type LocalVisit = {
   version: number
   dirty: boolean
   syncState: SyncState
+  syncError?: string | null
+  conflictServer?: Record<string, unknown> | null
   updatedAt: number
 }
 
@@ -80,6 +82,8 @@ export type LocalItem = {
   version: number
   dirty: boolean
   syncState: SyncState
+  syncError?: string | null
+  conflictServer?: Record<string, unknown> | null
   updatedAt: number
 }
 
@@ -98,6 +102,8 @@ export type LocalPhoto = {
   version: number
   dirty: boolean
   syncState: SyncState
+  syncError?: string | null
+  conflictServer?: Record<string, unknown> | null
   updatedAt: number
 }
 
@@ -115,6 +121,8 @@ export type LocalMeasurement = {
   version: number
   dirty: boolean
   syncState: SyncState
+  syncError?: string | null
+  conflictServer?: Record<string, unknown> | null
   updatedAt: number
 }
 

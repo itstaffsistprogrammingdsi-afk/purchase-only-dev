@@ -1,0 +1,198 @@
+import { test } from '@japa/runner'
+import db from '@adonisjs/lucid/services/db'
+import { unlink, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import User from '#models/user'
+import CapturePhotoService from '#services/capture_photo_service'
+import { UserRole } from '#types/enums'
+
+const PNG_BASE64 =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Zl1sAAAAASUVORK5CYII='
+
+test.group('Field capture sync', (group) => {
+  let procurement: User
+  let staff: User
+  let supervisor: User
+  let productId: string
+  let warehouseId: string
+  let divisionId: string
+  let visitId: string
+  let itemId: string
+  let photoId: string
+  let photoPath: string
+  let proofPath: string
+  const suffix = crypto.randomUUID().slice(0, 8)
+
+  group.setup(async () => {
+    procurement = await User.create({
+      username: `capture-proc-${suffix}`,
+      password: 'local-test-password',
+      fullName: 'Capture Procurement',
+      role: UserRole.procurement,
+    })
+    staff = await User.create({
+      username: `capture-staff-${suffix}`,
+      password: 'local-test-password',
+      fullName: 'Capture Staff',
+      role: UserRole.main_warehouse_staff,
+    })
+    supervisor = await User.create({
+      username: `capture-supervisor-${suffix}`,
+      password: 'local-test-password',
+      fullName: 'Capture Supervisor',
+      role: UserRole.main_warehouse_supervisor,
+    })
+
+    const [product, warehouse, division] = await Promise.all([
+      db.from('products').select('id').firstOrFail(),
+      db.from('warehouses').select('id').firstOrFail(),
+      db.from('divisions').select('id').firstOrFail(),
+    ])
+    productId = product.id
+    warehouseId = warehouse.id
+    divisionId = division.id
+
+    proofPath = join(tmpdir(), `capture-photo-${suffix}.png`)
+    await writeFile(proofPath, Buffer.from(PNG_BASE64, 'base64'))
+  })
+
+  group.teardown(async () => {
+    if (photoPath) {
+      await unlink(CapturePhotoService.absolutePath(photoPath)).catch(() => undefined)
+    }
+    if (visitId) {
+      await db.from('purchasing_capture_visits').where('id', visitId).delete()
+    }
+    await unlink(proofPath).catch(() => undefined)
+    await db.from('users').whereIn('id', [procurement.id, staff.id, supervisor.id]).delete()
+  })
+
+  test('upserts a visit idempotently and rejects stale versions', async ({ client, assert }) => {
+    visitId = crypto.randomUUID()
+    const base = {
+      name: `Kunjungan ${suffix}`,
+      purchaseType: 'local',
+      countries: [],
+      currency: 'IDR',
+      version: 1,
+    }
+
+    const created = await client
+      .put(`/api/purchasing/capture/visits/${visitId}`)
+      .loginAs(procurement)
+      .withCsrfToken()
+      .json(base)
+    created.assertStatus(200)
+    assert.equal(created.body().id, visitId)
+    assert.equal(created.body().version, 1)
+
+    const retry = await client
+      .put(`/api/purchasing/capture/visits/${visitId}`)
+      .loginAs(procurement)
+      .withCsrfToken()
+      .json(base)
+    retry.assertStatus(200)
+    assert.equal(retry.body().version, 1)
+
+    const updated = await client
+      .put(`/api/purchasing/capture/visits/${visitId}`)
+      .loginAs(procurement)
+      .withCsrfToken()
+      .json({ ...base, name: `Kunjungan ${suffix} revisi`, version: 2 })
+    updated.assertStatus(200)
+    assert.equal(updated.body().version, 2)
+    assert.equal(updated.body().name, `Kunjungan ${suffix} revisi`)
+
+    const stale = await client
+      .put(`/api/purchasing/capture/visits/${visitId}`)
+      .loginAs(procurement)
+      .withCsrfToken()
+      .json({ ...base, name: 'Versi lama' })
+    stale.assertStatus(409)
+    assert.equal(stale.body().current.version, 2)
+  })
+
+  test('upserts an item and validates qty and ownership', async ({ client, assert }) => {
+    itemId = crypto.randomUUID()
+    const base = {
+      visitId,
+      name: `Item ${suffix}`,
+      qty: 2,
+      pricePerUnit: 125000,
+      currency: 'IDR',
+      productId,
+      targetWarehouseId: warehouseId,
+      targetDivisionId: divisionId,
+      lengthMm: 100,
+      widthMm: 50,
+      heightMm: 20,
+      version: 1,
+    }
+
+    const created = await client
+      .put(`/api/purchasing/capture/items/${itemId}`)
+      .loginAs(procurement)
+      .withCsrfToken()
+      .json(base)
+    created.assertStatus(200)
+    assert.equal(created.body().visitId, visitId)
+    assert.equal(created.body().qty, 2)
+
+    const decimalQty = await client
+      .put(`/api/purchasing/capture/items/${crypto.randomUUID()}`)
+      .loginAs(procurement)
+      .withCsrfToken()
+      .json({ ...base, visitId, qty: 1.5 })
+    decimalQty.assertStatus(422)
+
+    const invalidVisit = await client
+      .put(`/api/purchasing/capture/items/${crypto.randomUUID()}`)
+      .loginAs(procurement)
+      .withCsrfToken()
+      .json({ ...base, visitId: crypto.randomUUID() })
+    invalidVisit.assertStatus(404)
+  })
+
+  test('uploads and serves photos idempotently with authorization', async ({ client, assert }) => {
+    photoId = crypto.randomUUID()
+    const url = `/api/purchasing/capture/items/${itemId}/photos/top`
+
+    const uploaded = await client
+      .put(url)
+      .loginAs(procurement)
+      .withCsrfToken()
+      .fields({ id: photoId })
+      .file('file', proofPath, { filename: 'item.png', contentType: 'image/png' })
+    uploaded.assertStatus(200)
+    assert.equal(uploaded.body().id, photoId)
+    assert.equal(uploaded.body().side, 'top')
+    assert.match(uploaded.body().path, /^purchasing-capture\//)
+    assert.lengthOf(uploaded.body().sha256, 64)
+    photoPath = uploaded.body().path
+
+    const retry = await client
+      .put(url)
+      .loginAs(procurement)
+      .withCsrfToken()
+      .fields({ id: photoId })
+      .file('file', proofPath, { filename: 'item.png', contentType: 'image/png' })
+    retry.assertStatus(200)
+    assert.equal(retry.body().path, photoPath)
+
+    const file = await client.get(`/api/purchasing/capture/photos/${photoId}`).loginAs(procurement)
+    file.assertStatus(200)
+    assert.include(file.header('content-type') ?? '', 'image/png')
+
+    const supervisorFile = await client
+      .get(`/api/purchasing/capture/photos/${photoId}`)
+      .loginAs(supervisor)
+    supervisorFile.assertStatus(200)
+
+    const denied = await client.get(`/api/purchasing/capture/photos/${photoId}`).loginAs(staff)
+    denied.assertStatus(403)
+
+    const anonymous = await client.get(`/api/purchasing/capture/photos/${photoId}`)
+    anonymous.assertStatus(401)
+  })
+})

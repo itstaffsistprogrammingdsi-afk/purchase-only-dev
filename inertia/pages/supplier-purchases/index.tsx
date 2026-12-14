@@ -476,8 +476,26 @@ export default function SupplierPurchasesPage() {
                 </span>
               </span>
               <span className="field-draft-row__side">
-                <span className={`field-draft-state${draft.status === 'ready' ? ' is-ready' : ''}`}>
-                  {draft.status === 'ready' ? 'Siap sync' : 'Draft'}
+                <span
+                  className={`field-draft-state${
+                    draft.syncState === 'synced'
+                      ? ' is-ready'
+                      : draft.syncState === 'conflict' || draft.syncState === 'failed'
+                        ? ' is-danger'
+                        : ''
+                  }`}
+                >
+                  {draft.syncState === 'synced'
+                    ? 'Tersinkron'
+                    : draft.syncState === 'conflict'
+                      ? 'Konflik'
+                      : draft.syncState === 'failed'
+                        ? 'Gagal'
+                        : draft.syncState === 'syncing'
+                          ? 'Mengirim'
+                          : draft.status === 'ready'
+                            ? 'Siap sync'
+                            : 'Draft'}
                 </span>
                 <ArrowRight size={16} />
               </span>

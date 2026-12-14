@@ -2540,8 +2540,10 @@ p {
   .field-purchase-actions .ant-btn {
     flex: 1;
   }
+}
 
-  .field-draft-row__side .field-draft-state {
-    display: none;
-  }
+.field-draft-state.is-danger {
+  border-color: color-mix(in srgb, var(--tone-danger-fg) 24%, var(--line));
+  background: var(--tone-danger-bg);
+  color: var(--tone-danger-fg);
 }

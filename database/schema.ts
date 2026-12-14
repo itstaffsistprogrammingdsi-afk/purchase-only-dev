@@ -1255,7 +1255,7 @@ export class PurchaseSchema extends BaseModel {
 }
 
 export class PurchasingCaptureItemSchema extends BaseModel {
-  static $columns = ['categoryId', 'code', 'createdAt', 'currency', 'description', 'designLink', 'diameterMm', 'discount', 'forwarder', 'heightMm', 'id', 'lengthMm', 'mouldPrice', 'mouldQty', 'name', 'notes', 'pricePerUnit', 'productId', 'qty', 'reorderCode', 'shippingCost', 'supplierPurchaseId', 'tradeName', 'typeId', 'typeName', 'unit', 'updatedAt', 'variantCode', 'variantGroup', 'variantLabel', 'verificationStatus', 'version', 'visitId', 'widthMm'] as const
+  static $columns = ['categoryId', 'code', 'createdAt', 'currency', 'description', 'designLink', 'diameterMm', 'discount', 'forwarder', 'heightMm', 'id', 'lengthMm', 'mouldPrice', 'mouldQty', 'name', 'notes', 'pricePerUnit', 'productId', 'productRef', 'qty', 'reorderCode', 'shippingCost', 'supplierPurchaseId', 'targetDivisionId', 'targetWarehouseId', 'tradeName', 'typeId', 'typeName', 'unit', 'updatedAt', 'variantCode', 'variantGroup', 'variantLabel', 'verificationStatus', 'version', 'visitId', 'widthMm'] as const
   $columns = PurchasingCaptureItemSchema.$columns
   @column()
   declare categoryId: string | null
@@ -1294,6 +1294,8 @@ export class PurchasingCaptureItemSchema extends BaseModel {
   @column()
   declare productId: string | null
   @column()
+  declare productRef: string | null
+  @column()
   declare qty: string
   @column()
   declare reorderCode: string | null
@@ -1301,6 +1303,10 @@ export class PurchasingCaptureItemSchema extends BaseModel {
   declare shippingCost: string | null
   @column()
   declare supplierPurchaseId: string | null
+  @column()
+  declare targetDivisionId: string | null
+  @column()
+  declare targetWarehouseId: string | null
   @column()
   declare tradeName: string | null
   @column()
@@ -1401,18 +1407,28 @@ export class PurchasingCaptureReferenceSchema extends BaseModel {
 }
 
 export class PurchasingCaptureVisitSchema extends BaseModel {
-  static $columns = ['batchNumber', 'createdAt', 'currency', 'divisionId', 'divisionName', 'exchangeRate', 'id', 'invoiceDate', 'name', 'notes', 'picName', 'purchaseBatchId', 'region', 'supplierAddress', 'supplierCity', 'supplierContact', 'supplierId', 'supplierInvoiceNumber', 'supplierName', 'supplierPhone', 'updatedAt', 'userId', 'version', 'warehouseId', 'warehouseName'] as const
+  static $columns = ['appVersion', 'batchNumber', 'countries', 'createdAt', 'currency', 'departureDate', 'deviceId', 'divisionId', 'divisionName', 'dueDate', 'exchangeRate', 'id', 'invoiceDate', 'name', 'notes', 'picName', 'purchaseBatchId', 'purchaseType', 'region', 'supplierAddress', 'supplierCity', 'supplierContact', 'supplierId', 'supplierInvoiceNumber', 'supplierName', 'supplierPhone', 'targetCbm', 'updatedAt', 'userId', 'version', 'warehouseId', 'warehouseName'] as const
   $columns = PurchasingCaptureVisitSchema.$columns
   @column()
+  declare appVersion: string | null
+  @column()
   declare batchNumber: string | null
+  @column()
+  declare countries: any | null
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
   @column()
   declare currency: string | null
+  @column.date()
+  declare departureDate: DateTime | null
+  @column()
+  declare deviceId: string | null
   @column()
   declare divisionId: string | null
   @column()
   declare divisionName: string | null
+  @column.date()
+  declare dueDate: DateTime | null
   @column()
   declare exchangeRate: string | null
   @column({ isPrimary: true })
@@ -1427,6 +1443,8 @@ export class PurchasingCaptureVisitSchema extends BaseModel {
   declare picName: string | null
   @column()
   declare purchaseBatchId: string | null
+  @column()
+  declare purchaseType: string | null
   @column()
   declare region: string | null
   @column()
@@ -1443,6 +1461,8 @@ export class PurchasingCaptureVisitSchema extends BaseModel {
   declare supplierName: string | null
   @column()
   declare supplierPhone: string | null
+  @column()
+  declare targetCbm: string | null
   @column.dateTime({ autoCreate: true, autoUpdate: true })
   declare updatedAt: DateTime
   @column()

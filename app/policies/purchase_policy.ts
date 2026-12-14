@@ -32,6 +32,12 @@ export default class PurchasePolicy extends BasePolicy {
     return this.canManage(user)
   }
 
+  viewFieldPurchase(user: User): AuthorizerResponse {
+    return [UserRole.superadmin, UserRole.procurement, UserRole.main_warehouse_supervisor].includes(
+      user.role as UserRole
+    )
+  }
+
   manageMarkingCode(user: User): AuthorizerResponse {
     return this.canManage(user)
   }
