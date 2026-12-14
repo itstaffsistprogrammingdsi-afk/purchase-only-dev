@@ -513,7 +513,7 @@ export default function OfflineApp() {
     try {
       const result = await syncLocalDrafts(user.id, (progress) => setSyncProgress(progress))
       await refreshHome()
-      const syncMessage = `${result.visits} kunjungan, ${result.items} item, ${result.photos} foto tersinkron.`
+      const syncMessage = `${result.visits} kunjungan, ${result.items} item, ${result.photos} foto, ${result.measurements} ukuran tersinkron.`
       if (result.conflicts > 0 || result.failed > 0 || result.skipped > 0) {
         setNotice(syncMessage)
         setError(

@@ -41,11 +41,11 @@ Sumber: `/var/www/dsi-purchase/inertia/measure/` (bukan `dsi-purchase-dev`).
 ## Task
 
 - [x] 0. Pre-flight + keputusan
-- [x] 1. Geometri homografi (`app/lib/measure/geometry.ts`)
-- [x] 2. Aturan bentuk + kualitas (`app/lib/measure/shapes.ts`, `app/lib/measure/quality.ts`)
-- [ ] 3. Penyimpanan lokal (Dexie measurements + stale saat retake)
-- [ ] 4. Endpoint sync `PUT /api/purchasing/capture/measurements/:id` + route mobile
-- [ ] 5. UI ukur (canvas, titik, loupe) + integrasi item editor + sync
+- [x] 1. Geometri homografi (`shared/measure/geometry.ts`)
+- [x] 2. Aturan bentuk + kualitas (`shared/measure/shapes.ts`, `shared/measure/quality.ts`)
+- [x] 3. Penyimpanan lokal (Dexie measurements + stale saat retake)
+- [x] 4. Endpoint sync `PUT /api/purchasing/capture/measurements/:id` + route mobile
+- [x] 5. UI ukur (canvas, titik, loupe) + integrasi item editor + sync
 - [ ] 6. Spike deteksi marker (opsional)
 - [ ] 7. E2E Playwright
 - [ ] 8. Uji perangkat fisik + kalibrasi

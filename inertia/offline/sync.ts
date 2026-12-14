@@ -1,10 +1,11 @@
-import { fieldDb, getMeta, type LocalItem, type LocalVisit } from './store'
+import { fieldDb, getMeta, type LocalItem, type LocalMeasurement, type LocalVisit } from './store'
 import { AuthExpiredError, CaptureApiError, putJson, uploadPhoto } from './api'
 
 export type SyncResult = {
   visits: number
   items: number
   photos: number
+  measurements: number
   conflicts: number
   failed: number
   skipped: number
@@ -19,6 +20,23 @@ export type SyncProgress = {
 type ServerVisit = { version: number }
 type ServerItem = { version: number }
 type ServerPhoto = { path: string; sha256: string }
+type ServerMeasurement = { version: number }
+
+function measurementPayload(row: LocalMeasurement) {
+  return {
+    itemId: row.itemId,
+    photoId: row.photoId,
+    kind: row.kind,
+    label: row.label,
+    points: row.points,
+    reference: row.reference,
+    measuredMm: row.measuredMm,
+    correctedMm: row.correctedMm,
+    quality: row.quality,
+    method: row.method,
+    version: row.version,
+  }
+}
 
 function visitPayload(visit: LocalVisit, deviceId: string | undefined) {
   return {
@@ -81,24 +99,30 @@ function isDirty(record: { dirty: boolean; syncState: string }) {
 }
 
 export async function pendingSyncCount(ownerId: string) {
-  const [visits, items, photos] = await Promise.all([
+  const [visits, items, photos, measurements] = await Promise.all([
     fieldDb.visits.toArray(),
     fieldDb.items.toArray(),
     fieldDb.photos.toArray(),
+    fieldDb.measurements.toArray(),
   ])
 
+  const pending = (rows: { ownerId: string; dirty: boolean; syncState: string }[]) =>
+    rows.filter((row) => row.ownerId === ownerId && isDirty(row)).length
+
   return {
-    visits: visits.filter((row) => row.ownerId === ownerId && isDirty(row)).length,
-    items: items.filter((row) => row.ownerId === ownerId && isDirty(row)).length,
-    photos: photos.filter((row) => row.ownerId === ownerId && isDirty(row)).length,
-    total:
-      visits.filter((row) => row.ownerId === ownerId && isDirty(row)).length +
-      items.filter((row) => row.ownerId === ownerId && isDirty(row)).length +
-      photos.filter((row) => row.ownerId === ownerId && isDirty(row)).length,
+    visits: pending(visits),
+    items: pending(items),
+    photos: pending(photos),
+    measurements: pending(measurements),
+    total: pending(visits) + pending(items) + pending(photos) + pending(measurements),
   }
 }
 
-async function markFailed(table: 'visits' | 'items' | 'photos', id: string, error: unknown) {
+async function markFailed(
+  table: 'visits' | 'items' | 'photos' | 'measurements',
+  id: string,
+  error: unknown
+) {
   const message = error instanceof Error ? error.message : 'Sinkronisasi gagal.'
   const conflict = error instanceof CaptureApiError && error.status === 409
   const patch = {
@@ -119,6 +143,12 @@ async function markFailed(table: 'visits' | 'items' | 'photos', id: string, erro
     return
   }
 
+  if (table === 'measurements') {
+    const current = await fieldDb.measurements.get(id)
+    if (current) await fieldDb.measurements.put({ ...current, ...patch })
+    return
+  }
+
   const current = await fieldDb.photos.get(id)
   if (current) await fieldDb.photos.put({ ...current, ...patch })
 }
@@ -132,22 +162,27 @@ export async function syncLocalDrafts(
   }
 
   const deviceId = await getMeta<string>('deviceId')
-  const [allVisits, allItems, allPhotos] = await Promise.all([
+  const [allVisits, allItems, allPhotos, allMeasurements] = await Promise.all([
     fieldDb.visits.toArray(),
     fieldDb.items.toArray(),
     fieldDb.photos.toArray(),
+    fieldDb.measurements.toArray(),
   ])
   const visits = allVisits.filter((row) => row.ownerId === ownerId && isDirty(row))
   const items = allItems.filter((row) => row.ownerId === ownerId && isDirty(row))
   const photos = allPhotos.filter(
     (row) => row.ownerId === ownerId && isDirty(row) && Boolean(row.blob)
   )
+  const measurements = allMeasurements.filter(
+    (row) => row.ownerId === ownerId && isDirty(row) && !row.stale
+  )
 
-  const total = visits.length + items.length + photos.length
+  const total = visits.length + items.length + photos.length + measurements.length
   const result: SyncResult = {
     visits: 0,
     items: 0,
     photos: 0,
+    measurements: 0,
     conflicts: 0,
     failed: 0,
     skipped: 0,
@@ -255,6 +290,38 @@ export async function syncLocalDrafts(
       await markFailed('photos', photo.id, error)
     } finally {
       progress(`Foto ${photo.side}`)
+    }
+  }
+
+  for (const measurement of measurements) {
+    await fieldDb.measurements.put({ ...measurement, syncState: 'syncing', syncError: null })
+    try {
+      const response = await putJson<ServerMeasurement>(
+        `/api/purchasing/capture/measurements/${measurement.id}`,
+        measurementPayload(measurement)
+      )
+      const latest = await fieldDb.measurements.get(measurement.id)
+      if (latest && latest.updatedAt === measurement.updatedAt) {
+        await fieldDb.measurements.put({
+          ...latest,
+          version: response.version,
+          dirty: false,
+          syncState: 'synced',
+          syncError: null,
+          conflictServer: null,
+        })
+        result.measurements += 1
+      } else {
+        if (latest) await fieldDb.measurements.put({ ...latest, syncState: 'pending' })
+        result.skipped += 1
+      }
+    } catch (error) {
+      if (error instanceof AuthExpiredError) throw error
+      if (error instanceof CaptureApiError && error.status === 409) result.conflicts += 1
+      else result.failed += 1
+      await markFailed('measurements', measurement.id, error)
+    } finally {
+      progress(`Ukuran ${measurement.label || measurement.kind}`)
     }
   }
 

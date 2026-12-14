@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
-import { Trash2 } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Ruler, Trash2 } from 'lucide-react'
+import MeasureScreen, { type MeasureApplyPatch } from './measure_screen'
 import PhotoGrid from './photo_grid'
 import {
   deleteItemWithPhotos,
+  listMeasurementsForItem,
   saveItem,
   touchVisit,
   type LocalItem,
@@ -97,6 +99,8 @@ export default function ItemEditor({
   const [formError, setFormError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [showProductDetails, setShowProductDetails] = useState(false)
+  const [measureOpen, setMeasureOpen] = useState(false)
+  const [staleMeasurements, setStaleMeasurements] = useState(0)
   const formRef = useRef(form)
   const timerRef = useRef<number | null>(null)
   const skipCleanupRef = useRef(false)
@@ -175,6 +179,43 @@ export default function ItemEditor({
       schedule(next)
       return next
     })
+  }
+
+  const refreshMeasurements = useCallback(async () => {
+    const rows = await listMeasurementsForItem(item.id)
+    setStaleMeasurements(rows.filter((row) => row.stale).length)
+  }, [item.id])
+
+  useEffect(() => {
+    let active = true
+    listMeasurementsForItem(item.id)
+      .then((rows) => {
+        if (active) setStaleMeasurements(rows.filter((row) => row.stale).length)
+      })
+      .catch(() => undefined)
+    return () => {
+      active = false
+    }
+  }, [item.id])
+
+  async function applyMeasuredDimensions(patch: MeasureApplyPatch) {
+    const current = formRef.current
+    const next: FormState = {
+      ...current,
+      lengthMm: patch.lengthMm !== undefined ? String(patch.lengthMm) : current.lengthMm,
+      widthMm: patch.widthMm !== undefined ? String(patch.widthMm) : current.widthMm,
+      heightMm: patch.heightMm !== undefined ? String(patch.heightMm) : current.heightMm,
+      diameterMm: patch.diameterMm !== undefined ? String(patch.diameterMm) : current.diameterMm,
+    }
+    setForm(next)
+    formRef.current = next
+    cancelScheduledSave()
+    await persist(next).catch(() => setError('Dimensi dari foto gagal disimpan.'))
+  }
+
+  function closeMeasure() {
+    setMeasureOpen(false)
+    refreshMeasurements().catch(() => undefined)
   }
 
   useEffect(() => {
@@ -495,6 +536,20 @@ export default function ItemEditor({
         title="Dimensi (mm)"
         hint="Opsional saat mencatat. Finalisasi menunggu diameter, atau panjang + lebar + tinggi."
       >
+        <button
+          type="button"
+          className="field-button field-button--primary"
+          onClick={() => setMeasureOpen(true)}
+        >
+          <Ruler size={16} /> Ukur dari foto
+        </button>
+
+        {staleMeasurements > 0 && (
+          <InlineNotice tone="error">
+            Foto diambil ulang sejak pengukuran terakhir. Ukur ulang agar dimensi sesuai foto.
+          </InlineNotice>
+        )}
+
         <Field label="Diameter">
           <input
             className="field-input"
@@ -582,6 +637,16 @@ export default function ItemEditor({
           {saving ? 'Menyimpan…' : 'Simpan & kembali'}
         </button>
       </div>
+
+      {measureOpen && (
+        <MeasureScreen
+          item={item}
+          visit={visit}
+          onApply={applyMeasuredDimensions}
+          onClose={closeMeasure}
+          setNotice={setNotice}
+        />
+      )}
     </div>
   )
 }

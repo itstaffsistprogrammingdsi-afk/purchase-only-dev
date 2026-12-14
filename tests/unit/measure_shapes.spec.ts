@@ -1,10 +1,10 @@
 import { test } from '@japa/runner'
-import { assessView } from '../../app/lib/measure/quality.js'
+import { assessView } from '../../shared/measure/quality.js'
 import {
   cbmPreviewM3,
   resolveDimensions,
   type ViewMeasurement,
-} from '../../app/lib/measure/shapes.js'
+} from '../../shared/measure/shapes.js'
 
 const front = (
   widthMm: number,

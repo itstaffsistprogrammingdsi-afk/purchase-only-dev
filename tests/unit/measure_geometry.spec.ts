@@ -7,7 +7,7 @@ import {
   quadAreaPx,
   quadIsConvex,
   referenceCorners,
-} from '../../app/lib/measure/geometry.js'
+} from '../../shared/measure/geometry.js'
 
 // Proyeksi sintetis: bidang mm -> piksel (perspektif ringan)
 const truth = [1.8, 0.12, 320, 0.05, 1.75, 240, 0.0002, 0.0001, 1]
