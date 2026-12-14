@@ -122,17 +122,27 @@ export type LocalPhoto = {
   updatedAt: number
 }
 
+export type MeasurementPoint = { x: number; y: number }
+
 export type LocalMeasurement = {
   id: string
   ownerId: string
   itemId: string
   photoId: string | null
-  kind: string
+  kind: 'length' | 'width' | 'height' | 'diameter' | 'custom'
   label: string | null
+  points: {
+    corners: MeasurementPoint[]
+    start: MeasurementPoint
+    end: MeasurementPoint
+  } | null
+  reference: { name: string; widthMm: number; heightMm: number } | null
   measuredMm: number | null
   correctedMm: number | null
   quality: string
   method: string
+  photoSha256: string | null
+  stale: boolean
   version: number
   dirty: boolean
   syncState: SyncState
@@ -437,18 +447,42 @@ export async function savePhoto(photo: LocalPhoto) {
 }
 
 export async function replacePhotoForSide(photo: LocalPhoto) {
-  await fieldDb.transaction('rw', fieldDb.photos, async () => {
+  await fieldDb.transaction('rw', fieldDb.photos, fieldDb.measurements, async () => {
     const existing = await fieldDb.photos.where('itemId').equals(photo.itemId).toArray()
-    const stale = existing.filter((row) => row.side === photo.side && row.id !== photo.id)
-    if (stale.length > 0) {
-      await fieldDb.photos.bulkDelete(stale.map((row) => row.id))
+    const removed = existing.filter((row) => row.side === photo.side && row.id !== photo.id)
+    if (removed.length > 0) {
+      await fieldDb.photos.bulkDelete(removed.map((row) => row.id))
     }
     await fieldDb.photos.put(photo)
+
+    // Retake membuat bukti ukur lama tidak lagi cocok dengan fotonya.
+    const affected = new Set([...removed.map((row) => row.id), photo.id])
+    const measurements = await fieldDb.measurements.where('itemId').equals(photo.itemId).toArray()
+    const stale = measurements
+      .filter((row) => row.photoId && affected.has(row.photoId) && row.photoSha256 !== photo.sha256)
+      .map((row) => ({ ...row, stale: true, updatedAt: Date.now() }))
+
+    if (stale.length > 0) await fieldDb.measurements.bulkPut(stale)
   })
+}
+
+export async function saveMeasurement(measurement: LocalMeasurement) {
+  await fieldDb.measurements.put(measurement)
+}
+
+export async function listMeasurementsForItem(itemId: string) {
+  return fieldDb.measurements.where('itemId').equals(itemId).toArray()
+}
+
+export async function deleteMeasurementsForPhoto(photoId: string) {
+  const rows = await fieldDb.measurements.toArray()
+  const ids = rows.filter((row) => row.photoId === photoId).map((row) => row.id)
+  if (ids.length > 0) await fieldDb.measurements.bulkDelete(ids)
 }
 
 export async function deletePhoto(id: string) {
   await fieldDb.photos.delete(id)
+  await deleteMeasurementsForPhoto(id)
 }
 
 export async function deleteItemWithPhotos(itemId: string) {
