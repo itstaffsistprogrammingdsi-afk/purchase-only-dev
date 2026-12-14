@@ -124,6 +124,8 @@ export type LocalPhoto = {
 
 export type MeasurementPoint = { x: number; y: number }
 
+export type MeasurementBox = { x: number; y: number; width: number; height: number }
+
 export type LocalMeasurement = {
   id: string
   ownerId: string
@@ -131,6 +133,11 @@ export type LocalMeasurement = {
   photoId: string | null
   kind: 'length' | 'width' | 'height' | 'diameter' | 'custom'
   label: string | null
+  mode: 'quick' | 'precise'
+  shape: 'box' | 'cylinder' | 'sphere' | 'irregular'
+  view: 'front' | 'side'
+  cardBox: MeasurementBox | null
+  objectBox: MeasurementBox | null
   points: {
     corners: MeasurementPoint[]
     start: MeasurementPoint
@@ -201,6 +208,34 @@ class FieldPurchasingDatabase extends Dexie {
       measurements: 'id, itemId, syncState',
       outbox: '++id, status, nextAttemptAt, entityType',
     })
+
+    /**
+     * Pengukuran versi pertama tidak menyimpan mode/bentuk/kotak. Migrasi ini
+     * hanya menambah field baru; baris lama diperlakukan sebagai mode presisi
+     * supaya hasil ukur yang sudah ada tidak hilang.
+     */
+    this.version(2)
+      .stores({
+        meta: 'key',
+        masters: 'id, kind, name, code, updatedAt',
+        visits: 'id, updatedAt, syncState',
+        items: 'id, visitId, updatedAt, syncState',
+        photos: 'id, itemId, side, syncState',
+        measurements: 'id, itemId, syncState',
+        outbox: '++id, status, nextAttemptAt, entityType',
+      })
+      .upgrade(async (transaction) => {
+        await transaction
+          .table('measurements')
+          .toCollection()
+          .modify((row: Record<string, unknown>) => {
+            row.mode = row.mode ?? 'precise'
+            row.shape = row.shape ?? 'box'
+            row.view = row.view ?? 'front'
+            row.cardBox = row.cardBox ?? null
+            row.objectBox = row.objectBox ?? null
+          })
+      })
   }
 }
 
