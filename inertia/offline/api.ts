@@ -42,8 +42,16 @@ function requestInit(method: string, extraHeaders: Record<string, string> = {}):
   }
 }
 
+/**
+ * Web memakai route capture biasa; APK memakai route mobile yang sama dengan
+ * guard token. Path lain (mis. master data) tidak dipakai di APK.
+ */
+function captureUrl(path: string) {
+  return NATIVE_APP ? path.replace('/api/purchasing', '/api/mobile') : path
+}
+
 export async function fetchBootstrap(): Promise<BootstrapPayload> {
-  const response = await fetch(apiUrl('/api/purchasing/capture/bootstrap'), {
+  const response = await fetch(apiUrl(captureUrl('/api/purchasing/capture/bootstrap')), {
     ...requestInit('GET', { Accept: 'application/json' }),
     cache: 'no-store',
   })
@@ -93,7 +101,7 @@ async function captureResponse<T>(response: Response): Promise<T> {
 }
 
 export async function putJson<T>(url: string, body: unknown): Promise<T> {
-  const response = await fetch(apiUrl(url), {
+  const response = await fetch(apiUrl(captureUrl(url)), {
     ...requestInit('PUT', {
       'Accept': 'application/json',
       'Content-Type': 'application/json',
@@ -115,7 +123,9 @@ export async function uploadPhoto<T>(
   form.append('file', blob, `${side}.jpg`)
 
   const response = await fetch(
-    apiUrl(`/api/purchasing/capture/items/${itemId}/photos/${encodeURIComponent(side)}`),
+    apiUrl(
+      captureUrl(`/api/purchasing/capture/items/${itemId}/photos/${encodeURIComponent(side)}`)
+    ),
     {
       ...requestInit('PUT', { Accept: 'application/json' }),
       body: form,
@@ -154,13 +164,16 @@ export async function submitCapturedVisit(
     version: number
   }
 ): Promise<CaptureSubmitResponse> {
-  const response = await fetch(apiUrl(`/api/purchasing/capture/visits/${visitId}/submit`), {
-    ...requestInit('POST', {
-      'Accept': 'application/json',
-      'Content-Type': 'application/json',
-    }),
-    body: JSON.stringify(body),
-  })
+  const response = await fetch(
+    apiUrl(captureUrl(`/api/purchasing/capture/visits/${visitId}/submit`)),
+    {
+      ...requestInit('POST', {
+        'Accept': 'application/json',
+        'Content-Type': 'application/json',
+      }),
+      body: JSON.stringify(body),
+    }
+  )
 
   return captureResponse<CaptureSubmitResponse>(response)
 }

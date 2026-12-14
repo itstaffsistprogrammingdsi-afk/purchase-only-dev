@@ -207,7 +207,9 @@ export default function OfflineApp() {
   const [syncProgress, setSyncProgress] = useState<SyncProgress | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [deviceId, setDeviceId] = useState('')
-  const [serviceWorkerReady, setServiceWorkerReady] = useState(!import.meta.env.PROD)
+  const [serviceWorkerReady, setServiceWorkerReady] = useState(
+    NATIVE_APP || !import.meta.env.PROD
+  )
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -698,9 +700,11 @@ export default function OfflineApp() {
             ready={appReady}
             title="Aplikasi tersimpan"
             description={
-              serviceWorkerReady
-                ? 'Shell aplikasi tersedia untuk dibuka tanpa jaringan.'
-                : 'Aktif setelah aplikasi dibuka sekali pada build production.'
+              NATIVE_APP
+                ? 'Aset aplikasi sudah terpasang di perangkat ini.'
+                : serviceWorkerReady
+                  ? 'Shell aplikasi tersedia untuk dibuka tanpa jaringan.'
+                  : 'Aktif setelah aplikasi dibuka sekali pada build production.'
             }
           />
           <ReadinessRow
