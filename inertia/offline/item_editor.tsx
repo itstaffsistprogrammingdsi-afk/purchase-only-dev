@@ -6,14 +6,18 @@ import {
   deleteItemWithPhotos,
   listMeasurementsForItem,
   saveItem,
+  saveMeasurement,
   touchVisit,
   type LocalItem,
+  type LocalMeasurement,
   type LocalVisit,
   type MasterOptions,
 } from './store'
 import { Field, InlineNotice, ScreenHeader, Section } from './ui'
 
 type ProductMode = 'existing' | 'new'
+type DimensionKind = 'length' | 'width' | 'height' | 'diameter'
+type DimensionBadge = 'photo' | 'corrected'
 
 type FormState = {
   productMode: ProductMode
@@ -49,6 +53,27 @@ function numberText(value: number | null | undefined) {
 function numberOrNull(value: string) {
   const parsed = Number(value.replace(',', '.'))
   return value.trim() !== '' && Number.isFinite(parsed) ? parsed : null
+}
+
+function latestMeasurements(rows: LocalMeasurement[]) {
+  const latest = new Map<DimensionKind, LocalMeasurement>()
+  for (const row of rows) {
+    if (row.stale) continue
+    if (!['length', 'width', 'height', 'diameter'].includes(row.kind)) continue
+    const kind = row.kind as DimensionKind
+    const current = latest.get(kind)
+    if (!current || row.updatedAt >= current.updatedAt) latest.set(kind, row)
+  }
+  return latest
+}
+
+function summarizeMeasurements(rows: LocalMeasurement[]) {
+  const badges: Partial<Record<DimensionKind, DimensionBadge>> = {}
+  for (const [kind, row] of latestMeasurements(rows)) {
+    if (row.correctedMm !== null) badges[kind] = 'corrected'
+    else if (row.measuredMm !== null) badges[kind] = 'photo'
+  }
+  return badges
 }
 
 function initialForm(item: LocalItem, options: MasterOptions): FormState {
@@ -101,6 +126,9 @@ export default function ItemEditor({
   const [showProductDetails, setShowProductDetails] = useState(false)
   const [measureOpen, setMeasureOpen] = useState(false)
   const [staleMeasurements, setStaleMeasurements] = useState(0)
+  const [measurementBadges, setMeasurementBadges] = useState<
+    Partial<Record<DimensionKind, DimensionBadge>>
+  >({})
   const formRef = useRef(form)
   const timerRef = useRef<number | null>(null)
   const skipCleanupRef = useRef(false)
@@ -153,6 +181,7 @@ export default function ItemEditor({
     const next = buildItem(current)
     await saveItem(next)
     await touchVisit(visit.id)
+    await recordCorrections(next)
     itemRef.current = next
     return next
   }
@@ -184,7 +213,60 @@ export default function ItemEditor({
   const refreshMeasurements = useCallback(async () => {
     const rows = await listMeasurementsForItem(item.id)
     setStaleMeasurements(rows.filter((row) => row.stale).length)
+    setMeasurementBadges(summarizeMeasurements(rows))
   }, [item.id])
+
+  /**
+   * Selisih antara angka item dan hasil foto dianggap koreksi manual. Nilai
+   * asli tetap tersimpan di measuredMm untuk audit; server menerima versi baru.
+   */
+  async function recordCorrections(next: LocalItem) {
+    const rows = await listMeasurementsForItem(item.id)
+    let changed = false
+
+    for (const [kind, row] of latestMeasurements(rows)) {
+      if (row.measuredMm === null) continue
+
+      const value =
+        kind === 'length'
+          ? next.lengthMm
+          : kind === 'width'
+            ? next.widthMm
+            : kind === 'height'
+              ? next.heightMm
+              : next.diameterMm
+      if (value === null || !Number.isFinite(value)) continue
+
+      const base = row.correctedMm ?? row.measuredMm
+      if (value === base) continue
+
+      const corrected = value === row.measuredMm ? null : value
+      if (corrected === row.correctedMm) continue
+
+      await saveMeasurement({
+        ...row,
+        correctedMm: corrected,
+        version: row.version + 1,
+        dirty: true,
+        syncState: 'pending',
+        syncError: null,
+        updatedAt: Date.now(),
+      })
+      changed = true
+    }
+
+    if (changed) await refreshMeasurements()
+  }
+
+  function dimensionBadge(kind: DimensionKind) {
+    const badge = measurementBadges[kind]
+    if (!badge) return null
+    return (
+      <span className={`measure-badge is-${badge}`}>
+        {badge === 'corrected' ? 'Dikoreksi' : 'Dari foto (±)'}
+      </span>
+    )
+  }
 
   useEffect(() => {
     let active = true
@@ -550,7 +632,7 @@ export default function ItemEditor({
           </InlineNotice>
         )}
 
-        <Field label="Diameter">
+        <Field label="Diameter" labelExtra={dimensionBadge('diameter')}>
           <input
             className="field-input"
             type="number"
@@ -561,7 +643,7 @@ export default function ItemEditor({
             onChange={(event) => update('diameterMm', event.target.value)}
           />
         </Field>
-        <Field label="Panjang">
+        <Field label="Panjang" labelExtra={dimensionBadge('length')}>
           <input
             className="field-input"
             type="number"
@@ -572,7 +654,7 @@ export default function ItemEditor({
             onChange={(event) => update('lengthMm', event.target.value)}
           />
         </Field>
-        <Field label="Lebar">
+        <Field label="Lebar" labelExtra={dimensionBadge('width')}>
           <input
             className="field-input"
             type="number"
@@ -583,7 +665,7 @@ export default function ItemEditor({
             onChange={(event) => update('widthMm', event.target.value)}
           />
         </Field>
-        <Field label="Tinggi">
+        <Field label="Tinggi" labelExtra={dimensionBadge('height')}>
           <input
             className="field-input"
             type="number"

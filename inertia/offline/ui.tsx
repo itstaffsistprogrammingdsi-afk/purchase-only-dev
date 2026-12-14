@@ -3,6 +3,7 @@ import { ChevronLeft } from 'lucide-react'
 
 export function Field({
   label,
+  labelExtra,
   hint,
   error,
   required,
@@ -11,6 +12,7 @@ export function Field({
   as = 'label',
 }: {
   label: string
+  labelExtra?: ReactNode
   hint?: string
   error?: string
   required?: boolean
@@ -23,6 +25,7 @@ export function Field({
     <Tag className={`field-form__field${wide ? ' field-form__field--wide' : ''}`}>
       <span className="field-form__label">
         {label}
+        {labelExtra}
         {required && <span aria-hidden="true"> *</span>}
       </span>
       {children}

@@ -923,3 +923,670 @@
   color: var(--tone-warning-fg, #a15c00);
   font-size: 13px;
 }
+
+/* Measure screen v2: quick boxes, precise corners, guide */
+.measure-screen__head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.measure-screen__head h2 {
+  margin: 2px 0 0;
+  font-family: var(--serif);
+  font-size: clamp(20px, 4.6vw, 26px);
+  line-height: 1.15;
+}
+
+.measure-screen__head > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.measure-help {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface, #fff);
+  color: var(--ink-2, #1e3a30);
+}
+
+.measure-hint {
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--tone-info-bg, #eef4f1);
+  color: var(--ink-2, #1e3a30);
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.measure-shape-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.measure-shape {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 56px;
+  text-align: left;
+}
+
+.shape-preview {
+  width: 44px;
+  height: 32px;
+  flex: 0 0 auto;
+}
+
+.shape-preview__box {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+}
+
+.shape-preview__box--side {
+  opacity: 0.45;
+  animation: shapePulse 3s ease-in-out 3;
+}
+
+.shape-preview__measure {
+  fill: none;
+  stroke: var(--accent, #4cc38a);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+  animation: shapeFit 3s ease-in-out 3;
+}
+
+.measure-viewport {
+  position: relative;
+  max-height: 58vh;
+  overflow: auto;
+  border-radius: 14px;
+  background: #0d1916;
+  touch-action: none;
+}
+
+.measure-stage {
+  position: relative;
+  max-width: 300%;
+}
+
+.measure-stage img {
+  display: block;
+  width: 100%;
+  height: auto;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.measure-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.measure-box__rect {
+  fill: rgb(76 195 138 / 8%);
+  stroke-width: 6;
+  vector-effect: non-scaling-stroke;
+}
+
+.measure-box--card .measure-box__rect {
+  stroke: #f2c14e;
+}
+
+.measure-box--object .measure-box__rect {
+  stroke: var(--accent, #4cc38a);
+}
+
+.measure-handle {
+  fill: #fff;
+  stroke: var(--ink, #10201a);
+  stroke-width: 4;
+  vector-effect: non-scaling-stroke;
+}
+
+.measure-handle-hit {
+  fill: transparent;
+  stroke: none;
+}
+
+.measure-handle-text {
+  font-size: 26px;
+  font-weight: 700;
+  text-anchor: middle;
+  fill: var(--ink, #10201a);
+}
+
+.measure-polygon {
+  fill: rgb(242 193 78 / 14%);
+  stroke: #f2c14e;
+  stroke-width: 3;
+  vector-effect: non-scaling-stroke;
+}
+
+.measure-hand {
+  position: absolute;
+  left: 50%;
+  top: 55%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 999px;
+  background: rgb(13 25 22 / 82%);
+  color: #fff;
+  font-size: 12px;
+  animation: handHint 1.8s ease-out 1;
+  pointer-events: none;
+}
+
+.measure-hand span {
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  background: var(--accent, #4cc38a);
+  animation: handDot 1.8s ease-out 1;
+}
+
+.measure-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.measure-actions .field-button {
+  flex: 1 1 auto;
+}
+
+.measure-mode-link {
+  flex-basis: 100%;
+  text-align: left;
+}
+
+.measure-result {
+  display: grid;
+  gap: 10px;
+}
+
+.measure-result__meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.measure-quality {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  background: var(--line, #e6e6df);
+}
+
+.measure-quality.is-good {
+  background: color-mix(in srgb, var(--tone-success-fg, #1c7c4a) 14%, transparent);
+  color: var(--tone-success-fg, #1c7c4a);
+}
+
+.measure-quality.is-fair {
+  background: color-mix(in srgb, var(--tone-warning-fg, #a15c00) 16%, transparent);
+  color: var(--tone-warning-fg, #a15c00);
+}
+
+.measure-quality.is-rejected {
+  background: color-mix(in srgb, var(--tone-danger-fg, #b42318) 16%, transparent);
+  color: var(--tone-danger-fg, #b42318);
+}
+
+.measure-result__values {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.measure-result__values div {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--line, #e6e6df);
+}
+
+.measure-result__values span {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.measure-result__values strong {
+  font-size: 16px;
+}
+
+.measure-result__warnings {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--tone-warning-fg, #a15c00);
+  font-size: 13px;
+}
+
+.measure-field-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.measure-field {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.measure-result__actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.measure-result__actions .field-button {
+  flex: 1 1 auto;
+}
+
+.measure-badge {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 600;
+  vertical-align: middle;
+  background: color-mix(in srgb, var(--accent, #4cc38a) 16%, transparent);
+  color: var(--ink-2, #1e3a30);
+}
+
+.measure-badge.is-corrected {
+  background: color-mix(in srgb, var(--tone-warning-fg, #a15c00) 16%, transparent);
+  color: var(--tone-warning-fg, #a15c00);
+}
+
+/* Guide */
+.measure-guide {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  overflow-y: auto;
+  padding: 18px 16px 24px;
+  background: var(--surface, #f4f4ef);
+  display: grid;
+  gap: 14px;
+  align-content: start;
+}
+
+.measure-guide__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.measure-guide__head h2 {
+  margin: 2px 0 0;
+  font-family: var(--serif);
+  font-size: clamp(20px, 4.8vw, 26px);
+}
+
+.measure-guide__head-actions {
+  display: flex;
+  gap: 4px;
+}
+
+.measure-guide__head-actions .field-link-button {
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.measure-guide__art {
+  border-radius: 16px;
+  background: #0d1916;
+  padding: 12px;
+}
+
+.measure-guide__art svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.measure-guide__copy h3 {
+  margin: 0 0 4px;
+  font-size: 18px;
+}
+
+.measure-guide__copy p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.measure-guide__steps {
+  margin: 10px 0 0;
+  padding-left: 20px;
+  color: var(--ink-2, #1e3a30);
+  font-size: 14px;
+}
+
+.measure-guide__dots {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+
+.measure-guide__dot {
+  width: 12px;
+  height: 12px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid var(--line-2, #c8c8bf);
+  background: transparent;
+}
+
+.measure-guide__dot.is-active {
+  background: var(--accent, #4cc38a);
+  border-color: var(--accent, #4cc38a);
+}
+
+.measure-guide__actions {
+  display: flex;
+  gap: 8px;
+}
+
+.measure-guide__actions .field-button {
+  flex: 1;
+}
+
+.guide-box {
+  fill: rgb(255 255 255 / 6%);
+  stroke: #7c8f88;
+  stroke-width: 2;
+}
+
+.guide-card {
+  stroke-width: 2;
+}
+
+.guide-card--good {
+  fill: rgb(76 195 138 / 60%);
+  stroke: #4cc38a;
+  animation: guideCardStick 3s ease-in-out 3;
+}
+
+.guide-card--bad {
+  fill: rgb(180 35 24 / 45%);
+  stroke: #b42318;
+}
+
+.guide-check {
+  stroke: #4cc38a;
+  stroke-width: 4;
+  fill: none;
+}
+
+.guide-cross {
+  stroke: #b42318;
+  stroke-width: 4;
+  fill: none;
+}
+
+.guide-caption {
+  fill: #cbd8d3;
+  font-size: 13px;
+}
+
+.guide-phone {
+  fill: rgb(255 255 255 / 8%);
+  stroke: #7c8f88;
+  stroke-width: 2;
+  animation: guidePhoneLevel 3s ease-in-out 3;
+  transform-origin: 252px 80px;
+}
+
+.guide-screen {
+  fill: rgb(76 195 138 / 12%);
+  stroke: #4cc38a;
+  stroke-width: 1.5;
+}
+
+.guide-level {
+  stroke: #4cc38a;
+  stroke-width: 3;
+  stroke-dasharray: 6 4;
+}
+
+.guide-tilt {
+  stroke: #f2c14e;
+  stroke-width: 3;
+  animation: guideTilt 3s ease-in-out 3;
+}
+
+.guide-drag {
+  fill: none;
+  stroke: #4cc38a;
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+
+.guide-drag--card {
+  animation: guideDragCard 3s ease-in-out 3;
+}
+
+.guide-drag--object {
+  animation: guideDragObject 3s ease-in-out 3;
+}
+
+.guide-numbers {
+  fill: #f2c14e;
+  font-size: 34px;
+  font-weight: 700;
+  animation: guideNumbers 3s ease-in-out 3;
+}
+
+.guide-arrow {
+  stroke: #4cc38a;
+  stroke-width: 3;
+  stroke-dasharray: 6 4;
+}
+
+.guide-form {
+  fill: rgb(255 255 255 / 6%);
+  stroke: #7c8f88;
+  stroke-width: 2;
+}
+
+.guide-line {
+  fill: #7c8f88;
+}
+
+.guide-field {
+  fill: rgb(255 255 255 / 10%);
+  stroke: #7c8f88;
+  stroke-width: 1.5;
+}
+
+.guide-field--fill {
+  animation: guideFieldFill 3s ease-in-out 3;
+}
+
+.is-paused *,
+.is-paused *::before,
+.is-paused *::after {
+  animation-play-state: paused !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .measure-guide *,
+  .measure-guide *::before,
+  .measure-guide *::after {
+    animation: none !important;
+  }
+}
+
+@keyframes guideCardStick {
+  0%,
+  20% {
+    transform: translateY(56px);
+    opacity: 0.6;
+  }
+  60%,
+  100% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes guidePhoneLevel {
+  0%,
+  25% {
+    transform: rotate(-16deg);
+  }
+  60%,
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes guideTilt {
+  0%,
+  25% {
+    opacity: 1;
+  }
+  60%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes guideDragCard {
+  0%,
+  15% {
+    opacity: 0;
+    transform: scale(1.3);
+  }
+  40% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  70%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes guideDragObject {
+  0%,
+  35% {
+    opacity: 0;
+    transform: scale(1.4);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes guideNumbers {
+  0%,
+  20% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  50%,
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes guideFieldFill {
+  0%,
+  45% {
+    fill: rgb(255 255 255 / 10%);
+  }
+  70%,
+  100% {
+    fill: rgb(76 195 138 / 60%);
+  }
+}
+
+@keyframes shapePulse {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  50% {
+    opacity: 0.7;
+  }
+}
+
+@keyframes shapeFit {
+  0%,
+  100% {
+    opacity: 0.4;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes handHint {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 10px);
+  }
+  25%,
+  75% {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes handDot {
+  0% {
+    transform: translateX(-6px);
+  }
+  50% {
+    transform: translateX(6px);
+  }
+  100% {
+    transform: translateX(0);
+  }
+}
+
+@media (max-width: 400px) {
+  .measure-result__values {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .measure-field-grid,
+  .measure-shape-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

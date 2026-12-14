@@ -644,7 +644,8 @@ export default function OfflineApp() {
           <p>
             Unduh master data sekali saat online agar supplier, batch, dan produk lama bisa dipilih.
             Tanpa master pun kunjungan bisa dibuat dengan mengetik data baru; tujuan dilengkapi saat
-            online sebelum finalisasi.
+            online sebelum finalisasi. Panduan ukur dari foto juga tersimpan untuk dipakai tanpa
+            jaringan.
           </p>
         </div>
         <div className="field-hero__actions">
@@ -704,6 +705,11 @@ export default function OfflineApp() {
                   ? 'Shell aplikasi tersedia untuk dibuka tanpa jaringan.'
                   : 'Aktif setelah aplikasi dibuka sekali pada build production.'
             }
+          />
+          <ReadinessRow
+            ready
+            title="Panduan ukur"
+            description="Tersimpan di aplikasi; bisa dibuka tanpa jaringan lewat tombol ? di layar ukur."
           />
           <ReadinessRow
             ready={masterReady}
