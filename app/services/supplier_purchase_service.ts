@@ -46,6 +46,12 @@ export type SupplierPurchaseItemInput = {
   notes?: string
 }
 
+export type FinalizePurchaseOptions = {
+  client?: QueryClientContract
+  finalizedAt?: DateTime
+  onDetailCreated?: (item: SupplierPurchaseItem, detail: PurchaseDetail) => Promise<void> | void
+}
+
 export default class SupplierPurchaseService {
   static generateInternalNumber(now = new Date()) {
     const date = now.toISOString().slice(0, 10).replaceAll('-', '')
@@ -233,8 +239,8 @@ export default class SupplierPurchaseService {
     })
   }
 
-  static async finalize(actor: User, purchaseId: string) {
-    return db.transaction(async (trx) => {
+  static async finalize(actor: User, purchaseId: string, options: FinalizePurchaseOptions = {}) {
+    const run = async (trx: QueryClientContract) => {
       const purchase = await SupplierPurchase.query({ client: trx })
         .where('id', purchaseId)
         .preload('batch')
@@ -267,7 +273,7 @@ export default class SupplierPurchaseService {
         throw new SupplierPurchaseError('Purchase details already exist', 409)
       }
 
-      const finalizedAt = DateTime.now()
+      const finalizedAt = options.finalizedAt ?? DateTime.now()
       let totalAmount = 0
       let detailNumber = 0
 
@@ -345,6 +351,7 @@ export default class SupplierPurchaseService {
 
         await this.snapshotBom(detail, product, item.qty, trx)
         await this.linkPurchaseRequestItem(item, detail, trx)
+        await options.onDetailCreated?.(item, detail)
 
         totalAmount += totalUnitPrice
       }
@@ -374,7 +381,10 @@ export default class SupplierPurchaseService {
       )
 
       return purchase
-    })
+    }
+
+    if (options.client) return run(options.client)
+    return db.transaction(run)
   }
 
   static async cancel(actor: User, purchaseId: string) {

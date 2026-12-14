@@ -21,6 +21,12 @@ export default class PurchaseMasterDataRequest extends BaseModel {
   declare status: MasterDataRequestStatus
 
   @column()
+  declare source: string
+
+  @column()
+  declare sourceEntityId: string | null
+
+  @column()
   declare resolvedMasterId: string | null
 
   @column()

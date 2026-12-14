@@ -878,6 +878,41 @@ export class PurchaseBatchSchema extends BaseModel {
   declare updatedAt: DateTime | null
 }
 
+export class PurchaseCaptureLinkSchema extends BaseModel {
+  static $columns = ['attempts', 'clientMutationId', 'createdAt', 'deviceId', 'fieldFinalizedAt', 'finalizedAt', 'id', 'lastError', 'purchaseBatchId', 'response', 'status', 'supplierId', 'supplierPurchaseId', 'updatedAt', 'visitId'] as const
+  $columns = PurchaseCaptureLinkSchema.$columns
+  @column()
+  declare attempts: number
+  @column()
+  declare clientMutationId: string
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare deviceId: string | null
+  @column.dateTime()
+  declare fieldFinalizedAt: DateTime | null
+  @column.dateTime()
+  declare finalizedAt: DateTime | null
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare lastError: string | null
+  @column()
+  declare purchaseBatchId: string | null
+  @column()
+  declare response: any | null
+  @column()
+  declare status: string
+  @column()
+  declare supplierId: string | null
+  @column()
+  declare supplierPurchaseId: string | null
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime
+  @column()
+  declare visitId: string
+}
+
 export class PurchaseDetailComponentSchema extends BaseModel {
   static $columns = ['componentCode', 'componentName', 'createdAt', 'expectedQty', 'id', 'productComponentId', 'purchaseDetailId', 'quantityPerUnit', 'updatedAt'] as const
   $columns = PurchaseDetailComponentSchema.$columns
@@ -1050,7 +1085,7 @@ export class PurchaseInvoiceSchema extends BaseModel {
 }
 
 export class PurchaseMasterDataRequestSchema extends BaseModel {
-  static $columns = ['createdAt', 'id', 'notes', 'payload', 'requestType', 'requestedBy', 'resolvedMasterId', 'reviewedAt', 'reviewedBy', 'status', 'updatedAt'] as const
+  static $columns = ['createdAt', 'id', 'notes', 'payload', 'requestType', 'requestedBy', 'resolvedMasterId', 'reviewedAt', 'reviewedBy', 'source', 'sourceEntityId', 'status', 'updatedAt'] as const
   $columns = PurchaseMasterDataRequestSchema.$columns
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime | null
@@ -1070,6 +1105,10 @@ export class PurchaseMasterDataRequestSchema extends BaseModel {
   declare reviewedAt: DateTime | null
   @column()
   declare reviewedBy: string | null
+  @column()
+  declare source: string
+  @column()
+  declare sourceEntityId: string | null
   @column()
   declare status: string
   @column.dateTime({ autoCreate: true, autoUpdate: true })
@@ -1255,7 +1294,7 @@ export class PurchaseSchema extends BaseModel {
 }
 
 export class PurchasingCaptureItemSchema extends BaseModel {
-  static $columns = ['categoryId', 'code', 'createdAt', 'currency', 'description', 'designLink', 'diameterMm', 'discount', 'forwarder', 'heightMm', 'id', 'lengthMm', 'mouldPrice', 'mouldQty', 'name', 'notes', 'pricePerUnit', 'productId', 'productRef', 'qty', 'reorderCode', 'shippingCost', 'supplierPurchaseId', 'targetDivisionId', 'targetWarehouseId', 'tradeName', 'typeId', 'typeName', 'unit', 'updatedAt', 'variantCode', 'variantGroup', 'variantLabel', 'verificationStatus', 'version', 'visitId', 'widthMm'] as const
+  static $columns = ['categoryId', 'code', 'createdAt', 'currency', 'description', 'designLink', 'diameterMm', 'discount', 'forwarder', 'heightMm', 'id', 'lengthMm', 'masterDataRequestId', 'mouldPrice', 'mouldQty', 'name', 'notes', 'pricePerUnit', 'productId', 'productRef', 'purchaseDetailId', 'qty', 'reorderCode', 'shippingCost', 'supplierPurchaseId', 'targetDivisionId', 'targetWarehouseId', 'tradeName', 'typeId', 'typeName', 'unit', 'updatedAt', 'variantCode', 'variantGroup', 'variantLabel', 'verificationStatus', 'version', 'visitId', 'widthMm'] as const
   $columns = PurchasingCaptureItemSchema.$columns
   @column()
   declare categoryId: string | null
@@ -1282,6 +1321,8 @@ export class PurchasingCaptureItemSchema extends BaseModel {
   @column()
   declare lengthMm: string | null
   @column()
+  declare masterDataRequestId: string | null
+  @column()
   declare mouldPrice: string | null
   @column()
   declare mouldQty: number | null
@@ -1295,6 +1336,8 @@ export class PurchasingCaptureItemSchema extends BaseModel {
   declare productId: string | null
   @column()
   declare productRef: string | null
+  @column()
+  declare purchaseDetailId: string | null
   @column()
   declare qty: string
   @column()

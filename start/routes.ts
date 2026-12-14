@@ -73,6 +73,9 @@ router
         router.post('/:id/approve', [MasterDataRequests, 'approve']).as('approve')
         router.post('/:id/reject', [MasterDataRequests, 'reject']).as('reject')
         router.post('/:id/fulfill', [MasterDataRequests, 'fulfill']).as('fulfill')
+        router
+          .post('/:id/create-product', [MasterDataRequests, 'createProduct'])
+          .as('createProduct')
       })
       .prefix('/api/master-data-requests')
       .as('masterDataRequests')
@@ -114,6 +117,7 @@ router
         router.put('/visits/:id', [PurchasingCapture, 'visit']).as('visit')
         router.put('/items/:id', [PurchasingCapture, 'item']).as('item')
         router.put('/items/:id/photos/:side', [PurchasingCapture, 'photo']).as('photo')
+        router.post('/visits/:id/submit', [PurchasingCapture, 'submit']).as('submit')
         router.get('/photos/:id', [PurchasingCapture, 'showPhoto']).as('showPhoto')
       })
       .prefix('/api/purchasing/capture')

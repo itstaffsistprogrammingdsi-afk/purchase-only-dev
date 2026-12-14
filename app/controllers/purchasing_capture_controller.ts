@@ -7,6 +7,7 @@ import CapturePhotoService from '#services/capture_photo_service'
 import PurchasingCaptureService, {
   PurchasingCaptureError,
 } from '#services/purchasing_capture_service'
+import PurchasingCaptureSubmitService from '#services/purchasing_capture_submit_service'
 
 type RawRow = Record<string, unknown>
 
@@ -249,6 +250,17 @@ export default class PurchasingCaptureController {
       file
     )
     return response.ok(photo)
+  }
+
+  async submit({ params, request, bouncer, response, auth }: HttpContext) {
+    await bouncer.with(PurchasePolicy).authorize('manageFieldPurchase')
+    const result = await PurchasingCaptureSubmitService.submitVisit(auth.user!, params.id, {
+      clientMutationId: String(request.input('clientMutationId', '')),
+      deviceId: request.input('deviceId'),
+      fieldFinalizedAt: request.input('fieldFinalizedAt'),
+      version: request.input('version'),
+    })
+    return response.ok(result)
   }
 
   async showPhoto({ params, bouncer, response }: HttpContext) {

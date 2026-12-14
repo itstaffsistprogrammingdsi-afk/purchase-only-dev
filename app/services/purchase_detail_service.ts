@@ -1,3 +1,4 @@
+import db from '@adonisjs/lucid/services/db'
 import Purchase from '#models/purchase'
 import PurchaseBatch from '#models/purchase_batch'
 import PurchaseDetail from '#models/purchase_detail'
@@ -131,6 +132,22 @@ export default class PurchaseDetailService {
       .orderBy('createdAt', 'desc')
       .limit(200)
 
+    const fieldPhotos =
+      detailIds.length > 0
+        ? await db
+            .from('purchasing_capture_items as i')
+            .join('purchasing_capture_photos as p', 'p.item_id', 'i.id')
+            .whereIn('i.purchase_detail_id', detailIds)
+            .select(
+              'i.purchase_detail_id',
+              'i.id as capture_item_id',
+              'p.id as photo_id',
+              'p.side',
+              'p.updated_at'
+            )
+            .orderBy('p.side', 'asc')
+        : []
+
     const orderedQty = detailRows.reduce((total, row) => total + row.orderedQty, 0)
     const receivedQty = detailRows.reduce((total, row) => total + row.receivedQty, 0)
     const remainingQty = detailRows.reduce((total, row) => total + row.remainingQty, 0)
@@ -167,6 +184,12 @@ export default class PurchaseDetailService {
         pendingDetails: detailRows.filter((row) => row.remainingQty > 0).length,
       },
       details: detailRows,
+      fieldPhotos: fieldPhotos.map((photo) => ({
+        purchaseDetailId: photo.purchase_detail_id,
+        captureItemId: photo.capture_item_id,
+        photoId: photo.photo_id,
+        side: photo.side,
+      })),
       supplierPurchases,
       markingCodes,
       auditEvents,

@@ -52,6 +52,21 @@ export type LocalVisit = {
   syncState: SyncState
   syncError?: string | null
   conflictServer?: Record<string, unknown> | null
+  submitStatus?: 'pending_review' | 'finalized' | 'conflict' | 'failed' | null
+  submitMessage?: string | null
+  submitBlockers?:
+    | {
+        type: string
+        message: string
+        itemId?: string
+        requestId?: string
+        productId?: string
+      }[]
+    | null
+  supplierPurchaseId?: string | null
+  submittedAt?: number | null
+  submitMutationId?: string | null
+  fieldFinalizedAt?: string | null
   updatedAt: number
 }
 

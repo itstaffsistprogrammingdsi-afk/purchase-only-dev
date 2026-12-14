@@ -478,24 +478,35 @@ export default function SupplierPurchasesPage() {
               <span className="field-draft-row__side">
                 <span
                   className={`field-draft-state${
-                    draft.syncState === 'synced'
+                    draft.submitStatus === 'finalized' || draft.syncState === 'synced'
                       ? ' is-ready'
-                      : draft.syncState === 'conflict' || draft.syncState === 'failed'
-                        ? ' is-danger'
-                        : ''
+                      : draft.submitStatus === 'pending_review'
+                        ? ' is-warning'
+                        : draft.submitStatus === 'conflict' ||
+                            draft.submitStatus === 'failed' ||
+                            draft.syncState === 'conflict' ||
+                            draft.syncState === 'failed'
+                          ? ' is-danger'
+                          : ''
                   }`}
                 >
-                  {draft.syncState === 'synced'
-                    ? 'Tersinkron'
-                    : draft.syncState === 'conflict'
-                      ? 'Konflik'
-                      : draft.syncState === 'failed'
-                        ? 'Gagal'
-                        : draft.syncState === 'syncing'
-                          ? 'Mengirim'
-                          : draft.status === 'ready'
-                            ? 'Siap sync'
-                            : 'Draft'}
+                  {draft.submitStatus === 'finalized'
+                    ? 'Final'
+                    : draft.submitStatus === 'pending_review'
+                      ? 'Review'
+                      : draft.submitStatus === 'conflict' || draft.submitStatus === 'failed'
+                        ? 'Perlu perbaikan'
+                        : draft.syncState === 'synced'
+                          ? 'Tersinkron'
+                          : draft.syncState === 'conflict'
+                            ? 'Konflik'
+                            : draft.syncState === 'failed'
+                              ? 'Gagal'
+                              : draft.syncState === 'syncing'
+                                ? 'Mengirim'
+                                : draft.status === 'ready'
+                                  ? 'Siap sync'
+                                  : 'Draft'}
                 </span>
                 <ArrowRight size={16} />
               </span>

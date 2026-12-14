@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { App, Button, Form, Input, Modal, Select } from 'antd'
+import { App, Button, Form, Input, InputNumber, Modal, Select } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { Plus } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -20,6 +20,7 @@ type MasterDataRequestRow = {
   createdAt: string
   requester?: { username: string } | null
   payload: Record<string, unknown>
+  source?: string | null
 }
 
 type Option = { id: string; name: string; code?: string | null }
@@ -35,9 +36,11 @@ export default function MasterDataRequestPanel({ search = '' }: { search?: strin
   const [createOpen, setCreateOpen] = useState(false)
   const [rejecting, setRejecting] = useState<MasterDataRequestRow | null>(null)
   const [fulfilling, setFulfilling] = useState<MasterDataRequestRow | null>(null)
+  const [creatingProduct, setCreatingProduct] = useState<MasterDataRequestRow | null>(null)
   const [form] = Form.useForm()
   const [rejectForm] = Form.useForm()
   const [fulfillForm] = Form.useForm()
+  const [productForm] = Form.useForm()
 
   const canReview = reviewRoles.includes(role)
 
@@ -52,6 +55,18 @@ export default function MasterDataRequestPanel({ search = '' }: { search?: strin
   const suppliers = useQuery({
     queryKey: ['master', 'suppliers'],
     queryFn: () => apiGet<Option[]>('/api/master/suppliers'),
+  })
+  const categories = useQuery({
+    queryKey: ['master', 'categories'],
+    queryFn: () => apiGet<Option[]>('/api/master/categories'),
+  })
+  const types = useQuery({
+    queryKey: ['master', 'types'],
+    queryFn: () => apiGet<Option[]>('/api/master/types'),
+  })
+  const units = useQuery({
+    queryKey: ['master', 'units'],
+    queryFn: () => apiGet<Option[]>('/api/master/units'),
   })
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['master-data-requests'] })
@@ -89,6 +104,40 @@ export default function MasterDataRequestPanel({ search = '' }: { search?: strin
     onError: (error: Error) => message.error(error.message),
   })
 
+  const createProduct = useMutation({
+    mutationFn: ({ id, values }: { id: string; values: Record<string, unknown> }) =>
+      apiSend('POST', `/api/master-data-requests/${id}/create-product`, values),
+    onSuccess: async () => {
+      message.success('Produk dibuat dan pengajuan dipenuhi')
+      setCreatingProduct(null)
+      productForm.resetFields()
+      await refresh()
+      await queryClient.invalidateQueries({ queryKey: ['master', 'products'] })
+    },
+    onError: (error: Error) => message.error(error.message),
+  })
+
+  function openCreateProduct(row: MasterDataRequestRow) {
+    const payload = row.payload
+    const unit = payload.unit
+    const unitId =
+      typeof unit === 'string'
+        ? (units.data ?? []).find((option) => option.name === unit)?.id
+        : undefined
+    productForm.setFieldsValue({
+      name: String(payload.name ?? ''),
+      code: String(payload.code ?? ''),
+      categoryId: typeof payload.categoryId === 'string' ? payload.categoryId : undefined,
+      typeId: typeof payload.typeId === 'string' ? payload.typeId : undefined,
+      unitId,
+      lengthCm: mmToCm(payload.lengthMm),
+      widthCm: mmToCm(payload.widthMm),
+      heightCm: mmToCm(payload.heightMm),
+      cbmPerUnit: undefined,
+    })
+    setCreatingProduct(row)
+  }
+
   const filtered = useMemo(() => {
     const needle = search.trim().toLowerCase()
     const rows = requests.data ?? []
@@ -122,6 +171,17 @@ export default function MasterDataRequestPanel({ search = '' }: { search?: strin
       items.push({ key: 'reject', label: 'Tolak pengajuan', onClick: () => setRejecting(row) })
     }
     if (['submitted', 'approved'].includes(row.status)) {
+      if (
+        row.requestType === 'product' &&
+        row.source === 'offline_capture' &&
+        role === 'superadmin'
+      ) {
+        items.push({
+          key: 'create-product',
+          label: 'Buat produk dari pengajuan',
+          onClick: () => openCreateProduct(row),
+        })
+      }
       items.push({ key: 'fulfill', label: 'Penuhi pengajuan', onClick: () => setFulfilling(row) })
     }
     return items
@@ -355,6 +415,103 @@ export default function MasterDataRequestPanel({ search = '' }: { search?: strin
           </Form.Item>
         </Form>
       </Modal>
+
+      <Modal
+        title={`Buat produk — ${String(creatingProduct?.payload?.name ?? 'pengajuan')}`}
+        open={Boolean(creatingProduct)}
+        onCancel={() => setCreatingProduct(null)}
+        onOk={() => productForm.submit()}
+        okText="Buat produk & penuhi"
+        cancelText="Batal"
+        confirmLoading={createProduct.isPending}
+        destroyOnHidden
+        width={640}
+        className="app-modal"
+      >
+        <p className="muted" style={{ marginBottom: 16 }}>
+          Lengkapi kode dan kategori agar produk bisa dipakai untuk finalisasi pembelian. Setelah
+          disimpan, pengajuan dipenuhi dan pembelian lapangan dilanjutkan otomatis.
+        </p>
+        <Form
+          form={productForm}
+          layout="vertical"
+          onFinish={(values) => {
+            if (!creatingProduct) return
+            createProduct.mutate({ id: creatingProduct.id, values })
+          }}
+          onFinishFailed={(errorInfo) => focusFirstError(productForm, errorInfo)}
+        >
+          <div className="form-grid">
+            <Form.Item
+              name="code"
+              label="Kode produk"
+              rules={[{ required: true, whitespace: true, message: 'Isi kode produk.' }]}
+            >
+              <Input placeholder="Contoh: LMP-12V" />
+            </Form.Item>
+            <Form.Item
+              name="name"
+              label="Nama produk"
+              rules={[{ required: true, whitespace: true, message: 'Isi nama produk.' }]}
+            >
+              <Input />
+            </Form.Item>
+            <Form.Item
+              name="categoryId"
+              label="Kategori"
+              rules={[{ required: true, message: 'Pilih kategori.' }]}
+            >
+              <Select
+                showSearch
+                optionFilterProp="label"
+                options={(categories.data ?? []).map((row) => ({
+                  value: row.id,
+                  label: `${row.name} (${row.code ?? '-'})`,
+                }))}
+              />
+            </Form.Item>
+            <Form.Item name="typeId" label="Tipe">
+              <Select
+                allowClear
+                showSearch
+                optionFilterProp="label"
+                options={(types.data ?? []).map((row) => ({
+                  value: row.id,
+                  label: row.name,
+                }))}
+              />
+            </Form.Item>
+            <Form.Item name="unitId" label="Satuan">
+              <Select
+                allowClear
+                showSearch
+                optionFilterProp="label"
+                options={(units.data ?? []).map((row) => ({
+                  value: row.id,
+                  label: row.name,
+                }))}
+              />
+            </Form.Item>
+            <Form.Item name="cbmPerUnit" label="CBM per unit">
+              <InputNumber min={0} step={0.000001} style={{ width: '100%' }} />
+            </Form.Item>
+            <Form.Item name="lengthCm" label="Panjang (cm)">
+              <InputNumber min={0} step={0.01} style={{ width: '100%' }} />
+            </Form.Item>
+            <Form.Item name="widthCm" label="Lebar (cm)">
+              <InputNumber min={0} step={0.01} style={{ width: '100%' }} />
+            </Form.Item>
+            <Form.Item name="heightCm" label="Tinggi (cm)">
+              <InputNumber min={0} step={0.01} style={{ width: '100%' }} />
+            </Form.Item>
+          </div>
+        </Form>
+      </Modal>
     </>
   )
+}
+
+function mmToCm(value: unknown) {
+  const parsed = Number(value ?? 0)
+  return Number.isFinite(parsed) && parsed > 0 ? parsed / 10 : undefined
 }

@@ -25,6 +25,8 @@ export default function VisitDetail({
   onAddItem,
   onEditItem,
   onBack,
+  onSubmit,
+  submitting,
   onDeleteVisit,
   setError,
 }: {
@@ -34,6 +36,8 @@ export default function VisitDetail({
   onAddItem: () => void
   onEditItem: (itemId: string) => void
   onBack: () => void
+  onSubmit: () => void
+  submitting: boolean
   onDeleteVisit: () => void
   setError: (message: string | null) => void
 }) {
@@ -83,6 +87,7 @@ export default function VisitDetail({
   }, [items, visit])
 
   const ready = completeness.every((check) => check.ready)
+  const readOnly = visit.submitStatus === 'finalized' || visit.submitStatus === 'pending_review'
 
   async function removeVisit() {
     if (
@@ -102,14 +107,16 @@ export default function VisitDetail({
         subtitle={`${visit.batchNumber ?? 'Batch baru'} · ${visit.supplierName ?? 'Supplier baru'}`}
         onBack={onBack}
         action={
-          <button
-            type="button"
-            className="field-icon-button"
-            onClick={onEditVisit}
-            aria-label="Ubah kunjungan"
-          >
-            <Pencil size={18} />
-          </button>
+          readOnly ? undefined : (
+            <button
+              type="button"
+              className="field-icon-button"
+              onClick={onEditVisit}
+              aria-label="Ubah kunjungan"
+            >
+              <Pencil size={18} />
+            </button>
+          )
         }
       />
 
@@ -174,6 +181,97 @@ export default function VisitDetail({
         </p>
       </section>
 
+      {visit.submitStatus === 'finalized' && (
+        <section className="field-submit-card field-submit-card--success">
+          <Check size={20} />
+          <div>
+            <strong>Pembelian final dibuat</strong>
+            <span>{visit.submitMessage ?? 'Data lapangan sudah masuk ke pembelian.'}</span>
+          </div>
+          {visit.supplierPurchaseId && navigator.onLine && (
+            <button
+              type="button"
+              className="field-button"
+              onClick={() =>
+                window.location.assign(`/supplier-purchases?purchase=${visit.supplierPurchaseId}`)
+              }
+            >
+              Buka pembelian
+            </button>
+          )}
+        </section>
+      )}
+
+      {visit.submitStatus === 'pending_review' && (
+        <section className="field-submit-card field-submit-card--warning">
+          <div>
+            <strong>Menunggu review produk</strong>
+            <span>
+              {visit.submitMessage ??
+                'Produk baru sedang ditinjau. Finalisasi berlanjut otomatis setelah disetujui.'}
+            </span>
+            {visit.submitBlockers && visit.submitBlockers.length > 0 && (
+              <ul>
+                {visit.submitBlockers.map((blocker) => (
+                  <li
+                    key={`${blocker.type}-${blocker.itemId ?? blocker.requestId ?? blocker.message}`}
+                  >
+                    {blocker.message}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+          <button type="button" className="field-button" onClick={onSubmit} disabled={submitting}>
+            {submitting ? 'Memeriksa…' : 'Cek status'}
+          </button>
+        </section>
+      )}
+
+      {(visit.submitStatus === 'conflict' || visit.submitStatus === 'failed') && (
+        <section className="field-submit-card field-submit-card--error">
+          <div>
+            <strong>Finalisasi belum selesai</strong>
+            <span>{visit.submitMessage ?? 'Ada data yang perlu diperbaiki.'}</span>
+            {visit.submitBlockers && visit.submitBlockers.length > 0 && (
+              <ul>
+                {visit.submitBlockers.map((blocker) => (
+                  <li
+                    key={`${blocker.type}-${blocker.itemId ?? blocker.requestId ?? blocker.message}`}
+                  >
+                    {blocker.message}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+          <button type="button" className="field-button" onClick={onSubmit} disabled={submitting}>
+            {submitting ? 'Memproses…' : 'Coba finalisasi lagi'}
+          </button>
+        </section>
+      )}
+
+      {!visit.submitStatus && (
+        <section className="field-submit-card">
+          <div>
+            <strong>Selesaikan di lapangan?</strong>
+            <span>
+              {ready
+                ? 'Data wajib sudah lengkap. Finalisasi akan membuat pembelian final di server.'
+                : 'Lengkapi checklist di atas sebelum finalisasi.'}
+            </span>
+          </div>
+          <button
+            type="button"
+            className="field-button field-button--primary"
+            onClick={onSubmit}
+            disabled={!ready || submitting}
+          >
+            {submitting ? 'Menyinkronkan…' : 'Selesaikan di lapangan'}
+          </button>
+        </section>
+      )}
+
       <section className="field-card">
         <div className="field-card__head">
           <div>
@@ -204,6 +302,7 @@ export default function VisitDetail({
                   type="button"
                   className="field-item-card"
                   onClick={() => onEditItem(item.id)}
+                  disabled={readOnly}
                 >
                   <span className="field-item-card__main">
                     <strong>{item.name || 'Item baru'}</strong>
@@ -220,7 +319,7 @@ export default function VisitDetail({
                     <span className={dimensionsComplete(item) ? 'field-ok' : 'field-warn'}>
                       {dimensionsComplete(item) ? 'Dimensi ok' : 'Dimensi kurang'}
                     </span>
-                    <Pencil size={16} />
+                    {!readOnly && <Pencil size={16} />}
                   </span>
                 </button>
               </li>
@@ -228,18 +327,20 @@ export default function VisitDetail({
           </ul>
         )}
 
-        {items.length > 0 && (
+        {items.length > 0 && !readOnly && (
           <button type="button" className="field-add-button" onClick={onAddItem}>
             <Plus size={16} /> Tambah item
           </button>
         )}
       </section>
 
-      <div className="field-item-actions">
-        <button type="button" className="field-danger-link" onClick={removeVisit}>
-          <Trash2 size={15} /> Hapus kunjungan
-        </button>
-      </div>
+      {!readOnly && (
+        <div className="field-item-actions">
+          <button type="button" className="field-danger-link" onClick={removeVisit}>
+            <Trash2 size={15} /> Hapus kunjungan
+          </button>
+        </div>
+      )}
     </div>
   )
 }

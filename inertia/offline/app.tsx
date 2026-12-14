@@ -14,7 +14,7 @@ import {
   Wifi,
   WifiOff,
 } from 'lucide-react'
-import { AuthExpiredError, fetchBootstrap } from './api'
+import { AuthExpiredError, fetchBootstrap, submitCapturedVisit } from './api'
 import { roleLabels, type AppRole } from '~/lib/navigation'
 import {
   deleteVisitWithChildren,
@@ -33,6 +33,7 @@ import {
   replaceMasters,
   requestPersistentStorage,
   saveItem,
+  saveVisit,
   setMeta,
   storageStatus,
   touchVisit,
@@ -184,6 +185,7 @@ export default function OfflineApp() {
   const [pendingSync, setPendingSync] = useState(0)
   const [syncing, setSyncing] = useState(false)
   const [syncProgress, setSyncProgress] = useState<SyncProgress | null>(null)
+  const [submitting, setSubmitting] = useState(false)
   const [deviceId, setDeviceId] = useState('')
   const [serviceWorkerReady, setServiceWorkerReady] = useState(!import.meta.env.PROD)
   const [busy, setBusy] = useState(false)
@@ -299,6 +301,13 @@ export default function OfflineApp() {
         if (!active) return
         setError('Kunjungan tidak ditemukan.')
         navigate('/')
+        return
+      }
+
+      const locked =
+        nextVisit.submitStatus === 'finalized' || nextVisit.submitStatus === 'pending_review'
+      if (locked && (route.name === 'editVisit' || route.name === 'item')) {
+        navigate(`/visit/${nextVisit.id}`)
         return
       }
 
@@ -436,6 +445,70 @@ export default function OfflineApp() {
       setError(caught instanceof Error ? caught.message : 'Sinkronisasi gagal.')
     } finally {
       setSyncing(false)
+      setSyncProgress(null)
+    }
+  }
+
+  async function submitVisit(currentVisit: LocalVisit) {
+    if (!user) return
+    if (!online) {
+      setError('Perangkat sedang offline. Sambungkan ke internet untuk finalisasi.')
+      return
+    }
+
+    setSubmitting(true)
+    setError(null)
+    setNotice(null)
+    setSyncProgress(null)
+
+    try {
+      const sync = await syncLocalDrafts(user.id, (progress) => setSyncProgress(progress))
+      if (sync.conflicts > 0 || sync.failed > 0 || sync.skipped > 0) {
+        setError('Sinkronisasi belum bersih. Perbaiki konflik/gagal lalu coba finalisasi lagi.')
+        return
+      }
+
+      const latest = await getVisit(currentVisit.id)
+      if (!latest) throw new Error('Kunjungan tidak ditemukan.')
+
+      const clientMutationId = latest.submitMutationId ?? crypto.randomUUID()
+      const fieldFinalizedAt = latest.fieldFinalizedAt ?? new Date().toISOString()
+      const result = await submitCapturedVisit(latest.id, {
+        clientMutationId,
+        deviceId,
+        fieldFinalizedAt,
+        version: latest.version,
+      })
+
+      const next: LocalVisit = {
+        ...latest,
+        submitStatus: result.status as LocalVisit['submitStatus'],
+        submitMessage: result.message ?? null,
+        submitBlockers: result.blockers ?? null,
+        supplierPurchaseId: result.supplierPurchaseId ?? null,
+        purchaseBatchId: result.purchaseBatchId ?? latest.purchaseBatchId,
+        supplierId: result.supplierId ?? latest.supplierId,
+        submittedAt: Date.now(),
+        submitMutationId: clientMutationId,
+        fieldFinalizedAt: result.fieldFinalizedAt ?? fieldFinalizedAt,
+        updatedAt: Date.now(),
+      }
+
+      await saveVisit(next)
+      setVisit(next)
+      await refreshHome()
+
+      if (result.status === 'finalized') {
+        setNotice('Pembelian final dibuat. Buka tab Online untuk melihat detailnya.')
+      } else if (result.status === 'pending_review') {
+        setNotice('Menunggu review produk. Tekan Cek status setelah reviewer menyelesaikan.')
+      } else {
+        setError(result.message ?? 'Finalisasi belum dapat diselesaikan.')
+      }
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Finalisasi gagal.')
+    } finally {
+      setSubmitting(false)
       setSyncProgress(null)
     }
   }
@@ -821,6 +894,8 @@ export default function OfflineApp() {
             onAddItem={() => void addItemToVisit(visit)}
             onEditItem={(itemId) => navigate(`/visit/${visit.id}/item/${itemId}`)}
             onBack={() => navigate('/')}
+            onSubmit={() => void submitVisit(visit)}
+            submitting={submitting}
             onDeleteVisit={async () => {
               try {
                 await deleteVisitWithChildren(visit.id)

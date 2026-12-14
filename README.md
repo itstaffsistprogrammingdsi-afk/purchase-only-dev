@@ -39,8 +39,8 @@ Mode lapangan tersedia dari tab **Lapangan** di halaman **Pembelian**, dan route
 - Service worker hanya didaftarkan pada build production/HTTPS, supaya cache tidak mengganggu HMR. Untuk menguji mode offline, jalankan `npm run build`, lalu server production dan buka halaman sekali saat online.
 - Shell dan aset di-cache oleh `public/offline-sw.js`; respons `/api/*` tidak pernah di-cache.
 - Foto bersifat kondisional dan tidak memblokir submit. Batas awal: 6 foto/item dan 60 item/kunjungan.
-- Foto item disimpan lokal di IndexedDB lalu diunggah ke server saat **Sinkronkan draft**. File disimpan di `UPLOAD_PATH` privat dan disajikan lewat endpoint terautentikasi. Tampilan foto di detail Pembelian menyusul setelah finalisasi.
-- Di halaman Pembelian, tab **Lapangan** membaca draft dari IndexedDB di browser yang sama. Setelah sync, status draft berubah menjadi **Tersinkron**; data kanonik/purchase detail baru dibuat pada fase finalisasi.
+- Foto item disimpan lokal di IndexedDB lalu diunggah ke server saat **Sinkronkan draft**. File disimpan di `UPLOAD_PATH` privat dan disajikan lewat endpoint terautentikasi.
+- Di halaman Pembelian, tab **Lapangan** membaca draft dari IndexedDB di browser yang sama. Setelah sync, buka kunjungan dan tekan **Selesaikan di lapangan**. Produk existing langsung menjadi pembelian final; produk baru masuk `pending_review` dan dilanjutkan otomatis setelah reviewer membuat produk di panel Master Data. Foto lapangan tampil di tab **Foto lapangan** pada detail pembelian.
 
 ## Mode data development
 

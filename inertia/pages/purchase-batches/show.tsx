@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Button, Progress, Skeleton, Tabs } from 'antd'
+import { Button, Image, Progress, Skeleton, Tabs } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { ArrowLeft } from 'lucide-react'
 import { Link } from '@adonisjs/inertia/react'
@@ -15,6 +15,15 @@ import StatusTag from '~/components/status_tag'
 import AuditTimeline, { type AuditEventRow } from '~/components/audit_timeline'
 import { apiGet, formatCurrency, formatDateTime, formatQuantity } from '~/lib/api'
 import { countryName } from '@shared/countries'
+
+const fieldPhotoSideLabel: Record<string, string> = {
+  top: 'Atas',
+  bottom: 'Bawah',
+  left: 'Kiri',
+  right: 'Kanan',
+  front: 'Depan',
+  back: 'Belakang',
+}
 
 type DetailRow = {
   id: string
@@ -88,6 +97,12 @@ type PurchaseDetailBundle = {
     pendingDetails: number
   }
   details: DetailRow[]
+  fieldPhotos: {
+    purchaseDetailId: string
+    captureItemId: string
+    photoId: string
+    side: string
+  }[]
   supplierPurchases: SupplierPurchaseRow[]
   markingCodes: MarkingCodeRow[]
   auditEvents: AuditEventRow[]
@@ -521,6 +536,40 @@ export default function PurchaseDetailPage() {
                           <Button>Buka halaman marking code</Button>
                         </Link>
                       }
+                    />
+                  ),
+              },
+              {
+                key: 'field-photos',
+                label: `Foto lapangan (${data.fieldPhotos.length})`,
+                children:
+                  data.fieldPhotos.length > 0 ? (
+                    <div className="detail-field-photos">
+                      {data.fieldPhotos.map((photo) => {
+                        const detailRow = data.details.find(
+                          (row) => row.id === photo.purchaseDetailId
+                        )
+                        return (
+                          <figure key={photo.photoId} className="detail-field-photo">
+                            <Image
+                              src={`/api/purchasing/capture/photos/${photo.photoId}`}
+                              alt={`Foto ${fieldPhotoSideLabel[photo.side] ?? photo.side} ${detailRow?.product?.name ?? 'item'}`}
+                              width={160}
+                              height={160}
+                              style={{ objectFit: 'cover', borderRadius: 8 }}
+                            />
+                            <figcaption>
+                              <strong>{detailRow?.product?.name ?? 'Item'}</strong>
+                              <span>{fieldPhotoSideLabel[photo.side] ?? photo.side}</span>
+                            </figcaption>
+                          </figure>
+                        )
+                      })}
+                    </div>
+                  ) : (
+                    <EmptyState
+                      title="Belum ada foto lapangan"
+                      description="Foto item dari pembelian lapangan akan tampil di sini setelah finalisasi."
                     />
                   ),
               },

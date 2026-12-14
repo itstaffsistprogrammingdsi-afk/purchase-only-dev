@@ -25,6 +25,11 @@ export type CreateBatchInput = {
   targetCbm?: number
 }
 
+export type CreateBatchOptions = {
+  id?: string
+  client?: QueryClientContract
+}
+
 /**
  * Owns the `purchase_batches.id = purchases.id` invariant. Every write happens
  * in one transaction so a batch can never exist without its compatibility row.
@@ -35,61 +40,64 @@ export default class CompatibilityBridgeService {
     return [...new Set(codes.map((code) => code.trim().toUpperCase()).filter(Boolean))]
   }
 
-  static async createBatch(actor: User, input: CreateBatchInput) {
+  static async createBatch(actor: User, input: CreateBatchInput, options: CreateBatchOptions = {}) {
     const batchNumber = input.batchNumber.trim()
     const countries = this.normalizeCountries(input)
 
-    try {
-      return await db.transaction(async (trx) => {
-        const id = crypto.randomUUID()
+    const run = async (trx: QueryClientContract) => {
+      const id = options.id ?? crypto.randomUUID()
 
-        const batch = await PurchaseBatch.create(
-          {
-            id,
+      const batch = await PurchaseBatch.create(
+        {
+          id,
+          batchNumber,
+          purchaseType: input.purchaseType,
+          country: countries[0] ?? null,
+          countries,
+          departureDate: input.departureDate ? DateTime.fromISO(input.departureDate) : null,
+          exchangeRate: input.exchangeRate !== undefined ? String(input.exchangeRate) : null,
+          targetCbm: String(input.targetCbm ?? 0),
+          grandTotalCbm: '0',
+        },
+        { client: trx }
+      )
+
+      await Purchase.create(
+        {
+          id,
+          purchaseNumber: `BATCH/${batchNumber}`,
+          purchaseType: input.purchaseType,
+          country: countries[0] ?? null,
+          batchNumber,
+          exchangeRate: input.exchangeRate !== undefined ? String(input.exchangeRate) : null,
+          targetCbm: String(input.targetCbm ?? 0),
+          grandTotalCbm: '0',
+        },
+        { client: trx }
+      )
+
+      await PurchaseAuditService.record(
+        {
+          actorUserId: actor.id,
+          action: 'purchase_batch.created',
+          resourceType: 'purchase_batch',
+          resourceId: id,
+          newValues: {
             batchNumber,
             purchaseType: input.purchaseType,
-            country: countries[0] ?? null,
             countries,
-            departureDate: input.departureDate ? DateTime.fromISO(input.departureDate) : null,
-            exchangeRate: input.exchangeRate !== undefined ? String(input.exchangeRate) : null,
-            targetCbm: String(input.targetCbm ?? 0),
-            grandTotalCbm: '0',
+            compatibilityPurchaseId: id,
           },
-          { client: trx }
-        )
+        },
+        trx
+      )
 
-        await Purchase.create(
-          {
-            id,
-            purchaseNumber: `BATCH/${batchNumber}`,
-            purchaseType: input.purchaseType,
-            country: countries[0] ?? null,
-            batchNumber,
-            exchangeRate: input.exchangeRate !== undefined ? String(input.exchangeRate) : null,
-            targetCbm: String(input.targetCbm ?? 0),
-            grandTotalCbm: '0',
-          },
-          { client: trx }
-        )
+      return batch
+    }
 
-        await PurchaseAuditService.record(
-          {
-            actorUserId: actor.id,
-            action: 'purchase_batch.created',
-            resourceType: 'purchase_batch',
-            resourceId: id,
-            newValues: {
-              batchNumber,
-              purchaseType: input.purchaseType,
-              countries,
-              compatibilityPurchaseId: id,
-            },
-          },
-          trx
-        )
-
-        return batch
-      })
+    try {
+      if (options.client) return await run(options.client)
+      return await db.transaction(run)
     } catch (error) {
       if ((error as { code?: string }).code === '23505') {
         throw new BatchConflictError(`Batch number "${batchNumber}" already exists`)

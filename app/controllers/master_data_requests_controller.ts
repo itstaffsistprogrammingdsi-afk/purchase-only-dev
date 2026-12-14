@@ -1,10 +1,13 @@
 import type { HttpContext } from '@adonisjs/core/http'
 import MasterDataRequestPolicy from '#policies/master_data_request_policy'
+import MasterDataPolicy from '#policies/master_data_policy'
 import MasterDataRequestService from '#services/master_data_request_service'
+import PurchasingCaptureSubmitService from '#services/purchasing_capture_submit_service'
 import PurchaseMasterDataRequest from '#models/purchase_master_data_request'
 import {
   approveMasterDataRequestValidator,
   createMasterDataRequestValidator,
+  createProductFromRequestValidator,
   fulfillMasterDataRequestValidator,
   rejectMasterDataRequestValidator,
 } from '#validators/master_data_request'
@@ -55,7 +58,7 @@ export default class MasterDataRequestsController {
     return response.ok(updated)
   }
 
-  async fulfill({ params, bouncer, response, auth, request }: HttpContext) {
+  async fulfill({ params, bouncer, response, auth, request, logger }: HttpContext) {
     await bouncer.with(MasterDataRequestPolicy).authorize('review')
     const payload = await request.validateUsing(fulfillMasterDataRequestValidator)
     const updated = await MasterDataRequestService.fulfill(
@@ -64,6 +67,23 @@ export default class MasterDataRequestsController {
       payload.resolvedMasterId,
       payload.notes
     )
+    await PurchasingCaptureSubmitService.resumeByRequest(params.id).catch((error) =>
+      logger.error({ err: error, requestId: params.id }, 'capture resume failed')
+    )
     return response.ok(updated)
+  }
+
+  async createProduct({ params, bouncer, response, auth, request, logger }: HttpContext) {
+    await bouncer.with(MasterDataPolicy).authorize('create')
+    const payload = await request.validateUsing(createProductFromRequestValidator)
+    const result = await MasterDataRequestService.createProductFromRequest(
+      auth.user!,
+      params.id,
+      payload
+    )
+    await PurchasingCaptureSubmitService.resumeByRequest(params.id).catch((error) =>
+      logger.error({ err: error, requestId: params.id }, 'capture resume failed')
+    )
+    return response.created(result)
   }
 }

@@ -90,11 +90,13 @@ test.group('Shared schema contract', () => {
           'purchasing_capture_items',
           'purchasing_capture_photos',
           'purchasing_capture_measurements',
-          'purchasing_capture_references'
+          'purchasing_capture_references',
+          'purchase_capture_links'
         )
     `)
 
     assert.deepEqual(tables.rows.map((row) => row.table_name).sort(), [
+      'purchase_capture_links',
       'purchasing_capture_items',
       'purchasing_capture_measurements',
       'purchasing_capture_photos',
@@ -115,25 +117,34 @@ test.group('Shared schema contract', () => {
           ('purchasing_capture_items', 'diameter_mm'),
           ('purchasing_capture_items', 'product_ref'),
           ('purchasing_capture_items', 'target_warehouse_id'),
+          ('purchasing_capture_items', 'master_data_request_id'),
+          ('purchasing_capture_items', 'purchase_detail_id'),
+          ('purchase_capture_links', 'status'),
           ('purchasing_capture_photos', 'side'),
           ('purchasing_capture_photos', 'sha256'),
           ('purchasing_capture_measurements', 'method')
         )
     `)
 
-    assert.deepEqual(columns.rows.map((row) => `${row.table_name}.${row.column_name}`).sort(), [
-      'purchasing_capture_items.diameter_mm',
-      'purchasing_capture_items.length_mm',
-      'purchasing_capture_items.product_ref',
-      'purchasing_capture_items.qty',
-      'purchasing_capture_items.target_warehouse_id',
-      'purchasing_capture_measurements.method',
-      'purchasing_capture_photos.sha256',
-      'purchasing_capture_photos.side',
-      'purchasing_capture_visits.device_id',
-      'purchasing_capture_visits.purchase_type',
-      'purchasing_capture_visits.version',
-    ])
+    assert.deepEqual(
+      columns.rows.map((row) => `${row.table_name}.${row.column_name}`).sort(),
+      [
+        'purchasing_capture_items.diameter_mm',
+        'purchase_capture_links.status',
+        'purchasing_capture_items.length_mm',
+        'purchasing_capture_items.master_data_request_id',
+        'purchasing_capture_items.product_ref',
+        'purchasing_capture_items.purchase_detail_id',
+        'purchasing_capture_items.qty',
+        'purchasing_capture_items.target_warehouse_id',
+        'purchasing_capture_measurements.method',
+        'purchasing_capture_photos.sha256',
+        'purchasing_capture_photos.side',
+        'purchasing_capture_visits.device_id',
+        'purchasing_capture_visits.purchase_type',
+        'purchasing_capture_visits.version',
+      ].sort()
+    )
   })
 
   test('capture photos allow multiple photos per side', async ({ assert }) => {

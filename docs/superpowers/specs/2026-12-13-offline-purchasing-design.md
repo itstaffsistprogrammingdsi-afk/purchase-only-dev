@@ -1,6 +1,6 @@
 # Rancangan Fitur Pembelian Offline (Field Purchasing)
 
-**Status:** keputusan final; Fase 0 dev/test selesai, verifikasi production pending; Fase 1 (PWA shell, IndexedDB, priming), Fase 2 (capture lokal), dan Fase 3 (sync capture + foto) selesai; Fase 4+ belum dimulai.
+**Status:** keputusan final; Fase 0 dev/test selesai, verifikasi production pending; Fase 1 (PWA shell, IndexedDB, priming), Fase 2 (capture lokal), Fase 3 (sync capture + foto), dan Fase 4 (finalisasi/materialisasi + review produk) selesai; Fase 5 hardening/pilot berikutnya.
 **Tanggal:** 13 Desember 2026.
 **Konteks:** pembelian mayoritas dilakukan di luar negeri dengan koneksi tidak andal. Batch, supplier, produk, pembelian, item, foto sisi, dan ukuran harus bisa dibuat dari HP di lokasi, lalu tersinkron saat online.
 
@@ -689,6 +689,15 @@ Validasi server tidak boleh mempercayai checklist client. Server membaca ulang c
 - Audit events, admin list, link ke detail pembelian.
 
 **Exit:** pembelian dengan produk existing menjadi final; pembelian dengan produk baru menjadi `pending_review` lalu final otomatis setelah request dipenuhi; retry submit tidak menggandakan detail.
+
+**Status implementasi:**
+
+- `purchase_capture_links` menjadi record idempotensi per visit; implementasi belum memakai tabel `purchase_capture_submissions` terpisah.
+- Submit memvalidasi kelengkapan, membuat batch/supplier langsung, membuat supplier purchase + item, lalu memanggil finalization service dengan tanggal lapangan.
+- Produk baru dibuat sebagai `purchase_master_data_requests`; link berstatus `pending_review` sampai reviewer membuat produk/fill request.
+- Superadmin dapat membuat produk langsung dari pengajuan lewat panel Master Data; fulfill/create-product memicu auto-resume.
+- Capture item menyimpan `purchase_detail_id`; foto lapangan tampil di tab **Foto lapangan** pada detail pembelian.
+- Status di PWA: final, menunggu review, konflik/gagal; ada tombol **Cek status** untuk mengambil hasil auto-resume.
 
 ### Fase 5 — Hardening dan pilot
 

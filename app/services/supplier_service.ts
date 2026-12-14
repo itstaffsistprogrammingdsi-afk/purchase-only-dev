@@ -16,6 +16,8 @@ export type SupplierInput = {
   name: string
   code?: string
   city?: string
+  address?: string
+  currency?: string
 }
 
 const supplierColumns = ['id', 'code', 'name', 'city', 'currency'] as const
@@ -26,8 +28,8 @@ export default class SupplierService {
    * purchasing staff must record a new shop immediately. Other master tables
    * stay read-only and go through master data requests.
    */
-  static async create(actor: User, input: SupplierInput) {
-    return db.transaction(async (trx) => {
+  static async create(actor: User, input: SupplierInput, client?: QueryClientContract) {
+    const run = async (trx: QueryClientContract) => {
       const code = await this.resolveCode(input.code, trx)
       const now = new Date()
 
@@ -37,6 +39,8 @@ export default class SupplierService {
           name: input.name,
           code,
           city: input.city || null,
+          address: input.address || null,
+          currency: input.currency ? input.currency.toUpperCase() : null,
           created_at: now,
           updated_at: now,
         })
@@ -54,7 +58,10 @@ export default class SupplierService {
       )
 
       return supplier
-    })
+    }
+
+    if (client) return run(client)
+    return db.transaction(run)
   }
 
   private static async resolveCode(code: string | undefined, trx: QueryClientContract) {

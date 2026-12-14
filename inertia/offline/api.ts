@@ -111,3 +111,46 @@ export async function uploadPhoto<T>(
 
   return captureResponse<T>(response)
 }
+
+export type CaptureSubmitBlocker = {
+  type: string
+  message: string
+  itemId?: string
+  requestId?: string
+  productId?: string
+}
+
+export type CaptureSubmitResponse = {
+  status: string
+  linkId?: string
+  supplierPurchaseId?: string | null
+  purchaseBatchId?: string | null
+  supplierId?: string | null
+  details?: { captureItemId: string; purchaseDetailId: string; code: string }[]
+  blockers?: CaptureSubmitBlocker[]
+  fieldFinalizedAt?: string | null
+  message?: string
+}
+
+export async function submitCapturedVisit(
+  visitId: string,
+  body: {
+    clientMutationId: string
+    deviceId?: string
+    fieldFinalizedAt: string
+    version: number
+  }
+): Promise<CaptureSubmitResponse> {
+  const response = await fetch(`/api/purchasing/capture/visits/${visitId}/submit`, {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: {
+      'Accept': 'application/json',
+      'Content-Type': 'application/json',
+      'X-XSRF-TOKEN': xsrfToken(),
+    },
+    body: JSON.stringify(body),
+  })
+
+  return captureResponse<CaptureSubmitResponse>(response)
+}

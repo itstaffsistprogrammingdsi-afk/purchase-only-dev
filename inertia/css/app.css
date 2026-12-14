@@ -2547,3 +2547,52 @@ p {
   background: var(--tone-danger-bg);
   color: var(--tone-danger-fg);
 }
+
+.detail-field-photos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 14px;
+}
+
+.detail-field-photo {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  min-width: 0;
+}
+
+.detail-field-photo figcaption {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.detail-field-photo figcaption strong {
+  overflow: hidden;
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.detail-field-photo figcaption span {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 600px) {
+  .form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.field-draft-state.is-warning {
+  border-color: color-mix(in srgb, var(--tone-warning-fg) 26%, var(--line));
+  background: var(--tone-warning-bg);
+  color: var(--tone-warning-fg);
+}

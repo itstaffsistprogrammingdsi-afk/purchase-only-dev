@@ -755,6 +755,8 @@ CREATE TABLE public.purchase_master_data_requests (
     notes text,
     created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP,
     updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP,
+    source character varying(32) DEFAULT 'manual'::character varying NOT NULL,
+    source_entity_id uuid,
     CONSTRAINT purchase_master_data_requests_request_type_check CHECK (((request_type)::text = ANY ((ARRAY['product'::character varying, 'supplier'::character varying])::text[]))),
     CONSTRAINT purchase_master_data_requests_status_check CHECK (((status)::text = ANY ((ARRAY['submitted'::character varying, 'approved'::character varying, 'rejected'::character varying, 'fulfilled'::character varying])::text[])))
 );
@@ -1363,6 +1365,8 @@ CREATE TABLE public.purchasing_capture_items (
     product_ref uuid,
     target_warehouse_id uuid,
     target_division_id uuid,
+    master_data_request_id uuid,
+    purchase_detail_id uuid,
     CONSTRAINT purchasing_capture_items_pkey PRIMARY KEY (id)
 );
 
@@ -1440,6 +1444,36 @@ CREATE TABLE public.purchasing_capture_references (
 
 CREATE INDEX purchasing_capture_references_user_id_index
     ON public.purchasing_capture_references USING btree (user_id);
+
+
+--
+-- Name: purchase_capture_links; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.purchase_capture_links (
+    id uuid DEFAULT public.uuid_generate_v4() NOT NULL,
+    visit_id uuid NOT NULL,
+    client_mutation_id uuid NOT NULL,
+    device_id uuid,
+    status character varying(24) DEFAULT 'pending'::character varying NOT NULL,
+    supplier_purchase_id uuid,
+    purchase_batch_id uuid,
+    supplier_id uuid,
+    field_finalized_at timestamp with time zone,
+    finalized_at timestamp with time zone,
+    attempts integer DEFAULT 0 NOT NULL,
+    last_error text,
+    response jsonb,
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP,
+    updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT purchase_capture_links_pkey PRIMARY KEY (id),
+    CONSTRAINT purchase_capture_links_visit_id_key UNIQUE (visit_id),
+    CONSTRAINT purchase_capture_links_client_mutation_id_key UNIQUE (client_mutation_id),
+    CONSTRAINT purchase_capture_links_status_check CHECK (((status)::text = ANY ((ARRAY['pending'::character varying, 'pending_review'::character varying, 'finalized'::character varying, 'conflict'::character varying, 'failed'::character varying])::text[])))
+);
+
+CREATE INDEX purchase_capture_links_status_updated_at_index
+    ON public.purchase_capture_links USING btree (status, updated_at);
 
 
 --
@@ -4177,6 +4211,54 @@ ALTER TABLE ONLY public.purchasing_capture_measurements
 
 ALTER TABLE ONLY public.purchasing_capture_references
     ADD CONSTRAINT purchasing_capture_references_user_id_foreign FOREIGN KEY (user_id) REFERENCES public.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: purchase_capture_links purchase_capture_links_visit_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.purchase_capture_links
+    ADD CONSTRAINT purchase_capture_links_visit_id_foreign FOREIGN KEY (visit_id) REFERENCES public.purchasing_capture_visits(id) ON DELETE CASCADE;
+
+
+--
+-- Name: purchase_capture_links purchase_capture_links_supplier_purchase_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.purchase_capture_links
+    ADD CONSTRAINT purchase_capture_links_supplier_purchase_id_foreign FOREIGN KEY (supplier_purchase_id) REFERENCES public.supplier_purchases(id) ON DELETE SET NULL;
+
+
+--
+-- Name: purchase_capture_links purchase_capture_links_purchase_batch_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.purchase_capture_links
+    ADD CONSTRAINT purchase_capture_links_purchase_batch_id_foreign FOREIGN KEY (purchase_batch_id) REFERENCES public.purchase_batches(id) ON DELETE SET NULL;
+
+
+--
+-- Name: purchase_capture_links purchase_capture_links_supplier_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.purchase_capture_links
+    ADD CONSTRAINT purchase_capture_links_supplier_id_foreign FOREIGN KEY (supplier_id) REFERENCES public.suppliers(id) ON DELETE SET NULL;
+
+
+--
+-- Name: purchasing_capture_items purchasing_capture_items_master_data_request_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.purchasing_capture_items
+    ADD CONSTRAINT purchasing_capture_items_master_data_request_id_foreign FOREIGN KEY (master_data_request_id) REFERENCES public.purchase_master_data_requests(id) ON DELETE SET NULL;
+
+
+--
+-- Name: purchasing_capture_items purchasing_capture_items_purchase_detail_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.purchasing_capture_items
+    ADD CONSTRAINT purchasing_capture_items_purchase_detail_id_foreign FOREIGN KEY (purchase_detail_id) REFERENCES public.purchase_details(id) ON DELETE SET NULL;
 
 
 --

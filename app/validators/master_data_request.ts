@@ -19,3 +19,18 @@ export const fulfillMasterDataRequestValidator = vine.create({
   resolvedMasterId: vine.string().uuid(),
   notes: vine.string().trim().maxLength(2000).optional(),
 })
+
+export const createProductFromRequestValidator = vine.create({
+  code: vine.string().trim().minLength(1).maxLength(120),
+  name: vine.string().trim().maxLength(255).optional(),
+  categoryId: vine.string().uuid(),
+  typeId: vine.string().uuid().optional(),
+  unitId: vine.string().uuid().optional(),
+  cbmPerUnit: vine.number().min(0).optional(),
+  lengthCm: vine.number().min(0).optional(),
+  widthCm: vine.number().min(0).optional(),
+  heightCm: vine.number().min(0).optional(),
+  tradeName: vine.string().trim().maxLength(255).optional(),
+  description: vine.string().trim().maxLength(5000).optional(),
+  notes: vine.string().trim().maxLength(2000).optional(),
+})

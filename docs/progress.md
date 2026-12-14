@@ -50,13 +50,14 @@ Database dev/test adalah clone terpisah. Aplikasi tidak pernah diarahkan ke data
 - Pembelian lapangan Fase 1: PWA `/purchasing/offline` dengan Edge shell, manifest, service worker, IndexedDB Dexie, priming master data, endpoint bootstrap, checklist kesiapan, storage meter, dan uji cold-start offline.
 - Pembelian lapangan Fase 2: tab **Lapangan** di halaman Pembelian, daftar draft lokal, form kunjungan/batch/supplier, editor item/produk kandidat, dimensi mm, grid foto enam sisi dengan kompresi + hash, autosave, dan uji E2E lokal termasuk reload offline. Deploy debug sudah memuat fase ini; E2E HTTPS (tab, kunjungan, item, foto, reload offline) lulus.
 - Pembelian lapangan Fase 3: endpoint sync kunjungan/item/foto dengan optimistic version, konflik 409, foto privat di `UPLOAD_PATH`, endpoint foto terautentikasi, tombol Sinkronkan draft, status tersinkron/konflik/gagal, serta uji E2E sync + foto + reload offline. Deploy debug sudah memuat fase ini; E2E HTTPS sync kunjungan/item/foto, endpoint foto 200, dan reload offline lulus.
+- Pembelian lapangan Fase 4: finalisasi kunjungan menjadi supplier purchase + purchase detail, pembuatan batch/supplier baru, antrean review produk baru, pembuatan produk dari pengajuan (superadmin), auto-resume setelah review, status pending review/final/konflik, serta tab Foto lapangan di detail pembelian.
 - Deploy debug Sumopod: systemd `purchase-only.service`, nginx + Certbot HTTPS, PostgreSQL `purchase_only` dari schema/seed CI, Chromium Playwright, dan PWA teruji cold-start offline. Panduan ada di `docs/deployment-sumopod.md`.
 - Purchase request: form kiri + daftar kanan, multi-item, draft/update/submit, approve dengan qty per item (0 s.d. qty diminta), reject, cancel, fulfillable items, scope branch staff.
 - Error handler JSON untuk `/api/*`.
 
 ## Test
 
-`npm test` → **155 test lulus** (unit, integration, functional). Gate `typecheck`, `lint`, `build` juga lulus. Build tidak lagi memberi peringatan chunk >500 kB. Database test disiapkan dengan `npm run test:db:up` (purchase_test di port 5433).
+`npm test` → **157 test lulus** (unit, integration, functional). Gate `typecheck`, `lint`, `build` juga lulus. Build tidak lagi memberi peringatan chunk >500 kB. Database test disiapkan dengan `npm run test:db:up` (purchase_test di port 5433).
 
 Test bridge membuktikan:
 
@@ -89,7 +90,7 @@ Test bridge membuktikan:
 - Legacy read-only (mekanisme cutover belum diputuskan).
 - Penjadwalan otomatis rekonsiliasi harian (run manual sudah ada).
 - Volume produksi untuk `UPLOAD_PATH` dan batas 10×10 MB pada environment nyata.
-- Desain offline-first final di `docs/superpowers/specs/2026-12-13-offline-purchasing-design.md` (master data hibrida, finalisasi offline bersyarat, foto kondisional). Fase 0 (schema), Fase 1 (PWA shell/IndexedDB/priming), Fase 2 (capture kunjungan/item/foto lokal), dan Fase 3 (sync capture + foto) selesai; Fase 4 (finalisasi/materialisasi) belum dimulai.
+- Desain offline-first final di `docs/superpowers/specs/2026-12-13-offline-purchasing-design.md` (master data hibrida, finalisasi offline bersyarat, foto kondisional). Fase 0 (schema), Fase 1 (PWA shell/IndexedDB/priming), Fase 2 (capture lokal), Fase 3 (sync capture + foto), dan Fase 4 (finalisasi/materialisasi + review produk + foto di detail) selesai; Fase 5 hardening/pilot berikutnya.
 - Verifikasi tabel capture dan foto lama di database production belum dilakukan; menunggu akses read-only.
 - Login manual dengan password user dev.
 - Deployment production: domain, port, SSL, process manager, health check. Instance debug sudah live di `https://purchase-only.103-42-244-197.sslip.io` dengan database seed CI, bukan data production.
@@ -100,7 +101,7 @@ Test bridge membuktikan:
 2. Path storage attachment dev.
 3. Backfill `purchase_details.supplier_purchase_id` untuk 38 detail legacy atau setujui dukungan sumber `simple purchase` pada marking code.
 4. Penjadwalan rekonsiliasi harian otomatis.
-5. Implementasi Fase 4 pembelian lapangan: finalisasi/materialisasi capture menjadi supplier purchase dan purchase detail, termasuk review produk dan upload foto ke detail.
+5. Implementasi Fase 5: hardening, pengujian perangkat fisik, pilot lapangan, dan acceptance test.
 6. Uji perangkat fisik PWA (Android Chrome, iOS Safari, kamera, airplane mode).
 7. Acceptance test.
 8. Putuskan apakah instance debug tetap memakai seed atau diisi salinan data; siapkan deployment production terpisah.
