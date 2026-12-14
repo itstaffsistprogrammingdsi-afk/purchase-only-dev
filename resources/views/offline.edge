@@ -19,7 +19,13 @@
     @vite(['inertia/offline/main.tsx'])
   </head>
   <body>
-    <div id="offline-root"></div>
+    <div
+      id="offline-root"
+      data-user-id="{{ user.id }}"
+      data-user-username="{{ user.username }}"
+      data-user-name="{{ user.fullName || '' }}"
+      data-user-role="{{ user.role }}"
+    ></div>
     <noscript>
       <div style="padding: 24px; font-family: sans-serif">
         Aplikasi pembelian offline membutuhkan JavaScript. Aktifkan JavaScript lalu muat ulang halaman.

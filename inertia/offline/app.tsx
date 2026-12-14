@@ -63,6 +63,23 @@ type Route =
 type Counts = Record<MasterKind, number>
 type LocalCounts = Awaited<ReturnType<typeof localCounts>>
 
+/**
+ * Identitas user disuntik oleh server saat halaman offline dibuka dengan sesi
+ * aktif. Dengan begitu perangkat bisa membuat draft tanpa perlu mengunduh
+ * master data lebih dulu.
+ */
+function injectedUser(): BootstrapUser | null {
+  const root = document.getElementById('offline-root')
+  const data = root?.dataset
+  if (!data?.userId || !data.userUsername) return null
+  return {
+    id: data.userId,
+    username: data.userUsername,
+    fullName: data.userName || null,
+    role: data.userRole || '',
+  }
+}
+
 const emptyCounts: Counts = {
   supplier: 0,
   product: 0,
@@ -223,51 +240,67 @@ export default function OfflineApp() {
     setOptions(nextOptions)
   }, [])
 
-  const prime = useCallback(async () => {
-    if (!navigator.onLine) {
-      setError('Perangkat sedang offline. Sambungkan ke internet untuk menyiapkan master data.')
-      return
-    }
+  const prime = useCallback(
+    async (config?: { quiet?: boolean }) => {
+      const quiet = config?.quiet ?? false
 
-    setBusy(true)
-    setError(null)
-    setNotice(null)
-
-    try {
-      const payload = await fetchBootstrap()
-      await replaceMasters(payload.masters)
-
-      const nextSummary = {
-        serverTime: payload.serverTime,
-        syncedAt: new Date().toISOString(),
-        captureTablesReady: payload.captureTablesReady,
-        limits: payload.limits,
-        truncated: payload.truncated,
-        counts: payload.counts,
+      if (!navigator.onLine) {
+        if (quiet) {
+          setNotice('Master data belum bisa diunduh tanpa koneksi. Draft tetap bisa dibuat.')
+        } else {
+          setError('Perangkat sedang offline. Sambungkan ke internet untuk menyiapkan master data.')
+        }
+        return
       }
 
-      await Promise.all([
-        setMeta('user', payload.user),
-        setMeta('bootstrapSummary', nextSummary),
-        setMeta('lastBootstrapAt', payload.serverTime),
-      ])
+      setBusy(true)
+      setError(null)
+      setNotice(null)
 
-      setUser(payload.user)
-      setSummary(nextSummary)
-      await refreshHome()
-      setNotice(
-        `Master data siap. ${payload.counts.products.toLocaleString('id-ID')} produk, ${payload.counts.suppliers.toLocaleString('id-ID')} supplier, ${payload.counts.batches.toLocaleString('id-ID')} batch tersimpan di perangkat.`
-      )
-    } catch (caught) {
-      if (caught instanceof AuthExpiredError) {
-        setError(caught.message)
-      } else {
-        setError(caught instanceof Error ? caught.message : 'Gagal menyiapkan mode offline.')
+      try {
+        const payload = await fetchBootstrap()
+        await replaceMasters(payload.masters)
+
+        const nextSummary = {
+          serverTime: payload.serverTime,
+          syncedAt: new Date().toISOString(),
+          captureTablesReady: payload.captureTablesReady,
+          limits: payload.limits,
+          truncated: payload.truncated,
+          counts: payload.counts,
+        }
+
+        await Promise.all([
+          setMeta('user', payload.user),
+          setMeta('bootstrapSummary', nextSummary),
+          setMeta('lastBootstrapAt', payload.serverTime),
+        ])
+
+        setUser(payload.user)
+        setSummary(nextSummary)
+        await refreshHome()
+        setNotice(
+          `Master data siap. ${payload.counts.products.toLocaleString('id-ID')} produk, ${payload.counts.suppliers.toLocaleString('id-ID')} supplier, ${payload.counts.batches.toLocaleString('id-ID')} batch tersimpan di perangkat.`
+        )
+      } catch (caught) {
+        const message =
+          caught instanceof AuthExpiredError
+            ? caught.message
+            : caught instanceof Error
+              ? caught.message
+              : 'Gagal menyiapkan mode offline.'
+
+        if (quiet) {
+          setNotice(`Master data belum bisa diunduh. ${message} Draft tetap bisa dibuat.`)
+        } else {
+          setError(message)
+        }
+      } finally {
+        setBusy(false)
       }
-    } finally {
-      setBusy(false)
-    }
-  }, [refreshHome])
+    },
+    [refreshHome]
+  )
 
   useEffect(() => {
     let active = true
@@ -293,15 +326,19 @@ export default function OfflineApp() {
         getMeta<BootstrapUser>('user'),
         getMeta<BootstrapSummary>('bootstrapSummary'),
       ])
+      const injected = injectedUser()
+      const nextUser = injected ?? cachedUser ?? null
+
+      if (injected) await setMeta('user', injected)
 
       if (!active) return
       setDeviceId(nextDeviceId)
-      setUser(cachedUser ?? null)
+      setUser(nextUser)
       setSummary(cachedSummary ?? null)
       await refreshHome()
 
-      if (active && navigator.onLine && !(cachedUser && cachedSummary)) {
-        void prime()
+      if (active && navigator.onLine && !(nextUser && cachedSummary)) {
+        void prime({ quiet: true })
       }
 
       if ('serviceWorker' in navigator && import.meta.env.PROD) {
@@ -327,7 +364,7 @@ export default function OfflineApp() {
       setOnline(true)
       isPrimed()
         .then((ready) => {
-          if (!ready) void prime()
+          if (!ready) void prime({ quiet: true })
         })
         .catch(() => undefined)
     }
@@ -549,7 +586,7 @@ export default function OfflineApp() {
   const storageReady = Boolean(storage?.supported && storage.quota > 0 && usagePercent < 80)
   const sessionReady = Boolean(user)
   const ready = appReady && masterReady && storageReady && sessionReady
-  const canCapture = Boolean(user && summary)
+  const canCapture = Boolean(user)
   const lastSync = summary?.syncedAt ?? null
   const draftVisit = useMemo(
     () => (user && route.name === 'new' ? emptyVisit(user.id) : null),
@@ -565,10 +602,17 @@ export default function OfflineApp() {
       <section className="field-hero">
         <div>
           <span className="field-hero__eyebrow">Persiapan perangkat</span>
-          <h2>{ready ? 'Siap dipakai di lokasi' : 'Siapkan sebelum berangkat'}</h2>
+          <h2>
+            {ready
+              ? 'Siap dipakai di lokasi'
+              : canCapture
+                ? 'Bisa dipakai tanpa master'
+                : 'Siapkan sebelum berangkat'}
+          </h2>
           <p>
-            Unduh master data sekali saat online. Setelah itu batch, supplier, item, dan foto bisa
-            dibuat tanpa jaringan.
+            Unduh master data sekali saat online agar supplier, batch, dan produk lama bisa dipilih.
+            Tanpa master pun kunjungan bisa dibuat dengan mengetik data baru; tujuan dilengkapi saat
+            online sebelum finalisasi.
           </p>
         </div>
         <div className="field-hero__actions">
@@ -585,7 +629,7 @@ export default function OfflineApp() {
             <button
               type="button"
               className="field-button field-button--primary"
-              onClick={prime}
+              onClick={() => void prime()}
               disabled={!online || busy}
             >
               <RefreshCw size={16} className={busy ? 'is-spinning' : undefined} />
@@ -596,7 +640,7 @@ export default function OfflineApp() {
             <button
               type="button"
               className="field-button"
-              onClick={prime}
+              onClick={() => void prime()}
               disabled={!online || busy}
             >
               <RefreshCw size={16} className={busy ? 'is-spinning' : undefined} />
@@ -633,7 +677,7 @@ export default function OfflineApp() {
             description={
               summary
                 ? `${masterTotal.toLocaleString('id-ID')} baris · sinkron ${formatDateTime(lastSync)}`
-                : 'Belum ada master data di perangkat.'
+                : 'Belum diunduh. Opsional; tanpa master pun kunjungan bisa dibuat.'
             }
           />
           <ReadinessRow
@@ -945,29 +989,29 @@ export default function OfflineApp() {
             {busy ? (
               <>
                 <RefreshCw size={26} className="is-spinning" />
-                <strong>Menyiapkan master data…</strong>
+                <strong>Menyiapkan sesi perangkat…</strong>
                 <span>
-                  Mengunduh data referensi sekali saat online. Setelah selesai, kunjungan bisa
-                  dibuat tanpa jaringan.
+                  Mengambil identitas akun dari server. Setelah itu pembelian bisa dibuat tanpa
+                  jaringan.
                 </span>
               </>
             ) : (
               <>
                 <AlertTriangle size={26} />
-                <strong>{online ? 'Mode offline belum siap' : 'Butuh internet sekali'}</strong>
+                <strong>{online ? 'Perangkat belum terdaftar' : 'Butuh internet sekali'}</strong>
                 <span>
                   {online
-                    ? 'Master data belum tersimpan di perangkat ini. Unduh sekarang; setelah itu pembelian bisa dibuat tanpa jaringan.'
-                    : 'Perangkat ini belum pernah menyiapkan master data. Sambungkan ke internet sebentar untuk mengunduhnya, lalu pembelian bisa dibuat tanpa jaringan sama sekali.'}
+                    ? 'Muat sesi akun Anda sekarang. Setelah itu pembelian bisa dibuat tanpa jaringan, tanpa perlu master data.'
+                    : 'Buka halaman ini sekali saat online dengan akun Anda. Setelah itu pembelian bisa dibuat tanpa jaringan sama sekali.'}
                 </span>
                 <button
                   type="button"
                   className="field-button field-button--primary"
-                  onClick={prime}
+                  onClick={() => void prime()}
                   disabled={!online}
                 >
                   <RefreshCw size={16} />
-                  {online ? 'Siapkan sekarang' : 'Menunggu koneksi internet'}
+                  {online ? 'Muat sesi sekarang' : 'Menunggu koneksi internet'}
                 </button>
                 {online && (
                   <button type="button" className="field-button" onClick={() => navigate('/')}>

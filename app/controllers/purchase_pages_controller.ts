@@ -34,9 +34,17 @@ export default class PurchasePagesController {
     return inertia.render('purchase-tracking/index', {})
   }
 
-  async offline({ view, bouncer }: HttpContext) {
+  async offline({ view, bouncer, auth }: HttpContext) {
     await bouncer.with(PurchasePolicy).authorize('manageFieldPurchase')
-    return view.render('offline')
+    const user = auth.user!
+    return view.render('offline', {
+      user: {
+        id: user.id,
+        username: user.username,
+        fullName: user.fullName,
+        role: user.role,
+      },
+    })
   }
 
   async auditEvents({ inertia, bouncer }: HttpContext) {

@@ -38,7 +38,7 @@ import {
 } from '~/lib/api'
 import { useDebouncedValue, useMediaQuery } from '~/lib/hooks'
 import { focusFirstError } from '~/lib/forms'
-import { isPrimed, localDraftSummaries, type VisitDraftSummary } from '~/offline/store'
+import { localDraftSummaries, type VisitDraftSummary } from '~/offline/store'
 
 type Option = {
   id: string
@@ -408,13 +408,8 @@ export default function SupplierPurchasesPage() {
     },
   ]
 
-  const openField = async (path: string) => {
-    let target = path
-    if (path === '/new') {
-      const primed = await isPrimed().catch(() => false)
-      if (!primed) target = '/'
-    }
-    window.location.assign(`/purchasing/offline#${target}`)
+  const openField = (path: string) => {
+    window.location.assign(`/purchasing/offline#${path}`)
   }
   const currentUserId = page.props.user?.id
   const localDrafts = (fieldDrafts.data ?? []).filter(

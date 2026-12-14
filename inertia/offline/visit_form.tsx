@@ -171,8 +171,12 @@ export default function VisitForm({
     if (form.supplierMode === 'new' && !form.supplierName.trim()) {
       errors.push('Isi nama supplier baru.')
     }
-    if (!form.warehouseId) errors.push('Pilih gudang tujuan default.')
-    if (!form.divisionId) errors.push('Pilih divisi tujuan default.')
+    if (options.warehouse.length > 0 && !form.warehouseId) {
+      errors.push('Pilih gudang tujuan default.')
+    }
+    if (options.division.length > 0 && !form.divisionId) {
+      errors.push('Pilih divisi tujuan default.')
+    }
 
     if (errors.length > 0) {
       setFormError(errors[0])
@@ -478,14 +482,23 @@ export default function VisitForm({
         </Field>
       </Section>
 
-      <Section title="Tujuan default" hint="Dipakai untuk item baru; bisa diubah per item.">
-        <Field label="Gudang tujuan" required>
+      <Section
+        title="Tujuan default"
+        hint={
+          options.warehouse.length === 0 || options.division.length === 0
+            ? 'Master data belum tersedia. Tujuan bisa dipilih nanti saat online, sebelum finalisasi.'
+            : 'Dipakai untuk item baru; bisa diubah per item.'
+        }
+      >
+        <Field label="Gudang tujuan" required={options.warehouse.length > 0}>
           <select
             className="field-input"
             value={form.warehouseId}
             onChange={(event) => update('warehouseId', event.target.value)}
           >
-            <option value="">Pilih gudang…</option>
+            <option value="">
+              {options.warehouse.length > 0 ? 'Pilih gudang…' : 'Belum ada master — pilih nanti'}
+            </option>
             {options.warehouse.map((row) => (
               <option key={row.id} value={row.refId}>
                 {row.name}
@@ -493,13 +506,15 @@ export default function VisitForm({
             ))}
           </select>
         </Field>
-        <Field label="Divisi tujuan" required>
+        <Field label="Divisi tujuan" required={options.division.length > 0}>
           <select
             className="field-input"
             value={form.divisionId}
             onChange={(event) => update('divisionId', event.target.value)}
           >
-            <option value="">Pilih divisi…</option>
+            <option value="">
+              {options.division.length > 0 ? 'Pilih divisi…' : 'Belum ada master — pilih nanti'}
+            </option>
             {options.division.map((row) => (
               <option key={row.id} value={row.refId}>
                 {row.name}
@@ -507,6 +522,11 @@ export default function VisitForm({
             ))}
           </select>
         </Field>
+        {(options.warehouse.length === 0 || options.division.length === 0) && (
+          <InlineNotice tone="info">
+            Tanpa master data, tujuan boleh dikosongkan. Lengkapi saat online sebelum finalisasi.
+          </InlineNotice>
+        )}
       </Section>
 
       <div className="field-sticky-actions">
