@@ -122,14 +122,14 @@ Aksesibilitas:
 ## Task (berurutan, commit kecil)
 
 - [ ] **0. Revisi plan** (dokumen ini) — selesai sebelum kode; laporkan ringkasan.
-- [ ] **1. Geometri** — pertahankan `computeHomography`, `applyHomography`,
+- [x] **1. Geometri** — pertahankan `computeHomography`, `applyHomography`,
   `boundingBoxMm`, `quadIsConvex`; tambah `scaleFromReferenceBox(boxPx, cardMm)`
   dan `sizeFromBoxMm(scale, boxPx)`. Unit test Japa TDD memakai citra sintetis.
-- [ ] **2. Bentuk + kualitas** — `resolveDimensions`, `assessView`,
+- [x] **2. Bentuk + kualitas** — `resolveDimensions`, `assessView`,
   `cbmPreviewM3`; tambah cek konsistensi skala X/Y (5%/12%). Test.
-- [ ] **3. Store lokal** — `mode`, `shape`, `view`, `cardBox`, `objectBox`,
+- [x] **3. Store lokal** — `mode`, `shape`, `view`, `cardBox`, `objectBox`,
   `photoSha256`, `stale`; Dexie v2 migrasi non-destruktif; retake → stale.
-- [ ] **4. Endpoint** — `PUT /api/purchasing/capture/measurements/:id` +
+- [x] **4. Endpoint** — `PUT /api/purchasing/capture/measurements/:id` +
   route mobile; validasi `mode`/`shape`; idempoten, 409 + `current`, 403,
   422 (item/photo tidak ada, mm ≤ 0 atau > 5000). Server tidak menghitung.
 - [ ] **5. UI ukur** — mode cepat default, mode presisi opsional; kotak dengan
