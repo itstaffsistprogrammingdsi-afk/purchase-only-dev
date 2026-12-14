@@ -106,11 +106,16 @@ Test bridge membuktikan:
 7. Acceptance test.
 8. Putuskan apakah instance debug tetap memakai seed atau diisi salinan data; siapkan deployment production terpisah.
 
-## Photo measurement (14 Des 2026)
+## Photo measurement — mode cepat + presisi (14 Des 2026)
 
-- Modul murni di shared/measure/: homografi 4 titik, penilaian kualitas kartu, dan aturan bentuk ox/cylinder/sphere/irregular.
-- UI **Ukur dari foto** di item editor: tandai 4 sudut kartu + 2 sudut barang, hasil mm dan kualitas langsung tampil, bisa diterapkan atau dikoreksi manual.
-- Satu baris purchasing_capture_measurements per dimensi (tanpa migration), disinkronkan setelah foto lewat endpoint web dan mobile.
-- Retake foto menandai measurement lama stale sehingga diminta ukur ulang.
-- Batas saat ini: sensor kemiringan belum dipakai, E2E Playwright dan uji perangkat fisik belum, deteksi marker otomatis ditunda.
-- Bukti: 19 unit test geometri/bentuk lulus, 4 functional test capture sync lulus, E2E browser sintetis 200 × 120 mm tersimpan dan tersinkron.
+- Modul murni di `shared/measure/`: geometri homografi, skala kotak acuan, aturan bentuk `box`/`cylinder`/`sphere`/`irregular`, dan kualitas kartu termasuk konsistensi skala X/Y.
+- **Mode cepat (default):** dua kotak (kartu, barang), tanpa homografi; selisih skala X/Y >5% → fair, >12% → rejected; kartu <8% lebar frame → rejected.
+- **Mode presisi (opsional):** 4 sudut kartu + homografi; kotak barang tetap satu geseran.
+- UI "Ukur dari foto" menampilkan petunjuk kontekstual, kualitas, pratinjau angka + CBM, dan tombol Terapkan. Handle 44 px, pinch-zoom, pan, loupe.
+- Panduan offline 4 layar muncul sekali (meta perangkat), bisa dilewati dan dibuka lagi lewat tombol "?"; animasi inline SVG/CSS, hormati `prefers-reduced-motion`.
+- Item editor menampilkan badge "Dari foto (±)" atau "Dikoreksi"; edit manual menyimpan `correctedMm` dengan versi baru, `measuredMm` tetap.
+- Satu baris `purchasing_capture_measurements` per dimensi (tanpa migration schema); `points` JSON menyimpan mode, bentuk, kotak/titik.
+- Retake foto menandai measurement `stale` ("Perlu ukur ulang"), tidak menghapus field dimensi item.
+- Bukti manual HTTPS: quick dan precise menghasilkan 200 × 120 mm dari citra sintetis; koreksi 210 tercatat; sync menyimpan 2 baris tanpa duplikat; panduan tidak muncul lagi setelah reload.
+- Ukuran aset panduan ±19 KB (di bawah batas 100 KB), tanpa aset eksternal.
+- Belum: E2E Playwright otomatis, screenshot panduan di `tmp/`, uji perangkat fisik, kalibrasi akurasi, deteksi marker.
