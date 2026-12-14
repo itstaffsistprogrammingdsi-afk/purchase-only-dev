@@ -407,6 +407,49 @@ async function main() {
     JSON.stringify(corrected)
   )
 
+  // Retake foto → measurement lama stale
+  const retakeBytes = await page.evaluate(async () => {
+    const canvas = document.createElement('canvas')
+    canvas.width = 320
+    canvas.height = 220
+    const context = canvas.getContext('2d')
+    context.fillStyle = '#e8e8e2'
+    context.fillRect(0, 0, 320, 220)
+    context.fillStyle = '#224422'
+    context.fillRect(40, 40, 90, 60)
+    const blob = await new Promise((resolve) => canvas.toBlob((value) => resolve(value), 'image/png'))
+    return [...new Uint8Array(await blob.arrayBuffer())]
+  })
+  const chooserPromise = page.waitForEvent('filechooser')
+  await page
+    .locator('.field-photo-tile', { hasText: 'Depan' })
+    .getByRole('button', { name: 'Ganti' })
+    .click()
+  const chooser = await chooserPromise
+  await chooser.setFiles({
+    name: 'retake.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(retakeBytes),
+  })
+  await page.waitForTimeout(1800)
+
+  const staleCount = await page.evaluate(async (itemId) => {
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open('purchase-field-v1')
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    const rows = await new Promise((resolve, reject) => {
+      const tx = db.transaction('measurements', 'readonly')
+      const request = tx.objectStore('measurements').getAll()
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    db.close()
+    return rows.filter((row) => row.itemId === itemId && row.stale).length
+  }, seeded.items.box)
+  check('Retake foto menandai measurement stale', staleCount > 0, String(staleCount))
+
   // Precise mode (tanpa apply)
   await openMeasure(page)
   await page.getByRole('button', { name: 'Lewati' }).count().then(async (count) => {

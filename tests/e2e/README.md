@@ -39,6 +39,7 @@ Jika Playwright hanya punya Chromium penuh (bukan headless shell), arahkan
 - Mode cepat: 200 × 120 mm pada citra sintetis (toleransi 2%).
 - Mode presisi: toleransi 1%.
 - Badge "Dari foto (±)" dan koreksi manual (`correctedMm`, `measuredMm` tetap).
+- Retake foto menandai measurement lama `stale` ("Perlu ukur ulang").
 - Tabung hanya diameter + tinggi; bola hanya diameter.
 - Sync mengirim tiap measurement sekali dan sync ulang tidak menggandakan.
 - Panduan tetap terbuka saat offline (shell service worker).
