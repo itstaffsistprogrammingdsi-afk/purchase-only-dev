@@ -17,7 +17,11 @@
     "test:db:status": "database/ci/test-db.sh status",
     "lint": "eslint .",
     "format": "prettier --write .",
-    "typecheck": "tsc --noEmit && tsc --noEmit --project inertia/tsconfig.json"
+    "typecheck": "tsc --noEmit && tsc --noEmit --project inertia/tsconfig.json",
+    "build:native": "vite build --config vite.native.config.ts",
+    "cap:sync": "npm run build:native && cap sync android",
+    "cap:open": "cap open android",
+    "android:debug": "npm run cap:sync && cd android && gradlew.bat assembleDebug"
   },
   "imports": {
     "#controllers/*": "./app/controllers/*.js",
@@ -45,6 +49,7 @@
     "@adonisjs/eslint-config": "^3.1.0",
     "@adonisjs/prettier-config": "^1.5.0",
     "@adonisjs/tsconfig": "^2.0.0",
+    "@capacitor/cli": "^9.2.0",
     "@japa/api-client": "^3.2.1",
     "@japa/assert": "^4.2.0",
     "@japa/browser-client": "^2.3.0",
@@ -81,6 +86,8 @@
     "@adonisjs/shield": "^9.0.1",
     "@adonisjs/static": "^2.0.2",
     "@adonisjs/vite": "^6.0.4",
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/core": "^9.2.0",
     "@inertiajs/core": "^3.11.0",
     "@inertiajs/react": "^3.11.0",
     "@tanstack/react-query": "^5.108.7",

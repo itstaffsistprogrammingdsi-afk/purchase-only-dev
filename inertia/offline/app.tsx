@@ -14,7 +14,9 @@ import {
   Wifi,
   WifiOff,
 } from 'lucide-react'
-import { AuthExpiredError, fetchBootstrap, submitCapturedVisit } from './api'
+import { AuthExpiredError, fetchBootstrap, mobileLogout, submitCapturedVisit } from './api'
+import LoginScreen from './login'
+import { NATIVE_APP, readToken, writeToken } from './runtime'
 import { roleLabels, type AppRole } from '~/lib/navigation'
 import {
   deleteVisitWithChildren,
@@ -209,6 +211,7 @@ export default function OfflineApp() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [authenticated, setAuthenticated] = useState(() => !NATIVE_APP || Boolean(readToken()))
 
   const navigate = useCallback((path: string) => {
     const next = path.startsWith('/') ? path : `/${path}`
@@ -283,6 +286,11 @@ export default function OfflineApp() {
           `Master data siap. ${payload.counts.products.toLocaleString('id-ID')} produk, ${payload.counts.suppliers.toLocaleString('id-ID')} supplier, ${payload.counts.batches.toLocaleString('id-ID')} batch tersimpan di perangkat.`
         )
       } catch (caught) {
+        if (caught instanceof AuthExpiredError && NATIVE_APP) {
+          writeToken(null)
+          setAuthenticated(false)
+        }
+
         const message =
           caught instanceof AuthExpiredError
             ? caught.message
@@ -301,6 +309,24 @@ export default function OfflineApp() {
     },
     [refreshHome]
   )
+
+  const handleLoggedIn = useCallback(
+    async (nextUser: BootstrapUser) => {
+      setUser(nextUser)
+      setAuthenticated(true)
+      await setMeta('user', nextUser)
+      void prime({ quiet: true })
+    },
+    [prime]
+  )
+
+  const handleLogout = useCallback(async () => {
+    await mobileLogout()
+    writeToken(null)
+    await setMeta('user', null)
+    setUser(null)
+    setAuthenticated(false)
+  }, [])
 
   useEffect(() => {
     let active = true
@@ -337,7 +363,12 @@ export default function OfflineApp() {
       setSummary(cachedSummary ?? null)
       await refreshHome()
 
-      if (active && navigator.onLine && !(nextUser && cachedSummary)) {
+      if (
+        active &&
+        navigator.onLine &&
+        !(nextUser && cachedSummary) &&
+        (!NATIVE_APP || readToken())
+      ) {
         void prime({ quiet: true })
       }
 
@@ -362,6 +393,7 @@ export default function OfflineApp() {
 
     const goOnline = () => {
       setOnline(true)
+      if (NATIVE_APP && !readToken()) return
       isPrimed()
         .then((ready) => {
           if (!ready) void prime({ quiet: true })
@@ -709,6 +741,18 @@ export default function OfflineApp() {
                 ? `${user.fullName ?? user.username} · ${roleLabels[user.role as AppRole] ?? user.role}`
                 : 'Masuk saat online untuk menyimpan sesi di perangkat.'
             }
+            action={
+              NATIVE_APP && user ? (
+                <button
+                  type="button"
+                  className="field-link-button"
+                  onClick={handleLogout}
+                  disabled={busy}
+                >
+                  Keluar
+                </button>
+              ) : undefined
+            }
           />
         </div>
 
@@ -860,6 +904,10 @@ export default function OfflineApp() {
       </footer>
     </>
   )
+
+  if (!authenticated) {
+    return <LoginScreen onLoggedIn={handleLoggedIn} />
+  }
 
   return (
     <div className="field-app">

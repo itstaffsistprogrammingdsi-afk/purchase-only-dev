@@ -1,0 +1,113 @@
+import { useState, type FormEvent } from 'react'
+import { LogIn, Smartphone, Wifi, WifiOff } from 'lucide-react'
+import { BootstrapError, mobileLogin } from './api'
+import { writeDeviceName, writeToken } from './runtime'
+import type { BootstrapUser } from './types'
+import { Field, InlineNotice } from './ui'
+
+/**
+ * Login sekali saat perangkat online. Token hasil login dipakai untuk semua
+ * request berikutnya, termasuk saat perangkat sudah tanpa jaringan.
+ */
+export default function LoginScreen({ onLoggedIn }: { onLoggedIn: (user: BootstrapUser) => void }) {
+  const [username, setUsername] = useState('')
+  const [password, setPassword] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const online = navigator.onLine
+
+  async function submit(event: FormEvent) {
+    event.preventDefault()
+
+    if (!username.trim() || !password) {
+      setError('Username dan password wajib diisi.')
+      return
+    }
+
+    setBusy(true)
+    setError(null)
+
+    const deviceName = `Android · ${new Date().toISOString().slice(0, 10)}`
+
+    try {
+      const payload = await mobileLogin(username.trim(), password, deviceName)
+      writeToken(payload.token)
+      writeDeviceName(deviceName)
+      setPassword('')
+      onLoggedIn(payload.user)
+    } catch (caught) {
+      setError(caught instanceof BootstrapError ? caught.message : 'Gagal masuk. Periksa koneksi.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="field-app">
+      <header className="field-header">
+        <div className="field-brand">
+          <span className="field-brand__mark" aria-hidden="true">
+            <Smartphone size={19} />
+          </span>
+          <div>
+            <span className="field-brand__eyebrow">Purchase / Offline</span>
+            <h1>Pembelian Offline</h1>
+          </div>
+        </div>
+        <div className={`field-network${online ? ' is-online' : ''}`}>
+          {online ? <Wifi size={14} /> : <WifiOff size={14} />}
+          {online ? 'Online' : 'Offline'}
+        </div>
+      </header>
+
+      <main className="field-main">
+        <section className="field-card">
+          <span className="field-eyebrow">Masuk perangkat</span>
+          <h2>Hubungkan akun Anda</h2>
+          <p className="field-muted">
+            Masuk sekali saat perangkat online. Setelah itu semua pembelian bisa dibuat tanpa
+            jaringan selama perjalanan.
+          </p>
+
+          <form onSubmit={submit}>
+            <Field label="Username" required>
+              <input
+                className="field-input"
+                value={username}
+                onChange={(event) => setUsername(event.target.value)}
+                autoComplete="username"
+                autoCapitalize="none"
+                spellCheck={false}
+              />
+            </Field>
+            <Field label="Password" required>
+              <input
+                className="field-input"
+                type="password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                autoComplete="current-password"
+              />
+            </Field>
+
+            {error && <InlineNotice tone="error">{error}</InlineNotice>}
+
+            <button
+              type="submit"
+              className="field-button field-button--primary"
+              disabled={busy || !online}
+            >
+              <LogIn size={16} />
+              {busy ? 'Masuk…' : online ? 'Masuk' : 'Menunggu koneksi internet'}
+            </button>
+          </form>
+
+          <p className="field-muted">
+            Token berlaku 90 hari dan hanya bisa dipakai akun ini. Hubungi admin jika perangkat
+            hilang agar token dicabut.
+          </p>
+        </section>
+      </main>
+    </div>
+  )
+}

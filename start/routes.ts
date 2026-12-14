@@ -30,6 +30,7 @@ const PurchasingCapture = () => import('#controllers/purchasing_capture_controll
 const Images = () => import('#controllers/images_controller')
 const AuditEvents = () => import('#controllers/audit_events_controller')
 const Reconciliation = () => import('#controllers/reconciliation_controller')
+const MobileAuth = () => import('#controllers/mobile_auth_controller')
 
 router.on('/').redirectToPath('/login')
 
@@ -235,3 +236,30 @@ router
       .as('master')
   })
   .use(middleware.auth())
+
+/*
+|--------------------------------------------------------------------------
+| Native field app (APK) API
+|--------------------------------------------------------------------------
+| Bearer token routes for the bundled Android app. CSRF is disabled for this
+| prefix in config/shield.ts because these clients do not run on the server
+| origin and have no session cookie.
+*/
+
+router.post('/api/mobile/login', [MobileAuth, 'login']).as('mobile.login')
+
+router
+  .group(() => {
+    router.get('/me', [MobileAuth, 'me']).as('me')
+    router.post('/logout', [MobileAuth, 'logout']).as('logout')
+
+    router.get('/capture/bootstrap', [PurchasingCapture, 'bootstrap']).as('capture.bootstrap')
+    router.put('/capture/visits/:id', [PurchasingCapture, 'visit']).as('capture.visit')
+    router.put('/capture/items/:id', [PurchasingCapture, 'item']).as('capture.item')
+    router.put('/capture/items/:id/photos/:side', [PurchasingCapture, 'photo']).as('capture.photo')
+    router.post('/capture/visits/:id/submit', [PurchasingCapture, 'submit']).as('capture.submit')
+    router.get('/capture/photos/:id', [PurchasingCapture, 'showPhoto']).as('capture.showPhoto')
+  })
+  .prefix('/api/mobile')
+  .as('mobile')
+  .use(middleware.auth({ guards: ['api'] }))

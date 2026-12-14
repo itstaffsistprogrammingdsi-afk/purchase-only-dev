@@ -4266,3 +4266,57 @@ ALTER TABLE ONLY public.purchasing_capture_items
 --
 
 
+
+--
+-- Name: auth_access_tokens; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.auth_access_tokens (
+    id integer NOT NULL,
+    tokenable_id uuid NOT NULL,
+    type character varying(255) NOT NULL,
+    name character varying(255),
+    hash character varying(80) NOT NULL,
+    abilities text NOT NULL,
+    created_at timestamp with time zone,
+    updated_at timestamp with time zone,
+    last_used_at timestamp with time zone,
+    expires_at timestamp with time zone
+);
+
+--
+-- Name: auth_access_tokens_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.auth_access_tokens_id_seq
+    AS integer
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+--
+-- Name: auth_access_tokens id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_access_tokens ALTER COLUMN id SET DEFAULT nextval('public.auth_access_tokens_id_seq'::regclass);
+
+--
+-- Name: auth_access_tokens auth_access_tokens_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.auth_access_tokens
+    ADD CONSTRAINT auth_access_tokens_pkey PRIMARY KEY (id);
+
+--
+-- Name: auth_access_tokens_hash_index; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX auth_access_tokens_hash_index ON public.auth_access_tokens USING btree (hash);
+
+--
+-- Name: auth_access_tokens_tokenable_index; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX auth_access_tokens_tokenable_index ON public.auth_access_tokens USING btree (tokenable_id, type);

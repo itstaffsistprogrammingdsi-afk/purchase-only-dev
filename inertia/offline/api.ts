@@ -1,4 +1,5 @@
-import type { BootstrapPayload } from './types'
+import { apiUrl, NATIVE_APP, readToken } from './runtime'
+import type { BootstrapPayload, BootstrapUser } from './types'
 
 export class AuthExpiredError extends Error {
   constructor() {
@@ -15,10 +16,35 @@ export class BootstrapError extends Error {
   }
 }
 
+function xsrfToken() {
+  const match = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/)
+  return match ? decodeURIComponent(match[1]) : ''
+}
+
+/**
+ * Web memakai cookie sesi + token CSRF. APK memakai bearer token karena
+ * asetnya dibundel dan origin-nya bukan origin server.
+ */
+function requestHeaders(extra: Record<string, string> = {}): Record<string, string> {
+  if (NATIVE_APP) {
+    const token = readToken()
+    return token ? { ...extra, Authorization: `Bearer ${token}` } : extra
+  }
+
+  return { ...extra, 'X-XSRF-TOKEN': xsrfToken() }
+}
+
+function requestInit(method: string, extraHeaders: Record<string, string> = {}): RequestInit {
+  return {
+    method,
+    headers: requestHeaders(extraHeaders),
+    credentials: NATIVE_APP ? 'omit' : 'same-origin',
+  }
+}
+
 export async function fetchBootstrap(): Promise<BootstrapPayload> {
-  const response = await fetch('/api/purchasing/capture/bootstrap', {
-    headers: { Accept: 'application/json' },
-    credentials: 'same-origin',
+  const response = await fetch(apiUrl('/api/purchasing/capture/bootstrap'), {
+    ...requestInit('GET', { Accept: 'application/json' }),
     cache: 'no-store',
   })
 
@@ -51,11 +77,6 @@ export class CaptureApiError extends Error {
   }
 }
 
-function xsrfToken() {
-  const match = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/)
-  return match ? decodeURIComponent(match[1]) : ''
-}
-
 async function captureResponse<T>(response: Response): Promise<T> {
   if (response.status === 401) throw new AuthExpiredError()
 
@@ -72,14 +93,11 @@ async function captureResponse<T>(response: Response): Promise<T> {
 }
 
 export async function putJson<T>(url: string, body: unknown): Promise<T> {
-  const response = await fetch(url, {
-    method: 'PUT',
-    credentials: 'same-origin',
-    headers: {
+  const response = await fetch(apiUrl(url), {
+    ...requestInit('PUT', {
       'Accept': 'application/json',
       'Content-Type': 'application/json',
-      'X-XSRF-TOKEN': xsrfToken(),
-    },
+    }),
     body: JSON.stringify(body),
   })
 
@@ -97,14 +115,9 @@ export async function uploadPhoto<T>(
   form.append('file', blob, `${side}.jpg`)
 
   const response = await fetch(
-    `/api/purchasing/capture/items/${itemId}/photos/${encodeURIComponent(side)}`,
+    apiUrl(`/api/purchasing/capture/items/${itemId}/photos/${encodeURIComponent(side)}`),
     {
-      method: 'PUT',
-      credentials: 'same-origin',
-      headers: {
-        'Accept': 'application/json',
-        'X-XSRF-TOKEN': xsrfToken(),
-      },
+      ...requestInit('PUT', { Accept: 'application/json' }),
       body: form,
     }
   )
@@ -141,16 +154,56 @@ export async function submitCapturedVisit(
     version: number
   }
 ): Promise<CaptureSubmitResponse> {
-  const response = await fetch(`/api/purchasing/capture/visits/${visitId}/submit`, {
-    method: 'POST',
-    credentials: 'same-origin',
-    headers: {
+  const response = await fetch(apiUrl(`/api/purchasing/capture/visits/${visitId}/submit`), {
+    ...requestInit('POST', {
       'Accept': 'application/json',
       'Content-Type': 'application/json',
-      'X-XSRF-TOKEN': xsrfToken(),
-    },
+    }),
     body: JSON.stringify(body),
   })
 
   return captureResponse<CaptureSubmitResponse>(response)
+}
+
+export type MobileLoginResponse = {
+  token: string
+  expiresAt: string | null
+  user: BootstrapUser
+}
+
+export async function mobileLogin(
+  username: string,
+  password: string,
+  deviceName: string
+): Promise<MobileLoginResponse> {
+  const response = await fetch(apiUrl('/api/mobile/login'), {
+    method: 'POST',
+    credentials: 'omit',
+    headers: {
+      'Accept': 'application/json',
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ username, password, deviceName }),
+  })
+
+  if (!response.ok) {
+    const payload = await response.json().catch(() => ({}))
+    throw new BootstrapError(payload.error ?? 'Gagal masuk. Periksa koneksi.', response.status)
+  }
+
+  return (await response.json()) as MobileLoginResponse
+}
+
+export async function mobileLogout(): Promise<void> {
+  const token = readToken()
+  if (!token) return
+
+  await fetch(apiUrl('/api/mobile/logout'), {
+    method: 'POST',
+    credentials: 'omit',
+    headers: {
+      Accept: 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+  }).catch(() => undefined)
 }

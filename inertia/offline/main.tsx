@@ -3,6 +3,7 @@ import '../css/app.css'
 import './offline.css'
 import './capture.css'
 import OfflineApp from './app'
+import { NATIVE_APP } from './runtime'
 
 function assetUrls() {
   const urls = new Set<string>(['/offline.webmanifest', '/favicon.svg'])
@@ -34,6 +35,7 @@ const root = document.getElementById('offline-root')
 if (root) {
   createRoot(root).render(<OfflineApp />)
   window.addEventListener('load', () => {
+    if (NATIVE_APP) return
     registerServiceWorker().catch(() => undefined)
   })
 }

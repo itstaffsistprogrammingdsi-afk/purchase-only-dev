@@ -15,10 +15,10 @@ const corsConfig = defineConfig({
 
   /**
    * In development, allow every origin to simplify local front/backend setup.
-   * In production, keep an explicit allowlist (empty by default, so no
-   * cross-origin browser access is allowed until configured).
+   * In production, only the native app WebView origins are allowed; the web
+   * app is same-origin and does not need CORS.
    */
-  origin: app.inDev ? true : [],
+  origin: app.inDev ? true : ['https://localhost', 'capacitor://localhost'],
 
   /**
    * HTTP methods accepted for cross-origin requests.
