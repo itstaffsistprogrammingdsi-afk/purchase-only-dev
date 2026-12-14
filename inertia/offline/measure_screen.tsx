@@ -146,6 +146,18 @@ export default function MeasureScreen({
     return (VIEW_BOX_WIDTH * bitmap.naturalHeight) / bitmap.naturalWidth
   }, [bitmap])
 
+  const pixelPoint = (point: Point, height: number): Point => ({
+    x: point.x * VIEW_BOX_WIDTH,
+    y: point.y * height,
+  })
+
+  const pixelBox = (box: Box, height: number): Box => ({
+    x: box.x * VIEW_BOX_WIDTH,
+    y: box.y * height,
+    width: box.width * VIEW_BOX_WIDTH,
+    height: box.height * height,
+  })
+
   const card: CardPreset | null = useMemo(() => {
     if (cardId === 'custom') {
       const widthMm = Number(customWidth.replace(',', '.'))
@@ -207,25 +219,28 @@ export default function MeasureScreen({
   const assessment = useMemo(() => {
     if (!card) return null
     if (mode === 'quick') {
-      const scale = scaleFromReferenceBox(cardBox, card)
+      const scale = scaleFromReferenceBox(pixelBox(cardBox, viewBoxHeight), card)
       if (!scale) return null
       return assessView({
-        referencePx: boxCorners(cardBox),
-        imageSize: { w: 1, h: 1 },
+        referencePx: boxCorners(pixelBox(cardBox, viewBoxHeight)),
+        imageSize: { w: VIEW_BOX_WIDTH, h: viewBoxHeight },
         scale,
       })
     }
     if (corners.length !== 4) return null
-    return assessView({ referencePx: corners, imageSize: { w: 1, h: 1 } })
-  }, [card, mode, cardBox, corners])
+    return assessView({
+      referencePx: corners.map((point) => pixelPoint(point, viewBoxHeight)),
+      imageSize: { w: VIEW_BOX_WIDTH, h: viewBoxHeight },
+    })
+  }, [card, mode, cardBox, corners, viewBoxHeight])
 
   const measurement = useMemo(() => {
     if (!card || step !== 'result') return null
 
     if (mode === 'quick') {
-      const scale = scaleFromReferenceBox(cardBox, card)
+      const scale = scaleFromReferenceBox(pixelBox(cardBox, viewBoxHeight), card)
       if (!scale) return { error: 'Kotak kartu belum valid.' }
-      const size = sizeFromBoxMm(scale, objectBox)
+      const size = sizeFromBoxMm(scale, pixelBox(objectBox, viewBoxHeight))
       if (!size) return { error: 'Kotak barang belum valid.' }
       if (size.widthMm > 5000 || size.heightMm > 5000) {
         return { error: 'Ukuran melebihi 5000 mm.' }
@@ -234,9 +249,12 @@ export default function MeasureScreen({
     }
 
     if (corners.length !== 4) return { error: 'Tandai empat sudut kartu.' }
-    const homography = computeHomography(corners, referenceCorners(card.widthMm, card.heightMm))
+    const homography = computeHomography(
+      corners.map((point) => pixelPoint(point, viewBoxHeight)),
+      referenceCorners(card.widthMm, card.heightMm)
+    )
     if (!homography) return { error: 'Sudut kartu tidak membentuk bidang valid.' }
-    const size = boundingBoxMm(homography, boxCorners(objectBox))
+    const size = boundingBoxMm(homography, boxCorners(pixelBox(objectBox, viewBoxHeight)))
     if (!(size.widthMm > 0) || !(size.heightMm > 0)) {
       return { error: 'Kotak barang belum valid.' }
     }
@@ -244,7 +262,7 @@ export default function MeasureScreen({
       return { error: 'Ukuran melebihi 5000 mm.' }
     }
     return { widthMm: size.widthMm, heightMm: size.heightMm }
-  }, [card, mode, cardBox, corners, objectBox, step])
+  }, [card, mode, cardBox, corners, objectBox, step, viewBoxHeight])
 
   const quality = useMemo(() => {
     if (step === 'card') return assessment?.quality ?? null
