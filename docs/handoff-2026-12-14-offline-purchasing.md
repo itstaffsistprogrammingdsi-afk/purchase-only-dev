@@ -410,7 +410,7 @@ Test data debug dibersihkan setelah verifikasi.
 - **Acceptance test** dengan tim bisnis.
 - Tabel `purchase_capture_submissions` belum dibuat; hanya `purchase_capture_links`.
 - UI hanya satu foto aktif per sisi; schema mendukung banyak foto.
-- Pengukuran foto dengan kartu acuan (legacy geometry) belum diintegrasikan.
+- Pengukuran foto sudah terintegrasi: mode cepat 2 kotak (default), mode presisi, panduan offline, badge "Dari foto (±)"/"Dikoreksi", sync measurement. E2E: `tests/e2e/measure.cjs`. Yang belum: validasi perangkat fisik dan kalibrasi akurasi.
 - Product review create hanya superadmin; reviewer lain perlu alur persetujuan terpisah.
 - `purchase_dev` schema drift perlu diperbaiki sebelum memakai dev DB untuk finalization.
 - Debug DB migration state tidak tercatat di `adonis_schema`; jangan jalankan migration runner sembarangan.

@@ -118,4 +118,5 @@ Test bridge membuktikan:
 - Retake foto menandai measurement `stale` ("Perlu ukur ulang"), tidak menghapus field dimensi item.
 - Bukti manual HTTPS: quick dan precise menghasilkan 200 × 120 mm dari citra sintetis; koreksi 210 tercatat; sync menyimpan 2 baris tanpa duplikat; panduan tidak muncul lagi setelah reload.
 - Ukuran aset panduan ±19 KB (di bawah batas 100 KB), tanpa aset eksternal.
-- Belum: E2E Playwright otomatis, screenshot panduan di `tmp/`, uji perangkat fisik, kalibrasi akurasi, deteksi marker.
+- E2E Playwright: **19/19 check lulus** (`MEASURE_E2E_PASS=... node tests/e2e/measure.cjs`), screenshot panduan di `tmp/measure-guide-1..4.png` (tidak di-commit), termasuk offline dan overflow 360/390 px.
+- Belum: uji perangkat fisik, kalibrasi akurasi, deteksi marker.

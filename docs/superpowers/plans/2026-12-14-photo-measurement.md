@@ -1,8 +1,8 @@
 # Photo Measurement (Dimensi dari Foto) — Plan
 
-Status: **Task 0–5 selesai**. Mode cepat 2 kotak sudah default, mode presisi
-tersedia, dan panduan offline sudah terpasang. Tersisa Task 6 (E2E otomatis)
-dan Task 7 (validasi perangkat).
+Status: **Task 0–7 selesai**. Mode cepat 2 kotak default, mode presisi tersedia,
+panduan offline terpasang, E2E Playwright tersedia, dan template validasi
+perangkat sudah ada. Langkah berikutnya: Task 8 (uji perangkat fisik).
 
 Spec: `docs/superpowers/specs/2026-12-13-offline-purchasing-design.md` (§4.5, §5.1).
 Handoff: `docs/handoff-2026-12-14-offline-purchasing.md` (§7 migration debug, §10 TODO).
@@ -126,12 +126,11 @@ Aksesibilitas:
   reduced motion, meta sudah lihat. Commit `d2532de`.
 - [x] **5c. Integrasi item** — badge "Dari foto (±)"/"Dikoreksi",
   `correctedMm` + versi baru, sync measurement setelah foto. Commit `d2532de`.
-- [ ] **6. E2E Playwright otomatis** — manual browser E2E sudah lulus; otomatis
-  belum. Citra sintetis, toleransi 1% presisi / 2% cepat, retake, edit manual,
-  reload offline, sync berulang, tabung/bola, panduan, tanpa error console,
-  screenshot ke `tmp/`.
-- [ ] **7. Dokumentasi** — template `docs/photo-measurement-validation.md`
-  (10 barang, ground truth, galat %), perbarui handoff.
+- [x] **6. E2E Playwright otomatis** — `tests/e2e/measure.cjs`, **19/19 check
+  lulus** (toleransi 1% presisi / 2% cepat, panduan, koreksi, tabung/bola, sync
+  idempoten, offline, overflow). Butuh `MEASURE_E2E_PASS`; belum masuk CI.
+- [x] **7. Dokumentasi** — `docs/photo-measurement-validation.md` (template 10
+  barang tanpa angka karangan), progress, dan handoff diperbarui.
 
 ## Review Focus
 
