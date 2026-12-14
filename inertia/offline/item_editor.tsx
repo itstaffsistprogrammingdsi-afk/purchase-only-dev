@@ -96,6 +96,7 @@ export default function ItemEditor({
   const [form, setForm] = useState<FormState>(() => initialForm(item, options))
   const [formError, setFormError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  const [showProductDetails, setShowProductDetails] = useState(false)
   const formRef = useRef(form)
   const timerRef = useRef<number | null>(null)
   const skipCleanupRef = useRef(false)
@@ -240,19 +241,12 @@ export default function ItemEditor({
       setFormError('Isi nama produk baru.')
       return
     }
-    if (!form.targetWarehouseId || !form.targetDivisionId) {
-      setFormError('Pilih gudang dan divisi tujuan item.')
+    if (options.warehouse.length > 0 && !form.targetWarehouseId) {
+      setFormError('Pilih gudang tujuan item.')
       return
     }
-    const diameter = numberOrNull(form.diameterMm)
-    const length = numberOrNull(form.lengthMm)
-    const width = numberOrNull(form.widthMm)
-    const height = numberOrNull(form.heightMm)
-    const diameterValid = diameter !== null && diameter > 0
-    const boxValid =
-      length !== null && length > 0 && width !== null && width > 0 && height !== null && height > 0
-    if (!diameterValid && !boxValid) {
-      setFormError('Isi diameter, atau panjang + lebar + tinggi.')
+    if (options.division.length > 0 && !form.targetDivisionId) {
+      setFormError('Pilih divisi tujuan item.')
       return
     }
 
@@ -343,70 +337,94 @@ export default function ItemEditor({
                 placeholder="Contoh: Lampu LED 12V"
               />
             </Field>
-            <Field label="Kode / SKU">
-              <input
-                className="field-input"
-                value={form.code}
-                onChange={(event) => update('code', event.target.value)}
-              />
-            </Field>
-            <Field label="Nama dagang">
-              <input
-                className="field-input"
-                value={form.tradeName}
-                onChange={(event) => update('tradeName', event.target.value)}
-              />
-            </Field>
-            <Field label="Kategori">
-              <select
-                className="field-input"
-                value={form.categoryId}
-                onChange={(event) => update('categoryId', event.target.value)}
-              >
-                <option value="">Pilih kategori…</option>
-                {options.category.map((row) => (
-                  <option key={row.id} value={row.refId}>
-                    {row.name}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field label="Tipe">
-              <select
-                className="field-input"
-                value={form.typeId}
-                onChange={(event) => update('typeId', event.target.value)}
-              >
-                <option value="">Pilih tipe…</option>
-                {options.type.map((row) => (
-                  <option key={row.id} value={row.refId}>
-                    {row.name}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field label="Satuan">
-              <select
-                className="field-input"
-                value={form.unit}
-                onChange={(event) => update('unit', event.target.value)}
-              >
-                <option value="">Pilih satuan…</option>
-                {options.unit.map((row) => (
-                  <option key={row.id} value={row.refId}>
-                    {row.name}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field label="Deskripsi" wide>
-              <textarea
-                className="field-input field-textarea"
-                rows={2}
-                value={form.description}
-                onChange={(event) => update('description', event.target.value)}
-              />
-            </Field>
+
+            <button
+              type="button"
+              className="field-link-button"
+              onClick={() => setShowProductDetails((current) => !current)}
+            >
+              {showProductDetails ? 'Sembunyikan detail produk' : 'Detail produk (opsional)'}
+            </button>
+
+            {showProductDetails && (
+              <>
+                <Field label="Kode / SKU">
+                  <input
+                    className="field-input"
+                    value={form.code}
+                    onChange={(event) => update('code', event.target.value)}
+                  />
+                </Field>
+                <Field label="Nama dagang">
+                  <input
+                    className="field-input"
+                    value={form.tradeName}
+                    onChange={(event) => update('tradeName', event.target.value)}
+                  />
+                </Field>
+                {options.category.length > 0 && (
+                  <Field label="Kategori">
+                    <select
+                      className="field-input"
+                      value={form.categoryId}
+                      onChange={(event) => update('categoryId', event.target.value)}
+                    >
+                      <option value="">Pilih kategori…</option>
+                      {options.category.map((row) => (
+                        <option key={row.id} value={row.refId}>
+                          {row.name}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                )}
+                {options.type.length > 0 && (
+                  <Field label="Tipe">
+                    <select
+                      className="field-input"
+                      value={form.typeId}
+                      onChange={(event) => update('typeId', event.target.value)}
+                    >
+                      <option value="">Pilih tipe…</option>
+                      {options.type.map((row) => (
+                        <option key={row.id} value={row.refId}>
+                          {row.name}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                )}
+                {options.unit.length > 0 && (
+                  <Field label="Satuan">
+                    <select
+                      className="field-input"
+                      value={form.unit}
+                      onChange={(event) => update('unit', event.target.value)}
+                    >
+                      <option value="">Pilih satuan…</option>
+                      {options.unit.map((row) => (
+                        <option key={row.id} value={row.refId}>
+                          {row.name}
+                        </option>
+                      ))}
+                    </select>
+                  </Field>
+                )}
+                <Field label="Deskripsi" wide>
+                  <textarea
+                    className="field-input field-textarea"
+                    rows={2}
+                    value={form.description}
+                    onChange={(event) => update('description', event.target.value)}
+                  />
+                </Field>
+              </>
+            )}
+
+            <p className="field-note">
+              Cukup nama produk. Kode, kategori, tipe, satuan, dan dimensi bisa dilengkapi reviewer
+              saat persetujuan master data.
+            </p>
           </>
         )}
       </Section>
@@ -434,13 +452,17 @@ export default function ItemEditor({
             onChange={(event) => update('pricePerUnit', event.target.value)}
           />
         </Field>
-        <Field label="Gudang tujuan" required>
+        <Field label="Gudang tujuan" required={options.warehouse.length > 0}>
           <select
             className="field-input"
             value={form.targetWarehouseId}
             onChange={(event) => update('targetWarehouseId', event.target.value)}
           >
-            <option value="">Pilih gudang…</option>
+            <option value="">
+              {options.warehouse.length > 0
+                ? 'Pilih gudang…'
+                : 'Belum ada master — pilih nanti'}
+            </option>
             {options.warehouse.map((row) => (
               <option key={row.id} value={row.refId}>
                 {row.name}
@@ -448,13 +470,15 @@ export default function ItemEditor({
             ))}
           </select>
         </Field>
-        <Field label="Divisi tujuan" required>
+        <Field label="Divisi tujuan" required={options.division.length > 0}>
           <select
             className="field-input"
             value={form.targetDivisionId}
             onChange={(event) => update('targetDivisionId', event.target.value)}
           >
-            <option value="">Pilih divisi…</option>
+            <option value="">
+              {options.division.length > 0 ? 'Pilih divisi…' : 'Belum ada master — pilih nanti'}
+            </option>
             {options.division.map((row) => (
               <option key={row.id} value={row.refId}>
                 {row.name}
@@ -462,11 +486,16 @@ export default function ItemEditor({
             ))}
           </select>
         </Field>
+        {(options.warehouse.length === 0 || options.division.length === 0) && (
+          <InlineNotice tone="info">
+            Tujuan item bisa dipilih nanti saat online, sebelum finalisasi.
+          </InlineNotice>
+        )}
       </Section>
 
       <Section
         title="Dimensi (mm)"
-        hint="Isi diameter untuk barang bulat, atau panjang + lebar + tinggi untuk barang kotak."
+        hint="Opsional saat mencatat. Finalisasi menunggu diameter, atau panjang + lebar + tinggi."
       >
         <Field label="Diameter">
           <input

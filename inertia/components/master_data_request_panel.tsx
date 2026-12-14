@@ -429,8 +429,9 @@ export default function MasterDataRequestPanel({ search = '' }: { search?: strin
         className="app-modal"
       >
         <p className="muted" style={{ marginBottom: 16 }}>
-          Lengkapi kode dan kategori agar produk bisa dipakai untuk finalisasi pembelian. Setelah
-          disimpan, pengajuan dipenuhi dan pembelian offline dilanjutkan otomatis.
+          Data dari lapangan bisa hanya berisi nama produk. Lengkapi kode, kategori, tipe, satuan,
+          dan dimensi di sini agar produk bisa dipakai untuk finalisasi pembelian. Setelah disimpan,
+          pengajuan dipenuhi dan pembelian offline dilanjutkan otomatis.
         </p>
         <Form
           form={productForm}

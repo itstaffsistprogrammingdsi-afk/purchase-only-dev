@@ -64,7 +64,7 @@ export default function LoginScreen({ onLoggedIn }: { onLoggedIn: (user: Bootstr
         <section className="field-card">
           <span className="field-eyebrow">Masuk perangkat</span>
           <h2>Hubungkan akun Anda</h2>
-          <p className="field-muted">
+          <p className="field-note">
             Masuk sekali saat perangkat online. Setelah itu semua pembelian bisa dibuat tanpa
             jaringan selama perjalanan.
           </p>
@@ -102,7 +102,7 @@ export default function LoginScreen({ onLoggedIn }: { onLoggedIn: (user: Bootstr
             </button>
           </form>
 
-          <p className="field-muted">
+          <p className="field-note">
             Token berlaku 90 hari dan hanya bisa dipakai akun ini. Hubungi admin jika perangkat
             hilang agar token dicabut.
           </p>
