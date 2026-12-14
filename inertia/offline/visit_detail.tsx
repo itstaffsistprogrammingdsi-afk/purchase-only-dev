@@ -176,8 +176,8 @@ export default function VisitDetail({
           ))}
         </ul>
         <p className="field-photo-hint">
-          Foto bersifat kondisional dan tidak masuk checklist wajib. Sinkronisasi ke server akan
-          tersedia pada fase berikutnya; saat ini data tetap aman di perangkat.
+          Foto bersifat kondisional dan tidak masuk checklist wajib. Draft tetap aman di perangkat
+          dan bisa disinkronkan saat online; finalisasi menunggu checklist lengkap.
         </p>
       </section>
 

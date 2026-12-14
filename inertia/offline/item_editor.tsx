@@ -51,7 +51,7 @@ function numberOrNull(value: string) {
 
 function initialForm(item: LocalItem, options: MasterOptions): FormState {
   return {
-    productMode: 'existing',
+    productMode: item.productId || options.product.length > 0 ? 'existing' : 'new',
     productId: item.productId ?? '',
     productRef: item.productRef ?? crypto.randomUUID(),
     name: item.name,

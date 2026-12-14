@@ -60,17 +60,22 @@ function parseCountries(value: string) {
   ]
 }
 
-function initialForm(visit: LocalVisit): FormState {
+function initialForm(visit: LocalVisit, options: MasterOptions): FormState {
+  const batchMode =
+    visit.purchaseBatchId || (!visit.batchNumber && options.batch.length > 0) ? 'existing' : 'new'
+  const supplierMode =
+    visit.supplierId || (!visit.supplierName && options.supplier.length > 0) ? 'existing' : 'new'
+
   return {
     name: visit.name,
-    batchMode: visit.purchaseBatchId ? 'existing' : visit.batchNumber ? 'new' : 'existing',
+    batchMode,
     batchId: visit.purchaseBatchId ?? '',
     batchNumber: visit.batchNumber ?? '',
     purchaseType: visit.purchaseType,
     countries: visit.countries.join(', '),
     departureDate: visit.departureDate?.slice(0, 10) ?? '',
     targetCbm: numberText(visit.targetCbm),
-    supplierMode: visit.supplierId ? 'existing' : visit.supplierName ? 'new' : 'existing',
+    supplierMode,
     supplierId: visit.supplierId ?? '',
     supplierName: visit.supplierName ?? '',
     supplierCity: visit.supplierCity ?? '',
@@ -102,7 +107,7 @@ export default function VisitForm({
   onCancel: () => void
   setError: (message: string | null) => void
 }) {
-  const [form, setForm] = useState<FormState>(() => initialForm(visit))
+  const [form, setForm] = useState<FormState>(() => initialForm(visit, options))
   const [formError, setFormError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
 
