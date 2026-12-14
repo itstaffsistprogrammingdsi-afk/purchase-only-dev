@@ -7,6 +7,9 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3
 const SIDES = new Set(['front', 'back', 'left', 'right', 'top', 'bottom'])
 const PURCHASE_TYPES = new Set(['import', 'local'])
 const MEASUREMENT_KINDS = new Set(['length', 'width', 'height', 'diameter', 'custom'])
+const MEASUREMENT_MODES = new Set(['quick', 'precise'])
+const MEASUREMENT_SHAPES = new Set(['box', 'cylinder', 'sphere', 'irregular'])
+const MEASUREMENT_VIEWS = new Set(['front', 'side'])
 const MEASUREMENT_QUALITIES = new Set(['good', 'fair', 'estimate', 'rejected'])
 const MEASUREMENT_METHODS = new Set(['photo_manual', 'photo_marker'])
 const MAX_MEASUREMENT_MM = 5000
@@ -175,6 +178,32 @@ function measurementPoint(value: unknown, field: string) {
   return { x, y }
 }
 
+function measurementBox(value: unknown, field: string) {
+  const raw = value as { x?: unknown; y?: unknown; width?: unknown; height?: unknown } | null
+  const x = Number(raw?.x)
+  const y = Number(raw?.y)
+  const width = Number(raw?.width)
+  const height = Number(raw?.height)
+  const tolerance = 0.02
+
+  if (
+    !Number.isFinite(x) ||
+    !Number.isFinite(y) ||
+    !Number.isFinite(width) ||
+    !Number.isFinite(height) ||
+    width <= 0 ||
+    height <= 0 ||
+    x < 0 ||
+    y < 0 ||
+    x + width > 1 + tolerance ||
+    y + height > 1 + tolerance
+  ) {
+    throw new PurchasingCaptureError(`${field} tidak valid.`)
+  }
+
+  return { x, y, width, height }
+}
+
 function measurementPoints(value: unknown) {
   const raw = value as { corners?: unknown; start?: unknown; end?: unknown } | null
   if (!raw || !Array.isArray(raw.corners) || raw.corners.length !== 4) {
@@ -203,8 +232,87 @@ function measurementReference(value: unknown) {
   return { name: text(raw?.name, 80) || 'Kartu acuan', widthMm, heightMm }
 }
 
+/**
+ * Bentuk kanonis yang disimpan di kolom points. Urutan kunci tetap agar
+ * perbandingan idempoten bisa memakai JSON.stringify.
+ */
+function measurementInput(input: RawRow) {
+  const mode = text(input.mode, 12) || 'precise'
+  if (!MEASUREMENT_MODES.has(mode)) {
+    throw new PurchasingCaptureError('Mode ukur tidak valid.')
+  }
+
+  const shape = text(input.shape, 16) || 'box'
+  if (!MEASUREMENT_SHAPES.has(shape)) {
+    throw new PurchasingCaptureError('Bentuk barang tidak valid.')
+  }
+
+  const view = text(input.view, 8) || 'front'
+  if (!MEASUREMENT_VIEWS.has(view)) {
+    throw new PurchasingCaptureError('Sisi ukur tidak valid.')
+  }
+
+  const cardBox = input.cardBox ? measurementBox(input.cardBox, 'Kotak kartu') : null
+  const objectBox = input.objectBox ? measurementBox(input.objectBox, 'Kotak barang') : null
+
+  if (mode === 'quick') {
+    if (!cardBox || !objectBox) {
+      throw new PurchasingCaptureError('Kotak kartu dan kotak barang wajib diisi.')
+    }
+
+    return { mode, shape, view, cardBox, objectBox, corners: null, start: null, end: null }
+  }
+
+  return { mode, shape, view, cardBox, objectBox, ...measurementPoints(input.points) }
+}
+
+function measurementRowPoints(value: unknown) {
+  let raw = value as RawRow | null
+  if (typeof value === 'string') {
+    try {
+      raw = JSON.parse(value) as RawRow
+    } catch {
+      raw = null
+    }
+  }
+
+  const mode = raw?.mode === 'quick' ? 'quick' : 'precise'
+  const shape =
+    typeof raw?.shape === 'string' && MEASUREMENT_SHAPES.has(raw.shape) ? raw.shape : 'box'
+  const view = raw?.view === 'side' ? 'side' : 'front'
+
+  let cardBox: ReturnType<typeof measurementBox> | null = null
+  let objectBox: ReturnType<typeof measurementBox> | null = null
+  try {
+    if (raw?.cardBox) cardBox = measurementBox(raw.cardBox, 'Kotak kartu')
+    if (raw?.objectBox) objectBox = measurementBox(raw.objectBox, 'Kotak barang')
+  } catch {
+    cardBox = null
+    objectBox = null
+  }
+
+  let corners: { x: number; y: number }[] | null = null
+  let start: { x: number; y: number } | null = null
+  let end: { x: number; y: number } | null = null
+  if (Array.isArray(raw?.corners) && raw.corners.length === 4) {
+    try {
+      const parsed = measurementPoints(raw)
+      corners = parsed.corners
+      start = parsed.start
+      end = parsed.end
+    } catch {
+      corners = null
+      start = null
+      end = null
+    }
+  }
+
+  return { mode, shape, view, cardBox, objectBox, corners, start, end }
+}
+
 function mapMeasurement(row: RawRow) {
-  const parse = (value: unknown) => {
+  const points = measurementRowPoints(row.points)
+  const parseReference = (value: unknown) => {
     if (typeof value !== 'string') return value ?? null
     try {
       return JSON.parse(value)
@@ -219,8 +327,15 @@ function mapMeasurement(row: RawRow) {
     photoId: row.photo_id ? String(row.photo_id) : null,
     kind: String(row.kind),
     label: row.label ? String(row.label) : null,
-    points: parse(row.points),
-    reference: parse(row.reference),
+    mode: points.mode,
+    shape: points.shape,
+    view: points.view,
+    cardBox: points.cardBox,
+    objectBox: points.objectBox,
+    points: points.corners
+      ? { corners: points.corners, start: points.start, end: points.end }
+      : null,
+    reference: parseReference(row.reference),
     measuredMm: row.measured_mm === null ? null : Number(row.measured_mm),
     correctedMm: row.corrected_mm === null ? null : Number(row.corrected_mm),
     quality: String(row.quality),
@@ -260,7 +375,7 @@ function measurementMatches(
       currentCorrected === payload.corrected_mm &&
       String(current.quality) === payload.quality &&
       String(current.method) === payload.method &&
-      JSON.stringify(measurementPoints(current.points)) === payload.points &&
+      JSON.stringify(measurementRowPoints(current.points)) === payload.points &&
       JSON.stringify(measurementReference(current.reference)) === payload.reference
     )
   } catch {
@@ -522,7 +637,7 @@ export default class PurchasingCaptureService {
       throw new PurchasingCaptureError('Koreksi harus antara 0 dan 5000 mm.')
     }
 
-    const points = measurementPoints(input.points)
+    const points = measurementInput(input)
     const reference = measurementReference(input.reference)
     const label = optionalText(input.label, 120)
 

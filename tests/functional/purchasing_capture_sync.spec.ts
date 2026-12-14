@@ -285,4 +285,66 @@ test.group('Field capture sync', (group) => {
       .json(base)
     denied.assertStatus(403)
   })
+
+  test('stores quick-mode measurements with card and object boxes', async ({ client, assert }) => {
+    const measurementId = crypto.randomUUID()
+    const base = {
+      itemId,
+      photoId,
+      kind: 'width',
+      label: 'Lebar cepat',
+      mode: 'quick',
+      shape: 'box',
+      view: 'front',
+      cardBox: { x: 0.1, y: 0.1, width: 0.2, height: 0.12 },
+      objectBox: { x: 0.4, y: 0.2, width: 0.3, height: 0.2 },
+      reference: { name: 'KTP', widthMm: 85.6, heightMm: 53.98 },
+      measuredMm: 150,
+      correctedMm: null,
+      quality: 'good',
+      method: 'photo_manual',
+      version: 1,
+    }
+
+    const created = await client
+      .put(`/api/purchasing/capture/measurements/${measurementId}`)
+      .loginAs(procurement)
+      .withCsrfToken()
+      .json(base)
+    created.assertStatus(200)
+    assert.equal(created.body().mode, 'quick')
+    assert.equal(created.body().shape, 'box')
+    assert.equal(created.body().cardBox.width, 0.2)
+    assert.equal(created.body().objectBox.height, 0.2)
+    assert.isNull(created.body().points)
+
+    const retry = await client
+      .put(`/api/purchasing/capture/measurements/${measurementId}`)
+      .loginAs(procurement)
+      .withCsrfToken()
+      .json(base)
+    retry.assertStatus(200)
+    assert.equal(retry.body().version, 1)
+
+    const invalidMode = await client
+      .put(`/api/purchasing/capture/measurements/${crypto.randomUUID()}`)
+      .loginAs(procurement)
+      .withCsrfToken()
+      .json({ ...base, mode: 'fast' })
+    invalidMode.assertStatus(422)
+
+    const missingBox = await client
+      .put(`/api/purchasing/capture/measurements/${crypto.randomUUID()}`)
+      .loginAs(procurement)
+      .withCsrfToken()
+      .json({ ...base, objectBox: null })
+    missingBox.assertStatus(422)
+
+    const tooLarge = await client
+      .put(`/api/purchasing/capture/measurements/${crypto.randomUUID()}`)
+      .loginAs(procurement)
+      .withCsrfToken()
+      .json({ ...base, measuredMm: 6000 })
+    tooLarge.assertStatus(422)
+  })
 })
