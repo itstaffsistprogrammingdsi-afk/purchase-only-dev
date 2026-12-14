@@ -250,8 +250,9 @@ export default function MeasureScreen({
     return measurement.assessment.quality
   }, [measurement, shape])
 
-  function updatePoint(event: React.PointerEvent<HTMLCanvasElement>) {
-    const canvas = event.currentTarget
+  function pointerCoordinates(event: React.PointerEvent<HTMLCanvasElement>) {
+    const canvas = canvasRef.current
+    if (!canvas) return null
     const rect = canvas.getBoundingClientRect()
     return {
       x: Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width)),
@@ -260,8 +261,11 @@ export default function MeasureScreen({
   }
 
   function nearestPoint(event: React.PointerEvent<HTMLCanvasElement>) {
-    const rect = event.currentTarget.getBoundingClientRect()
-    const next = updatePoint(event)
+    const canvas = canvasRef.current
+    const next = pointerCoordinates(event)
+    if (!canvas || !next) return -1
+
+    const rect = canvas.getBoundingClientRect()
     let best = -1
     let bestDistance = 24
     points.forEach((point, index) => {
@@ -276,19 +280,23 @@ export default function MeasureScreen({
 
   function onPointerDown(event: React.PointerEvent<HTMLCanvasElement>) {
     event.preventDefault()
+    const next = pointerCoordinates(event)
+    if (!next) return
+
     const nearest = nearestPoint(event)
     if (nearest >= 0) {
-      event.currentTarget.setPointerCapture(event.pointerId)
+      canvasRef.current?.setPointerCapture(event.pointerId)
       setDragging(nearest)
       return
     }
     if (points.length >= 6) return
-    setPoints((current) => [...current, updatePoint(event)])
+    setPoints((current) => [...current, next])
   }
 
   function onPointerMove(event: React.PointerEvent<HTMLCanvasElement>) {
     if (dragging === null) return
-    const next = updatePoint(event)
+    const next = pointerCoordinates(event)
+    if (!next) return
     setPoints((current) => current.map((point, index) => (index === dragging ? next : point)))
   }
 
