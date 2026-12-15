@@ -780,77 +780,78 @@ export default function MeasureScreen({
             <p className="field-note">Kartu menempel rata di sisi barang. Mode cepat: 2 kotak.</p>
           </section>
 
-          <div
-            ref={viewportRef}
-            className="measure-viewport"
-            style={{ aspectRatio: imageAspect }}
-            onPointerDown={onPointerDown}
-            onPointerMove={onPointerMove}
-            onPointerUp={onPointerUp}
-            onPointerCancel={onPointerUp}
-          >
-            <div className="measure-stage" style={{ width: `${zoom * 100}%` }}>
-              {bitmap && photoUrl ? (
-                <img src={photoUrl} alt="Foto barang dengan kartu acuan" draggable={false} />
-              ) : (
-                <div className="field-note">Memuat foto…</div>
-              )}
-
-              <svg
-                className="measure-overlay"
-                viewBox={`0 0 ${VIEW_BOX_WIDTH} ${viewBoxHeight}`}
-                preserveAspectRatio="none"
-                aria-hidden="true"
-              >
-                {mode === 'precise' && corners.length > 0 && (
-                  <polygon
-                    points={corners
-                      .map((point) => `${point.x * VIEW_BOX_WIDTH},${point.y * viewBoxHeight}`)
-                      .join(' ')}
-                    className="measure-polygon"
-                  />
+          <div className="measure-viewport-frame" style={{ aspectRatio: imageAspect }}>
+            <div
+              ref={viewportRef}
+              className="measure-viewport"
+              onPointerDown={onPointerDown}
+              onPointerMove={onPointerMove}
+              onPointerUp={onPointerUp}
+              onPointerCancel={onPointerUp}
+            >
+              <div className="measure-stage" style={{ width: `${zoom * 100}%` }}>
+                {bitmap && photoUrl ? (
+                  <img src={photoUrl} alt="Foto barang dengan kartu acuan" draggable={false} />
+                ) : (
+                  <div className="field-note">Memuat foto…</div>
                 )}
 
-                {mode === 'precise' &&
-                  corners.map((point, index) => (
-                    <g key={`${point.x}-${point.y}-${index}`}>
-                      <circle
-                        cx={point.x * VIEW_BOX_WIDTH}
-                        cy={point.y * viewBoxHeight}
-                        r={HANDLE_RADIUS}
-                        className="measure-handle"
-                      />
-                      <text
-                        x={point.x * VIEW_BOX_WIDTH}
-                        y={point.y * viewBoxHeight + 5}
-                        className="measure-handle-text"
-                      >
-                        {index + 1}
-                      </text>
-                    </g>
-                  ))}
+                <svg
+                  className="measure-overlay"
+                  viewBox={`0 0 ${VIEW_BOX_WIDTH} ${viewBoxHeight}`}
+                  preserveAspectRatio="none"
+                  aria-hidden="true"
+                >
+                  {mode === 'precise' && corners.length > 0 && (
+                    <polygon
+                      points={corners
+                        .map((point) => `${point.x * VIEW_BOX_WIDTH},${point.y * viewBoxHeight}`)
+                        .join(' ')}
+                      className="measure-polygon"
+                    />
+                  )}
 
-                {(step === 'card' || showObjectBox) && (
-                  <BoxShape
-                    box={mode === 'precise' && step === 'card' ? null : boxForRender}
-                    viewBoxHeight={viewBoxHeight}
-                    variant={step === 'card' ? 'card' : 'object'}
-                    handles={step !== 'result'}
-                  />
+                  {mode === 'precise' &&
+                    corners.map((point, index) => (
+                      <g key={`${point.x}-${point.y}-${index}`}>
+                        <circle
+                          cx={point.x * VIEW_BOX_WIDTH}
+                          cy={point.y * viewBoxHeight}
+                          r={HANDLE_RADIUS}
+                          className="measure-handle"
+                        />
+                        <text
+                          x={point.x * VIEW_BOX_WIDTH}
+                          y={point.y * viewBoxHeight + 5}
+                          className="measure-handle-text"
+                        >
+                          {index + 1}
+                        </text>
+                      </g>
+                    ))}
+
+                  {(step === 'card' || showObjectBox) && (
+                    <BoxShape
+                      box={mode === 'precise' && step === 'card' ? null : boxForRender}
+                      viewBoxHeight={viewBoxHeight}
+                      variant={step === 'card' ? 'card' : 'object'}
+                      handles={step !== 'result'}
+                    />
+                  )}
+                </svg>
+
+                {showHand && (
+                  <div className="measure-hand" aria-hidden="true">
+                    <span />
+                    Tarik sudut atau kotak
+                  </div>
                 )}
-              </svg>
+              </div>
 
-              {showHand && (
-                <div className="measure-hand" aria-hidden="true">
-                  <span />
-                  Tarik sudut atau kotak
-                </div>
+              {drag && drag.kind === 'box' && drag.handle !== 'move' && (
+                <canvas ref={loupeRef} className="measure-loupe" aria-hidden="true" />
               )}
             </div>
-
-            {drag && drag.kind === 'box' && drag.handle !== 'move' && (
-              <canvas ref={loupeRef} className="measure-loupe" aria-hidden="true" />
-            )}
           </div>
 
           <div className="measure-actions">

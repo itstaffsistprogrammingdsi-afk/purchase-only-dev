@@ -1002,11 +1002,18 @@
   animation: shapeFit 3s ease-in-out 3;
 }
 
-.measure-viewport {
+.measure-viewport-frame {
   position: relative;
   width: 100%;
   aspect-ratio: 10 / 7;
   max-height: 58vh;
+}
+
+.measure-viewport {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   overflow: auto;
   border-radius: 14px;
   background: #0d1916;
