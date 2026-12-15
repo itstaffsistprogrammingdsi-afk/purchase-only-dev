@@ -193,6 +193,7 @@ Implementasi saat ini memakai **`purchase_capture_links` saja**; tabel `purchase
 - Endpoint `GET /api/purchasing/capture/photos/:id` terautentikasi.
 - Foto terhubung ke purchase detail lewat `purchasing_capture_items.purchase_detail_id`.
 - Tab **Foto lapangan** di `/purchase-batches/:id` mengambil data dari `PurchaseDetailService.detail`.
+- Di Android, foto kamera baru dari alur online (bukti pergerakan) dan PWA lapangan disalin ke galeri HP lewat download yang diindeks MediaStore (`inertia/lib/device_gallery.ts`). Foto lama dari galeri tidak diduplikasi. Terverifikasi di Redmi 25062RN2DY (Android 16, Chrome 159); masuk koleksi Download, bukan `DCIM/Camera`.
 
 ### 4.7 Role
 
@@ -390,6 +391,7 @@ Terakhir dijalankan:
   - finalisasi kunjungan existing product,
   - purchase detail + kode,
   - foto lapangan `200 image/jpeg` dan tampil di tab foto.
+- Uji langsung Android (USB, Chrome 159): tracking online membuka kamera native, file salinan muncul di `/sdcard/Download` + MediaStore, upload movement ke server berhasil.
 
 Test data debug dibersihkan setelah verifikasi.
 

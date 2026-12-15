@@ -120,3 +120,10 @@ Test bridge membuktikan:
 - Ukuran aset panduan ±19 KB (di bawah batas 100 KB), tanpa aset eksternal.
 - E2E Playwright: **20/20 check lulus** (`MEASURE_E2E_PASS=... node tests/e2e/measure.cjs`), screenshot panduan di `tmp/measure-guide-1..4.png` (tidak di-commit), termasuk offline dan overflow 360/390 px.
 - Belum: uji perangkat fisik, kalibrasi akurasi, deteksi marker.
+
+## Foto kamera Android ke galeri (15 Des 2026)
+
+- `inertia/lib/device_gallery.ts` menyalin foto kamera baru ke galeri Android lewat download yang diindeks MediaStore; foto lama dari galeri tidak diduplikasi.
+- Alur **online** (foto bukti pergerakan) mendapat tombol **Ambil foto** (kamera native) dan otomatis menyalin foto baru; PWA lapangan juga menyalin foto kamera baru.
+- Uji langsung Redmi 25062RN2DY (Android 16, Chrome 159) lewat USB: kamera native terbuka, file `bukti-pembelian-*.png` muncul di `/sdcard/Download` dan MediaStore, movement tersimpan di server.
+- Foto masuk koleksi **Download** pada Galeri, bukan folder `DCIM/Camera` (batasan browser; butuh wrapper native untuk DCIM langsung).
