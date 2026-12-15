@@ -118,8 +118,9 @@ Test bridge membuktikan:
 - Retake foto menandai measurement `stale` ("Perlu ukur ulang"), tidak menghapus field dimensi item.
 - Bukti manual HTTPS: quick dan precise menghasilkan 200 × 120 mm dari citra sintetis; koreksi 210 tercatat; sync menyimpan 2 baris tanpa duplikat; panduan tidak muncul lagi setelah reload.
 - Ukuran aset panduan ±19 KB (di bawah batas 100 KB), tanpa aset eksternal.
-- E2E Playwright: **22/22 check lulus** (`MEASURE_E2E_PASS=... node tests/e2e/measure.cjs`), screenshot panduan di `tmp/measure-guide-1..4.png` (tidak di-commit), termasuk offline, visibilitas viewport foto, dan overflow 360/390 px.
+- E2E Playwright: **24/24 check lulus** (`MEASURE_E2E_PASS=... node tests/e2e/measure.cjs`), screenshot panduan di `tmp/measure-guide-1..4.png` (tidak di-commit), termasuk offline, visibilitas viewport foto, thumbnail field, dan overflow 360/390 px.
 - Perbaikan mobile 15 Des: viewport foto tidak lagi kolaps (frame ber-aspect-ratio), pilihan bentuk 2 kolom di layar kecil, padding safe-area status bar, dan auto-scroll ke foto/hasil saat langkah berubah.
+- Optimasi mobile 15 Des (lanjutan): toggle "Sisi depan/samping" dihapus — field ditentukan dari sisi foto (Depan/Belakang → Panjang+Tinggi, Kiri/Kanan → Lebar, Atas/Bawah → Panjang+Lebar; tabung/bola menyesuaikan) dan thumbnail menjelaskan field yang diisi. Pemilihan titik diganti **tarik diagonal** (tekan satu sudut, tarik ke sudut seberang) dengan loupe mengikuti jari; handle tersisa untuk koreksi. Tombol "Lanjut" tepat di bawah foto.
 - Belum: uji perangkat fisik, kalibrasi akurasi, deteksi marker.
 
 ## Foto kamera Android ke galeri (15 Des 2026)
