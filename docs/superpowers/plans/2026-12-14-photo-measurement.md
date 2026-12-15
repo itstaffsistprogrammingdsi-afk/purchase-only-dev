@@ -126,9 +126,10 @@ Aksesibilitas:
   reduced motion, meta sudah lihat. Commit `d2532de`.
 - [x] **5c. Integrasi item** — badge "Dari foto (±)"/"Dikoreksi",
   `correctedMm` + versi baru, sync measurement setelah foto. Commit `d2532de`.
-- [x] **6. E2E Playwright otomatis** — `tests/e2e/measure.cjs`, **20/20 check
+- [x] **6. E2E Playwright otomatis** — `tests/e2e/measure.cjs`, **22/22 check
   lulus** (toleransi 1% presisi / 2% cepat, panduan, koreksi, tabung/bola, sync
-  idempoten, offline, overflow). Butuh `MEASURE_E2E_PASS`; belum masuk CI.
+  idempoten, offline, visibilitas viewport foto, overflow). Butuh
+  `MEASURE_E2E_PASS`; belum masuk CI.
 - [x] **7. Dokumentasi** — `docs/photo-measurement-validation.md` (template 10
   barang tanpa angka karangan), progress, dan handoff diperbarui.
 
