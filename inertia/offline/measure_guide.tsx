@@ -13,8 +13,8 @@ const screens = [
     label: 'Animasi HP miring lalu ditegakkan dengan garis level',
   },
   {
-    title: 'Geser kotak ke kartu, lalu ke barang',
-    text: 'Kotak kuning mengikuti tepi kartu. Kotak hijau memuat seluruh barang.',
+    title: 'Tarik dari sudut ke sudut',
+    text: 'Tarik diagonal mengikuti kartu (kuning), lalu barang (hijau).',
     label: 'Animasi dua kotak mengikuti kartu lalu barang',
   },
   {
@@ -56,8 +56,8 @@ function StaticSteps({ step }: { step: number }) {
           ]
         : step === 2
           ? [
-              'Geser kotak kuning ke tepi kartu',
-              'Geser kotak hijau memuat barang',
+              'Tarik diagonal di kartu (kuning)',
+              'Tarik diagonal di barang (hijau)',
               'Periksa kedua kotak',
             ]
           : ['Periksa angka lebar dan tinggi', 'Edit bila perlu', 'Tekan Terapkan ke item']
