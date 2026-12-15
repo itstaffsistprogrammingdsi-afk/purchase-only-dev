@@ -100,6 +100,23 @@ async function openMeasure(page) {
   await page.waitForTimeout(500)
 }
 
+async function viewportLayout(page) {
+  return page.evaluate(() => {
+    const viewport = document.querySelector('.measure-viewport')
+    if (!viewport) return null
+    const rect = viewport.getBoundingClientRect()
+    const image = viewport.querySelector('.measure-stage img')
+    const imageRect = image ? image.getBoundingClientRect() : null
+    return {
+      height: Math.round(rect.height),
+      width: Math.round(rect.width),
+      imageHeight: imageRect ? Math.round(imageRect.height) : 0,
+      top: Math.round(rect.top),
+      inFirstScreen: rect.top < Number(window.innerHeight) - 60,
+    }
+  })
+}
+
 async function closeGuide(page, action = 'Lewati') {
   const guide = page.locator('.measure-guide')
   if (await guide.count()) {
@@ -357,6 +374,18 @@ async function main() {
   await page.waitForTimeout(300)
   check('Tombol ? membuka ulang panduan', await page.locator('.measure-guide').isVisible())
   await closeGuide(page)
+
+  const layout = await viewportLayout(page)
+  check(
+    'Foto terlihat di layar ukur (tinggi > 100 px)',
+    Boolean(layout && layout.height > 100 && layout.imageHeight > 100),
+    JSON.stringify(layout)
+  )
+  check(
+    'Foto terlihat tanpa scroll di layar 390x844',
+    Boolean(layout && layout.inFirstScreen),
+    layout ? `top=${layout.top}` : 'no layout'
+  )
 
   // Quick mode kotak
   await setBox(page, CARD)

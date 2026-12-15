@@ -127,6 +127,8 @@ export default function MeasureScreen({
   })
 
   const viewportRef = useRef<HTMLDivElement>(null)
+  const resultRef = useRef<HTMLElement>(null)
+  const previousStep = useRef<Step>(step)
   const loupeRef = useRef<HTMLCanvasElement>(null)
   const pointers = useRef(new Map<number, Point>())
   const pinch = useRef<{ distance: number; zoom: number } | null>(null)
@@ -145,6 +147,8 @@ export default function MeasureScreen({
     if (!bitmap?.naturalWidth || !bitmap.naturalHeight) return VIEW_BOX_WIDTH * 0.7
     return (VIEW_BOX_WIDTH * bitmap.naturalHeight) / bitmap.naturalWidth
   }, [bitmap])
+
+  const imageAspect = bitmap ? `${bitmap.naturalWidth} / ${bitmap.naturalHeight}` : '10 / 7'
 
   const pixelPoint = (point: Point, height: number): Point => ({
     x: point.x * VIEW_BOX_WIDTH,
@@ -201,6 +205,18 @@ export default function MeasureScreen({
       active = false
     }
   }, [item.id])
+
+  useEffect(() => {
+    if (previousStep.current === step) return
+    previousStep.current = step
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const behavior: ScrollBehavior = reduce ? 'auto' : 'smooth'
+    if (step === 'result') {
+      resultRef.current?.scrollIntoView({ block: 'start', behavior })
+    } else {
+      viewportRef.current?.scrollIntoView({ block: 'center', behavior })
+    }
+  }, [step])
 
   useEffect(() => {
     getMeta<boolean>('measureGuideSeen')
@@ -761,15 +777,13 @@ export default function MeasureScreen({
               )}
             </div>
 
-            <p className="field-note">
-              Kartu harus menempel rata di sisi barang. Mode cepat: 2 kotak. Bila foto miring, ganti
-              ke mode presisi.
-            </p>
+            <p className="field-note">Kartu menempel rata di sisi barang. Mode cepat: 2 kotak.</p>
           </section>
 
           <div
             ref={viewportRef}
             className="measure-viewport"
+            style={{ aspectRatio: imageAspect }}
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
@@ -881,7 +895,7 @@ export default function MeasureScreen({
             </button>
           </div>
 
-          <section className="field-card measure-result">
+          <section className="field-card measure-result" ref={resultRef}>
             {step !== 'result' && (
               <div className="measure-result__meta">
                 <span>
