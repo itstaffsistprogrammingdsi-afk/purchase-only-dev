@@ -79,14 +79,8 @@ async function tapPoint(page, point) {
   await page.waitForTimeout(120)
 }
 
-async function setBox(page, target, drags = true) {
-  if (!drags) return
-  await dragBox(page, { x: 0.28, y: 0.3 }, { x: target.x, y: target.y })
-  await dragBox(
-    page,
-    { x: 0.72, y: 0.7 },
-    { x: target.x + target.width, y: target.y + target.height }
-  )
+async function drawBox(page, box) {
+  await dragBox(page, { x: box.x, y: box.y }, { x: box.x + box.width, y: box.y + box.height })
 }
 
 async function openMeasure(page) {
@@ -242,6 +236,12 @@ async function seed(page, ownerId, visitId) {
         syncState: 'pending',
         updatedAt: now,
       }))
+      photos.push({
+        ...photos[0],
+        id: crypto.randomUUID(),
+        itemId: items.box.id,
+        side: 'right',
+      })
 
       const stores = ['visits', 'items', 'photos']
       await new Promise((resolve, reject) => {
@@ -387,11 +387,22 @@ async function main() {
     layout ? `top=${layout.top}` : 'no layout'
   )
 
+  const viewToggle = await page.getByRole('button', { name: 'Sisi depan' }).count()
+  check('Toggle sisi depan/samping sudah tidak ada', viewToggle === 0)
+
+  const thumbs = await page.locator('.measure-photo').allTextContents()
+  check(
+    'Thumbnail menjelaskan field yang diisi',
+    thumbs.some((text) => text.includes('Panjang + Tinggi')) &&
+      thumbs.some((text) => text.includes('Lebar')),
+    thumbs.join(' | ')
+  )
+
   // Quick mode kotak
-  await setBox(page, CARD)
+  await drawBox(page, CARD)
   await page.getByRole('button', { name: 'Lanjut ke barang' }).click()
   await page.waitForTimeout(300)
-  await setBox(page, OBJECT)
+  await drawBox(page, OBJECT)
   await page.getByRole('button', { name: 'Lihat hasil' }).click()
   await page.waitForTimeout(500)
 
@@ -497,7 +508,7 @@ async function main() {
   }
   await page.getByRole('button', { name: 'Lanjut ke barang' }).click()
   await page.waitForTimeout(300)
-  await setBox(page, OBJECT)
+  await drawBox(page, OBJECT)
   await page.getByRole('button', { name: 'Lihat hasil' }).click()
   await page.waitForTimeout(500)
   values = await page.locator('.measure-field input').evaluateAll((inputs) =>
@@ -513,10 +524,10 @@ async function main() {
   await openMeasure(page)
   await closeGuide(page)
   await page.getByRole('button', { name: 'Tabung' }).click()
-  await setBox(page, CARD)
+  await drawBox(page, CARD)
   await page.getByRole('button', { name: 'Lanjut ke barang' }).click()
   await page.waitForTimeout(300)
-  await setBox(page, OBJECT)
+  await drawBox(page, OBJECT)
   await page.getByRole('button', { name: 'Lihat hasil' }).click()
   await page.waitForTimeout(500)
   const cylinderFields = await page.locator('.measure-field').allTextContents()
@@ -535,10 +546,10 @@ async function main() {
   await openMeasure(page)
   await closeGuide(page)
   await page.getByRole('button', { name: 'Bola' }).click()
-  await setBox(page, CARD)
+  await drawBox(page, CARD)
   await page.getByRole('button', { name: 'Lanjut ke barang' }).click()
   await page.waitForTimeout(300)
-  await setBox(page, SQUARE)
+  await drawBox(page, SQUARE)
   await page.getByRole('button', { name: 'Lihat hasil' }).click()
   await page.waitForTimeout(500)
   const sphereFields = await page.locator('.measure-field').allTextContents()

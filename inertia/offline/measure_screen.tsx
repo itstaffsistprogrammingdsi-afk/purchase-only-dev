@@ -34,6 +34,10 @@ type Handle = 'move' | 'tl' | 'tr' | 'bl' | 'br'
 type Mode = 'quick' | 'precise'
 type Step = 'card' | 'object' | 'result'
 type Kind = 'length' | 'width' | 'height' | 'diameter'
+type DragState =
+  | { kind: 'box'; target: 'card' | 'object'; handle: Handle }
+  | { kind: 'draw'; target: 'card' | 'object'; start: Point; current: Point }
+  | { kind: 'corner'; index: number }
 
 type CardPreset = { id: string; name: string; widthMm: number; heightMm: number }
 
@@ -44,8 +48,25 @@ const CARD_PRESETS: CardPreset[] = [
 
 const SHAPES: ShapeKind[] = ['box', 'cylinder', 'sphere', 'irregular']
 const VIEW_BOX_WIDTH = 1000
-const HANDLE_RADIUS = 26
-const HANDLE_HIT = 65
+const HANDLE_RADIUS = 30
+const HANDLE_HIT = 75
+const MIN_DRAW_SIZE = 0.04
+
+const sideLabels: Record<string, string> = {
+  front: 'Depan',
+  back: 'Belakang',
+  left: 'Kiri',
+  right: 'Kanan',
+  top: 'Atas',
+  bottom: 'Bawah',
+}
+
+const kindLabels: Record<Kind, string> = {
+  length: 'Panjang',
+  width: 'Lebar',
+  height: 'Tinggi',
+  diameter: 'Diameter',
+}
 
 const qualityLabels: Record<string, string> = {
   good: 'Baik',
@@ -53,8 +74,6 @@ const qualityLabels: Record<string, string> = {
   estimate: 'Estimasi',
   rejected: 'Perlu diulang',
 }
-
-const defaultBox = (): Box => ({ x: 0.28, y: 0.3, width: 0.44, height: 0.4 })
 
 function clamp(value: number, min: number, max: number) {
   return Math.min(max, Math.max(min, value))
@@ -73,11 +92,37 @@ function roundMm(value: number) {
   return Math.round(value)
 }
 
-function mappingFor(shape: ShapeKind, view: ViewKind): Kind[] {
-  if (shape === 'cylinder') return ['diameter', 'height']
+/**
+ * Field yang diisi ditentukan oleh sisi foto, bukan pilihan terpisah:
+ * depan/belakang = panjang + tinggi, kiri/kanan = lebar, atas/bawah = panjang + lebar.
+ */
+function kindsFor(shape: ShapeKind, side: string): Kind[] {
   if (shape === 'sphere') return ['diameter']
-  if (view === 'side') return ['width']
-  return shape === 'irregular' ? ['length', 'height'] : ['length', 'height']
+  if (shape === 'cylinder') {
+    return side === 'top' || side === 'bottom' ? ['diameter'] : ['diameter', 'height']
+  }
+  if (side === 'left' || side === 'right') return ['width']
+  if (side === 'top' || side === 'bottom') return ['length', 'width']
+  return ['length', 'height']
+}
+
+function fillLabel(shape: ShapeKind, side: string) {
+  return kindsFor(shape, side)
+    .map((kind) => kindLabels[kind])
+    .join(' + ')
+}
+
+function measurementView(side: string): ViewKind {
+  return side === 'left' || side === 'right' ? 'side' : 'front'
+}
+
+function boxFromPoints(start: Point, end: Point): Box {
+  return {
+    x: Math.min(start.x, end.x),
+    y: Math.min(start.y, end.y),
+    width: Math.abs(end.x - start.x),
+    height: Math.abs(end.y - start.y),
+  }
 }
 
 export default function MeasureScreen({
@@ -96,20 +141,15 @@ export default function MeasureScreen({
   const [photos, setPhotos] = useState<LocalPhoto[]>([])
   const [selectedPhotoId, setSelectedPhotoId] = useState('')
   const [shape, setShape] = useState<ShapeKind>('box')
-  const [view, setView] = useState<ViewKind>('front')
   const [mode, setMode] = useState<Mode>('quick')
   const [step, setStep] = useState<Step>('card')
   const [cardId, setCardId] = useState('ktp')
   const [customWidth, setCustomWidth] = useState('100')
   const [customHeight, setCustomHeight] = useState('60')
-  const [cardBox, setCardBox] = useState<Box>(defaultBox)
-  const [objectBox, setObjectBox] = useState<Box>(defaultBox)
+  const [cardBox, setCardBox] = useState<Box | null>(null)
+  const [objectBox, setObjectBox] = useState<Box | null>(null)
   const [corners, setCorners] = useState<Point[]>([])
-  const [drag, setDrag] = useState<
-    | { kind: 'box'; target: 'card' | 'object'; handle: Handle }
-    | { kind: 'corner'; index: number }
-    | null
-  >(null)
+  const [drag, setDrag] = useState<DragState | null>(null)
   const [zoom, setZoom] = useState(1)
   const [bitmapState, setBitmapState] = useState<{
     url: string
@@ -130,15 +170,26 @@ export default function MeasureScreen({
   const resultRef = useRef<HTMLElement>(null)
   const previousStep = useRef<Step>(step)
   const loupeRef = useRef<HTMLCanvasElement>(null)
+  const dragRef = useRef<DragState | null>(null)
   const pointers = useRef(new Map<number, Point>())
   const pinch = useRef<{ distance: number; zoom: number } | null>(null)
   const handTimer = useRef<number | null>(null)
 
   const selectedPhoto = photos.find((photo) => photo.id === selectedPhotoId) ?? null
+  const selectedSide = selectedPhoto?.side ?? 'front'
+  const relevantKinds = kindsFor(shape, selectedSide)
+  const storedView = measurementView(selectedSide)
 
+  function changeDrag(next: DragState | null) {
+    dragRef.current = next
+    setDrag(next)
+  }
+
+  // Blob URL hanya dibuat ulang saat blob foto benar-benar berganti.
   const photoUrl = useMemo(
     () => (selectedPhoto?.blob ? URL.createObjectURL(selectedPhoto.blob) : ''),
-    [selectedPhoto]
+    // eslint-disable-next-line react-hooks/preserve-manual-memoization
+    [selectedPhoto?.blob]
   )
 
   const bitmap = bitmapState && bitmapState.url === photoUrl ? bitmapState.image : null
@@ -197,7 +248,6 @@ export default function MeasureScreen({
         const first = rows[0]
         if (first) {
           setSelectedPhotoId(first.id)
-          setView(['left', 'right', 'back'].includes(first.side) ? 'side' : 'front')
         }
       })
       .catch(() => setMessage('Foto item tidak dapat dibaca.'))
@@ -235,6 +285,7 @@ export default function MeasureScreen({
   const assessment = useMemo(() => {
     if (!card) return null
     if (mode === 'quick') {
+      if (!cardBox) return null
       const scale = scaleFromReferenceBox(pixelBox(cardBox, viewBoxHeight), card)
       if (!scale) return null
       return assessView({
@@ -254,6 +305,8 @@ export default function MeasureScreen({
     if (!card || step === 'card') return null
 
     if (mode === 'quick') {
+      if (!cardBox) return { error: 'Gambar kotak kartu terlebih dahulu.' }
+      if (!objectBox) return { error: 'Gambar kotak barang terlebih dahulu.' }
       const scale = scaleFromReferenceBox(pixelBox(cardBox, viewBoxHeight), card)
       if (!scale) return { error: 'Kotak kartu belum valid.' }
       const size = sizeFromBoxMm(scale, pixelBox(objectBox, viewBoxHeight))
@@ -265,6 +318,7 @@ export default function MeasureScreen({
     }
 
     if (corners.length !== 4) return { error: 'Tandai empat sudut kartu.' }
+    if (!objectBox) return { error: 'Gambar kotak barang terlebih dahulu.' }
     const homography = computeHomography(
       corners.map((point) => pixelPoint(point, viewBoxHeight)),
       referenceCorners(card.widthMm, card.heightMm)
@@ -287,32 +341,34 @@ export default function MeasureScreen({
     return assessment?.quality ?? 'good'
   }, [step, assessment, measurement, shape])
 
-  const relevantKinds = mappingFor(shape, view)
-
   const cbmPreview = useMemo(() => {
     const value = (kind: Kind) => Number(fields[kind].replace(',', '.')) || 0
+    const existing = (valueFromItem: number | null) => valueFromItem || 0
+    const boxLength = value('length') || existing(item.lengthMm)
+    const boxWidth = value('width') || existing(item.widthMm)
+    const boxHeight = value('height') || existing(item.heightMm)
+
     if (shape === 'cylinder') {
-      const diameter = value('diameter')
-      const height = value('height')
+      const diameter = value('diameter') || existing(item.diameterMm)
+      const height = boxHeight
       return diameter && height ? (diameter * diameter * height) / 1_000_000_000 : null
     }
     if (shape === 'sphere') {
-      const diameter = value('diameter')
+      const diameter = value('diameter') || existing(item.diameterMm)
       return diameter ? diameter ** 3 / 1_000_000_000 : null
     }
-    const length = value('length')
-    const width = view === 'front' ? Number(item.widthMm) || 0 : value('width')
-    const height = value('height')
-    return length && width && height ? (length * width * height) / 1_000_000_000 : null
-  }, [fields, shape, view, item.widthMm])
+    return boxLength && boxWidth && boxHeight
+      ? (boxLength * boxWidth * boxHeight) / 1_000_000_000
+      : null
+  }, [fields, shape, item.lengthMm, item.widthMm, item.heightMm, item.diameterMm])
 
   const hint =
     mode === 'precise' && step === 'card'
       ? 'Tandai 4 sudut kartu: kiri-atas, lalu searah jarum jam'
       : step === 'card'
-        ? 'Geser kotak kuning sampai pas di tepi kartu'
+        ? 'Tekan satu sudut kartu, lalu geser ke sudut seberangnya'
         : step === 'object'
-          ? 'Geser kotak hijau sampai memuat seluruh barang'
+          ? 'Tekan satu sudut barang, lalu geser ke sudut seberangnya'
           : 'Periksa hasil, edit bila perlu, lalu Terapkan'
 
   function rememberHand() {
@@ -366,7 +422,7 @@ export default function MeasureScreen({
     return null
   }
 
-  function activeBox(): { target: 'card' | 'object'; box: Box } | null {
+  function activeBox(): { target: 'card' | 'object'; box: Box | null } | null {
     if (step === 'card' && mode === 'quick') return { target: 'card', box: cardBox }
     if (step === 'object') return { target: 'object', box: objectBox }
     return null
@@ -400,7 +456,7 @@ export default function MeasureScreen({
       const distance = Math.hypot(first.x - second.x, first.y - second.y)
       if (distance > 0) {
         pinch.current = { distance, zoom }
-        setDrag(null)
+        changeDrag(null)
       }
       return
     }
@@ -408,7 +464,7 @@ export default function MeasureScreen({
     if (mode === 'precise' && step === 'card') {
       const index = corners.findIndex((corner) => distanceUnits(corner, point) <= HANDLE_HIT)
       if (index >= 0) {
-        setDrag({ kind: 'corner', index })
+        changeDrag({ kind: 'corner', index })
         rememberHand()
         return
       }
@@ -421,10 +477,17 @@ export default function MeasureScreen({
 
     const active = activeBox()
     if (!active) return
-    const handle = handleAt(active.box, point)
-    if (!handle) return
 
-    setDrag({ kind: 'box', target: active.target, handle })
+    if (active.box) {
+      const handle = handleAt(active.box, point)
+      if (handle) {
+        changeDrag({ kind: 'box', target: active.target, handle })
+        rememberHand()
+        return
+      }
+    }
+
+    changeDrag({ kind: 'draw', target: active.target, start: point, current: point })
     rememberHand()
   }
 
@@ -443,34 +506,66 @@ export default function MeasureScreen({
       return
     }
 
-    if (!drag) return
+    const current = dragRef.current
+    if (!current) return
 
-    if (drag.kind === 'corner') {
-      setCorners((current) =>
-        current.map((corner, index) =>
-          index === drag.index ? { x: clamp(point.x, 0, 1), y: clamp(point.y, 0, 1) } : corner
+    if (current.kind === 'draw') {
+      changeDrag({ ...current, current: point })
+      return
+    }
+
+    if (current.kind === 'corner') {
+      setCorners((cornersNow) =>
+        cornersNow.map((corner, index) =>
+          index === current.index ? { x: clamp(point.x, 0, 1), y: clamp(point.y, 0, 1) } : corner
         )
       )
       return
     }
 
-    if (drag.target === 'card') {
-      setCardBox((current) => resizeBox(current, drag.handle, point))
+    if (current.target === 'card') {
+      setCardBox((box) => (box ? resizeBox(box, current.handle, point) : box))
     } else {
-      setObjectBox((current) => resizeBox(current, drag.handle, point))
+      setObjectBox((box) => (box ? resizeBox(box, current.handle, point) : box))
     }
   }
 
   function onPointerUp(event: React.PointerEvent<HTMLDivElement>) {
     pointers.current.delete(event.pointerId)
     if (pointers.current.size < 2) pinch.current = null
-    setDrag(null)
+    const current = dragRef.current
+    if (current?.kind === 'draw') {
+      const box = boxFromPoints(current.start, current.current)
+      if (box.width >= MIN_DRAW_SIZE && box.height >= MIN_DRAW_SIZE) {
+        if (current.target === 'card') setCardBox(box)
+        else setObjectBox(box)
+      }
+    }
+    changeDrag(null)
   }
 
   useEffect(() => {
-    if (!drag || drag.kind !== 'box' || drag.handle === 'move' || !bitmap || !loupeRef.current) {
-      return
+    if (!drag || !bitmap || !loupeRef.current) return
+    if (drag.kind === 'corner') return
+    if (drag.kind === 'box' && drag.handle === 'move') return
+
+    let center: Point | null = null
+    if (drag.kind === 'draw') {
+      center = drag.current
+    } else if (drag.kind === 'box') {
+      const box = drag.target === 'card' ? cardBox : objectBox
+      if (!box) return
+      center =
+        drag.handle === 'tl'
+          ? { x: box.x, y: box.y }
+          : drag.handle === 'tr'
+            ? { x: box.x + box.width, y: box.y }
+            : drag.handle === 'bl'
+              ? { x: box.x, y: box.y + box.height }
+              : { x: box.x + box.width, y: box.y + box.height }
     }
+    if (!center) return
+
     const canvas = loupeRef.current
     const size = 128
     canvas.width = size
@@ -478,20 +573,10 @@ export default function MeasureScreen({
     const context = canvas.getContext('2d')
     if (!context) return
 
-    const box = drag.target === 'card' ? cardBox : objectBox
-    const corner =
-      drag.handle === 'tl'
-        ? { x: box.x, y: box.y }
-        : drag.handle === 'tr'
-          ? { x: box.x + box.width, y: box.y }
-          : drag.handle === 'bl'
-            ? { x: box.x, y: box.y + box.height }
-            : { x: box.x + box.width, y: box.y + box.height }
-
     const sourceWidth = bitmap.naturalWidth * 0.16
     const sourceHeight = bitmap.naturalHeight * 0.16
-    const sourceX = corner.x * bitmap.naturalWidth - sourceWidth / 2
-    const sourceY = corner.y * bitmap.naturalHeight - sourceHeight / 2
+    const sourceX = center.x * bitmap.naturalWidth - sourceWidth / 2
+    const sourceY = center.y * bitmap.naturalHeight - sourceHeight / 2
 
     context.fillStyle = '#0d1916'
     context.fillRect(0, 0, size, size)
@@ -510,6 +595,9 @@ export default function MeasureScreen({
     setMode(next)
     setStep('card')
     setCorners([])
+    setCardBox(null)
+    setObjectBox(null)
+    changeDrag(null)
     setFields({ length: '', width: '', height: '', diameter: '' })
   }
 
@@ -517,11 +605,11 @@ export default function MeasureScreen({
     setSelectedPhotoId(photo.id)
     setStep('card')
     setCorners([])
-    setCardBox(defaultBox())
-    setObjectBox(defaultBox())
+    setCardBox(null)
+    setObjectBox(null)
+    changeDrag(null)
     setFields({ length: '', width: '', height: '', diameter: '' })
     setMessage(null)
-    setView(['left', 'right', 'back'].includes(photo.side) ? 'side' : 'front')
   }
 
   function cardReady() {
@@ -543,16 +631,20 @@ export default function MeasureScreen({
     const widthMm = roundMm(measurement.widthMm)
     const heightMm = roundMm(measurement.heightMm)
     const next: Record<Kind, string> = { length: '', width: '', height: '', diameter: '' }
-    if (shape === 'cylinder') {
-      next.diameter = String(widthMm)
-      next.height = String(heightMm)
-    } else if (shape === 'sphere') {
-      next.diameter = String(roundMm((measurement.widthMm + measurement.heightMm) / 2))
-    } else if (view === 'side') {
-      next.width = String(widthMm)
-    } else {
-      next.length = String(widthMm)
-      next.height = String(heightMm)
+    for (const kind of relevantKinds) {
+      if (kind === 'diameter') {
+        next.diameter = String(
+          shape === 'sphere' ? roundMm((measurement.widthMm + measurement.heightMm) / 2) : widthMm
+        )
+      } else if (kind === 'height') {
+        next.height = String(heightMm)
+      } else if (kind === 'length') {
+        next.length = String(widthMm)
+      } else {
+        next.width = String(
+          selectedSide === 'top' || selectedSide === 'bottom' ? heightMm : widthMm
+        )
+      }
     }
 
     setFields(next)
@@ -561,7 +653,7 @@ export default function MeasureScreen({
   }
 
   async function applyMeasurement() {
-    if (!measurement || 'error' in measurement || !selectedPhoto || !card) return
+    if (!measurement || 'error' in measurement || !selectedPhoto || !card || !objectBox) return
 
     const parsed: Record<Kind, number | null> = {
       length: Number(fields.length.replace(',', '.')) || null,
@@ -579,13 +671,16 @@ export default function MeasureScreen({
 
     const measured: Record<Kind, number> = {
       length: roundMm(measurement.widthMm),
-      width: roundMm(measurement.widthMm),
+      width: roundMm(
+        selectedSide === 'top' || selectedSide === 'bottom'
+          ? measurement.heightMm
+          : measurement.widthMm
+      ),
       height: roundMm(measurement.heightMm),
-      diameter: roundMm((measurement.widthMm + measurement.heightMm) / 2),
+      diameter: roundMm(
+        shape === 'sphere' ? (measurement.widthMm + measurement.heightMm) / 2 : measurement.widthMm
+      ),
     }
-    if (shape === 'cylinder') measured.height = roundMm(measurement.heightMm)
-    if (shape === 'sphere')
-      measured.diameter = roundMm((measurement.widthMm + measurement.heightMm) / 2)
 
     const horizontal = {
       start: { x: objectBox.x, y: objectBox.y },
@@ -607,10 +702,10 @@ export default function MeasureScreen({
         itemId: item.id,
         photoId: selectedPhoto.id,
         kind,
-        label: `${shapeLabels[shape]} · ${view === 'front' ? 'depan' : 'samping'} · ${mode}`,
+        label: `${shapeLabels[shape]} · ${sideLabels[selectedSide] ?? selectedSide} · ${mode}`,
         mode,
         shape,
-        view,
+        view: storedView,
         cardBox: mode === 'quick' ? cardBox : null,
         objectBox,
         points: mode === 'precise' ? { corners, start: line.start, end: line.end } : null,
@@ -655,8 +750,7 @@ export default function MeasureScreen({
     if (skipped) setNotice('Panduan dilewati. Buka lagi lewat tombol ? kapan saja.')
   }
 
-  const boxForRender = step === 'card' && mode === 'quick' ? cardBox : objectBox
-  const showObjectBox = step === 'object' || step === 'result'
+  const draftBox = drag?.kind === 'draw' ? boxFromPoints(drag.start, drag.current) : null
 
   return (
     <div className="field-screen measure-screen">
@@ -700,6 +794,7 @@ export default function MeasureScreen({
                 <PhotoThumb
                   key={photo.id}
                   photo={photo}
+                  fills={fillLabel(shape, photo.side)}
                   active={photo.id === selectedPhotoId}
                   onSelect={() => switchPhoto(photo)}
                 />
@@ -712,7 +807,12 @@ export default function MeasureScreen({
                   key={option}
                   type="button"
                   className={`field-choice measure-shape${shape === option ? ' is-active' : ''}`}
-                  onClick={() => setShape(option)}
+                  onClick={() => {
+                    setShape(option)
+                    setStep('card')
+                    setFields({ length: '', width: '', height: '', diameter: '' })
+                    setMessage(null)
+                  }}
                 >
                   <ShapePreview shape={option} />
                   <span>{shapeLabels[option]}</span>
@@ -720,26 +820,9 @@ export default function MeasureScreen({
               ))}
             </div>
 
-            <div className="measure-choice-row">
-              <button
-                type="button"
-                className={`field-choice${view === 'front' ? ' is-active' : ''}`}
-                onClick={() => setView('front')}
-              >
-                Sisi depan
-              </button>
-              <button
-                type="button"
-                className={`field-choice${view === 'side' ? ' is-active' : ''}`}
-                onClick={() => setView('side')}
-              >
-                Sisi samping
-              </button>
-            </div>
-
-            <div className="measure-card-row">
+            <div className="measure-card-row measure-card-row--inline">
               <label className="field-label" htmlFor="measure-card">
-                Kartu acuan
+                Kartu
               </label>
               <select
                 id="measure-card"
@@ -754,30 +837,33 @@ export default function MeasureScreen({
                 ))}
                 <option value="custom">Kustom…</option>
               </select>
-
-              {cardId === 'custom' && (
-                <div className="measure-card-custom">
-                  <input
-                    className="field-input"
-                    inputMode="decimal"
-                    value={customWidth}
-                    onChange={(event) => setCustomWidth(event.target.value)}
-                    aria-label="Lebar kartu (mm)"
-                    placeholder="Lebar mm"
-                  />
-                  <input
-                    className="field-input"
-                    inputMode="decimal"
-                    value={customHeight}
-                    onChange={(event) => setCustomHeight(event.target.value)}
-                    aria-label="Tinggi kartu (mm)"
-                    placeholder="Tinggi mm"
-                  />
-                </div>
-              )}
             </div>
 
-            <p className="field-note">Kartu menempel rata di sisi barang. Mode cepat: 2 kotak.</p>
+            {cardId === 'custom' && (
+              <div className="measure-card-custom">
+                <input
+                  className="field-input"
+                  inputMode="decimal"
+                  value={customWidth}
+                  onChange={(event) => setCustomWidth(event.target.value)}
+                  aria-label="Lebar kartu (mm)"
+                  placeholder="Lebar mm"
+                />
+                <input
+                  className="field-input"
+                  inputMode="decimal"
+                  value={customHeight}
+                  onChange={(event) => setCustomHeight(event.target.value)}
+                  aria-label="Tinggi kartu (mm)"
+                  placeholder="Tinggi mm"
+                />
+              </div>
+            )}
+
+            <p className="field-note">
+              Foto {sideLabels[selectedSide] ?? selectedSide} mengisi{' '}
+              <strong>{fillLabel(shape, selectedSide)}</strong>.
+            </p>
           </section>
 
           <div className="measure-viewport-frame" style={{ aspectRatio: imageAspect }}>
@@ -830,12 +916,30 @@ export default function MeasureScreen({
                       </g>
                     ))}
 
-                  {(step === 'card' || showObjectBox) && (
+                  {step === 'card' && mode === 'quick' && cardBox && (
                     <BoxShape
-                      box={mode === 'precise' && step === 'card' ? null : boxForRender}
+                      box={cardBox}
                       viewBoxHeight={viewBoxHeight}
-                      variant={step === 'card' ? 'card' : 'object'}
-                      handles={step !== 'result'}
+                      variant="card"
+                      handles={!draftBox}
+                    />
+                  )}
+
+                  {step !== 'card' && objectBox && (
+                    <BoxShape
+                      box={objectBox}
+                      viewBoxHeight={viewBoxHeight}
+                      variant="object"
+                      handles={step !== 'result' && !draftBox}
+                    />
+                  )}
+
+                  {draftBox && (
+                    <BoxShape
+                      box={draftBox}
+                      viewBoxHeight={viewBoxHeight}
+                      variant={drag?.kind === 'draw' && drag.target === 'card' ? 'card' : 'object'}
+                      handles={false}
                     />
                   )}
                 </svg>
@@ -843,16 +947,41 @@ export default function MeasureScreen({
                 {showHand && (
                   <div className="measure-hand" aria-hidden="true">
                     <span />
-                    Tarik sudut atau kotak
+                    Tarik dari sudut ke sudut
                   </div>
                 )}
               </div>
 
-              {drag && drag.kind === 'box' && drag.handle !== 'move' && (
-                <canvas ref={loupeRef} className="measure-loupe" aria-hidden="true" />
-              )}
+              {drag &&
+                (drag.kind === 'draw' || (drag.kind === 'box' && drag.handle !== 'move')) && (
+                  <canvas ref={loupeRef} className="measure-loupe" aria-hidden="true" />
+                )}
             </div>
           </div>
+
+          {step !== 'result' && (
+            <button
+              type="button"
+              className="field-button field-button--primary measure-next"
+              onClick={() => {
+                if (step === 'card') {
+                  if (mode === 'quick' && !cardReady()) {
+                    setMessage('Gambar kotak kartu terlebih dahulu atau perbesar kartu di foto.')
+                    return
+                  }
+                  if (mode === 'precise' && corners.length !== 4) {
+                    setMessage('Tandai empat sudut kartu terlebih dahulu.')
+                    return
+                  }
+                  setStep('object')
+                  return
+                }
+                openResult()
+              }}
+            >
+              {step === 'card' ? 'Lanjut ke barang' : 'Lihat hasil'}
+            </button>
+          )}
 
           <div className="measure-actions">
             <button
@@ -860,8 +989,9 @@ export default function MeasureScreen({
               className="field-button"
               onClick={() => {
                 setCorners([])
-                setCardBox(defaultBox())
-                setObjectBox(defaultBox())
+                setCardBox(null)
+                setObjectBox(null)
+                changeDrag(null)
                 setFields({ length: '', width: '', height: '', diameter: '' })
                 setStep('card')
                 setMessage(null)
@@ -928,30 +1058,6 @@ export default function MeasureScreen({
                   </button>
                 </>
               )}
-
-            {step !== 'result' && (
-              <button
-                type="button"
-                className="field-button field-button--primary"
-                onClick={() => {
-                  if (step === 'card') {
-                    if (mode === 'quick' && !cardReady()) {
-                      setMessage('Kotak kartu belum pas atau terlalu kecil di foto.')
-                      return
-                    }
-                    if (mode === 'precise' && corners.length !== 4) {
-                      setMessage('Tandai empat sudut kartu terlebih dahulu.')
-                      return
-                    }
-                    setStep('object')
-                    return
-                  }
-                  openResult()
-                }}
-              >
-                {step === 'card' ? 'Lanjut ke barang' : 'Lihat hasil'}
-              </button>
-            )}
 
             {step === 'result' && measurement && 'error' in measurement && (
               <div className="field-inline-notice field-inline-notice--error">
@@ -1081,10 +1187,12 @@ function BoxShape({
 
 function PhotoThumb({
   photo,
+  fills,
   active,
   onSelect,
 }: {
   photo: LocalPhoto
+  fills: string
   active: boolean
   onSelect: () => void
 }) {
@@ -1103,7 +1211,8 @@ function PhotoThumb({
       onClick={onSelect}
     >
       {url ? <img src={url} alt={`Foto ${photo.side}`} /> : <span>{photo.side}</span>}
-      <small>{photo.side}</small>
+      <small>{sideLabels[photo.side] ?? photo.side}</small>
+      <em>{fills}</em>
     </button>
   )
 }
