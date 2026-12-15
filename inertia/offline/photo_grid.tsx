@@ -9,6 +9,7 @@ import {
   type PhotoSide,
 } from './photos'
 import { deletePhoto, listPhotos, replacePhotoForSide, touchVisit, type LocalPhoto } from './store'
+import { saveRecentCaptureToGallery } from '../lib/device_gallery'
 
 function useObjectUrl(blob?: Blob) {
   const url = useMemo(() => (blob ? URL.createObjectURL(blob) : ''), [blob])
@@ -136,6 +137,7 @@ export default function PhotoGrid({
       if (file.size > 25 * 1024 * 1024) {
         throw new Error('Foto terlalu besar. Maksimal file asli 25 MB.')
       }
+      saveRecentCaptureToGallery(file, 'foto-lapangan')
       const compressed = await compressImage(file)
       const digest = await sha256Hex(compressed.blob)
       const current = photos.find((photo) => photo.side === side)
@@ -221,7 +223,8 @@ export default function PhotoGrid({
 
       <p className="field-photo-hint">
         Foto dikompres di perangkat (maksimal 1600 px) dan disimpan lokal. Kamera atau galeri
-        sama-sama didukung; jika izin kamera ditolak, pilih dari galeri.
+        sama-sama didukung; jika izin kamera ditolak, pilih dari galeri. Di Android, foto yang baru
+        diambil juga disalin ke galeri HP.
       </p>
     </div>
   )

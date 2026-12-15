@@ -940,6 +940,19 @@ p {
   color: var(--muted);
   font-size: 12px;
 }
+.upload-camera-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-top: 12px;
+}
+.upload-camera-hint {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
 .form-static-note {
   display: flex;
   align-items: flex-start;

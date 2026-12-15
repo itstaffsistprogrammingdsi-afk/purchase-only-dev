@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { App, Button, DatePicker, Drawer, Form, Image as AntImage, Select, Upload } from 'antd'
-import type { UploadFile } from 'antd'
-import { Plus } from 'lucide-react'
+import type { RcFile, UploadFile } from 'antd/es/upload/interface'
+import { Camera, Plus } from 'lucide-react'
 import dayjs, { type Dayjs } from 'dayjs'
 import { useConfirmAction } from '~/components/confirm_action'
 import { apiGet, apiSend, apiUpload } from '~/lib/api'
+import { saveRecentCaptureToGallery } from '~/lib/device_gallery'
 
 export type TrackingLocation = {
   id: string
@@ -77,6 +78,7 @@ export default function MovementDrawer({
   const [saving, setSaving] = useState(false)
   const [previewOpen, setPreviewOpen] = useState(false)
   const [previewImage, setPreviewImage] = useState('')
+  const cameraInputRef = useRef<HTMLInputElement>(null)
   const movementId = movement?.id
 
   useEffect(() => {
@@ -120,20 +122,46 @@ export default function MovementDrawer({
     return false
   }
 
-  function beforeUpload(file: File) {
+  function fileError(file: File) {
     if (!ALLOWED_EXTENSIONS.includes(extensionOf(file.name))) {
-      message.error('Gambar harus JPG, JPEG, PNG, atau WebP')
+      return 'Gambar harus JPG, JPEG, PNG, atau WebP'
+    }
+    if (file.size > MAX_SIZE) return 'Ukuran gambar maksimal 10 MB'
+    if (fileList.length >= MAX_FILES) return `Maksimal ${MAX_FILES} gambar`
+    return null
+  }
+
+  function beforeUpload(file: File) {
+    const error = fileError(file)
+    if (error) {
+      message.error(error)
       return Upload.LIST_IGNORE
     }
-    if (file.size > MAX_SIZE) {
-      message.error('Ukuran gambar maksimal 10 MB')
-      return Upload.LIST_IGNORE
-    }
-    if (fileList.length >= MAX_FILES) {
-      message.error(`Maksimal ${MAX_FILES} gambar`)
-      return Upload.LIST_IGNORE
-    }
+    saveRecentCaptureToGallery(file, 'bukti-pembelian')
     return false
+  }
+
+  function handleCameraFile(file: File | undefined) {
+    if (!file) return
+    const error = fileError(file)
+    if (error) {
+      message.error(error)
+      return
+    }
+    const uid = `camera-${Date.now()}-${file.name}`
+    const rcFile = Object.assign(file, { uid }) as RcFile
+    setFileList((current) => [
+      ...current,
+      {
+        uid,
+        name: file.name,
+        status: 'done',
+        originFileObj: rcFile,
+        url: URL.createObjectURL(file),
+      },
+    ])
+    saveRecentCaptureToGallery(file, 'bukti-pembelian')
+    message.info('Foto disimpan ke perangkat; salinannya masuk galeri HP.')
   }
 
   async function handleSubmit() {
@@ -300,6 +328,30 @@ export default function MovementDrawer({
                 </button>
               )}
             </Upload>
+            <div className="upload-camera-row">
+              <input
+                ref={cameraInputRef}
+                type="file"
+                accept="image/*"
+                capture="environment"
+                hidden
+                style={{ display: 'none' }}
+                onChange={(event) => {
+                  handleCameraFile(event.target.files?.[0])
+                  event.target.value = ''
+                }}
+              />
+              <Button
+                icon={<Camera size={16} />}
+                onClick={() => cameraInputRef.current?.click()}
+                disabled={saving || fileList.length >= MAX_FILES}
+              >
+                Ambil foto
+              </Button>
+              <span className="upload-camera-hint">
+                Di Android, foto yang baru diambil disalin ke galeri HP.
+              </span>
+            </div>
           </Form.Item>
         </Form>
       </Drawer>
