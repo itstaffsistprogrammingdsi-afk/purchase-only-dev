@@ -310,7 +310,7 @@ export default function MeasureScreen({
     mode === 'precise' && step === 'card'
       ? 'Tandai 4 sudut kartu: kiri-atas, lalu searah jarum jam'
       : step === 'card'
-        ? 'Geser kotak biru sampai pas di tepi kartu'
+        ? 'Geser kotak kuning sampai pas di tepi kartu'
         : step === 'object'
           ? 'Geser kotak hijau sampai memuat seluruh barang'
           : 'Periksa hasil, edit bila perlu, lalu Terapkan'

@@ -14,7 +14,7 @@ const screens = [
   },
   {
     title: 'Geser kotak ke kartu, lalu ke barang',
-    text: 'Kotak pertama mengikuti tepi kartu. Kotak kedua memuat seluruh barang.',
+    text: 'Kotak kuning mengikuti tepi kartu. Kotak hijau memuat seluruh barang.',
     label: 'Animasi dua kotak mengikuti kartu lalu barang',
   },
   {
@@ -56,7 +56,7 @@ function StaticSteps({ step }: { step: number }) {
           ]
         : step === 2
           ? [
-              'Geser kotak biru ke tepi kartu',
+              'Geser kotak kuning ke tepi kartu',
               'Geser kotak hijau memuat barang',
               'Periksa kedua kotak',
             ]
