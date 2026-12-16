@@ -1353,9 +1353,9 @@ export default function MeasureScreen({
 
           {mode === 'line' && (
             <div className="measure-plane-warning" role="note">
-              <strong>Penting:</strong> letakkan kartu dan barang di permukaan yang sama. Jangan
-              memegang/mengangkat barang — barang yang lebih dekat ke kamera akan terbaca lebih
-              besar.
+              <strong>Penting:</strong> kartu boleh dipegang, tetapi ratakan di samping sisi barang
+              yang diukur. Kartu dan barang harus <strong>sama jauh dari kamera</strong> (sebidang)
+              — jangan salah satu lebih dekat ke kamera.
             </div>
           )}
 
@@ -1574,7 +1574,7 @@ export default function MeasureScreen({
                 {mode === 'line' && (
                   <p className="field-note">
                     Estimasi garis menganggap kartu dan barang sejajar di bidang yang sama. Jika
-                    barang dipegang/diangkat lebih dekat ke kamera, hasil akan terlalu besar.
+                    kartu atau barang lebih dekat ke kamera, hasil bisa meleset.
                   </p>
                 )}
 

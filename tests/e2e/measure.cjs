@@ -442,7 +442,7 @@ async function main() {
   )
   check(
     'Peringatan kartu dan barang sebidang tampil',
-    (await page.locator('.measure-plane-warning').innerText()).includes('permukaan yang sama')
+    (await page.locator('.measure-plane-warning').innerText()).includes('sama jauh dari kamera')
   )
 
   async function measureFieldValues() {

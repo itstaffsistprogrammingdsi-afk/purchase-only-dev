@@ -9,7 +9,7 @@ const screens = [
   },
   {
     title: 'Sejajarkan kartu dan barang',
-    text: 'Letakkan kartu dan barang pada bidang yang sama (jangan diangkat), lalu arahkan kamera tegak lurus.',
+    text: 'Kartu boleh dipegang, asal rata di samping sisi barang yang diukur dan sama jauh dari kamera. Arahkan kamera tegak lurus.',
     label: 'Animasi HP ditegakkan dengan garis level',
   },
   {
@@ -50,8 +50,8 @@ function StaticSteps({ step }: { step: number }) {
         ]
       : step === 1
         ? [
-            'Kartu dan barang sebidang',
-            'Jangan memegang/mengangkat barang',
+            'Kartu boleh dipegang di samping barang',
+            'Kartu dan barang sama jauh dari kamera',
             'Pegang HP tegak lurus',
           ]
         : step === 2
