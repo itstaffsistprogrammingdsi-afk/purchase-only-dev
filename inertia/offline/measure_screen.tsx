@@ -469,7 +469,7 @@ export default function MeasureScreen({
           ? 'Gambar kotak mengelilingi bagian barang yang diukur'
           : 'Periksa hasil, edit bila perlu, lalu terapkan'
       : step === 'card'
-        ? `Tarik garis di kartu (kartu & barang sebidang), searah ${dimensionLabel(activeKind)}`
+        ? `Tarik garis pada sisi kartu, searah ${dimensionLabel(activeKind)}`
         : step === 'object'
           ? `Tarik garis dari ujung ke ujung ${dimensionLabel(activeKind)} pada ${currentLabel.toLowerCase()}`
           : 'Periksa hasil, edit bila perlu, lalu terapkan'
@@ -1232,9 +1232,7 @@ export default function MeasureScreen({
             )}
 
             <p className="field-note">
-              Target aktif: <strong>{currentLabel}</strong>. Kartu boleh potret atau mendatar;
-              setelah garis kartu ditarik, pilih sisi yang digambar. Letakkan kartu dan barang di
-              bidang yang sama dan jangan mengangkat barang saat mengukur.
+              Target aktif: <strong>{currentLabel}</strong>. Kartu boleh potret atau mendatar.
             </p>
           </section>
 
