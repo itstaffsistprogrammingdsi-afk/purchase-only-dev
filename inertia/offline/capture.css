@@ -1638,13 +1638,17 @@
   position: absolute;
   left: 4px;
   top: 4px;
+  max-width: calc(100% - 8px);
   padding: 1px 6px;
   border-radius: 999px;
   background: rgb(161 92 0 / 90%);
   color: #fff;
-  font-size: 10px;
+  font-size: 9.5px;
   font-weight: 700;
   line-height: 1.5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .field-photo-required.is-optional {

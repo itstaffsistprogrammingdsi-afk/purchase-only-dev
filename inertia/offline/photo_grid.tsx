@@ -31,7 +31,7 @@ import { saveRecentCaptureToGallery } from '../lib/device_gallery'
 
 const SHAPES: ShapeKind[] = ['box', 'cylinder', 'sphere', 'irregular']
 const requirementLabels: Record<PhotoSideRequirement, string> = {
-  required: 'Wajib',
+  required: 'Wajib (salah satu)',
   satisfied: 'Wajib ✓',
   optional: 'Opsional',
 }
