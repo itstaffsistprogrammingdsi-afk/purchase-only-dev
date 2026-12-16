@@ -60,3 +60,19 @@ export function photoRequirementSatisfied(shape: ShapeKind, sides: string[]): bo
   const available = new Set(sides.map((side) => String(side).toLowerCase()))
   return photoRequirementGroups(shape).every((group) => group.some((side) => available.has(side)))
 }
+
+export type PhotoSideRequirement = 'required' | 'satisfied' | 'optional'
+
+export function photoSideRequirement(
+  shape: ShapeKind,
+  sides: string[],
+  side: string
+): PhotoSideRequirement {
+  const available = new Set(sides.map((item) => String(item).toLowerCase()))
+  const target = String(side).toLowerCase()
+  const groups = photoRequirementGroups(shape).filter((group) => group.includes(target))
+  if (groups.length === 0) return 'optional'
+  if (available.has(target)) return 'satisfied'
+  const missingGroup = groups.some((group) => group.every((item) => !available.has(item)))
+  return missingGroup ? 'required' : 'optional'
+}

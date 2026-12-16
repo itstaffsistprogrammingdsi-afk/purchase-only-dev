@@ -1630,6 +1630,67 @@
   position: relative;
 }
 
+.field-photo-tile.is-required {
+  border-color: color-mix(in srgb, var(--tone-warning-fg, #a15c00) 45%, var(--line));
+}
+
+.field-photo-required {
+  position: absolute;
+  left: 4px;
+  top: 4px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgb(161 92 0 / 90%);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.field-photo-required.is-optional {
+  background: rgb(16 32 26 / 58%);
+  font-weight: 600;
+}
+
+.field-photo-required.is-satisfied {
+  background: rgb(28 124 74 / 92%);
+}
+
+.photo-shape-row {
+  display: grid;
+  gap: 4px;
+}
+
+.field-photo-requirement-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid color-mix(in srgb, var(--tone-warning-fg, #a15c00) 35%, var(--line));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--tone-warning-fg, #a15c00) 8%, var(--card));
+  font-size: 12px;
+}
+
+.field-photo-requirement-head.is-ready {
+  border-color: color-mix(in srgb, var(--tone-success-fg, #1c7c4a) 35%, var(--line));
+  background: color-mix(in srgb, var(--tone-success-fg, #1c7c4a) 8%, var(--card));
+}
+
+.field-required-badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgb(161 92 0 / 92%);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.field-photo-requirement-head.is-ready .field-required-badge {
+  background: rgb(28 124 74 / 92%);
+}
+
 .field-photo-tile__count {
   position: absolute;
   top: 4px;

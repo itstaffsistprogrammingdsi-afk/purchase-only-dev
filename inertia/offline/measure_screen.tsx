@@ -306,11 +306,16 @@ export default function MeasureScreen({
 
   useEffect(() => {
     let active = true
-    Promise.all([listPhotos(item.id), listMeasurementsForItem(item.id)])
-      .then(([photoRows, measurementList]) => {
+    Promise.all([
+      listPhotos(item.id),
+      listMeasurementsForItem(item.id),
+      getMeta<ShapeKind>(`measureShape:${item.id}`),
+    ])
+      .then(([photoRows, measurementList, savedShape]) => {
         if (!active) return
         setPhotos(photoRows)
         setMeasurementRows(measurementList)
+        if (savedShape && SHAPES.includes(savedShape)) setShape(savedShape)
       })
       .catch(() => setMessage('Foto atau hasil ukur item tidak dapat dibaca.'))
     return () => {
@@ -1132,6 +1137,7 @@ export default function MeasureScreen({
                   className={`field-choice measure-shape${shape === option ? ' is-active' : ''}`}
                   onClick={() => {
                     setShape(option)
+                    setMeta(`measureShape:${item.id}`, option).catch(() => undefined)
                     const nextKinds = kindsForShape(option)
                     if (!nextKinds.includes(activeKind)) setActiveKind(nextKinds[0])
                     setStep('card')

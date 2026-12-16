@@ -3,6 +3,7 @@ import {
   dimensionLabel,
   kindsForShape,
   photoRequirementSatisfied,
+  photoSideRequirement,
   targetKey,
   targetLabel,
 } from '../../shared/measure/workflow.js'
@@ -45,6 +46,20 @@ test.group('Measure workflow', () => {
   test('requires top/bottom and a vertical side for irregular items', ({ assert }) => {
     assert.isTrue(photoRequirementSatisfied('irregular', ['top', 'front']))
     assert.isFalse(photoRequirementSatisfied('irregular', ['front', 'left']))
+  })
+
+  test('marks which photo tiles are required, satisfied, or optional', ({ assert }) => {
+    assert.equal(photoSideRequirement('box', [], 'top'), 'required')
+    assert.equal(photoSideRequirement('box', [], 'front'), 'required')
+    assert.equal(photoSideRequirement('box', ['top'], 'top'), 'satisfied')
+    assert.equal(photoSideRequirement('box', ['top'], 'bottom'), 'optional')
+    assert.equal(photoSideRequirement('box', ['top'], 'front'), 'required')
+    assert.equal(photoSideRequirement('box', ['top', 'front'], 'left'), 'optional')
+    assert.equal(photoSideRequirement('cylinder', [], 'top'), 'required')
+    assert.equal(photoSideRequirement('cylinder', ['left'], 'front'), 'optional')
+    assert.equal(photoSideRequirement('cylinder', ['left'], 'top'), 'required')
+    assert.equal(photoSideRequirement('sphere', ['front'], 'top'), 'optional')
+    assert.equal(photoSideRequirement('sphere', [], 'front'), 'required')
   })
 
   test('builds stable target keys and readable labels', ({ assert }) => {

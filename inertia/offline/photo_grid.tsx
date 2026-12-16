@@ -1,6 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Camera, Image as ImageIcon, Trash2 } from 'lucide-react'
-import { targetKey, targetLabel, type MeasureTargetKind } from '@shared/measure/workflow'
+import { shapeLabels, type ShapeKind } from '@shared/measure/shapes'
+import {
+  photoRequirementGroups,
+  photoRequirementSatisfied,
+  photoSideRequirement,
+  targetKey,
+  targetLabel,
+  type MeasureTargetKind,
+  type PhotoSideRequirement,
+} from '@shared/measure/workflow'
 import {
   PHOTO_SIDES,
   compressImage,
@@ -9,8 +18,23 @@ import {
   sideLabel,
   type PhotoSide,
 } from './photos'
-import { deletePhoto, listPhotos, savePhoto, touchVisit, type LocalPhoto } from './store'
+import {
+  deletePhoto,
+  getMeta,
+  listPhotos,
+  savePhoto,
+  setMeta,
+  touchVisit,
+  type LocalPhoto,
+} from './store'
 import { saveRecentCaptureToGallery } from '../lib/device_gallery'
+
+const SHAPES: ShapeKind[] = ['box', 'cylinder', 'sphere', 'irregular']
+const requirementLabels: Record<PhotoSideRequirement, string> = {
+  required: 'Wajib',
+  satisfied: 'Wajib ✓',
+  optional: 'Opsional',
+}
 
 const TARGET_OPTIONS: { id: MeasureTargetKind; label: string }[] = [
   { id: 'item', label: 'Barang' },
@@ -42,6 +66,7 @@ function PhotoTile({
   side,
   busy,
   count,
+  requirement,
   onCapture,
   onDelete,
 }: {
@@ -49,6 +74,7 @@ function PhotoTile({
   side: PhotoSide
   busy: boolean
   count: number
+  requirement: PhotoSideRequirement
   onCapture: () => void
   onDelete: () => void
 }) {
@@ -56,7 +82,11 @@ function PhotoTile({
   const label = sideLabel(side)
 
   return (
-    <div className={`field-photo-tile${photo ? ' has-photo' : ''}`}>
+    <div
+      className={`field-photo-tile${photo ? ' has-photo' : ''}${
+        requirement === 'required' ? ' is-required' : ''
+      }`}
+    >
       <div className="field-photo-tile__preview">
         {url ? (
           <img src={url} alt={`Foto ${label.toLowerCase()}`} loading="lazy" />
@@ -66,6 +96,9 @@ function PhotoTile({
             {label}
           </span>
         )}
+        <span className={`field-photo-required is-${requirement}`}>
+          {requirementLabels[requirement]}
+        </span>
         {count > 1 && <span className="field-photo-tile__count">{count} foto</span>}
       </div>
       <div className="field-photo-tile__body">
@@ -116,6 +149,7 @@ export default function PhotoGrid({
   const [photos, setPhotos] = useState<LocalPhoto[]>([])
   const [target, setTarget] = useState<MeasureTargetKind>('item')
   const [partName, setPartName] = useState('')
+  const [shape, setShape] = useState<ShapeKind>('box')
   const [busySide, setBusySide] = useState<PhotoSide | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const pendingSide = useRef<PhotoSide>('top')
@@ -130,12 +164,12 @@ export default function PhotoGrid({
 
   useEffect(() => {
     let active = true
-    listPhotos(itemId)
-      .then((rows) => {
-        if (active) {
-          setPhotos(rows)
-          onPhotosChanged?.(rows.length)
-        }
+    Promise.all([listPhotos(itemId), getMeta<ShapeKind>(`measureShape:${itemId}`)])
+      .then(([rows, savedShape]) => {
+        if (!active) return
+        setPhotos(rows)
+        if (savedShape && SHAPES.includes(savedShape)) setShape(savedShape)
+        onPhotosChanged?.(rows.length)
       })
       .catch(() => setError('Foto lokal tidak dapat dibaca.'))
     return () => {
@@ -147,6 +181,23 @@ export default function PhotoGrid({
     () => photos.filter((photo) => photoTarget(photo).key === currentKey),
     [photos, currentKey]
   )
+  const targetSides = useMemo(() => targetPhotos.map((photo) => photo.side), [targetPhotos])
+  const requirementReady = useMemo(
+    () => photoRequirementSatisfied(shape, targetSides),
+    [shape, targetSides]
+  )
+  const requirementText = useMemo(
+    () =>
+      photoRequirementGroups(shape)
+        .map((group) => group.map((side) => sideLabel(side)).join(' / '))
+        .join(' + '),
+    [shape]
+  )
+
+  function changeShape(next: ShapeKind) {
+    setShape(next)
+    setMeta(`measureShape:${itemId}`, next).catch(() => undefined)
+  }
 
   function latestForSide(side: string) {
     return targetPhotos
@@ -264,6 +315,34 @@ export default function PhotoGrid({
         </label>
       )}
 
+      <label className="field-label photo-shape-row" htmlFor={`photo-shape-${itemId}`}>
+        Bentuk barang
+        <select
+          id={`photo-shape-${itemId}`}
+          className="field-input"
+          value={shape}
+          onChange={(event) => changeShape(event.target.value as ShapeKind)}
+        >
+          {SHAPES.map((option) => (
+            <option key={option} value={option}>
+              {shapeLabels[option]}
+            </option>
+          ))}
+        </select>
+      </label>
+
+      <div
+        className={`field-photo-requirement-head${requirementReady ? ' is-ready' : ''}`}
+        role="status"
+      >
+        <span className="field-required-badge">
+          {requirementReady ? 'Foto wajib lengkap' : 'Wajib diisi'}
+        </span>
+        <span>
+          {shapeLabels[shape]}: <strong>{requirementText}</strong> (pilih salah satu per kelompok).
+        </span>
+      </div>
+
       <input
         ref={inputRef}
         className="field-hidden-input"
@@ -283,6 +362,7 @@ export default function PhotoGrid({
               side={side.id}
               photo={photo}
               count={count}
+              requirement={photoSideRequirement(shape, targetSides, side.id)}
               busy={busySide === side.id}
               onCapture={() => pick(side.id)}
               onDelete={() => {
@@ -321,9 +401,9 @@ export default function PhotoGrid({
       )}
 
       <p className="field-photo-hint">
-        Saran foto: balok = Atas + satu sisi tegak; tabung = samping + Atas; bola = satu foto yang
-        jelas. Foto tidak wajib enam sisi. Foto dikompres di perangkat (maksimal 1600 px), disimpan
-        lokal, dan di Android foto kamera baru disalin ke galeri HP.
+        Tanda <strong>Wajib</strong> mengikuti bentuk dan target aktif; foto bertanda{' '}
+        <strong>Opsional</strong> adalah alternatif. Foto dikompres di perangkat (maksimal 1600 px),
+        disimpan lokal, dan di Android foto kamera baru disalin ke galeri HP.
       </p>
     </div>
   )

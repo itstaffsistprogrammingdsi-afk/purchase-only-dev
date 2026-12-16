@@ -353,8 +353,21 @@ async function main() {
     await page.waitForTimeout(900)
   }
 
-  // Panduan pertama kali + screenshot
+  // Bagian foto: tanda wajib / opsional dan bentuk
   await openItem(seeded.items.box)
+  const photoRequirementHead = await page.locator('.field-photo-requirement-head').innerText()
+  const photoBadges = await page.locator('.field-photo-required').allTextContents()
+  const photoShapeValue = await page.locator('.photo-shape-row select').inputValue()
+  check(
+    'Bagian foto menandai foto wajib dan opsional',
+    photoRequirementHead.includes('Foto wajib lengkap') &&
+      photoBadges.some((text) => text.includes('Wajib')) &&
+      photoBadges.some((text) => text.includes('Opsional')),
+    `${photoRequirementHead} | ${photoBadges.join(', ')}`
+  )
+  check('Bentuk barang di bagian foto tersimpan', photoShapeValue === 'box', photoShapeValue)
+
+  // Panduan pertama kali + screenshot
   await openMeasure(page)
   const guideVisible = await page.locator('.measure-guide').isVisible()
   check('Panduan muncul saat pertama membuka', guideVisible)
