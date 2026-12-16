@@ -2,6 +2,7 @@ import { test } from '@japa/runner'
 import {
   dimensionLabel,
   kindsForShape,
+  orderedPhotoSides,
   photoRequirementSatisfied,
   photoSideRequirement,
   targetKey,
@@ -46,6 +47,34 @@ test.group('Measure workflow', () => {
   test('requires top/bottom and a vertical side for irregular items', ({ assert }) => {
     assert.isTrue(photoRequirementSatisfied('irregular', ['top', 'front']))
     assert.isFalse(photoRequirementSatisfied('irregular', ['front', 'left']))
+  })
+
+  test('orders required patokan photo sides first and adjacent', ({ assert }) => {
+    assert.deepEqual(orderedPhotoSides('box'), ['top', 'front', 'bottom', 'back', 'left', 'right'])
+    assert.deepEqual(orderedPhotoSides('irregular'), [
+      'top',
+      'front',
+      'bottom',
+      'back',
+      'left',
+      'right',
+    ])
+    assert.deepEqual(orderedPhotoSides('cylinder'), [
+      'front',
+      'top',
+      'back',
+      'left',
+      'right',
+      'bottom',
+    ])
+    assert.deepEqual(orderedPhotoSides('sphere'), [
+      'front',
+      'back',
+      'left',
+      'right',
+      'top',
+      'bottom',
+    ])
   })
 
   test('marks only patokan photo tiles as required, satisfied, or optional', ({ assert }) => {

@@ -358,6 +358,7 @@ async function main() {
   const photoRequirementHead = await page.locator('.field-photo-requirement-head').innerText()
   const photoBadges = await page.locator('.field-photo-required').allTextContents()
   const photoShapeValue = await page.locator('.photo-shape-row select').inputValue()
+  const photoTileLabels = await page.locator('.field-photo-tile__body strong').allTextContents()
   check(
     'Bagian foto hanya menandai patokan wajib',
     photoRequirementHead.includes('Foto wajib lengkap') &&
@@ -365,6 +366,11 @@ async function main() {
       photoBadges.length <= 2 &&
       photoBadges.every((text) => text.includes('Wajib')),
     `${photoRequirementHead} | ${photoBadges.join(', ')}`
+  )
+  check(
+    'Patokan wajib tampil berdekatan di awal',
+    photoTileLabels[0] === 'Atas' && photoTileLabels[1] === 'Depan',
+    photoTileLabels.join(', ')
   )
   check('Bentuk barang di bagian foto tersimpan', photoShapeValue === 'box', photoShapeValue)
 

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Camera, Image as ImageIcon, Trash2 } from 'lucide-react'
 import { shapeLabels, type ShapeKind } from '@shared/measure/shapes'
 import {
+  orderedPhotoSides,
   photoRequirementGroups,
   photoRequirementSatisfied,
   photoSideRequirement,
@@ -195,6 +196,13 @@ export default function PhotoGrid({
         .join(' + '),
     [shape]
   )
+  const orderedSides = useMemo(
+    () =>
+      orderedPhotoSides(shape)
+        .map((side) => PHOTO_SIDES.find((entry) => entry.id === side))
+        .filter((entry): entry is (typeof PHOTO_SIDES)[number] => Boolean(entry)),
+    [shape]
+  )
 
   function changeShape(next: ShapeKind) {
     setShape(next)
@@ -356,7 +364,7 @@ export default function PhotoGrid({
       />
 
       <div className="field-photo-grid">
-        {PHOTO_SIDES.map((side) => {
+        {orderedSides.map((side) => {
           const photo = latestForSide(side.id)
           const count = targetPhotos.filter((row) => row.side === side.id).length
           return (

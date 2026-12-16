@@ -61,6 +61,20 @@ export function photoRequirementSatisfied(shape: ShapeKind, sides: string[]): bo
   return photoRequirementGroups(shape).every((group) => group.some((side) => available.has(side)))
 }
 
+export function orderedPhotoSides(shape: ShapeKind): string[] {
+  const groups = photoRequirementGroups(shape)
+  const ordered: string[] = []
+  const add = (side: string) => {
+    if (!ordered.includes(side)) ordered.push(side)
+  }
+  for (const group of groups) add(group[0])
+  for (const group of groups) {
+    for (const side of group.slice(1)) add(side)
+  }
+  for (const side of ['top', 'bottom', 'left', 'right', 'front', 'back']) add(side)
+  return ordered
+}
+
 export type PhotoSideRequirement = 'required' | 'satisfied' | 'optional'
 
 export function photoSideRequirement(
