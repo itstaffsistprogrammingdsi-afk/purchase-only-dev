@@ -359,10 +359,11 @@ async function main() {
   const photoBadges = await page.locator('.field-photo-required').allTextContents()
   const photoShapeValue = await page.locator('.photo-shape-row select').inputValue()
   check(
-    'Bagian foto menandai foto wajib dan opsional',
+    'Bagian foto hanya menandai patokan wajib',
     photoRequirementHead.includes('Foto wajib lengkap') &&
-      photoBadges.some((text) => text.includes('Wajib')) &&
-      photoBadges.some((text) => text.includes('Opsional')),
+      photoRequirementHead.includes('Patokan') &&
+      photoBadges.length <= 2 &&
+      photoBadges.every((text) => text.includes('Wajib')),
     `${photoRequirementHead} | ${photoBadges.join(', ')}`
   )
   check('Bentuk barang di bagian foto tersimpan', photoShapeValue === 'box', photoShapeValue)

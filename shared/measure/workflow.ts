@@ -70,9 +70,9 @@ export function photoSideRequirement(
 ): PhotoSideRequirement {
   const available = new Set(sides.map((item) => String(item).toLowerCase()))
   const target = String(side).toLowerCase()
-  const groups = photoRequirementGroups(shape).filter((group) => group.includes(target))
-  if (groups.length === 0) return 'optional'
+  const group = photoRequirementGroups(shape).find((items) => items.includes(target))
+  if (!group) return 'optional'
   if (available.has(target)) return 'satisfied'
-  const missingGroup = groups.some((group) => group.every((item) => !available.has(item)))
-  return missingGroup ? 'required' : 'optional'
+  if (group.some((item) => available.has(item))) return 'optional'
+  return group[0] === target ? 'required' : 'optional'
 }

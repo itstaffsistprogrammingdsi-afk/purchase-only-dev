@@ -31,9 +31,9 @@ import { saveRecentCaptureToGallery } from '../lib/device_gallery'
 
 const SHAPES: ShapeKind[] = ['box', 'cylinder', 'sphere', 'irregular']
 const requirementLabels: Record<PhotoSideRequirement, string> = {
-  required: 'Wajib (salah satu)',
+  required: 'Wajib',
   satisfied: 'Wajib ✓',
-  optional: 'Opsional',
+  optional: '',
 }
 
 const TARGET_OPTIONS: { id: MeasureTargetKind; label: string }[] = [
@@ -96,9 +96,11 @@ function PhotoTile({
             {label}
           </span>
         )}
-        <span className={`field-photo-required is-${requirement}`}>
-          {requirementLabels[requirement]}
-        </span>
+        {requirement !== 'optional' && (
+          <span className={`field-photo-required is-${requirement}`}>
+            {requirementLabels[requirement]}
+          </span>
+        )}
         {count > 1 && <span className="field-photo-tile__count">{count} foto</span>}
       </div>
       <div className="field-photo-tile__body">
@@ -186,10 +188,10 @@ export default function PhotoGrid({
     () => photoRequirementSatisfied(shape, targetSides),
     [shape, targetSides]
   )
-  const requirementText = useMemo(
+  const patokanText = useMemo(
     () =>
       photoRequirementGroups(shape)
-        .map((group) => group.map((side) => sideLabel(side)).join(' / '))
+        .map((group) => sideLabel(group[0]))
         .join(' + '),
     [shape]
   )
@@ -339,7 +341,8 @@ export default function PhotoGrid({
           {requirementReady ? 'Foto wajib lengkap' : 'Wajib diisi'}
         </span>
         <span>
-          {shapeLabels[shape]}: <strong>{requirementText}</strong> (pilih salah satu per kelompok).
+          Patokan {shapeLabels[shape].toLowerCase()}: <strong>{patokanText}</strong>. Sisi lain
+          boleh dipakai sebagai pengganti.
         </span>
       </div>
 

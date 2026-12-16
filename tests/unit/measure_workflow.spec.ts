@@ -48,18 +48,25 @@ test.group('Measure workflow', () => {
     assert.isFalse(photoRequirementSatisfied('irregular', ['front', 'left']))
   })
 
-  test('marks which photo tiles are required, satisfied, or optional', ({ assert }) => {
+  test('marks only patokan photo tiles as required, satisfied, or optional', ({ assert }) => {
     assert.equal(photoSideRequirement('box', [], 'top'), 'required')
     assert.equal(photoSideRequirement('box', [], 'front'), 'required')
+    assert.equal(photoSideRequirement('box', [], 'bottom'), 'optional')
+    assert.equal(photoSideRequirement('box', [], 'left'), 'optional')
     assert.equal(photoSideRequirement('box', ['top'], 'top'), 'satisfied')
     assert.equal(photoSideRequirement('box', ['top'], 'bottom'), 'optional')
     assert.equal(photoSideRequirement('box', ['top'], 'front'), 'required')
     assert.equal(photoSideRequirement('box', ['top', 'front'], 'left'), 'optional')
+    assert.equal(photoSideRequirement('box', ['bottom'], 'bottom'), 'satisfied')
+    assert.equal(photoSideRequirement('box', ['bottom'], 'top'), 'optional')
     assert.equal(photoSideRequirement('cylinder', [], 'top'), 'required')
+    assert.equal(photoSideRequirement('cylinder', [], 'front'), 'required')
     assert.equal(photoSideRequirement('cylinder', ['left'], 'front'), 'optional')
     assert.equal(photoSideRequirement('cylinder', ['left'], 'top'), 'required')
+    assert.equal(photoSideRequirement('cylinder', ['left'], 'left'), 'satisfied')
     assert.equal(photoSideRequirement('sphere', ['front'], 'top'), 'optional')
     assert.equal(photoSideRequirement('sphere', [], 'front'), 'required')
+    assert.equal(photoSideRequirement('sphere', [], 'top'), 'optional')
   })
 
   test('builds stable target keys and readable labels', ({ assert }) => {
