@@ -1,0 +1,58 @@
+import { test } from '@japa/runner'
+import {
+  dimensionLabel,
+  kindsForShape,
+  photoRequirementSatisfied,
+  targetKey,
+  targetLabel,
+} from '../../shared/measure/workflow.js'
+
+test.group('Measure workflow', () => {
+  test('lists dimensions according to shape', ({ assert }) => {
+    assert.deepEqual(kindsForShape('box'), ['length', 'width', 'height'])
+    assert.deepEqual(kindsForShape('cylinder'), ['diameter', 'height'])
+    assert.deepEqual(kindsForShape('sphere'), ['diameter'])
+    assert.deepEqual(kindsForShape('irregular'), ['length', 'width', 'height'])
+  })
+
+  test('formats dimension labels', ({ assert }) => {
+    assert.equal(dimensionLabel('length'), 'Panjang')
+    assert.equal(dimensionLabel('width'), 'Lebar')
+    assert.equal(dimensionLabel('height'), 'Tinggi')
+    assert.equal(dimensionLabel('diameter'), 'Diameter')
+  })
+
+  test('requires top plus one vertical side for a box', ({ assert }) => {
+    assert.isTrue(photoRequirementSatisfied('box', ['top', 'front']))
+    assert.isTrue(photoRequirementSatisfied('box', ['bottom', 'left']))
+    assert.isFalse(photoRequirementSatisfied('box', ['top']))
+    assert.isFalse(photoRequirementSatisfied('box', ['front', 'back']))
+  })
+
+  test('requires a side plus top or bottom for a cylinder', ({ assert }) => {
+    assert.isTrue(photoRequirementSatisfied('cylinder', ['left', 'top']))
+    assert.isTrue(photoRequirementSatisfied('cylinder', ['front', 'bottom']))
+    assert.isFalse(photoRequirementSatisfied('cylinder', ['left']))
+    assert.isFalse(photoRequirementSatisfied('cylinder', ['top', 'bottom']))
+  })
+
+  test('accepts any side photo for a sphere', ({ assert }) => {
+    assert.isTrue(photoRequirementSatisfied('sphere', ['front']))
+    assert.isTrue(photoRequirementSatisfied('sphere', ['top']))
+    assert.isFalse(photoRequirementSatisfied('sphere', []))
+  })
+
+  test('requires top/bottom and a vertical side for irregular items', ({ assert }) => {
+    assert.isTrue(photoRequirementSatisfied('irregular', ['top', 'front']))
+    assert.isFalse(photoRequirementSatisfied('irregular', ['front', 'left']))
+  })
+
+  test('builds stable target keys and readable labels', ({ assert }) => {
+    assert.equal(targetKey('item'), 'item')
+    assert.equal(targetKey('package'), 'package')
+    assert.equal(targetKey('part', '  Tutup  Botol '), 'part:tutup botol')
+    assert.equal(targetLabel('item'), 'Barang')
+    assert.equal(targetLabel('package'), 'Kemasan')
+    assert.equal(targetLabel('part', 'Tutup Botol'), 'Bagian: Tutup Botol')
+  })
+})

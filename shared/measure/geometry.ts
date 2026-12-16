@@ -1,4 +1,6 @@
 export type Point = { x: number; y: number }
+export type LineSegment = { start: Point; end: Point }
+export type ReferenceSide = 'long' | 'short'
 export type Corners = [Point, Point, Point, Point]
 export type Homography = number[]
 export type BoxRect = { x: number; y: number; width: number; height: number }
@@ -294,4 +296,54 @@ export function scaleMismatch(scale: Scale): number {
   const largest = Math.max(scale.x, scale.y)
   if (!validLength(largest)) return 1
   return Math.abs(scale.x - scale.y) / largest
+}
+
+export function segmentLengthPx(line: LineSegment): number {
+  return Math.hypot(line.end.x - line.start.x, line.end.y - line.start.y)
+}
+
+/**
+ * Kartu diposisikan potret: sumbu panjang kartu tegak, sumbu pendek mendatar.
+ * Garis acuan yang lebih vertikal memakai sisi panjang; yang lebih mendatar
+ * memakai sisi pendek.
+ */
+export function referenceSideForLine(line: LineSegment): ReferenceSide {
+  const dx = Math.abs(line.end.x - line.start.x)
+  const dy = Math.abs(line.end.y - line.start.y)
+  return dy >= dx ? 'long' : 'short'
+}
+
+export function referenceSideMm(card: CardSize, side: ReferenceSide): number {
+  const longSide = Math.max(card.widthMm, card.heightMm)
+  const shortSide = Math.min(card.widthMm, card.heightMm)
+  return side === 'long' ? longSide : shortSide
+}
+
+/**
+ * Rasio panjang garis barang terhadap garis acuan pada kartu. Dipakai oleh
+ * alur garis cepat sebagai estimasi; tidak melakukan koreksi perspektif.
+ */
+export function measureLineMm(input: {
+  cardLine: LineSegment
+  objectLine: LineSegment
+  card: CardSize
+  referenceSide?: ReferenceSide
+}): { lengthMm: number; referenceSide: ReferenceSide; scaleMmPerPx: number } | null {
+  if (!validLength(input.card.widthMm) || !validLength(input.card.heightMm)) {
+    return null
+  }
+
+  const cardLength = segmentLengthPx(input.cardLine)
+  const objectLength = segmentLengthPx(input.objectLine)
+  if (!validLength(cardLength) || !validLength(objectLength)) return null
+
+  const referenceSide = input.referenceSide ?? referenceSideForLine(input.cardLine)
+  const referenceMm = referenceSideMm(input.card, referenceSide)
+  if (!validLength(referenceMm)) return null
+
+  const scaleMmPerPx = referenceMm / cardLength
+  const lengthMm = objectLength * scaleMmPerPx
+  if (!validLength(lengthMm)) return null
+
+  return { lengthMm, referenceSide, scaleMmPerPx }
 }

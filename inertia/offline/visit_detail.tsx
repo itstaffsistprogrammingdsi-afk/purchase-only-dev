@@ -312,7 +312,7 @@ export default function VisitDetail({
                     </span>
                     <span className="field-item-card__meta">
                       <Camera size={13} />
-                      {photoCountByItem.get(item.id) ?? 0}/6 foto
+                      {photoCountByItem.get(item.id) ?? 0} foto
                     </span>
                   </span>
                   <span className="field-item-card__side">

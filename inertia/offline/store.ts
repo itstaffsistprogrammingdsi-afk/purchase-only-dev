@@ -107,6 +107,8 @@ export type LocalPhoto = {
   ownerId: string
   itemId: string
   side: string
+  targetKind?: 'item' | 'package' | 'part'
+  targetName?: string | null
   path: string
   sha256: string
   blob?: Blob
@@ -133,15 +135,20 @@ export type LocalMeasurement = {
   photoId: string | null
   kind: 'length' | 'width' | 'height' | 'diameter' | 'custom'
   label: string | null
-  mode: 'quick' | 'precise'
+  mode: 'line' | 'quick' | 'precise'
   shape: 'box' | 'cylinder' | 'sphere' | 'irregular'
   view: 'front' | 'side'
   cardBox: MeasurementBox | null
   objectBox: MeasurementBox | null
   points: {
-    corners: MeasurementPoint[]
+    corners?: MeasurementPoint[]
     start: MeasurementPoint
     end: MeasurementPoint
+    cardStart?: MeasurementPoint
+    cardEnd?: MeasurementPoint
+    targetKind?: 'item' | 'package' | 'part'
+    targetName?: string | null
+    referenceSide?: 'long' | 'short'
   } | null
   reference: { name: string; widthMm: number; heightMm: number } | null
   measuredMm: number | null
@@ -516,8 +523,15 @@ export async function deleteMeasurementsForPhoto(photoId: string) {
 }
 
 export async function deletePhoto(id: string) {
-  await fieldDb.photos.delete(id)
-  await deleteMeasurementsForPhoto(id)
+  await fieldDb.transaction('rw', fieldDb.photos, fieldDb.measurements, async () => {
+    const now = Date.now()
+    const rows = await fieldDb.measurements.toArray()
+    const stale = rows
+      .filter((row) => row.photoId === id && !row.stale)
+      .map((row) => ({ ...row, stale: true, updatedAt: now }))
+    if (stale.length > 0) await fieldDb.measurements.bulkPut(stale)
+    await fieldDb.photos.delete(id)
+  })
 }
 
 export async function deleteItemWithPhotos(itemId: string) {

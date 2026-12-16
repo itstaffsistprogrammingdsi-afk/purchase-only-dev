@@ -7,9 +7,11 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3
 const SIDES = new Set(['front', 'back', 'left', 'right', 'top', 'bottom'])
 const PURCHASE_TYPES = new Set(['import', 'local'])
 const MEASUREMENT_KINDS = new Set(['length', 'width', 'height', 'diameter', 'custom'])
-const MEASUREMENT_MODES = new Set(['quick', 'precise'])
+const MEASUREMENT_MODES = new Set(['line', 'quick', 'precise'])
 const MEASUREMENT_SHAPES = new Set(['box', 'cylinder', 'sphere', 'irregular'])
 const MEASUREMENT_VIEWS = new Set(['front', 'side'])
+const MEASUREMENT_TARGET_KINDS = new Set(['item', 'package', 'part'])
+const MEASUREMENT_REFERENCE_SIDES = new Set(['long', 'short'])
 const MEASUREMENT_QUALITIES = new Set(['good', 'fair', 'estimate', 'rejected'])
 const MEASUREMENT_METHODS = new Set(['photo_manual', 'photo_marker'])
 const MAX_MEASUREMENT_MM = 5000
@@ -217,6 +219,59 @@ function measurementPoints(value: unknown) {
   }
 }
 
+function optionalMeasurementTarget(value: unknown) {
+  const raw = value as { targetKind?: unknown; targetName?: unknown } | null
+  const isBlank =
+    raw?.targetKind === undefined || raw?.targetKind === null || raw?.targetKind === ''
+  if (isBlank) return { targetKind: null, targetName: null }
+  const targetKind = text(raw?.targetKind, 16)
+  if (!MEASUREMENT_TARGET_KINDS.has(targetKind)) {
+    throw new PurchasingCaptureError('Target ukur tidak valid.')
+  }
+  return { targetKind, targetName: optionalText(raw?.targetName, 80) }
+}
+
+function measurementLinePoints(value: unknown) {
+  const raw = value as {
+    cardStart?: unknown
+    cardEnd?: unknown
+    start?: unknown
+    end?: unknown
+    targetKind?: unknown
+    targetName?: unknown
+    referenceSide?: unknown
+  } | null
+  if (!raw) {
+    throw new PurchasingCaptureError('Garis kartu dan garis barang wajib diisi.')
+  }
+
+  const rawTarget =
+    raw.targetKind === undefined || raw.targetKind === null || raw.targetKind === ''
+      ? 'item'
+      : text(raw.targetKind, 16)
+  if (!MEASUREMENT_TARGET_KINDS.has(rawTarget)) {
+    throw new PurchasingCaptureError('Target ukur tidak valid.')
+  }
+
+  const rawSide =
+    raw.referenceSide === undefined || raw.referenceSide === null || raw.referenceSide === ''
+      ? 'short'
+      : text(raw.referenceSide, 8)
+  if (!MEASUREMENT_REFERENCE_SIDES.has(rawSide)) {
+    throw new PurchasingCaptureError('Sisi acuan kartu tidak valid.')
+  }
+
+  return {
+    cardStart: measurementPoint(raw.cardStart, 'Titik awal garis kartu'),
+    cardEnd: measurementPoint(raw.cardEnd, 'Titik akhir garis kartu'),
+    start: measurementPoint(raw.start, 'Titik awal garis barang'),
+    end: measurementPoint(raw.end, 'Titik akhir garis barang'),
+    targetKind: rawTarget,
+    targetName: optionalText(raw.targetName, 80),
+    referenceSide: rawSide,
+  }
+}
+
 function measurementReference(value: unknown) {
   const raw = value as { name?: unknown; widthMm?: unknown; heightMm?: unknown } | null
   const widthMm = Number(raw?.widthMm)
@@ -255,15 +310,64 @@ function measurementInput(input: RawRow) {
   const cardBox = input.cardBox ? measurementBox(input.cardBox, 'Kotak kartu') : null
   const objectBox = input.objectBox ? measurementBox(input.objectBox, 'Kotak barang') : null
 
+  if (mode === 'line') {
+    const lines = measurementLinePoints(input.points)
+    return {
+      mode,
+      shape,
+      view,
+      cardBox: null,
+      objectBox: null,
+      corners: null,
+      start: lines.start,
+      end: lines.end,
+      cardStart: lines.cardStart,
+      cardEnd: lines.cardEnd,
+      targetKind: lines.targetKind,
+      targetName: lines.targetName,
+      referenceSide: lines.referenceSide,
+    }
+  }
+
   if (mode === 'quick') {
     if (!cardBox || !objectBox) {
       throw new PurchasingCaptureError('Kotak kartu dan kotak barang wajib diisi.')
     }
 
-    return { mode, shape, view, cardBox, objectBox, corners: null, start: null, end: null }
+    return {
+      mode,
+      shape,
+      view,
+      cardBox,
+      objectBox,
+      corners: null,
+      start: null,
+      end: null,
+      cardStart: null,
+      cardEnd: null,
+      targetKind: null,
+      targetName: null,
+      referenceSide: null,
+    }
   }
 
-  return { mode, shape, view, cardBox, objectBox, ...measurementPoints(input.points) }
+  const corners = measurementPoints(input.points)
+  const target = optionalMeasurementTarget(input.points)
+  return {
+    mode,
+    shape,
+    view,
+    cardBox,
+    objectBox,
+    corners: corners.corners,
+    start: corners.start,
+    end: corners.end,
+    cardStart: null,
+    cardEnd: null,
+    targetKind: target.targetKind,
+    targetName: target.targetName,
+    referenceSide: null,
+  }
 }
 
 function measurementRowPoints(value: unknown) {
@@ -276,7 +380,7 @@ function measurementRowPoints(value: unknown) {
     }
   }
 
-  const mode = raw?.mode === 'quick' ? 'quick' : 'precise'
+  const mode = raw?.mode === 'line' ? 'line' : raw?.mode === 'quick' ? 'quick' : 'precise'
   const shape =
     typeof raw?.shape === 'string' && MEASUREMENT_SHAPES.has(raw.shape) ? raw.shape : 'box'
   const view = raw?.view === 'side' ? 'side' : 'front'
@@ -294,20 +398,69 @@ function measurementRowPoints(value: unknown) {
   let corners: { x: number; y: number }[] | null = null
   let start: { x: number; y: number } | null = null
   let end: { x: number; y: number } | null = null
-  if (Array.isArray(raw?.corners) && raw.corners.length === 4) {
+  let cardStart: { x: number; y: number } | null = null
+  let cardEnd: { x: number; y: number } | null = null
+  let targetKind: string | null = null
+  let targetName: string | null = null
+  let referenceSide: string | null = null
+
+  if (mode === 'line') {
+    try {
+      const parsed = measurementLinePoints(raw)
+      cardStart = parsed.cardStart
+      cardEnd = parsed.cardEnd
+      start = parsed.start
+      end = parsed.end
+      targetKind = parsed.targetKind
+      targetName = parsed.targetName
+      referenceSide = parsed.referenceSide
+    } catch {
+      cardStart = null
+      cardEnd = null
+      start = null
+      end = null
+      targetKind = null
+      targetName = null
+      referenceSide = null
+    }
+  } else if (Array.isArray(raw?.corners) && raw.corners.length === 4) {
     try {
       const parsed = measurementPoints(raw)
       corners = parsed.corners
       start = parsed.start
       end = parsed.end
+      try {
+        const target = optionalMeasurementTarget(raw)
+        targetKind = target.targetKind
+        targetName = target.targetName
+      } catch {
+        targetKind = null
+        targetName = null
+      }
     } catch {
       corners = null
       start = null
       end = null
+      targetKind = null
+      targetName = null
     }
   }
 
-  return { mode, shape, view, cardBox, objectBox, corners, start, end }
+  return {
+    mode,
+    shape,
+    view,
+    cardBox,
+    objectBox,
+    corners,
+    start,
+    end,
+    cardStart,
+    cardEnd,
+    targetKind,
+    targetName,
+    referenceSide,
+  }
 }
 
 function mapMeasurement(row: RawRow) {
@@ -333,8 +486,24 @@ function mapMeasurement(row: RawRow) {
     cardBox: points.cardBox,
     objectBox: points.objectBox,
     points: points.corners
-      ? { corners: points.corners, start: points.start, end: points.end }
-      : null,
+      ? {
+          corners: points.corners,
+          start: points.start,
+          end: points.end,
+          targetKind: points.targetKind,
+          targetName: points.targetName,
+        }
+      : points.mode === 'line' && points.cardStart && points.cardEnd && points.start && points.end
+        ? {
+            cardStart: points.cardStart,
+            cardEnd: points.cardEnd,
+            start: points.start,
+            end: points.end,
+            targetKind: points.targetKind,
+            targetName: points.targetName,
+            referenceSide: points.referenceSide,
+          }
+        : null,
     reference: parseReference(row.reference),
     measuredMm: row.measured_mm === null ? null : Number(row.measured_mm),
     correctedMm: row.corrected_mm === null ? null : Number(row.corrected_mm),

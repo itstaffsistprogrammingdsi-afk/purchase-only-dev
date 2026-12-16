@@ -129,3 +129,15 @@ Test bridge membuktikan:
 - Alur **online** (foto bukti pergerakan) mendapat tombol **Ambil foto** (kamera native) dan otomatis menyalin foto baru; PWA lapangan juga menyalin foto kamera baru.
 - Uji langsung Redmi 25062RN2DY (Android 16, Chrome 159) lewat USB: kamera native terbuka, file `bukti-pembelian-*.png` muncul di `/sdcard/Download` dan MediaStore, movement tersimpan di server.
 - Foto masuk koleksi **Download** pada Galeri, bukan folder `DCIM/Camera` (batasan browser; butuh wrapper native untuk DCIM langsung).
+
+## Pengukuran garis dan target terpisah (16 Des 2026)
+
+- Mode cepat kotak diganti **mode garis** (default): untuk tiap dimensi tarik satu garis pada sisi kartu potret (sisi panjang 85,6 mm / pendek 53,98 mm) lalu satu garis dari ujung ke ujung barang; hasil selalu berstatus **Estimasi**. Mode presisi 4 sudut kartu + homografi tetap tersedia.
+- Target ukur **Barang / Kemasan / Bagian set** dipilih di grid foto dan layar ukur. Foto per target disimpan berdampingan (satu sisi bisa banyak foto) beserta `targetKind`/`targetName` lokal; pengukuran dan set tersimpan per target.
+- Foto minimum disarankan per bentuk (balok: Atas + sisi tegak; tabung: samping + Atas; bola: satu foto jelas; tidak beraturan: sesuai dimensi) ditampilkan sebagai status kelengkapan; tombol terapkan set menunggu status lengkap.
+- Satu set dipilih lewat **Gunakan untuk item** / **Gunakan untuk item pembelian**; set target lain tetap tersimpan sebagai bukti. Item editor memakai set aktif untuk badge dan koreksi manual; set aktif disimpan di meta lokal per item.
+- Titik ukur garis (`cardStart`, `cardEnd`, `start`, `end`, target, `referenceSide`) disimpan di JSON `points`; server menerima mode `line` dan metadata target tanpa perubahan schema/migrasi. Validasi submit tetap diameter > 0 atau P/L/T > 0.
+- Hapus foto menandai pengukuran yang memakai foto itu `stale` (tidak menghapus field item); `PhotoGrid` menampilkan daftar foto per target.
+- Unit baru: `tests/unit/measure_line.spec.ts` (10) dan `tests/unit/measure_workflow.spec.ts` (7). Functional `purchasing_capture_sync.spec.ts` 6 lulus. E2E lokal Playwright: 25/25 check lulus dengan `MEASURE_E2E_OFFLINE=0` (service worker hanya aktif pada build produksi); check offline shell tetap ada untuk instance produksi.
+- Panduan offline 4 layar diperbarui ke alur target/garis; tetap inline SVG/CSS tanpa aset eksternal.
+- Belum: uji perangkat fisik lapangan, kalibrasi akurasi, penerapan aturan kepemilikan set aktif ke UI lain di luar item editor (mis. tampilan detail kunjungan), dan build/deploy instance debug.

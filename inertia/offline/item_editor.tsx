@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Ruler, Trash2 } from 'lucide-react'
 import MeasureScreen, { type MeasureApplyPatch } from './measure_screen'
+import { activeSetRows, getActiveTargetKey } from './measure_sets'
 import PhotoGrid from './photo_grid'
 import {
   deleteItemWithPhotos,
@@ -211,9 +212,12 @@ export default function ItemEditor({
   }
 
   const refreshMeasurements = useCallback(async () => {
-    const rows = await listMeasurementsForItem(item.id)
+    const [rows, activeKey] = await Promise.all([
+      listMeasurementsForItem(item.id),
+      getActiveTargetKey(item.id),
+    ])
     setStaleMeasurements(rows.filter((row) => row.stale).length)
-    setMeasurementBadges(summarizeMeasurements(rows))
+    setMeasurementBadges(summarizeMeasurements(activeSetRows(rows, activeKey)))
   }, [item.id])
 
   /**
@@ -221,10 +225,14 @@ export default function ItemEditor({
    * asli tetap tersimpan di measuredMm untuk audit; server menerima versi baru.
    */
   async function recordCorrections(next: LocalItem) {
-    const rows = await listMeasurementsForItem(item.id)
+    const [rows, activeKey] = await Promise.all([
+      listMeasurementsForItem(item.id),
+      getActiveTargetKey(item.id),
+    ])
+    const scoped = activeSetRows(rows, activeKey)
     let changed = false
 
-    for (const [kind, row] of latestMeasurements(rows)) {
+    for (const [kind, row] of latestMeasurements(scoped)) {
       if (row.measuredMm === null) continue
 
       const value =
@@ -270,9 +278,11 @@ export default function ItemEditor({
 
   useEffect(() => {
     let active = true
-    listMeasurementsForItem(item.id)
-      .then((rows) => {
-        if (active) setStaleMeasurements(rows.filter((row) => row.stale).length)
+    Promise.all([listMeasurementsForItem(item.id), getActiveTargetKey(item.id)])
+      .then(([rows, activeKey]) => {
+        if (!active) return
+        setStaleMeasurements(rows.filter((row) => row.stale).length)
+        setMeasurementBadges(summarizeMeasurements(activeSetRows(rows, activeKey)))
       })
       .catch(() => undefined)
     return () => {
@@ -683,6 +693,7 @@ export default function ItemEditor({
           itemId={item.id}
           visitId={visit.id}
           ownerId={visit.ownerId}
+          onPhotosChanged={refreshMeasurements}
           setError={setError}
           setNotice={setNotice}
         />

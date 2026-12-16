@@ -1,4 +1,12 @@
-import { quadAreaPx, quadIsConvex, scaleMismatch, type Point, type Scale } from './geometry.js'
+import {
+  quadAreaPx,
+  quadIsConvex,
+  scaleMismatch,
+  segmentLengthPx,
+  type LineSegment,
+  type Point,
+  type Scale,
+} from './geometry.js'
 
 export type Quality = 'good' | 'fair' | 'estimate' | 'rejected'
 
@@ -133,4 +141,55 @@ export function assessView(input: {
   }
 
   return { quality, reasons, cardWidthRatio, areaRatio, edgeRatio }
+}
+
+export type LineAssessment = {
+  quality: Quality
+  reasons: string[]
+  cardLengthRatio: number
+}
+
+/**
+ * Penilaian sederhana untuk alur garis: garis kartu harus cukup panjang dan
+ * sejajar sisi kartu; hasil garis selalu berstatus estimasi.
+ */
+export function assessLineView(input: {
+  cardLine: LineSegment
+  objectLine: LineSegment
+  imageSize: { w: number; h: number }
+}): LineAssessment {
+  const { cardLine, objectLine, imageSize } = input
+  const cardLength = segmentLengthPx(cardLine)
+  const objectLength = segmentLengthPx(objectLine)
+  const cardLengthRatio = imageSize.w > 0 ? cardLength / imageSize.w : 0
+
+  if (!(objectLength > 0)) {
+    return {
+      quality: 'rejected',
+      reasons: ['Garis barang belum digambar atau terlalu pendek.'],
+      cardLengthRatio,
+    }
+  }
+
+  if (cardLengthRatio < 0.08) {
+    return {
+      quality: 'rejected',
+      reasons: ['Garis kartu terlalu pendek. Dekatkan kamera lalu ambil ulang.'],
+      cardLengthRatio,
+    }
+  }
+
+  const cardDx = Math.abs(cardLine.end.x - cardLine.start.x)
+  const cardDy = Math.abs(cardLine.end.y - cardLine.start.y)
+  const major = Math.max(cardDx, cardDy)
+  const minor = Math.min(cardDx, cardDy)
+  if (major > 0 && minor / major > 0.25) {
+    return {
+      quality: 'fair',
+      reasons: ['Garis acuan sebaiknya sejajar sisi kartu (mendatar atau tegak).'],
+      cardLengthRatio,
+    }
+  }
+
+  return { quality: 'estimate', reasons: [], cardLengthRatio }
 }
