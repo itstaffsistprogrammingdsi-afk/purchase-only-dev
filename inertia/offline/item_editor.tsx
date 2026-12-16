@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Ruler, Trash2 } from 'lucide-react'
+import { cmToMm, formatCm } from '@shared/measure/units'
 import MeasureScreen, { type MeasureApplyPatch } from './measure_screen'
 import { activeSetRows, getActiveTargetKey } from './measure_sets'
 import PhotoGrid from './photo_grid'
@@ -56,6 +57,15 @@ function numberOrNull(value: string) {
   return value.trim() !== '' && Number.isFinite(parsed) ? parsed : null
 }
 
+function cmTextFromMm(value: number | null | undefined) {
+  return typeof value === 'number' && Number.isFinite(value) ? formatCm(value) : ''
+}
+
+function cmToMmOrNull(value: string) {
+  const cm = numberOrNull(value)
+  return cm === null ? null : cmToMm(cm)
+}
+
 function latestMeasurements(rows: LocalMeasurement[]) {
   const latest = new Map<DimensionKind, LocalMeasurement>()
   for (const row of rows) {
@@ -94,10 +104,10 @@ function initialForm(item: LocalItem, options: MasterOptions): FormState {
     pricePerUnit: numberText(item.pricePerUnit),
     targetWarehouseId: item.targetWarehouseId ?? '',
     targetDivisionId: item.targetDivisionId ?? '',
-    lengthMm: numberText(item.lengthMm),
-    widthMm: numberText(item.widthMm),
-    heightMm: numberText(item.heightMm),
-    diameterMm: numberText(item.diameterMm),
+    lengthMm: cmTextFromMm(item.lengthMm),
+    widthMm: cmTextFromMm(item.widthMm),
+    heightMm: cmTextFromMm(item.heightMm),
+    diameterMm: cmTextFromMm(item.diameterMm),
     notes: item.notes ?? '',
   }
 }
@@ -165,10 +175,10 @@ export default function ItemEditor({
       pricePerUnit: Math.max(0, Number(current.pricePerUnit.replace(',', '.')) || 0),
       currency: visit.currency || 'IDR',
       notes: current.notes.trim() || null,
-      lengthMm: numberOrNull(current.lengthMm),
-      widthMm: numberOrNull(current.widthMm),
-      heightMm: numberOrNull(current.heightMm),
-      diameterMm: numberOrNull(current.diameterMm),
+      lengthMm: cmToMmOrNull(current.lengthMm),
+      widthMm: cmToMmOrNull(current.widthMm),
+      heightMm: cmToMmOrNull(current.heightMm),
+      diameterMm: cmToMmOrNull(current.diameterMm),
       targetWarehouseId: current.targetWarehouseId || null,
       targetDivisionId: current.targetDivisionId || null,
       version: base.version + 1,
@@ -294,10 +304,10 @@ export default function ItemEditor({
     const current = formRef.current
     const next: FormState = {
       ...current,
-      lengthMm: patch.lengthMm !== undefined ? String(patch.lengthMm) : current.lengthMm,
-      widthMm: patch.widthMm !== undefined ? String(patch.widthMm) : current.widthMm,
-      heightMm: patch.heightMm !== undefined ? String(patch.heightMm) : current.heightMm,
-      diameterMm: patch.diameterMm !== undefined ? String(patch.diameterMm) : current.diameterMm,
+      lengthMm: patch.lengthMm !== undefined ? formatCm(patch.lengthMm) : current.lengthMm,
+      widthMm: patch.widthMm !== undefined ? formatCm(patch.widthMm) : current.widthMm,
+      heightMm: patch.heightMm !== undefined ? formatCm(patch.heightMm) : current.heightMm,
+      diameterMm: patch.diameterMm !== undefined ? formatCm(patch.diameterMm) : current.diameterMm,
     }
     setForm(next)
     formRef.current = next
@@ -625,8 +635,8 @@ export default function ItemEditor({
       </Section>
 
       <Section
-        title="Dimensi (mm)"
-        hint="Opsional saat mencatat. Finalisasi menunggu diameter, atau panjang + lebar + tinggi."
+        title="Dimensi (cm)"
+        hint="Opsional saat mencatat. Satuan cm. Finalisasi menunggu diameter, atau panjang + lebar + tinggi."
       >
         <button
           type="button"
@@ -642,7 +652,7 @@ export default function ItemEditor({
           </InlineNotice>
         )}
 
-        <Field label="Diameter" labelExtra={dimensionBadge('diameter')}>
+        <Field label="Diameter (cm)" labelExtra={dimensionBadge('diameter')}>
           <input
             className="field-input"
             type="number"
@@ -653,7 +663,7 @@ export default function ItemEditor({
             onChange={(event) => update('diameterMm', event.target.value)}
           />
         </Field>
-        <Field label="Panjang" labelExtra={dimensionBadge('length')}>
+        <Field label="Panjang (cm)" labelExtra={dimensionBadge('length')}>
           <input
             className="field-input"
             type="number"
@@ -664,7 +674,7 @@ export default function ItemEditor({
             onChange={(event) => update('lengthMm', event.target.value)}
           />
         </Field>
-        <Field label="Lebar" labelExtra={dimensionBadge('width')}>
+        <Field label="Lebar (cm)" labelExtra={dimensionBadge('width')}>
           <input
             className="field-input"
             type="number"
@@ -675,7 +685,7 @@ export default function ItemEditor({
             onChange={(event) => update('widthMm', event.target.value)}
           />
         </Field>
-        <Field label="Tinggi" labelExtra={dimensionBadge('height')}>
+        <Field label="Tinggi (cm)" labelExtra={dimensionBadge('height')}>
           <input
             className="field-input"
             type="number"

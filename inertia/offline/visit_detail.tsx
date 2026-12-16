@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Camera, Check, Pencil, Plus, Trash2 } from 'lucide-react'
+import { formatCm } from '@shared/measure/units'
 import { listPhotosForItems, type LocalItem, type LocalPhoto, type LocalVisit } from './store'
 import { ScreenHeader, formatDate, formatDateTime, formatMoney } from './ui'
 
 function dimensionsLabel(item: LocalItem) {
-  if (item.diameterMm) return `⌀ ${item.diameterMm} mm`
-  const parts = [item.lengthMm, item.widthMm, item.heightMm].filter(
-    (value): value is number => typeof value === 'number' && value > 0
-  )
-  return parts.length > 0 ? `${parts.join(' × ')} mm` : 'Dimensi belum diisi'
+  if (item.diameterMm) return `⌀ ${formatCm(item.diameterMm)} cm`
+  const parts = [item.lengthMm, item.widthMm, item.heightMm]
+    .filter((value): value is number => typeof value === 'number' && value > 0)
+    .map((value) => formatCm(value))
+  return parts.length > 0 ? `${parts.join(' × ')} cm` : 'Dimensi belum diisi'
 }
 
 function dimensionsComplete(item: LocalItem) {

@@ -13,6 +13,7 @@ import {
 } from '@shared/measure/geometry'
 import { assessLineView, assessView } from '@shared/measure/quality'
 import { shapeLabels, type ShapeKind, type ViewKind } from '@shared/measure/shapes'
+import { cmToMm, formatCm } from '@shared/measure/units'
 import {
   dimensionLabel,
   kindsForShape,
@@ -136,10 +137,6 @@ function roundMmField(value: number) {
   return Math.round(value * 10) / 10
 }
 
-function formatMm(value: number) {
-  return String(roundMmField(value))
-}
-
 function measurementView(side: string): ViewKind {
   return side === 'left' || side === 'right' ? 'side' : 'front'
 }
@@ -200,8 +197,8 @@ export default function MeasureScreen({
   const [step, setStep] = useState<Step>('card')
   const [activeKind, setActiveKind] = useState<Kind>('length')
   const [cardId, setCardId] = useState('ktp')
-  const [customWidth, setCustomWidth] = useState('100')
-  const [customHeight, setCustomHeight] = useState('60')
+  const [customWidth, setCustomWidth] = useState('10')
+  const [customHeight, setCustomHeight] = useState('6')
   const [cardBox, setCardBox] = useState<Box | null>(null)
   const [objectBox, setObjectBox] = useState<Box | null>(null)
   const [corners, setCorners] = useState<Point[]>([])
@@ -283,10 +280,10 @@ export default function MeasureScreen({
 
   const card: CardPreset | null = useMemo(() => {
     if (cardId === 'custom') {
-      const widthMm = Number(customWidth.replace(',', '.'))
-      const heightMm = Number(customHeight.replace(',', '.'))
-      if (!(widthMm > 0) || !(heightMm > 0)) return null
-      return { id: 'custom', name: 'Kustom', widthMm, heightMm }
+      const widthCm = Number(customWidth.replace(',', '.'))
+      const heightCm = Number(customHeight.replace(',', '.'))
+      if (!(widthCm > 0) || !(heightCm > 0)) return null
+      return { id: 'custom', name: 'Kustom', widthMm: widthCm * 10, heightMm: heightCm * 10 }
     }
     return CARD_PRESETS.find((preset) => preset.id === cardId) ?? null
   }, [cardId, customWidth, customHeight])
@@ -390,7 +387,7 @@ export default function MeasureScreen({
 
   const longCardMm = card ? Math.max(card.widthMm, card.heightMm) : 0
   const shortCardMm = card ? Math.min(card.widthMm, card.heightMm) : 0
-  const cardMmLabel = (value: number) => String(Math.round(value * 100) / 100).replace('.', ',')
+  const cardCmLabel = (valueMm: number) => formatCm(valueMm).replace('.', ',')
 
   const preciseAssessment = useMemo(() => {
     if (mode === 'line' || corners.length !== 4) return null
@@ -414,7 +411,7 @@ export default function MeasureScreen({
       return { error: 'Kotak barang belum valid.' }
     }
     if (size.widthMm > 5000 || size.heightMm > 5000) {
-      return { error: 'Ukuran melebihi 5000 mm.' }
+      return { error: 'Ukuran melebihi 500 cm.' }
     }
     return { widthMm: size.widthMm, heightMm: size.heightMm }
   }, [mode, step, card, corners, objectBox, viewBoxHeight])
@@ -433,7 +430,7 @@ export default function MeasureScreen({
     const edited = editedFields[kind]
     if (edited !== undefined) return edited
     const value = setValue(kind)
-    return value === null ? '' : formatMm(value)
+    return value === null ? '' : formatCm(value)
   }
 
   const cbmPreview = useMemo(() => {
@@ -441,7 +438,7 @@ export default function MeasureScreen({
       const raw = editedFields[kind]
       if (raw !== undefined) {
         const value = Number(raw.replace(',', '.'))
-        return Number.isFinite(value) && value > 0 ? value : 0
+        return Number.isFinite(value) && value > 0 ? cmToMm(value) : 0
       }
       return setValue(kind) ?? 0
     }
@@ -836,7 +833,7 @@ export default function MeasureScreen({
         return
       }
       if (lineGeometry.lengthMm > 5000) {
-        setMessage('Ukuran melebihi 5000 mm.')
+        setMessage('Ukuran melebihi 500 cm.')
         return
       }
 
@@ -985,11 +982,11 @@ export default function MeasureScreen({
       const raw = inputValue(kind).trim()
       if (!raw) continue
       const parsed = Number(raw.replace(',', '.'))
-      if (!Number.isFinite(parsed) || parsed <= 0 || parsed > 5000) {
-        setMessage(`Isi ${dimensionLabel(kind).toLowerCase()} antara 0 dan 5000 mm.`)
+      if (!Number.isFinite(parsed) || parsed <= 0 || parsed > 500) {
+        setMessage(`Isi ${dimensionLabel(kind).toLowerCase()} antara 0 dan 500 cm.`)
         return
       }
-      patch[`${kind}Mm`] = roundMmField(parsed)
+      patch[`${kind}Mm`] = cmToMm(parsed)
     }
 
     if (Object.keys(patch).length === 0) {
@@ -1184,7 +1181,7 @@ export default function MeasureScreen({
                       onClick={() => selectKind(kind)}
                     >
                       {dimensionLabel(kind)}
-                      {value !== null ? ` · ${formatMm(value)} mm` : ''}
+                      {value !== null ? ` · ${formatCm(value)} cm` : ''}
                     </button>
                   )
                 })}
@@ -1203,7 +1200,8 @@ export default function MeasureScreen({
               >
                 {CARD_PRESETS.map((preset) => (
                   <option key={preset.id} value={preset.id}>
-                    {preset.name} ({preset.widthMm} x {preset.heightMm} mm)
+                    {preset.name} ({cardCmLabel(preset.widthMm)} x {cardCmLabel(preset.heightMm)}{' '}
+                    cm)
                   </option>
                 ))}
                 <option value="custom">Kustom</option>
@@ -1217,16 +1215,16 @@ export default function MeasureScreen({
                   inputMode="decimal"
                   value={customWidth}
                   onChange={(event) => setCustomWidth(event.target.value)}
-                  aria-label="Lebar kartu (mm)"
-                  placeholder="Lebar mm"
+                  aria-label="Lebar kartu (cm)"
+                  placeholder="Lebar cm"
                 />
                 <input
                   className="field-input"
                   inputMode="decimal"
                   value={customHeight}
                   onChange={(event) => setCustomHeight(event.target.value)}
-                  aria-label="Tinggi kartu (mm)"
-                  placeholder="Tinggi mm"
+                  aria-label="Tinggi kartu (cm)"
+                  placeholder="Tinggi cm"
                 />
               </div>
             )}
@@ -1371,7 +1369,7 @@ export default function MeasureScreen({
                     setMessage(null)
                   }}
                 >
-                  Sisi panjang ({cardMmLabel(longCardMm)} mm)
+                  Sisi panjang ({cardCmLabel(longCardMm)} cm)
                 </button>
                 <button
                   type="button"
@@ -1383,7 +1381,7 @@ export default function MeasureScreen({
                     setMessage(null)
                   }}
                 >
-                  Sisi pendek ({cardMmLabel(shortCardMm)} mm)
+                  Sisi pendek ({cardCmLabel(shortCardMm)} cm)
                 </button>
               </div>
               <span className="field-note">
@@ -1454,7 +1452,7 @@ export default function MeasureScreen({
               {sets.map((set) => {
                 const values = setValues(set)
                 const parts = (Object.keys(values) as Kind[]).map(
-                  (kind) => `${dimensionLabel(kind)} ${formatMm(values[kind]!)} mm`
+                  (kind) => `${dimensionLabel(kind)} ${formatCm(values[kind]!)} cm`
                 )
                 return (
                   <div
@@ -1553,7 +1551,7 @@ export default function MeasureScreen({
                 <div className="measure-field-grid">
                   {relevantKinds.map((kind) => (
                     <label key={kind} className="measure-field">
-                      <span>{dimensionLabel(kind)} (mm)</span>
+                      <span>{dimensionLabel(kind)} (cm)</span>
                       <input
                         className="field-input"
                         inputMode="decimal"

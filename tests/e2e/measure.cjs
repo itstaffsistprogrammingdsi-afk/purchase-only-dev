@@ -469,7 +469,8 @@ async function main() {
 
   // Mode garis default: garis kartu harus diberi tahu sisi panjang/pendek
   await selectPhoto('Atas')
-  const expectedLength = Math.round(((0.542857 - 0.2) / CARD.height) * 53.98 * 10) / 10
+  const expectedLengthMm = Math.round(((0.542857 - 0.2) / CARD.height) * 53.98 * 10) / 10
+  const expectedLengthCm = expectedLengthMm / 10
   await drawLine(
     { x: CARD.x + CARD.width / 2, y: CARD.y },
     { x: CARD.x + CARD.width / 2, y: CARD.y + CARD.height }
@@ -489,8 +490,8 @@ async function main() {
   let values = await measureFieldValues()
   check(
     'Mode garis: panjang sesuai rasio sisi pendek kartu',
-    Math.abs(values['Panjang (mm)'] - expectedLength) <= 2,
-    `${values['Panjang (mm)']} vs ${expectedLength}`
+    Math.abs(values['Panjang (cm)'] - expectedLengthCm) <= 0.2,
+    `${values['Panjang (cm)']} vs ${expectedLengthCm}`
   )
   check(
     'Hasil garis ditandai Estimasi',
@@ -508,7 +509,7 @@ async function main() {
 
   // Koreksi manual
   const panjangField = page.locator('.field-form__field', { hasText: 'Panjang' }).locator('input')
-  await panjangField.fill('210')
+  await panjangField.fill('21')
   await page.waitForTimeout(1200)
   const corrected = await page.evaluate(async () => {
     const db = await new Promise((resolve, reject) => {
@@ -532,7 +533,7 @@ async function main() {
   })
   check(
     'Edit manual menyimpan correctedMm tanpa mengubah measuredMm',
-    corrected.corrected === 210 && Math.abs(corrected.measured - expectedLength) <= 0.2,
+    corrected.corrected === 210 && Math.abs(corrected.measured - expectedLengthMm) <= 0.2,
     JSON.stringify(corrected)
   )
 
@@ -582,13 +583,13 @@ async function main() {
   values = await measureFieldValues()
   check(
     'Precise mode: panjang 200 +-1%',
-    Math.abs(values['Panjang (mm)'] - 200) <= 2,
-    String(values['Panjang (mm)'])
+    Math.abs(values['Panjang (cm)'] - 20) <= 0.2,
+    String(values['Panjang (cm)'])
   )
   check(
     'Precise mode: tinggi 120 +-1%',
-    Math.abs(values['Tinggi (mm)'] - 120) <= 1.2,
-    String(values['Tinggi (mm)'])
+    Math.abs(values['Tinggi (cm)'] - 12) <= 0.12,
+    String(values['Tinggi (cm)'])
   )
   await page.locator('.measure-screen .field-back').click()
   await page.waitForTimeout(400)

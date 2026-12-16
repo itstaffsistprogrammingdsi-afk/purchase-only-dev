@@ -133,7 +133,7 @@ function ScreenArt({ step }: { step: number }) {
   return (
     <svg viewBox="0 0 320 160" role="img" aria-label={screens[3].label}>
       <text x="24" y="60" className="guide-numbers">
-        Estimasi 200 mm
+        Estimasi 20 cm
       </text>
       <line x1="24" y1="90" x2="120" y2="90" className="guide-arrow" />
       <rect x="150" y="30" width="146" height="100" rx="8" className="guide-form" />
