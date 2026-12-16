@@ -770,7 +770,8 @@
   z-index: 60;
   overflow-y: auto;
   background: var(--surface, #f4f4ef);
-  padding: max(44px, calc(16px + env(safe-area-inset-top, 0px))) 16px calc(24px + env(safe-area-inset-bottom, 0px));
+  padding: max(44px, calc(16px + env(safe-area-inset-top, 0px))) 16px
+    calc(24px + env(safe-area-inset-bottom, 0px));
   display: grid;
   gap: 14px;
   align-content: start;
@@ -1257,7 +1258,8 @@
   inset: 0;
   z-index: 80;
   overflow-y: auto;
-  padding: max(44px, calc(18px + env(safe-area-inset-top, 0px))) 16px calc(24px + env(safe-area-inset-bottom, 0px));
+  padding: max(44px, calc(18px + env(safe-area-inset-top, 0px))) 16px
+    calc(24px + env(safe-area-inset-bottom, 0px));
   background: var(--surface, #f4f4ef);
   display: grid;
   gap: 14px;
@@ -1623,4 +1625,239 @@
   .measure-field-grid {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* Line measurement targets and multiple photo history */
+.field-photo-tile__preview {
+  position: relative;
+}
+
+.field-photo-tile.is-required {
+  border-color: color-mix(in srgb, var(--tone-warning-fg, #a15c00) 45%, var(--line));
+}
+
+.field-photo-required {
+  position: absolute;
+  left: 4px;
+  top: 4px;
+  max-width: calc(100% - 8px);
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgb(161 92 0 / 90%);
+  color: #fff;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1.5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.field-photo-required.is-optional {
+  background: rgb(16 32 26 / 58%);
+  font-weight: 600;
+}
+
+.field-photo-required.is-satisfied {
+  background: rgb(28 124 74 / 92%);
+}
+
+.measure-ref-side {
+  display: grid;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card, #fff);
+}
+
+.measure-ref-side__buttons {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.measure-ref-side__buttons .field-choice {
+  min-height: 44px;
+}
+
+.photo-shape-row {
+  display: grid;
+  gap: 4px;
+}
+
+.field-photo-requirement-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid color-mix(in srgb, var(--tone-warning-fg, #a15c00) 35%, var(--line));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--tone-warning-fg, #a15c00) 8%, var(--card));
+  font-size: 12px;
+}
+
+.field-photo-requirement-head.is-ready {
+  border-color: color-mix(in srgb, var(--tone-success-fg, #1c7c4a) 35%, var(--line));
+  background: color-mix(in srgb, var(--tone-success-fg, #1c7c4a) 8%, var(--card));
+}
+
+.field-required-badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgb(161 92 0 / 92%);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.field-photo-requirement-head.is-ready .field-required-badge {
+  background: rgb(28 124 74 / 92%);
+}
+
+.field-photo-tile__count {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgb(16 32 26 / 78%);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.photo-target-row,
+.measure-target-row,
+.measure-dimension-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.photo-part-name,
+.measure-part-name {
+  display: grid;
+  gap: 4px;
+}
+
+.measure-photo-requirement {
+  display: grid;
+  gap: 4px;
+}
+
+.measure-badge.is-warning {
+  background: color-mix(in srgb, var(--tone-warning-fg, #a15c00) 16%, transparent);
+  color: var(--tone-warning-fg, #a15c00);
+}
+
+.measure-saved-sets {
+  display: grid;
+  gap: 8px;
+}
+
+.measure-saved-sets h3 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.measure-saved-set {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-2, #fff);
+}
+
+.measure-saved-set.is-active {
+  border-color: var(--accent);
+}
+
+.measure-saved-set > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  font-size: 12px;
+}
+
+.measure-saved-set span {
+  color: var(--muted);
+}
+
+.measure-saved-set .field-button {
+  flex: 0 0 auto;
+  min-height: 44px;
+}
+
+.measure-line__stroke {
+  fill: none;
+  stroke-width: 6;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.measure-line-line--card .measure-line__stroke {
+  stroke: #f2c14e;
+}
+
+.measure-line-line--object .measure-line__stroke {
+  stroke: var(--accent, #4cc38a);
+}
+
+.field-photo-history {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px;
+  font-size: 12px;
+}
+
+.field-photo-history summary {
+  cursor: pointer;
+  min-height: 32px;
+  display: flex;
+  align-items: center;
+  font-weight: 650;
+}
+
+.field-photo-history ul {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.field-photo-history li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.field-photo-history .field-link-button {
+  min-height: 44px;
+}
+
+@media (min-width: 720px) {
+  .measure-saved-sets {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .measure-saved-sets h3 {
+    grid-column: 1 / -1;
+  }
+}
+
+.measure-plane-warning {
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--tone-warning-fg, #a15c00) 45%, var(--line));
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--tone-warning-fg, #a15c00) 10%, var(--card));
+  color: var(--tone-warning-fg, #a15c00);
+  font-size: 12.5px;
+  line-height: 1.45;
 }

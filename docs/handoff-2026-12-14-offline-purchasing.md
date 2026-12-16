@@ -411,8 +411,8 @@ Test data debug dibersihkan setelah verifikasi.
 - **Deployment production** dengan database nyata, backup, domain/SSL, process manager, monitoring.
 - **Acceptance test** dengan tim bisnis.
 - Tabel `purchase_capture_submissions` belum dibuat; hanya `purchase_capture_links`.
-- UI hanya satu foto aktif per sisi; schema mendukung banyak foto.
-- Pengukuran foto sudah terintegrasi: mode cepat 2 kotak (default), mode presisi, panduan offline, badge "Dari foto (±)"/"Dikoreksi", sync measurement. E2E: `tests/e2e/measure.cjs`. Yang belum: validasi perangkat fisik dan kalibrasi akurasi.
+- Foto mendukung beberapa foto per sisi dan target ukur (Barang/Kemasan/Bagian set); foto target berbeda tidak saling menimpa.
+- Pengukuran foto sudah terintegrasi: mode garis default (kartu potret, garis acuan + garis barang per dimensi, status Estimasi), mode presisi opsional, target Barang/Kemasan/Bagian set, set tersimpan dengan pilihan "Gunakan untuk item", panduan offline, badge "Dari foto (±)"/"Dikoreksi", sync measurement mode garis/target. E2E: `tests/e2e/measure.cjs` (25 check lokal tanpa shell offline; check offline shell untuk build produksi). Yang belum: validasi perangkat fisik dan kalibrasi akurasi.
 - Product review create hanya superadmin; reviewer lain perlu alur persetujuan terpisah.
 - `purchase_dev` schema drift perlu diperbaiki sebelum memakai dev DB untuk finalization.
 - Debug DB migration state tidak tercatat di `adonis_schema`; jangan jalankan migration runner sembarangan.

@@ -1,4 +1,4 @@
-/*
+﻿/*
  * E2E pengukuran dari foto (mode cepat & presisi) di PWA lapangan.
  *
  * Jalankan:
@@ -28,7 +28,7 @@ if (!PASS) {
 const results = []
 function check(name, condition, detail = '') {
   results.push({ name, ok: Boolean(condition), detail })
-  console.log(`${condition ? 'PASS' : 'FAIL'} ${name}${detail ? ` — ${detail}` : ''}`)
+  console.log(`${condition ? 'PASS' : 'FAIL'} ${name}${detail ? ` â€” ${detail}` : ''}`)
 }
 
 const CARD = { x: 0.04, y: 0.05714, width: 0.171, height: 0.15429 }
@@ -206,7 +206,9 @@ async function seed(page, ownerId, visitId) {
       context.fillStyle = '#f8c14e'
       context.fillRect(270, 150, 380, 220)
 
-      const blob = await new Promise((resolve) => canvas.toBlob((value) => resolve(value), 'image/png'))
+      const blob = await new Promise((resolve) =>
+        canvas.toBlob((value) => resolve(value), 'image/png')
+      )
       const bytes = await blob.arrayBuffer()
       const digest = await crypto.subtle.digest('SHA-256', bytes)
       const sha256 = [...new Uint8Array(digest)]
@@ -219,11 +221,13 @@ async function seed(page, ownerId, visitId) {
         sphere: makeItem('Barang bola E2E'),
       }
 
-      const photos = Object.values(items).map((item) => ({
+      const encode = (item, side) => ({
         id: crypto.randomUUID(),
         ownerId,
         itemId: item.id,
-        side: 'front',
+        side,
+        targetKind: 'item',
+        targetName: null,
         path: '',
         sha256,
         blob,
@@ -235,13 +239,14 @@ async function seed(page, ownerId, visitId) {
         dirty: true,
         syncState: 'pending',
         updatedAt: now,
-      }))
-      photos.push({
-        ...photos[0],
-        id: crypto.randomUUID(),
-        itemId: items.box.id,
-        side: 'right',
       })
+      const photos = [
+        encode(items.box, 'top'),
+        encode(items.box, 'front'),
+        encode(items.cylinder, 'top'),
+        encode(items.cylinder, 'front'),
+        encode(items.sphere, 'front'),
+      ]
 
       const stores = ['visits', 'items', 'photos']
       await new Promise((resolve, reject) => {
@@ -276,6 +281,7 @@ async function main() {
   )
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } })
   const page = await context.newPage()
+  page.on('dialog', (dialog) => dialog.accept())
 
   const consoleErrors = []
   page.on('console', (message) => {
@@ -347,8 +353,28 @@ async function main() {
     await page.waitForTimeout(900)
   }
 
-  // Panduan pertama kali + screenshot
+  // Bagian foto: tanda wajib / opsional dan bentuk
   await openItem(seeded.items.box)
+  const photoRequirementHead = await page.locator('.field-photo-requirement-head').innerText()
+  const photoBadges = await page.locator('.field-photo-required').allTextContents()
+  const photoShapeValue = await page.locator('.photo-shape-row select').inputValue()
+  const photoTileLabels = await page.locator('.field-photo-tile__body strong').allTextContents()
+  check(
+    'Bagian foto hanya menandai patokan wajib',
+    photoRequirementHead.includes('Foto wajib lengkap') &&
+      photoRequirementHead.includes('Patokan') &&
+      photoBadges.length <= 2 &&
+      photoBadges.every((text) => text.includes('Wajib')),
+    `${photoRequirementHead} | ${photoBadges.join(', ')}`
+  )
+  check(
+    'Patokan wajib tampil berdekatan di awal',
+    photoTileLabels[0] === 'Atas' && photoTileLabels[1] === 'Depan',
+    photoTileLabels.join(', ')
+  )
+  check('Bentuk barang di bagian foto tersimpan', photoShapeValue === 'box', photoShapeValue)
+
+  // Panduan pertama kali + screenshot
   await openMeasure(page)
   const guideVisible = await page.locator('.measure-guide').isVisible()
   check('Panduan muncul saat pertama membuka', guideVisible)
@@ -368,7 +394,10 @@ async function main() {
   await page.waitForSelector('.field-app')
   await page.waitForTimeout(700)
   await openMeasure(page)
-  check('Panduan tidak muncul lagi setelah reload', (await page.locator('.measure-guide').count()) === 0)
+  check(
+    'Panduan tidak muncul lagi setelah reload',
+    (await page.locator('.measure-guide').count()) === 0
+  )
 
   await page.locator('.measure-help').click()
   await page.waitForTimeout(300)
@@ -392,27 +421,84 @@ async function main() {
 
   const thumbs = await page.locator('.measure-photo').allTextContents()
   check(
-    'Thumbnail menjelaskan field yang diisi',
-    thumbs.some((text) => text.includes('Panjang + Tinggi')) &&
-      thumbs.some((text) => text.includes('Lebar')),
+    'Thumbnail menampilkan sisi dan target Barang',
+    thumbs.some((text) => text.includes('Atas')) &&
+      thumbs.some((text) => text.includes('Depan')) &&
+      thumbs.every((text) => text.includes('Barang')),
     thumbs.join(' | ')
   )
 
-  // Quick mode kotak
-  await drawBox(page, CARD)
+  const targetTabs = await page.locator('.measure-target-row button').allTextContents()
+  check(
+    'Tab target Barang, Kemasan, Bagian set tersedia',
+    targetTabs.some((text) => text.includes('Barang')) &&
+      targetTabs.some((text) => text.includes('Kemasan')) &&
+      targetTabs.some((text) => text.includes('Bagian set')),
+    targetTabs.join(' | ')
+  )
+  check(
+    'Status foto sesuai bentuk muncul',
+    (await page.locator('.measure-photo-requirement').innerText()).includes('Foto sesuai bentuk')
+  )
+  check(
+    'Peringatan kartu dan barang sebidang tampil',
+    (await page.locator('.measure-plane-warning').innerText()).includes('sama jauh dari kamera')
+  )
+
+  async function measureFieldValues() {
+    return page
+      .locator('.measure-field')
+      .evaluateAll((fields) =>
+        Object.fromEntries(
+          fields.map((field) => [
+            field.querySelector('span')?.textContent?.trim() ?? '',
+            Number(field.querySelector('input')?.value),
+          ])
+        )
+      )
+  }
+
+  async function selectPhoto(side) {
+    await page.locator('.measure-photo', { hasText: side }).first().click()
+    await page.waitForTimeout(250)
+  }
+
+  async function drawLine(from, to) {
+    await dragBox(page, from, to)
+  }
+
+  // Mode garis default: garis kartu harus diberi tahu sisi panjang/pendek
+  await selectPhoto('Atas')
+  const expectedLengthMm = Math.round(((0.542857 - 0.2) / CARD.height) * 53.98 * 10) / 10
+  const expectedLengthCm = expectedLengthMm / 10
+  await drawLine(
+    { x: CARD.x + CARD.width / 2, y: CARD.y },
+    { x: CARD.x + CARD.width / 2, y: CARD.y + CARD.height }
+  )
+  check(
+    'Pilihan sisi kartu (panjang/pendek) tersedia',
+    (await page.locator('.measure-ref-side button').count()) === 2
+  )
+  await page.getByRole('button', { name: /Sisi pendek/ }).click()
+  await page.waitForTimeout(150)
   await page.getByRole('button', { name: 'Lanjut ke barang' }).click()
   await page.waitForTimeout(300)
-  await drawBox(page, OBJECT)
+  await drawLine({ x: 0.4, y: 0.2 }, { x: 0.4, y: 0.542857 })
   await page.getByRole('button', { name: 'Lihat hasil' }).click()
   await page.waitForTimeout(500)
 
-  let values = await page.locator('.measure-field input').evaluateAll((inputs) =>
-    inputs.map((input) => Number(input.value))
+  let values = await measureFieldValues()
+  check(
+    'Mode garis: panjang sesuai rasio sisi pendek kartu',
+    Math.abs(values['Panjang (cm)'] - expectedLengthCm) <= 0.2,
+    `${values['Panjang (cm)']} vs ${expectedLengthCm}`
   )
-  check('Quick mode: panjang 200 ±2%', Math.abs(values[0] - 200) <= 4, String(values[0]))
-  check('Quick mode: tinggi 120 ±2%', Math.abs(values[1] - 120) <= 2.4, String(values[1]))
+  check(
+    'Hasil garis ditandai Estimasi',
+    (await page.locator('.measure-result__meta').innerText()).includes('Estimasi')
+  )
 
-  await page.getByRole('button', { name: 'Terapkan ke item' }).click()
+  await page.getByRole('button', { name: 'Gunakan untuk item pembelian' }).click()
   await page.waitForTimeout(700)
   const quickBadges = await page.locator('.measure-badge').allTextContents()
   check(
@@ -423,7 +509,7 @@ async function main() {
 
   // Koreksi manual
   const panjangField = page.locator('.field-form__field', { hasText: 'Panjang' }).locator('input')
-  await panjangField.fill('210')
+  await panjangField.fill('21')
   await page.waitForTimeout(1200)
   const corrected = await page.evaluate(async () => {
     const db = await new Promise((resolve, reject) => {
@@ -439,39 +525,24 @@ async function main() {
     })
     db.close()
     const length = rows.find((row) => row.kind === 'length')
-    return { measured: length?.measuredMm, corrected: length?.correctedMm, version: length?.version }
+    return {
+      measured: length?.measuredMm,
+      corrected: length?.correctedMm,
+      version: length?.version,
+    }
   })
   check(
     'Edit manual menyimpan correctedMm tanpa mengubah measuredMm',
-    corrected.corrected === 210 && corrected.measured === 200,
+    corrected.corrected === 210 && Math.abs(corrected.measured - expectedLengthMm) <= 0.2,
     JSON.stringify(corrected)
   )
 
-  // Retake foto → measurement lama stale
-  const retakeBytes = await page.evaluate(async () => {
-    const canvas = document.createElement('canvas')
-    canvas.width = 320
-    canvas.height = 220
-    const context = canvas.getContext('2d')
-    context.fillStyle = '#e8e8e2'
-    context.fillRect(0, 0, 320, 220)
-    context.fillStyle = '#224422'
-    context.fillRect(40, 40, 90, 60)
-    const blob = await new Promise((resolve) => canvas.toBlob((value) => resolve(value), 'image/png'))
-    return [...new Uint8Array(await blob.arrayBuffer())]
-  })
-  const chooserPromise = page.waitForEvent('filechooser')
+  // Hapus foto acuan -> measurement yang memakai foto itu stale
   await page
-    .locator('.field-photo-tile', { hasText: 'Depan' })
-    .getByRole('button', { name: 'Ganti' })
+    .locator('.field-photo-tile', { hasText: 'Atas' })
+    .getByRole('button', { name: 'Hapus foto Atas' })
     .click()
-  const chooser = await chooserPromise
-  await chooser.setFiles({
-    name: 'retake.png',
-    mimeType: 'image/png',
-    buffer: Buffer.from(retakeBytes),
-  })
-  await page.waitForTimeout(1800)
+  await page.waitForTimeout(1000)
 
   const staleCount = await page.evaluate(async (itemId) => {
     const db = await new Promise((resolve, reject) => {
@@ -488,13 +559,11 @@ async function main() {
     db.close()
     return rows.filter((row) => row.itemId === itemId && row.stale).length
   }, seeded.items.box)
-  check('Retake foto menandai measurement stale', staleCount > 0, String(staleCount))
+  check('Hapus foto menandai measurement stale', staleCount > 0, String(staleCount))
 
   // Precise mode (tanpa apply)
   await openMeasure(page)
-  await page.getByRole('button', { name: 'Lewati' }).count().then(async (count) => {
-    if (count) await page.getByRole('button', { name: 'Lewati' }).click()
-  })
+  await closeGuide(page)
   await page.getByRole('button', { name: 'Foto miring? Pakai mode presisi' }).click()
   await page.waitForTimeout(300)
 
@@ -511,11 +580,17 @@ async function main() {
   await drawBox(page, OBJECT)
   await page.getByRole('button', { name: 'Lihat hasil' }).click()
   await page.waitForTimeout(500)
-  values = await page.locator('.measure-field input').evaluateAll((inputs) =>
-    inputs.map((input) => Number(input.value))
+  values = await measureFieldValues()
+  check(
+    'Precise mode: panjang 200 +-1%',
+    Math.abs(values['Panjang (cm)'] - 20) <= 0.2,
+    String(values['Panjang (cm)'])
   )
-  check('Precise mode: panjang 200 ±1%', Math.abs(values[0] - 200) <= 2, String(values[0]))
-  check('Precise mode: tinggi 120 ±1%', Math.abs(values[1] - 120) <= 1.2, String(values[1]))
+  check(
+    'Precise mode: tinggi 120 +-1%',
+    Math.abs(values['Tinggi (cm)'] - 12) <= 0.12,
+    String(values['Tinggi (cm)'])
+  )
   await page.locator('.measure-screen .field-back').click()
   await page.waitForTimeout(400)
 
@@ -524,10 +599,12 @@ async function main() {
   await openMeasure(page)
   await closeGuide(page)
   await page.getByRole('button', { name: 'Tabung' }).click()
-  await drawBox(page, CARD)
+  await selectPhoto('Atas')
+  await drawLine({ x: CARD.x, y: CARD.y + 0.022 }, { x: CARD.x + CARD.width, y: CARD.y + 0.022 })
+  await page.getByRole('button', { name: /Sisi pendek/ }).click()
   await page.getByRole('button', { name: 'Lanjut ke barang' }).click()
   await page.waitForTimeout(300)
-  await drawBox(page, OBJECT)
+  await drawLine({ x: 0.26, y: 0.25 }, { x: 0.66, y: 0.25 })
   await page.getByRole('button', { name: 'Lihat hasil' }).click()
   await page.waitForTimeout(500)
   const cylinderFields = await page.locator('.measure-field').allTextContents()
@@ -538,7 +615,7 @@ async function main() {
       cylinderFields.some((text) => text.includes('Tinggi')),
     cylinderFields.join(' | ')
   )
-  await page.getByRole('button', { name: 'Terapkan ke item' }).click()
+  await page.getByRole('button', { name: 'Gunakan untuk item pembelian' }).click()
   await page.waitForTimeout(600)
 
   // Bola: hanya diameter
@@ -546,10 +623,15 @@ async function main() {
   await openMeasure(page)
   await closeGuide(page)
   await page.getByRole('button', { name: 'Bola' }).click()
-  await drawBox(page, CARD)
+  await selectPhoto('Depan')
+  await drawLine({ x: CARD.x, y: CARD.y + 0.022 }, { x: CARD.x + CARD.width, y: CARD.y + 0.022 })
+  await page.getByRole('button', { name: /Sisi pendek/ }).click()
   await page.getByRole('button', { name: 'Lanjut ke barang' }).click()
   await page.waitForTimeout(300)
-  await drawBox(page, SQUARE)
+  await drawLine(
+    { x: SQUARE.x, y: SQUARE.y + 0.04 },
+    { x: SQUARE.x + SQUARE.width, y: SQUARE.y + 0.04 }
+  )
   await page.getByRole('button', { name: 'Lihat hasil' }).click()
   await page.waitForTimeout(500)
   const sphereFields = await page.locator('.measure-field').allTextContents()
@@ -558,9 +640,8 @@ async function main() {
     sphereFields.length === 1 && sphereFields[0].includes('Diameter'),
     sphereFields.join(' | ')
   )
-  await page.getByRole('button', { name: 'Terapkan ke item' }).click()
+  await page.getByRole('button', { name: 'Gunakan untuk item pembelian' }).click()
   await page.waitForTimeout(600)
-
   // Sync berulang dengan network dicegat
   await page.evaluate(() => {
     window.location.hash = '#/'
@@ -573,7 +654,11 @@ async function main() {
   }
   const firstCalls = captureCalls.filter((url) => url.includes('/measurements/')).length
   const uniqueCalls = new Set(captureCalls.filter((url) => url.includes('/measurements/'))).size
-  check('Sync mengirim tiap measurement sekali', firstCalls === uniqueCalls, `${firstCalls}/${uniqueCalls}`)
+  check(
+    'Sync mengirim tiap measurement sekali',
+    firstCalls === uniqueCalls,
+    `${firstCalls}/${uniqueCalls}`
+  )
   check('Ada measurement yang disinkronkan', firstCalls >= 2, String(firstCalls))
 
   const secondSync = page.getByRole('button', { name: 'Sinkronkan draft' })
@@ -591,26 +676,29 @@ async function main() {
   )
   consoleErrors.length = 0
 
-  // Offline: panduan tetap bisa dibuka dari shell cache
-  await page.evaluate((hash) => {
-    window.location.hash = hash
-  }, `#/visit/${visitId}/item/${seeded.items.box}`)
-  await page.waitForTimeout(600)
-  await context.setOffline(true)
-  await page.reload()
-  await page.waitForSelector('.field-app', { timeout: 20000 })
-  await page.waitForTimeout(800)
-  await openMeasure(page).catch(() => undefined)
-  const offlineScreen = await page.locator('.measure-screen').count()
-  if (offlineScreen) {
-    await page.locator('.measure-help').click()
-    await page.waitForTimeout(300)
-    check('Panduan bisa dibuka saat offline', await page.locator('.measure-guide').isVisible())
-    await closeGuide(page)
-  } else {
-    check('Layar ukur terbuka saat offline', false)
+  // Offline: panduan tetap bisa dibuka dari shell cache (hanya build produksi)
+  const offlineEnabled = process.env.MEASURE_E2E_OFFLINE !== '0'
+  if (offlineEnabled) {
+    await page.evaluate((hash) => {
+      window.location.hash = hash
+    }, `#/visit/${visitId}/item/${seeded.items.box}`)
+    await page.waitForTimeout(600)
+    await context.setOffline(true)
+    await page.reload()
+    await page.waitForSelector('.field-app', { timeout: 20000 })
+    await page.waitForTimeout(800)
+    await openMeasure(page).catch(() => undefined)
+    const offlineScreen = await page.locator('.measure-screen').count()
+    if (offlineScreen) {
+      await page.locator('.measure-help').click()
+      await page.waitForTimeout(300)
+      check('Panduan bisa dibuka saat offline', await page.locator('.measure-guide').isVisible())
+      await closeGuide(page)
+    } else {
+      check('Layar ukur terbuka saat offline', false)
+    }
+    await context.setOffline(false)
   }
-  await context.setOffline(false)
 
   // Overflow horizontal 360/390
   for (const width of [360, 390]) {

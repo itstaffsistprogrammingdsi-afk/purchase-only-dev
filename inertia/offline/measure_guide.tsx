@@ -1,26 +1,26 @@
-import { useEffect, useState } from 'react'
+﻿import { useEffect, useState } from 'react'
 import { Pause, Play, X } from 'lucide-react'
 
 const screens = [
   {
-    title: 'Tempel kartu di sisi barang',
-    text: 'Kartu harus menempel di sisi yang difoto, bukan tergeletak di meja.',
-    label: 'Animasi kartu menempel pada sisi barang',
+    title: 'Pilih target dan foto',
+    text: 'Tentukan Barang, Kemasan, atau Bagian set. Ambil foto sesuai bentuk; kartu boleh potret atau mendatar.',
+    label: 'Diagram target barang, kemasan, dan kartu potret',
   },
   {
-    title: 'Foto lurus dari depan',
-    text: 'Tegakkan HP dan arahkan lurus ke sisi barang. Jarak sekitar 3x tebal barang.',
-    label: 'Animasi HP miring lalu ditegakkan dengan garis level',
+    title: 'Sejajarkan kartu dan barang',
+    text: 'Kartu boleh dipegang, asal rata di samping sisi barang yang diukur dan sama jauh dari kamera. Arahkan kamera tegak lurus.',
+    label: 'Animasi HP ditegakkan dengan garis level',
   },
   {
-    title: 'Tarik dari sudut ke sudut',
-    text: 'Tarik diagonal mengikuti kartu (kuning), lalu barang (hijau).',
-    label: 'Animasi dua kotak mengikuti kartu lalu barang',
+    title: 'Tarik garis acuan lalu garis barang',
+    text: 'Untuk tiap dimensi, tarik satu garis pada sisi kartu, pilih sisi panjang atau pendek, lalu garis ujung ke ujung barang.',
+    label: 'Animasi garis kuning pada kartu lalu garis hijau pada barang',
   },
   {
-    title: 'Cek hasilnya, lalu Terapkan',
-    text: 'Angka bisa diedit sebelum masuk ke kolom item.',
-    label: 'Animasi angka dimensi mengisi kolom item',
+    title: 'Cek estimasi, lalu pilih set',
+    text: 'Hasil garis berstatus estimasi. Pilih set yang dipakai untuk item; set target lain tetap tersimpan sebagai bukti.',
+    label: 'Animasi angka estimasi mengisi kolom item',
   },
 ]
 
@@ -44,23 +44,23 @@ function StaticSteps({ step }: { step: number }) {
   const items =
     step === 0
       ? [
-          'Tempel kartu rata di sisi barang',
-          'Jangan biarkan kartu di meja',
-          'Pastikan seluruh kartu terlihat',
+          'Pilih Barang, Kemasan, atau Bagian set',
+          'Kartu boleh potret atau mendatar',
+          'Saran foto: balok = Atas + sisi tegak',
         ]
       : step === 1
         ? [
+            'Kartu boleh dipegang di samping barang',
+            'Kartu dan barang sama jauh dari kamera',
             'Pegang HP tegak lurus',
-            'Sejajarkan dengan sisi barang',
-            'Jarak sekitar 3x tebal barang',
           ]
         : step === 2
           ? [
-              'Tarik diagonal di kartu (kuning)',
-              'Tarik diagonal di barang (hijau)',
-              'Periksa kedua kotak',
+              'Tarik garis pada sisi kartu (kuning)',
+              'Pilih sisi panjang atau pendek',
+              'Tarik garis ujung ke ujung barang (hijau)',
             ]
-          : ['Periksa angka lebar dan tinggi', 'Edit bila perlu', 'Tekan Terapkan ke item']
+          : ['Hasil garis adalah estimasi', 'Edit angka bila perlu', 'Pilih set untuk item']
 
   return (
     <ol className="measure-guide__steps">
@@ -75,25 +75,28 @@ function ScreenArt({ step }: { step: number }) {
   if (step === 0) {
     return (
       <svg viewBox="0 0 320 160" role="img" aria-label={screens[0].label}>
-        <rect x="24" y="30" width="120" height="100" rx="8" className="guide-box" />
-        <rect x="44" y="60" width="44" height="28" rx="4" className="guide-card guide-card--good" />
-        <text x="44" y="150" className="guide-caption">
-          Benar
+        <rect x="18" y="36" width="86" height="76" rx="8" className="guide-box" />
+        <rect x="34" y="56" width="42" height="34" rx="4" className="guide-card guide-card--good" />
+        <text x="26" y="138" className="guide-caption">
+          Barang / kemasan
         </text>
-        <path d="M70 74 l10 10 m0 -10 l-10 10" className="guide-check" />
-        <rect x="190" y="30" width="60" height="100" rx="8" className="guide-box" />
         <rect
-          x="150"
-          y="136"
-          width="44"
-          height="28"
-          rx="4"
-          className="guide-card guide-card--bad"
+          x="128"
+          y="42"
+          width="54"
+          height="70"
+          rx="5"
+          className="guide-card guide-card--good"
         />
-        <text x="206" y="150" className="guide-caption">
-          Salah
+        <line x1="155" y1="48" x2="155" y2="106" className="guide-level" />
+        <rect x="232" y="48" width="54" height="70" rx="5" className="guide-box" />
+        <line x1="259" y1="56" x2="259" y2="110" className="guide-level" />
+        <text x="126" y="138" className="guide-caption">
+          Kartu potret
         </text>
-        <path d="M160 120 l30 30 m0 -30 l-30 30" className="guide-cross" />
+        <text x="228" y="138" className="guide-caption">
+          Target terpisah
+        </text>
       </svg>
     )
   }
@@ -106,7 +109,7 @@ function ScreenArt({ step }: { step: number }) {
         <line x1="24" y1="80" x2="200" y2="80" className="guide-level" />
         <line x1="80" y1="40" x2="220" y2="120" className="guide-tilt" />
         <text x="24" y="140" className="guide-caption">
-          Luruskan dengan garis
+          Kartu dan sisi harus sebidang
         </text>
       </svg>
     )
@@ -117,16 +120,12 @@ function ScreenArt({ step }: { step: number }) {
       <svg viewBox="0 0 320 160" role="img" aria-label={screens[2].label}>
         <rect x="20" y="30" width="100" height="100" rx="8" className="guide-box" />
         <rect x="36" y="52" width="52" height="34" rx="4" className="guide-card guide-card--good" />
-        <rect x="40" y="56" width="64" height="46" rx="3" className="guide-drag guide-drag--card" />
+        <line x1="42" y1="70" x2="82" y2="70" className="guide-level" />
         <rect x="180" y="30" width="120" height="100" rx="8" className="guide-box" />
-        <rect
-          x="196"
-          y="42"
-          width="88"
-          height="76"
-          rx="3"
-          className="guide-drag guide-drag--object"
-        />
+        <line x1="196" y1="72" x2="284" y2="72" className="guide-drag guide-drag--object" />
+        <text x="24" y="148" className="guide-caption">
+          Garis kartu kuning, garis barang hijau
+        </text>
       </svg>
     )
   }
@@ -134,7 +133,7 @@ function ScreenArt({ step }: { step: number }) {
   return (
     <svg viewBox="0 0 320 160" role="img" aria-label={screens[3].label}>
       <text x="24" y="60" className="guide-numbers">
-        200 × 120
+        Estimasi 20 cm
       </text>
       <line x1="24" y1="90" x2="120" y2="90" className="guide-arrow" />
       <rect x="150" y="30" width="146" height="100" rx="8" className="guide-form" />
@@ -151,7 +150,6 @@ function ScreenArt({ step }: { step: number }) {
     </svg>
   )
 }
-
 export default function MeasureGuide({
   initialScreen = 0,
   onClose,

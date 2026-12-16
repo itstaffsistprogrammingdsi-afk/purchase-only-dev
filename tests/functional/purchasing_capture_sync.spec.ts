@@ -218,6 +218,8 @@ test.group('Field capture sync', (group) => {
         ],
         start: { x: 0.12, y: 0.12 },
         end: { x: 0.38, y: 0.12 },
+        targetKind: 'package',
+        targetName: 'Boks',
       },
       reference: { name: 'KTP', widthMm: 85.6, heightMm: 54 },
       measuredMm: 123.4,
@@ -237,6 +239,8 @@ test.group('Field capture sync', (group) => {
     assert.equal(created.body().measuredMm, 123.4)
     assert.equal(created.body().version, 1)
     assert.equal(created.body().points.start.x, 0.12)
+    assert.equal(created.body().points.targetKind, 'package')
+    assert.equal(created.body().points.targetName, 'Boks')
 
     const retry = await client
       .put(`/api/purchasing/capture/measurements/${measurementId}`)
@@ -346,5 +350,71 @@ test.group('Field capture sync', (group) => {
       .withCsrfToken()
       .json({ ...base, measuredMm: 6000 })
     tooLarge.assertStatus(422)
+  })
+
+  test('stores line-mode measurements with target and line points', async ({ client, assert }) => {
+    const measurementId = crypto.randomUUID()
+    const linePoints = {
+      cardStart: { x: 0.1, y: 0.1 },
+      cardEnd: { x: 0.4, y: 0.1 },
+      start: { x: 0.5, y: 0.2 },
+      end: { x: 0.8, y: 0.2 },
+      targetKind: 'package',
+      targetName: null,
+      referenceSide: 'short',
+    }
+    const base = {
+      itemId,
+      photoId,
+      kind: 'length',
+      label: 'Kemasan · Panjang',
+      mode: 'line',
+      shape: 'box',
+      view: 'front',
+      cardBox: null,
+      objectBox: null,
+      points: linePoints,
+      reference: { name: 'KTP', widthMm: 85.6, heightMm: 53.98 },
+      measuredMm: 161.94,
+      correctedMm: null,
+      quality: 'estimate',
+      method: 'photo_manual',
+      version: 1,
+    }
+
+    const created = await client
+      .put(`/api/purchasing/capture/measurements/${measurementId}`)
+      .loginAs(procurement)
+      .withCsrfToken()
+      .json(base)
+    created.assertStatus(200)
+    assert.equal(created.body().mode, 'line')
+    assert.equal(created.body().points.targetKind, 'package')
+    assert.equal(created.body().points.referenceSide, 'short')
+    assert.equal(created.body().points.cardStart.x, 0.1)
+    assert.equal(created.body().points.start.x, 0.5)
+    assert.equal(created.body().measuredMm, 161.94)
+
+    const retry = await client
+      .put(`/api/purchasing/capture/measurements/${measurementId}`)
+      .loginAs(procurement)
+      .withCsrfToken()
+      .json(base)
+    retry.assertStatus(200)
+    assert.equal(retry.body().version, 1)
+
+    const missingObjectLine = await client
+      .put(`/api/purchasing/capture/measurements/${crypto.randomUUID()}`)
+      .loginAs(procurement)
+      .withCsrfToken()
+      .json({ ...base, points: { ...linePoints, end: null } })
+    missingObjectLine.assertStatus(422)
+
+    const invalidTarget = await client
+      .put(`/api/purchasing/capture/measurements/${crypto.randomUUID()}`)
+      .loginAs(procurement)
+      .withCsrfToken()
+      .json({ ...base, points: { ...linePoints, targetKind: 'other' } })
+    invalidTarget.assertStatus(422)
   })
 })
