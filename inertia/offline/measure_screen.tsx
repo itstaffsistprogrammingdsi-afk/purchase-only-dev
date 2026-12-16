@@ -5,9 +5,11 @@ import {
   computeHomography,
   measureLineMm,
   referenceCorners,
+  referenceSideForLine,
   segmentLengthPx,
   type LineSegment,
   type Point,
+  type ReferenceSide,
 } from '@shared/measure/geometry'
 import { assessLineView, assessView } from '@shared/measure/quality'
 import { shapeLabels, type ShapeKind, type ViewKind } from '@shared/measure/shapes'
@@ -205,6 +207,7 @@ export default function MeasureScreen({
   const [corners, setCorners] = useState<Point[]>([])
   const [cardLine, setCardLine] = useState<LineSegment | null>(null)
   const [objectLine, setObjectLine] = useState<LineSegment | null>(null)
+  const [referenceSide, setReferenceSide] = useState<'auto' | ReferenceSide>('auto')
   const [drag, setDrag] = useState<DragState | null>(null)
   const [zoom, setZoom] = useState(1)
   const [editedFields, setEditedFields] = useState<Partial<Record<Kind, string>>>({})
@@ -366,14 +369,28 @@ export default function MeasureScreen({
     })
   }, [mode, cardLine, objectLine, viewBoxHeight])
 
+  const effectiveReferenceSide: ReferenceSide | null =
+    referenceSide !== 'auto'
+      ? referenceSide
+      : cardLine
+        ? referenceSideForLine(pixelLine(cardLine, viewBoxHeight))
+        : null
+
   const lineGeometry = useMemo(() => {
-    if (mode !== 'line' || !card || !cardLine || !objectLine) return null
+    if (mode !== 'line' || !card || !cardLine || !objectLine || !effectiveReferenceSide) {
+      return null
+    }
     return measureLineMm({
       cardLine: pixelLine(cardLine, viewBoxHeight),
       objectLine: pixelLine(objectLine, viewBoxHeight),
       card,
+      referenceSide: effectiveReferenceSide,
     })
-  }, [mode, card, cardLine, objectLine, viewBoxHeight])
+  }, [mode, card, cardLine, objectLine, effectiveReferenceSide, viewBoxHeight])
+
+  const longCardMm = card ? Math.max(card.widthMm, card.heightMm) : 0
+  const shortCardMm = card ? Math.min(card.widthMm, card.heightMm) : 0
+  const cardMmLabel = (value: number) => String(Math.round(value * 100) / 100).replace('.', ',')
 
   const preciseAssessment = useMemo(() => {
     if (mode === 'line' || corners.length !== 4) return null
@@ -731,6 +748,7 @@ export default function MeasureScreen({
     setCorners([])
     setCardLine(null)
     setObjectLine(null)
+    setReferenceSide('auto')
     setEditedFields({})
     changeDrag(null)
     setMessage(null)
@@ -1059,6 +1077,13 @@ export default function MeasureScreen({
         {hasTargetPhotos ? hint : `Belum ada foto untuk ${currentLabel.toLowerCase()}.`}
       </div>
 
+      {mode === 'line' && (
+        <div className="measure-plane-warning" role="note">
+          <strong>Penting:</strong> letakkan kartu dan barang di permukaan yang sama. Jangan
+          memegang/mengangkat barang — barang yang lebih dekat ke kamera akan terbaca lebih besar.
+        </div>
+      )}
+
       {message && <div className="field-inline-notice field-inline-notice--error">{message}</div>}
 
       {!hasTargetPhotos ? (
@@ -1214,8 +1239,9 @@ export default function MeasureScreen({
             )}
 
             <p className="field-note">
-              Target aktif: <strong>{currentLabel}</strong>. Kartu diposisikan potret (sisi panjang
-              85,6 mm / pendek 53,98 mm untuk KTP).
+              Target aktif: <strong>{currentLabel}</strong>. Kartu boleh potret atau mendatar;
+              setelah garis kartu ditarik, pilih sisi yang digambar. Letakkan kartu dan barang di
+              bidang yang sama dan jangan mengangkat barang saat mengukur.
             </p>
           </section>
 
@@ -1333,6 +1359,39 @@ export default function MeasureScreen({
                 )}
             </div>
           </div>
+
+          {mode === 'line' && cardLine && step !== 'result' && (
+            <div className="measure-ref-side" role="group" aria-label="Sisi kartu yang digambar">
+              <span className="field-label">Garis kartu yang digambar adalah</span>
+              <div className="measure-ref-side__buttons">
+                <button
+                  type="button"
+                  className={`field-choice${effectiveReferenceSide === 'long' ? ' is-active' : ''}`}
+                  onClick={() => {
+                    setReferenceSide('long')
+                    setMessage(null)
+                  }}
+                >
+                  Sisi panjang ({cardMmLabel(longCardMm)} mm)
+                </button>
+                <button
+                  type="button"
+                  className={`field-choice${
+                    effectiveReferenceSide === 'short' ? ' is-active' : ''
+                  }`}
+                  onClick={() => {
+                    setReferenceSide('short')
+                    setMessage(null)
+                  }}
+                >
+                  Sisi pendek ({cardMmLabel(shortCardMm)} mm)
+                </button>
+              </div>
+              <span className="field-note">
+                Dipilih otomatis dari arah garis; koreksi bila sisi yang digambar berbeda.
+              </span>
+            </div>
+          )}
 
           {step !== 'result' && (
             <button
@@ -1459,6 +1518,9 @@ export default function MeasureScreen({
                 <div className="measure-result__meta">
                   <span>
                     Target: <strong>{currentLabel}</strong> · {shapeLabels[shape]}
+                    {mode === 'line' && effectiveReferenceSide && (
+                      <> · Acuan: sisi {effectiveReferenceSide === 'long' ? 'panjang' : 'pendek'}</>
+                    )}
                   </span>
                   <strong
                     className={`measure-quality is-${
@@ -1510,6 +1572,12 @@ export default function MeasureScreen({
                   {cbmPreview === null ? 'lengkapi angka' : `${cbmPreview.toFixed(6)} m3`} — Bukan
                   angka final untuk master produk.
                 </p>
+                {mode === 'line' && (
+                  <p className="field-note">
+                    Estimasi garis menganggap kartu dan barang sejajar di bidang yang sama. Jika
+                    barang dipegang/diangkat lebih dekat ke kamera, hasil akan terlalu besar.
+                  </p>
+                )}
 
                 {lineAssessment && lineAssessment.reasons.length > 0 && (
                   <ul className="measure-result__warnings">

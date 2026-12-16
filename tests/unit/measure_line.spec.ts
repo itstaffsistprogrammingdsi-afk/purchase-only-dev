@@ -62,6 +62,19 @@ test.group('Measure line geometry', () => {
     assert.closeTo(result!.lengthMm, 171.2, 0.001)
   })
 
+  test('uses the explicit short side even when the card line is vertical', ({ assert }) => {
+    const result = measureLineMm({
+      cardLine: line(10, 0, 10, 660),
+      objectLine: line(500, 100, 500, 664),
+      card: KTP,
+      referenceSide: 'short',
+    })
+
+    assert.isNotNull(result)
+    assert.equal(result!.referenceSide, 'short')
+    assert.closeTo(result!.lengthMm, (564 * 53.98) / 660, 0.001)
+  })
+
   test('rejects empty lines and invalid card sizes', ({ assert }) => {
     assert.isNull(
       measureLineMm({

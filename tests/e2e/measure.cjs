@@ -440,6 +440,10 @@ async function main() {
     'Status foto sesuai bentuk muncul',
     (await page.locator('.measure-photo-requirement').innerText()).includes('Foto sesuai bentuk')
   )
+  check(
+    'Peringatan kartu dan barang sebidang tampil',
+    (await page.locator('.measure-plane-warning').innerText()).includes('permukaan yang sama')
+  )
 
   async function measureFieldValues() {
     return page
@@ -463,14 +467,22 @@ async function main() {
     await dragBox(page, from, to)
   }
 
-  // Mode garis default pada foto Atas: kartu potret, garis mendatar = sisi pendek 53,98 mm
+  // Mode garis default: garis kartu harus diberi tahu sisi panjang/pendek
   await selectPhoto('Atas')
-  const expectedLength =
-    Math.round((((0.66 - 0.26) * 1000 * 53.98) / (CARD.width * 1000)) * 10) / 10
-  await drawLine({ x: CARD.x, y: CARD.y + 0.022 }, { x: CARD.x + CARD.width, y: CARD.y + 0.022 })
+  const expectedLength = Math.round(((0.542857 - 0.2) / CARD.height) * 53.98 * 10) / 10
+  await drawLine(
+    { x: CARD.x + CARD.width / 2, y: CARD.y },
+    { x: CARD.x + CARD.width / 2, y: CARD.y + CARD.height }
+  )
+  check(
+    'Pilihan sisi kartu (panjang/pendek) tersedia',
+    (await page.locator('.measure-ref-side button').count()) === 2
+  )
+  await page.getByRole('button', { name: /Sisi pendek/ }).click()
+  await page.waitForTimeout(150)
   await page.getByRole('button', { name: 'Lanjut ke barang' }).click()
   await page.waitForTimeout(300)
-  await drawLine({ x: 0.26, y: 0.25 }, { x: 0.66, y: 0.25 })
+  await drawLine({ x: 0.4, y: 0.2 }, { x: 0.4, y: 0.542857 })
   await page.getByRole('button', { name: 'Lihat hasil' }).click()
   await page.waitForTimeout(500)
 
@@ -588,6 +600,7 @@ async function main() {
   await page.getByRole('button', { name: 'Tabung' }).click()
   await selectPhoto('Atas')
   await drawLine({ x: CARD.x, y: CARD.y + 0.022 }, { x: CARD.x + CARD.width, y: CARD.y + 0.022 })
+  await page.getByRole('button', { name: /Sisi pendek/ }).click()
   await page.getByRole('button', { name: 'Lanjut ke barang' }).click()
   await page.waitForTimeout(300)
   await drawLine({ x: 0.26, y: 0.25 }, { x: 0.66, y: 0.25 })
@@ -611,6 +624,7 @@ async function main() {
   await page.getByRole('button', { name: 'Bola' }).click()
   await selectPhoto('Depan')
   await drawLine({ x: CARD.x, y: CARD.y + 0.022 }, { x: CARD.x + CARD.width, y: CARD.y + 0.022 })
+  await page.getByRole('button', { name: /Sisi pendek/ }).click()
   await page.getByRole('button', { name: 'Lanjut ke barang' }).click()
   await page.waitForTimeout(300)
   await drawLine(

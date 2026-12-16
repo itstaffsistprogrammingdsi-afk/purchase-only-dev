@@ -4,17 +4,17 @@ import { Pause, Play, X } from 'lucide-react'
 const screens = [
   {
     title: 'Pilih target dan foto',
-    text: 'Tentukan Barang, Kemasan, atau Bagian set. Ambil foto sesuai bentuk; kartu selalu diposisikan potret.',
+    text: 'Tentukan Barang, Kemasan, atau Bagian set. Ambil foto sesuai bentuk; kartu boleh potret atau mendatar.',
     label: 'Diagram target barang, kemasan, dan kartu potret',
   },
   {
     title: 'Sejajarkan kartu dan barang',
-    text: 'Letakkan kartu pada bidang yang sama dengan sisi yang diukur, lalu arahkan kamera tegak lurus.',
+    text: 'Letakkan kartu dan barang pada bidang yang sama (jangan diangkat), lalu arahkan kamera tegak lurus.',
     label: 'Animasi HP ditegakkan dengan garis level',
   },
   {
     title: 'Tarik garis acuan lalu garis barang',
-    text: 'Untuk tiap dimensi, tarik satu garis pada sisi kartu yang searah, lalu satu garis dari ujung ke ujung barang.',
+    text: 'Untuk tiap dimensi, tarik satu garis pada sisi kartu, pilih sisi panjang atau pendek, lalu garis ujung ke ujung barang.',
     label: 'Animasi garis kuning pada kartu lalu garis hijau pada barang',
   },
   {
@@ -45,20 +45,20 @@ function StaticSteps({ step }: { step: number }) {
     step === 0
       ? [
           'Pilih Barang, Kemasan, atau Bagian set',
-          'Kartu selalu potret',
+          'Kartu boleh potret atau mendatar',
           'Saran foto: balok = Atas + sisi tegak',
         ]
       : step === 1
         ? [
-            'Kartu sebidang dengan bagian yang diukur',
-            'Jangan biarkan kartu di meja',
+            'Kartu dan barang sebidang',
+            'Jangan memegang/mengangkat barang',
             'Pegang HP tegak lurus',
           ]
         : step === 2
           ? [
               'Tarik garis pada sisi kartu (kuning)',
+              'Pilih sisi panjang atau pendek',
               'Tarik garis ujung ke ujung barang (hijau)',
-              'Sisi panjang 85,6 mm / pendek 53,98 mm',
             ]
           : ['Hasil garis adalah estimasi', 'Edit angka bila perlu', 'Pilih set untuk item']
 

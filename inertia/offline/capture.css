@@ -770,7 +770,8 @@
   z-index: 60;
   overflow-y: auto;
   background: var(--surface, #f4f4ef);
-  padding: max(44px, calc(16px + env(safe-area-inset-top, 0px))) 16px calc(24px + env(safe-area-inset-bottom, 0px));
+  padding: max(44px, calc(16px + env(safe-area-inset-top, 0px))) 16px
+    calc(24px + env(safe-area-inset-bottom, 0px));
   display: grid;
   gap: 14px;
   align-content: start;
@@ -1257,7 +1258,8 @@
   inset: 0;
   z-index: 80;
   overflow-y: auto;
-  padding: max(44px, calc(18px + env(safe-area-inset-top, 0px))) 16px calc(24px + env(safe-area-inset-bottom, 0px));
+  padding: max(44px, calc(18px + env(safe-area-inset-top, 0px))) 16px
+    calc(24px + env(safe-area-inset-bottom, 0px));
   background: var(--surface, #f4f4ef);
   display: grid;
   gap: 14px;
@@ -1660,6 +1662,25 @@
   background: rgb(28 124 74 / 92%);
 }
 
+.measure-ref-side {
+  display: grid;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card, #fff);
+}
+
+.measure-ref-side__buttons {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.measure-ref-side__buttons .field-choice {
+  min-height: 44px;
+}
+
 .photo-shape-row {
   display: grid;
   gap: 4px;
@@ -1829,4 +1850,14 @@
   .measure-saved-sets h3 {
     grid-column: 1 / -1;
   }
+}
+
+.measure-plane-warning {
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--tone-warning-fg, #a15c00) 45%, var(--line));
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--tone-warning-fg, #a15c00) 10%, var(--card));
+  color: var(--tone-warning-fg, #a15c00);
+  font-size: 12.5px;
+  line-height: 1.45;
 }
