@@ -469,7 +469,7 @@ export default function MeasureScreen({
           ? 'Gambar kotak mengelilingi bagian barang yang diukur'
           : 'Periksa hasil, edit bila perlu, lalu terapkan'
       : step === 'card'
-        ? `Tarik garis pada sisi kartu (potret), searah ukuran ${dimensionLabel(activeKind)}`
+        ? `Tarik garis di kartu (kartu & barang sebidang), searah ${dimensionLabel(activeKind)}`
         : step === 'object'
           ? `Tarik garis dari ujung ke ujung ${dimensionLabel(activeKind)} pada ${currentLabel.toLowerCase()}`
           : 'Periksa hasil, edit bila perlu, lalu terapkan'
@@ -1077,13 +1077,6 @@ export default function MeasureScreen({
         {hasTargetPhotos ? hint : `Belum ada foto untuk ${currentLabel.toLowerCase()}.`}
       </div>
 
-      {mode === 'line' && (
-        <div className="measure-plane-warning" role="note">
-          <strong>Penting:</strong> letakkan kartu dan barang di permukaan yang sama. Jangan
-          memegang/mengangkat barang — barang yang lebih dekat ke kamera akan terbaca lebih besar.
-        </div>
-      )}
-
       {message && <div className="field-inline-notice field-inline-notice--error">{message}</div>}
 
       {!hasTargetPhotos ? (
@@ -1359,6 +1352,14 @@ export default function MeasureScreen({
                 )}
             </div>
           </div>
+
+          {mode === 'line' && (
+            <div className="measure-plane-warning" role="note">
+              <strong>Penting:</strong> letakkan kartu dan barang di permukaan yang sama. Jangan
+              memegang/mengangkat barang — barang yang lebih dekat ke kamera akan terbaca lebih
+              besar.
+            </div>
+          )}
 
           {mode === 'line' && cardLine && step !== 'result' && (
             <div className="measure-ref-side" role="group" aria-label="Sisi kartu yang digambar">
