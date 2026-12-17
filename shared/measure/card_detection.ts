@@ -1,0 +1,577 @@
+import { quadAreaPx, quadIsConvex, segmentLengthPx, type Point } from './geometry.js'
+import { assessImageQuality } from './quality.js'
+
+export type ImagePixels = {
+  data: Uint8ClampedArray | Uint8Array | number[]
+  width: number
+  height: number
+  channels?: 1 | 4
+}
+
+export type CardDetectionResult = {
+  corners: [Point, Point, Point, Point]
+  confidence: number
+  score: number
+  aspectError: number
+}
+
+const DEFAULT_CARD_ASPECT = 85.6 / 53.98
+const THETA_BINS = 90 // 2 derajat per bin, 0..pi
+const THETA_STEP = Math.PI / THETA_BINS
+
+type Line = { theta: number; rho: number; votes: number }
+type Candidate = { corners: Point[]; score: number; aspectError: number }
+
+function grayscale(
+  data: ImagePixels['data'],
+  width: number,
+  height: number,
+  channels: 1 | 4
+): Float32Array {
+  const gray = new Float32Array(width * height)
+  if (channels === 1) {
+    for (let index = 0; index < gray.length; index++) gray[index] = Number(data[index] ?? 0)
+    return gray
+  }
+  for (let index = 0; index < gray.length; index++) {
+    const offset = index * 4
+    gray[index] =
+      0.299 * Number(data[offset] ?? 0) +
+      0.587 * Number(data[offset + 1] ?? 0) +
+      0.114 * Number(data[offset + 2] ?? 0)
+  }
+  return gray
+}
+
+function blur3x3(source: Float32Array, width: number, height: number) {
+  const temp = new Float32Array(width * height)
+  const output = new Float32Array(width * height)
+  for (let y = 0; y < height; y++) {
+    const row = y * width
+    for (let x = 0; x < width; x++) {
+      const left = source[row + Math.max(0, x - 1)]
+      const center = source[row + x]
+      const right = source[row + Math.min(width - 1, x + 1)]
+      temp[row + x] = (left + center + right) / 3
+    }
+  }
+  for (let y = 0; y < height; y++) {
+    const up = Math.max(0, y - 1) * width
+    const row = y * width
+    const down = Math.min(height - 1, y + 1) * width
+    for (let x = 0; x < width; x++) {
+      output[row + x] = (temp[up + x] + temp[row + x] + temp[down + x]) / 3
+    }
+  }
+  return output
+}
+
+function intersection(a: Line, b: Line): Point | null {
+  const delta = Math.sin(b.theta - a.theta)
+  if (Math.abs(delta) < 0.09) return null
+  const sinA = Math.sin(a.theta)
+  const cosA = Math.cos(a.theta)
+  const sinB = Math.sin(b.theta)
+  const cosB = Math.cos(b.theta)
+  const x = (a.rho * sinB - b.rho * sinA) / delta
+  const y = (cosA * b.rho - cosB * a.rho) / delta
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return null
+  return { x, y }
+}
+
+function angleDistance(a: number, b: number) {
+  let diff = Math.abs(a - b) % Math.PI
+  if (diff > Math.PI / 2) diff = Math.PI - diff
+  return diff
+}
+
+function orderCorners(points: Point[]): Point[] {
+  const center = points.reduce(
+    (acc, point) => ({ x: acc.x + point.x / points.length, y: acc.y + point.y / points.length }),
+    { x: 0, y: 0 }
+  )
+  return [...points].sort(
+    (left, right) =>
+      Math.atan2(left.y - center.y, left.x - center.x) -
+      Math.atan2(right.y - center.y, right.x - center.x)
+  )
+}
+
+function cornerAngleDegrees(prev: Point, current: Point, next: Point) {
+  const ax = prev.x - current.x
+  const ay = prev.y - current.y
+  const bx = next.x - current.x
+  const by = next.y - current.y
+  const denom = Math.hypot(ax, ay) * Math.hypot(bx, by)
+  if (!(denom > 0)) return 0
+  const cos = Math.max(-1, Math.min(1, (ax * bx + ay * by) / denom))
+  return (Math.acos(cos) * 180) / Math.PI
+}
+
+function quadDistance(left: Point[], right: Point[]) {
+  let total = 0
+  for (let index = 0; index < 4; index++) {
+    total += Math.hypot(left[index].x - right[index].x, left[index].y - right[index].y)
+  }
+  return total / 4
+}
+
+export function detectCardQuad(
+  input: ImagePixels & { cardAspect?: number; maxCornerDistance?: number }
+): CardDetectionResult | null {
+  const { width, height } = input
+  if (!(width >= 24) || !(height >= 24)) return null
+  const channels = input.channels ?? (input.data.length === width * height * 4 ? 4 : 1)
+  if (input.data.length < width * height * (channels === 4 ? 4 : 1)) return null
+  const quality = assessImageQuality({ data: input.data, width, height, channels })
+  if (quality.quality === 'rejected') return null
+
+  const gray = blur3x3(grayscale(input.data, width, height, channels), width, height)
+  const size = width * height
+  const gx = new Float32Array(size)
+  const gy = new Float32Array(size)
+  const mag = new Float32Array(size)
+  const magnitudes: number[] = []
+
+  for (let y = 1; y < height - 1; y++) {
+    const row = y * width
+    for (let x = 1; x < width - 1; x++) {
+      const i = row + x
+      const gxv =
+        gray[i - width + 1] +
+        2 * gray[i + 1] +
+        gray[i + width + 1] -
+        (gray[i - width - 1] + 2 * gray[i - 1] + gray[i + width - 1])
+      const gyv =
+        gray[i + width - 1] +
+        2 * gray[i + width] +
+        gray[i + width + 1] -
+        (gray[i - width - 1] + 2 * gray[i - width] + gray[i - width + 1])
+      gx[i] = gxv
+      gy[i] = gyv
+      const value = Math.hypot(gxv, gyv)
+      mag[i] = value
+      if ((x + y) % 2 === 0 && value > 4) magnitudes.push(value)
+    }
+  }
+
+  if (magnitudes.length < 40) return null
+  magnitudes.sort((left, right) => left - right)
+  const threshold = Math.max(22, magnitudes[Math.floor(magnitudes.length * 0.35)] * 0.45)
+  const diag = Math.hypot(width, height)
+  const rhoStep = 1.5
+  const rhoCount = Math.ceil((diag * 2) / rhoStep) + 1
+  const accumulator = new Float32Array(THETA_BINS * rhoCount)
+  const maxMag = magnitudes[magnitudes.length - 1] || 1
+
+  let edgeCount = 0
+  for (let y = 2; y < height - 2; y++) {
+    const row = y * width
+    for (let x = 2; x < width - 2; x++) {
+      const i = row + x
+      const value = mag[i]
+      if (value < threshold) continue
+      const unitX = gx[i] / value
+      const unitY = gy[i] / value
+      const forward = mag[Math.round(y + unitY) * width + Math.round(x + unitX)]
+      const backward = mag[Math.round(y - unitY) * width + Math.round(x - unitX)]
+      if (value < forward || value < backward) continue
+      edgeCount += 1
+
+      let theta = Math.atan2(gy[i], gx[i])
+      if (theta < 0) theta += Math.PI
+      if (theta >= Math.PI) theta -= Math.PI
+      let bin = Math.round(theta / THETA_STEP)
+      if (bin >= THETA_BINS) bin -= THETA_BINS
+      const thetaCenter = bin * THETA_STEP
+      const rho = x * Math.cos(thetaCenter) + y * Math.sin(thetaCenter)
+      const rhoBin = Math.round((rho + diag) / rhoStep)
+      if (rhoBin < 0 || rhoBin >= rhoCount) continue
+      const weight = 1 + Math.min(1, value / maxMag) * 0.5
+      accumulator[bin * rhoCount + rhoBin] += weight
+    }
+  }
+  if (edgeCount < 45) return null
+
+  const minDim = Math.min(width, height)
+  const minVotes = Math.max(12, minDim * 0.11)
+  const peaks: { bin: number; rhoBin: number; votes: number }[] = []
+  for (let bin = 0; bin < THETA_BINS; bin++) {
+    const offset = bin * rhoCount
+    for (let rhoBin = 0; rhoBin < rhoCount; rhoBin++) {
+      const votes = accumulator[offset + rhoBin]
+      if (votes >= minVotes) peaks.push({ bin, rhoBin, votes })
+    }
+  }
+  if (peaks.length < 4) return null
+  peaks.sort((left, right) => right.votes - left.votes)
+
+  const lines: Line[] = []
+  for (const peak of peaks) {
+    const theta = peak.bin * THETA_STEP
+    const rho = peak.rhoBin * rhoStep - diag
+    const duplicate = lines.some(
+      (line) =>
+        angleDistance(line.theta, theta) < 0.13 &&
+        Math.abs(line.rho - rho) < Math.max(4, minDim * 0.035)
+    )
+    if (duplicate) continue
+    lines.push({ theta, rho, votes: peak.votes })
+    if (lines.length >= 16) break
+  }
+  if (lines.length < 4) return null
+
+  const intersections: (Point | null)[][] = Array.from({ length: lines.length }, () =>
+    Array.from({ length: lines.length }, () => null)
+  )
+  for (let i = 0; i < lines.length; i++) {
+    for (let j = i + 1; j < lines.length; j++) {
+      const point = intersection(lines[i], lines[j])
+      if (
+        point &&
+        point.x > -width * 0.35 &&
+        point.x < width * 1.35 &&
+        point.y > -height * 0.35 &&
+        point.y < height * 1.35
+      ) {
+        intersections[i][j] = point
+        intersections[j][i] = point
+      }
+    }
+  }
+
+  const targetAspect = Math.max(
+    input.cardAspect ?? DEFAULT_CARD_ASPECT,
+    1 / (input.cardAspect ?? DEFAULT_CARD_ASPECT)
+  )
+  const margin = Math.max(1.5, minDim * 0.012)
+  const candidates: Candidate[] = []
+
+  function consider(cornersInput: Point[]) {
+    const corners = orderCorners(cornersInput)
+    for (const point of corners) {
+      if (
+        !Number.isFinite(point.x) ||
+        !Number.isFinite(point.y) ||
+        point.x < margin ||
+        point.y < margin ||
+        point.x > width - 1 - margin ||
+        point.y > height - 1 - margin
+      ) {
+        return
+      }
+    }
+    if (!quadIsConvex(corners)) return
+    const xs = corners.map((point) => point.x)
+    const cardWidthRatio = (Math.max(...xs) - Math.min(...xs)) / width
+    if (cardWidthRatio < 0.08 || cardWidthRatio > 0.95) return
+    const area = quadAreaPx(corners)
+    const areaRatio = area / (width * height)
+    if (areaRatio < 0.012 || areaRatio > 0.82) return
+
+    let minEdge = Number.POSITIVE_INFINITY
+    for (let index = 0; index < 4; index++) {
+      if (
+        segmentLengthPx({ start: corners[index], end: corners[(index + 1) % 4] }) <
+        minDim * 0.08
+      ) {
+        return
+      }
+    }
+
+    const edgeScores: number[] = []
+    const samples = 18
+    for (let edge = 0; edge < 4; edge++) {
+      const start = corners[edge]
+      const end = corners[(edge + 1) % 4]
+      const dx = end.x - start.x
+      const dy = end.y - start.y
+      const length = Math.hypot(dx, dy)
+      if (!(length > 0)) return
+      const nx = -dy / length
+      const ny = dx / length
+      let total = 0
+      for (let sample = 1; sample <= samples; sample++) {
+        const t = sample / (samples + 1)
+        const px = Math.round(start.x + dx * t)
+        const py = Math.round(start.y + dy * t)
+        let best = 0
+        for (let oy = -1; oy <= 1; oy++) {
+          for (let ox = -1; ox <= 1; ox++) {
+            const sx = px + ox
+            const sy = py + oy
+            if (sx < 1 || sy < 1 || sx >= width - 1 || sy >= height - 1) continue
+            const index = sy * width + sx
+            const value = mag[index]
+            if (!(value > 0)) continue
+            const alignment = Math.abs((gx[index] * nx + gy[index] * ny) / value)
+            const strength = Math.min(1, value / (threshold * 2.2))
+            const weighted = alignment * strength
+            if (weighted > best) best = weighted
+          }
+        }
+        total += best
+      }
+      const score = total / samples
+      if (score < minEdge) minEdge = score
+      edgeScores.push(score)
+    }
+    const averageEdge = edgeScores.reduce((sum, value) => sum + value, 0) / edgeScores.length
+    if (minEdge < 0.32 || averageEdge < 0.48) return
+
+    const sideLengths = corners.map((corner, index) =>
+      segmentLengthPx({ start: corner, end: corners[(index + 1) % 4] })
+    )
+    const lengthA = (sideLengths[0] + sideLengths[2]) / 2
+    const lengthB = (sideLengths[1] + sideLengths[3]) / 2
+    const ratio = Math.max(lengthA, lengthB) / Math.max(0.0001, Math.min(lengthA, lengthB))
+    const aspectError = Math.abs(ratio - targetAspect) / targetAspect
+    if (aspectError > 0.3) return
+
+    const perspectiveA =
+      Math.max(sideLengths[0], sideLengths[2]) /
+      Math.max(0.0001, Math.min(sideLengths[0], sideLengths[2]))
+    const perspectiveB =
+      Math.max(sideLengths[1], sideLengths[3]) /
+      Math.max(0.0001, Math.min(sideLengths[1], sideLengths[3]))
+    if (perspectiveA > 2.3 || perspectiveB > 2.3) return
+
+    for (let index = 0; index < 4; index++) {
+      const angle = cornerAngleDegrees(
+        corners[(index + 3) % 4],
+        corners[index],
+        corners[(index + 1) % 4]
+      )
+      if (angle < 42 || angle > 138) return
+    }
+
+    const perspectivePenalty = Math.min(1, (Math.max(perspectiveA, perspectiveB) - 1) / 1.3)
+    const score =
+      0.68 * averageEdge +
+      0.2 * (1 - Math.min(1, aspectError / 0.3)) +
+      0.12 * (1 - perspectivePenalty)
+    if (score < 0.6) return
+    candidates.push({ corners, score, aspectError })
+  }
+
+  for (let a = 0; a < lines.length - 3; a++) {
+    for (let b = a + 1; b < lines.length - 2; b++) {
+      const abParallel = angleDistance(lines[a].theta, lines[b].theta) < 0.62
+      for (let c = b + 1; c < lines.length - 1; c++) {
+        for (let d = c + 1; d < lines.length; d++) {
+          const pairings: {
+            parallelOk: boolean
+            points: (Point | null)[]
+          }[] = [
+            {
+              parallelOk: abParallel && angleDistance(lines[c].theta, lines[d].theta) < 0.62,
+              points: [
+                intersections[a][c],
+                intersections[a][d],
+                intersections[b][d],
+                intersections[b][c],
+              ],
+            },
+            {
+              parallelOk:
+                angleDistance(lines[a].theta, lines[c].theta) < 0.62 &&
+                angleDistance(lines[b].theta, lines[d].theta) < 0.62,
+              points: [
+                intersections[a][b],
+                intersections[a][d],
+                intersections[c][d],
+                intersections[c][b],
+              ],
+            },
+            {
+              parallelOk:
+                angleDistance(lines[a].theta, lines[d].theta) < 0.62 &&
+                angleDistance(lines[b].theta, lines[c].theta) < 0.62,
+              points: [
+                intersections[a][b],
+                intersections[a][c],
+                intersections[d][c],
+                intersections[d][b],
+              ],
+            },
+          ]
+          for (const pairing of pairings) {
+            if (!pairing.parallelOk) continue
+            if (pairing.points.some((point) => !point)) continue
+            consider(pairing.points as Point[])
+          }
+        }
+      }
+    }
+  }
+
+  if (candidates.length === 0) return null
+  candidates.sort((left, right) => right.score - left.score)
+  const best = candidates[0]
+  const diagonal = Math.hypot(width, height)
+  const rival = candidates
+    .slice(1)
+    .find((candidate) => quadDistance(candidate.corners, best.corners) > diagonal * 0.07)
+  if (rival && rival.score >= best.score - 0.11) return null
+
+  const refined = refineQuadCorners(best.corners, {
+    width,
+    height,
+    gx,
+    gy,
+    mag,
+    threshold,
+    minDim,
+  })
+  const finalCorners = refined ?? best.corners
+  const normalized = finalCorners.map((point) => ({
+    x: Math.max(0, Math.min(1, point.x / width)),
+    y: Math.max(0, Math.min(1, point.y / height)),
+  })) as [Point, Point, Point, Point]
+  return {
+    corners: normalized,
+    confidence: Math.max(0, Math.min(1, best.score)),
+    score: best.score,
+    aspectError: best.aspectError,
+  }
+}
+
+function fitLineFromPoints(points: { x: number; y: number; weight: number }[]): Line | null {
+  if (points.length < 8) return null
+  let fit = fitWeightedLine(points)
+  if (!fit) return null
+  const refinedPoints = points.filter(
+    (point) => Math.abs(point.x * fit!.nx + point.y * fit!.ny - fit!.rho) <= 1.25
+  )
+  if (refinedPoints.length >= 8) fit = fitWeightedLine(refinedPoints) ?? fit
+  const normalized: Line = {
+    theta: Math.atan2(fit.ny, fit.nx),
+    rho: fit.rho,
+    votes: refinedPoints.length,
+  }
+  if (normalized.theta < 0) normalized.theta += Math.PI
+  if (normalized.theta >= Math.PI) normalized.theta -= Math.PI
+  const nx = Math.cos(normalized.theta)
+  const ny = Math.sin(normalized.theta)
+  normalized.rho = fit.cx * nx + fit.cy * ny
+  return normalized
+}
+
+function fitWeightedLine(points: { x: number; y: number; weight: number }[]) {
+  let weightSum = 0
+  let cx = 0
+  let cy = 0
+  for (const point of points) {
+    weightSum += point.weight
+    cx += point.x * point.weight
+    cy += point.y * point.weight
+  }
+  if (!(weightSum > 0)) return null
+  cx /= weightSum
+  cy /= weightSum
+  let xx = 0
+  let xy = 0
+  let yy = 0
+  for (const point of points) {
+    const dx = point.x - cx
+    const dy = point.y - cy
+    xx += dx * dx * point.weight
+    xy += dx * dy * point.weight
+    yy += dy * dy * point.weight
+  }
+  const angle = 0.5 * Math.atan2(2 * xy, xx - yy)
+  const nx = -Math.sin(angle)
+  const ny = Math.cos(angle)
+  return { cx, cy, nx, ny, rho: cx * nx + cy * ny }
+}
+
+function refineQuadCorners(
+  corners: Point[],
+  data: {
+    width: number
+    height: number
+    gx: Float32Array
+    gy: Float32Array
+    mag: Float32Array
+    threshold: number
+    minDim: number
+  }
+): Point[] | null {
+  const { width, height, gx, gy, mag, threshold, minDim } = data
+  const band = Math.max(1.75, minDim * 0.004)
+  const edges = corners.map((start, index) => {
+    const end = corners[(index + 1) % 4]
+    const dx = end.x - start.x
+    const dy = end.y - start.y
+    const length = Math.hypot(dx, dy)
+    const nx = -dy / Math.max(0.0001, length)
+    const ny = dx / Math.max(0.0001, length)
+    return {
+      start,
+      dx,
+      dy,
+      length,
+      nx,
+      ny,
+      rho: start.x * nx + start.y * ny,
+      lengthSq: length * length,
+      points: [] as { x: number; y: number; weight: number }[],
+    }
+  })
+  const minEdgeMagnitude = Math.max(18, threshold * 0.5)
+  for (let y = 2; y < height - 2; y++) {
+    const row = y * width
+    for (let x = 2; x < width - 2; x++) {
+      const index = row + x
+      const value = mag[index]
+      if (value < minEdgeMagnitude) continue
+      const unitX = gx[index] / value
+      const unitY = gy[index] / value
+      const forward = mag[Math.round(y + unitY) * width + Math.round(x + unitX)]
+      const backward = mag[Math.round(y - unitY) * width + Math.round(x - unitX)]
+      if (value < forward || value < backward) continue
+      let bestEdge: (typeof edges)[number] | null = null
+      let bestDistance = band
+      for (const edge of edges) {
+        const projection =
+          ((x - edge.start.x) * edge.dx + (y - edge.start.y) * edge.dy) / edge.lengthSq
+        if (projection < 0.04 || projection > 0.96) continue
+        const distance = Math.abs(x * edge.nx + y * edge.ny - edge.rho)
+        if (distance > bestDistance) continue
+        const alignment = Math.abs(gx[index] * edge.nx + gy[index] * edge.ny) / value
+        if (alignment < 0.78) continue
+        bestEdge = edge
+        bestDistance = distance
+      }
+      if (!bestEdge) continue
+      bestEdge.points.push({
+        x,
+        y,
+        weight: Math.min(value, threshold * 4) * 0.01,
+      })
+    }
+  }
+  const lines = edges.map((edge) => fitLineFromPoints(edge.points))
+  if (lines.some((line) => !line)) return null
+  const refinedCorners: Point[] = []
+  for (let index = 0; index < 4; index++) {
+    const point = intersection(lines[(index + 3) % 4]!, lines[index]!)
+    if (!point) return null
+    if (
+      point.x < 1 ||
+      point.y < 1 ||
+      point.x > width - 2 ||
+      point.y > height - 2 ||
+      Math.hypot(point.x - corners[index].x, point.y - corners[index].y) >
+        Math.max(4, minDim * 0.04)
+    ) {
+      return null
+    }
+    refinedCorners.push(point)
+  }
+  if (!quadIsConvex(refinedCorners)) return null
+  const beforeArea = quadAreaPx(corners)
+  const afterArea = quadAreaPx(refinedCorners)
+  if (!(beforeArea > 0) || Math.abs(afterArea - beforeArea) / beforeArea > 0.2) return null
+  return refinedCorners
+}

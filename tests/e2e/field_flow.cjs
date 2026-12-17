@@ -1,0 +1,682 @@
+/*
+ * E2E lokal alur pembelian lapangan cepat, antrean "Perlu dilengkapi",
+ * deteksi kartu offline, fallback kamera, dan matriks viewport terhadap build
+ * native offline. Jalankan `npm run build:native` lebih dulu, lalu:
+ *   node tests/e2e/field_flow.cjs
+ * Skrip menyajikan dist-native secara lokal dan hanya memakai IndexedDB
+ * browser uji; tidak menghubungi server atau mengubah data nyata.
+ */
+const { chromium } = require('playwright')
+const fs = require('node:fs')
+const http = require('node:http')
+const path = require('node:path')
+
+const DIST = path.resolve(__dirname, '../../dist-native')
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.webmanifest': 'application/manifest+json',
+  '.png': 'image/png',
+}
+let BASE = ''
+const results = []
+
+async function startServer() {
+  if (!fs.existsSync(path.join(DIST, 'index.html'))) {
+    throw new Error('dist-native belum dibangun. Jalankan npm run build:native terlebih dahulu.')
+  }
+  const server = http.createServer((request, response) => {
+    const pathname = decodeURIComponent(new URL(request.url, 'http://localhost').pathname)
+    const relative = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '')
+    const file = path.resolve(DIST, relative)
+    if (!file.startsWith(DIST + path.sep) && file !== path.join(DIST, 'index.html')) {
+      response.writeHead(403)
+      response.end('forbidden')
+      return
+    }
+    fs.readFile(file, (error, data) => {
+      if (error) {
+        response.writeHead(404)
+        response.end('not found')
+        return
+      }
+      response.writeHead(200, { 'content-type': MIME[path.extname(file)] ?? 'application/octet-stream' })
+      response.end(data)
+    })
+  })
+  await new Promise((resolve, reject) => {
+    server.once('error', reject)
+    server.listen(0, '127.0.0.1', resolve)
+  })
+  return server
+}
+function check(name, ok, detail = '') {
+  results.push({ name, ok: Boolean(ok), detail })
+  console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail ? ` — ${detail}` : ''}`)
+}
+
+
+async function pointer(page, type, nx, ny) {
+  await page.evaluate(
+    ({ type, nx, ny }) => {
+      const viewport = document.querySelector('.measure-viewport')
+      if (!viewport) return
+      const rect = viewport.getBoundingClientRect()
+      const clientX = rect.left + nx * viewport.scrollWidth - viewport.scrollLeft
+      const clientY = rect.top + ny * viewport.scrollHeight - viewport.scrollTop
+      viewport.dispatchEvent(
+        new PointerEvent(type, {
+          bubbles: true,
+          pointerId: 1,
+          pointerType: 'touch',
+          clientX,
+          clientY,
+          button: 0,
+          buttons: type === 'pointerup' ? 0 : 1,
+        })
+      )
+    },
+    { type, nx, ny }
+  )
+}
+
+async function dragLine(page, from, to) {
+  await page.locator('.measure-viewport').scrollIntoViewIfNeeded()
+  await pointer(page, 'pointerdown', from.x, from.y)
+  await page.waitForTimeout(70)
+  await pointer(page, 'pointermove', to.x, to.y)
+  await page.waitForTimeout(70)
+  await pointer(page, 'pointerup', to.x, to.y)
+  await page.waitForTimeout(180)
+}
+
+async function seed(page) {
+  return page.evaluate(async () => {
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open('purchase-field-v1')
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    const now = Date.now()
+    const ownerId = 'owner-1'
+    const visitBase = {
+      ownerId,
+      supplierId: null,
+      supplierName: 'Supplier Uji',
+      supplierCity: null,
+      supplierAddress: null,
+      supplierPhone: null,
+      purchaseBatchId: null,
+      batchNumber: 'B-1',
+      purchaseType: 'local',
+      countries: [],
+      departureDate: null,
+      targetCbm: null,
+      supplierInvoiceNumber: 'INV-1',
+      invoiceDate: '2026-12-16',
+      dueDate: null,
+      currency: 'IDR',
+      exchangeRate: null,
+      warehouseId: 'wh-1',
+      warehouseName: 'Gudang Uji',
+      divisionId: 'div-1',
+      divisionName: 'Divisi Uji',
+      notes: null,
+      status: 'draft',
+      version: 1,
+      dirty: true,
+      syncState: 'pending',
+      updatedAt: now,
+    }
+    const visits = [
+      { ...visitBase, id: 'visit-1', name: 'Kunjungan Uji' },
+      { ...visitBase, id: 'visit-ready', name: 'Kunjungan Siap' },
+    ]
+    const makeItem = (overrides) => ({
+      id: crypto.randomUUID(),
+      ownerId,
+      visitId: 'visit-1',
+      name: '',
+      code: null,
+      productId: null,
+      productRef: crypto.randomUUID(),
+      categoryId: null,
+      typeId: null,
+      typeName: null,
+      unit: null,
+      tradeName: null,
+      description: null,
+      qty: 1,
+      pricePerUnit: 0,
+      currency: 'IDR',
+      notes: null,
+      lengthMm: null,
+      widthMm: null,
+      heightMm: null,
+      diameterMm: null,
+      targetWarehouseId: 'wh-1',
+      targetDivisionId: 'div-1',
+      version: 1,
+      dirty: true,
+      syncState: 'pending',
+      updatedAt: now,
+      ...overrides,
+    })
+    const items = [
+      makeItem({ id: 'item-fast', name: '' }),
+      makeItem({ id: 'item-incomplete', name: 'Barang kurang' }),
+      makeItem({ id: 'item-measure', name: 'Barang ukur' }),
+      makeItem({
+        id: 'item-ready',
+        name: 'Barang siap',
+        visitId: 'visit-ready',
+        lengthMm: 200,
+        widthMm: 100,
+        heightMm: 120,
+      }),
+    ]
+
+    const photoCanvas = document.createElement('canvas')
+    photoCanvas.width = 400
+    photoCanvas.height = 300
+    const pctx = photoCanvas.getContext('2d')
+    pctx.fillStyle = '#dddddd'
+    pctx.fillRect(0, 0, 400, 300)
+    const plainBlob = await new Promise((resolve) => photoCanvas.toBlob(resolve, 'image/png'))
+
+    const measureCanvas = document.createElement('canvas')
+    measureCanvas.width = 1000
+    measureCanvas.height = 700
+    const mctx = measureCanvas.getContext('2d')
+    mctx.fillStyle = '#f2f2ee'
+    mctx.fillRect(0, 0, 1000, 700)
+    mctx.fillStyle = '#111'
+    mctx.fillRect(40, 40, 171, 108)
+    mctx.fillStyle = '#fff'
+    mctx.fillRect(45, 45, 161, 98)
+    mctx.fillStyle = '#111'
+    mctx.fillRect(320, 220, 400, 100)
+    mctx.fillStyle = '#f8c14e'
+    mctx.fillRect(330, 230, 380, 80)
+    const measureBlob = await new Promise((resolve) => measureCanvas.toBlob(resolve, 'image/png'))
+    const sha = async (blob) => {
+      const digest = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer())
+      return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('')
+    }
+    const makePhoto = async (itemId, side, blob) => ({
+      id: crypto.randomUUID(),
+      ownerId,
+      itemId,
+      side,
+      targetKind: 'item',
+      targetName: null,
+      path: '',
+      sha256: await sha(blob),
+      blob,
+      width: blob === plainBlob ? 400 : 1000,
+      height: blob === plainBlob ? 300 : 700,
+      size: blob.size,
+      capturedAt: new Date().toISOString(),
+      version: 1,
+      dirty: true,
+      syncState: 'pending',
+      updatedAt: now,
+    })
+    const photos = [
+      await makePhoto('item-fast', 'top', plainBlob),
+      await makePhoto('item-ready', 'top', plainBlob),
+      await makePhoto('item-ready', 'front', plainBlob),
+      await makePhoto('item-measure', 'top', measureBlob),
+      await makePhoto('item-measure', 'front', measureBlob),
+    ]
+
+    const storeNames = ['meta', 'visits', 'items', 'photos', 'measurements']
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(storeNames, 'readwrite')
+      tx.objectStore('meta').put({ key: 'user', value: { id: ownerId, username: 'tester', fullName: 'Tester', role: 'procurement' } })
+      tx.objectStore('meta').put({ key: 'measureGuideSeen', value: true })
+      tx.objectStore('meta').put({ key: 'deviceId', value: 'device-test' })
+      for (const visit of visits) tx.objectStore('visits').put(visit)
+      for (const item of items) tx.objectStore('items').put(item)
+      for (const photo of photos) tx.objectStore('photos').put(photo)
+      tx.oncomplete = () => resolve(true)
+      tx.onerror = () => reject(tx.error)
+    })
+    db.close()
+    return { itemCount: items.length, photoCount: photos.length }
+  })
+}
+
+async function main() {
+  const server = await startServer()
+  BASE = `http://127.0.0.1:${server.address().port}/`
+  const browser = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] })
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 } })
+  const page = await context.newPage()
+  const errors = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  page.on('console', (message) => {
+    if (message.type() !== 'error') return
+    const text = message.text()
+    if (text.includes('purchase-only.103-42-244-197.sslip.io') || text.includes('ERR_FAILED')) return
+    errors.push(text)
+  })
+  await page.addInitScript(() => localStorage.setItem('purchase-field-api-token', 'test-token'))
+  await page.goto(BASE)
+  await page.waitForSelector('.field-app', { timeout: 10000 })
+  const seeded = await seed(page)
+  await page.reload()
+  await page.waitForSelector('.field-app')
+  check('Seed lokal siap', seeded.itemCount === 4 && seeded.photoCount === 5)
+
+  // Fast flow item baru
+  await page.evaluate(() => { window.location.hash = '#/visit/visit-1/item/item-fast' })
+  await page.waitForSelector('.field-screen')
+  await page.waitForTimeout(400)
+  const sectionOrder = await page.evaluate(() =>
+    [...document.querySelectorAll('.field-screen > .field-form__section, .field-screen > details')]
+      .map((node) => node.querySelector('h3, summary strong')?.textContent?.trim())
+      .filter(Boolean)
+  )
+  check(
+    'Urutan utama produk → jumlah → foto → harga → lengkapi nanti',
+    sectionOrder[0] === 'Produk' &&
+      sectionOrder[1] === 'Jumlah' &&
+      sectionOrder[2] === 'Foto barang' &&
+      sectionOrder[3] === 'Harga' &&
+      sectionOrder[4] === 'Lengkapi nanti',
+    sectionOrder.join(' | ')
+  )
+  const laterOpen = await page.locator('details.field-later').evaluate((el) => el.open)
+  check('Bagian Lengkapi nanti tertutup secara default', laterOpen === false)
+  const photoTileText = await page.locator('.field-photo-tile__body').first().innerText()
+  check(
+    'Status foto PWA tidak mengklaim aman di HP',
+    photoTileText.includes('Draft perangkat (PWA)') && !photoTileText.includes('Foto aman di HP'),
+    photoTileText.replace(/\n/g, ' ')
+  )
+
+  // Validasi gagal tidak menambah item
+  await page.getByRole('button', { name: 'Simpan & tambah barang' }).click()
+  await page.waitForTimeout(200)
+  const afterInvalid = await page.evaluate(async () => {
+    const db = await new Promise((resolve) => { const r = indexedDB.open('purchase-field-v1'); r.onsuccess = () => resolve(r.result) })
+    const count = await new Promise((resolve) => { const r = db.transaction('items').objectStore('items').count(); r.onsuccess = () => resolve(r.result) })
+    db.close()
+    return count
+  })
+  check('Simpan gagal validasi tidak membuat item kosong', afterInvalid === seeded.itemCount, `${afterInvalid}`)
+  await page.locator('input[placeholder="Contoh: Lampu LED 12V"]').fill('Produk cepat')
+  await page.locator('.field-form__field', { hasText: 'Qty' }).locator('input').fill('3')
+  await page.locator('.field-form__field', { hasText: 'Harga satuan' }).locator('input').fill('15000')
+  await page.getByRole('button', { name: 'Simpan & tambah barang' }).click()
+  await page.waitForTimeout(800)
+  const afterSave = await page.evaluate(async () => {
+    const db = await new Promise((resolve) => { const r = indexedDB.open('purchase-field-v1'); r.onsuccess = () => resolve(r.result) })
+    const items = await new Promise((resolve) => { const r = db.transaction('items').objectStore('items').getAll(); r.onsuccess = () => resolve(r.result) })
+    db.close()
+    return { count: items.length, saved: items.find((item) => item.id === 'item-fast'), hash: window.location.hash }
+  })
+  check(
+    'Simpan & tambah barang menyimpan sekali lalu membuat satu item baru',
+    afterSave.count === seeded.itemCount + 1 &&
+      afterSave.saved?.name === 'Produk cepat' &&
+      afterSave.saved?.qty === 3 &&
+      afterSave.saved?.pricePerUnit === 15000 &&
+      afterSave.hash.includes('/item/') &&
+      !afterSave.hash.includes('item-fast'),
+    `${afterSave.count} item, hash ${afterSave.hash}`
+  )
+  const noticeText = await page.locator('.field-banner--success').innerText().catch(() => '')
+  check('Peringatan foto ukur minimum jelas saat simpan cepat', noticeText.includes('foto ukur minimum belum lengkap'), noticeText)
+
+  // Offline interaction
+  await context.setOffline(true)
+  await page.evaluate(() => { window.location.hash = '#/visit/visit-1' })
+  await page.waitForSelector('.field-issue-card', { timeout: 5000 }).catch(() => undefined)
+  const offlineText = await page.locator('.field-app').innerText()
+  check(
+    'Draft tetap bisa dibuka/interaksi saat offline',
+    offlineText.toLowerCase().includes('perlu dilengkapi') || offlineText.includes('Kelengkapan'),
+    offlineText.slice(0, 500).replace(/\n/g, ' | ')
+  )
+  // Queue / visit detail
+  await page.waitForSelector('.field-issue-card')
+  const issueText = await page.locator('.field-issue-card').innerText()
+  check(
+    'Antrean Perlu dilengkapi menampilkan foto & dimensi yang kurang',
+    issueText.includes('foto ukur') && issueText.includes('dimensi'),
+    issueText.slice(0, 200).replace(/\n/g, ' | ')
+  )
+  const submitDisabled = await page.getByRole('button', { name: 'Selesaikan offline' }).isDisabled()
+  check('Finalisasi lokal terkunci saat checklist belum siap', submitDisabled)
+  const photoAction = page.locator('.field-issue-item.is-photos .field-button').first()
+  await photoAction.click()
+  await page.waitForTimeout(500)
+  check('Aksi masalah foto menuju bagian foto item', page.url().includes('/photos'))
+  await page.evaluate(() => { window.location.hash = '#/visit/visit-1' })
+  await page.waitForSelector('.field-issue-card')
+  const dimAction = page.locator('.field-issue-item.is-dimensions .field-button').first()
+  await dimAction.click()
+  await page.waitForTimeout(500)
+  const dimLaterOpen = await page.locator('details.field-later').evaluate((el) => el.open)
+  check('Aksi masalah dimensi membuka Lengkapi nanti', dimLaterOpen && page.url().includes('/dimensions'))
+
+  // Visit ready
+  await page.evaluate(() => { window.location.hash = '#/visit/visit-ready' })
+  await page.waitForTimeout(2500)
+  const readyText = await page.locator('.field-app').innerText()
+  const readySubmitDisabled = await page.getByRole('button', { name: 'Selesaikan offline' }).isDisabled()
+  const readyIssues = await page.locator('.field-issue-card').innerText().catch(() => 'no-issue-card')
+  check(
+    'Kunjungan lengkap (foto + dimensi bentuk) siap finalisasi',
+    !readySubmitDisabled && (await page.locator('.field-app').innerText()).toLowerCase().includes('siap sync'),
+    `disabled=${readySubmitDisabled} text=${readyText.slice(0, 180).replace(/\n/g, ' | ')} issues=${readyIssues.slice(0, 300).replace(/\n/g, ' | ')}`
+  )
+
+  // Measure auto-detection in browser
+  await page.evaluate(() => { window.location.hash = '#/visit/visit-1/item/item-measure' })
+  await page.waitForSelector('.field-screen')
+  await page.waitForTimeout(400)
+  await page.locator('details.field-later summary').click()
+  await page.waitForTimeout(200)
+  await page.getByRole('button', { name: 'Ukur dari foto' }).click()
+  await page.waitForSelector('.measure-screen')
+  await page.waitForTimeout(1200)
+  const detected = await page.locator('.measure-detection-note.is-found').count()
+  const detectText = detected ? await page.locator('.measure-detection-note.is-found').innerText() : await page.locator('.measure-detection-note').allTextContents()
+  check('Deteksi kartu offline berjalan di browser dan menampilkan sudut', detected > 0 && detectText.includes('Kartu terdeteksi otomatis'), JSON.stringify(detectText))
+  const manualFallback = await page.getByRole('button', { name: 'Garis kartu manual' }).count()
+  check('Fallback garis kartu manual tersedia', manualFallback > 0)
+
+  // Satu garis barang hanya berlaku untuk dimensi aktif
+  await dragLine(page, { x: 0.32, y: 0.3714 }, { x: 0.72, y: 0.3714 })
+  await page.getByRole('button', { name: 'Lihat hasil' }).click()
+  await page.waitForTimeout(500)
+  const measureFields = async () =>
+    page.locator('.measure-field').evaluateAll((fields) =>
+      Object.fromEntries(
+        fields.map((field) => [
+          field.querySelector('span')?.textContent?.trim() ?? '',
+          Number(field.querySelector('input')?.value),
+        ])
+      )
+    )
+  let fields = await measureFields()
+  check(
+    'Kartu terdeteksi offline: satu garis menghitung Panjang saja (~20 cm)',
+    Math.abs(fields['Panjang (cm)'] - 20) <= 0.5,
+    JSON.stringify(fields)
+  )
+  const rowsAfterFirst = await page.evaluate(async (itemId) => {
+    const db = await new Promise((r) => { const q = indexedDB.open('purchase-field-v1'); q.onsuccess = () => r(q.result) })
+    const rows = await new Promise((r) => { const q = db.transaction('measurements').objectStore('measurements').getAll(); q.onsuccess = () => r(q.result) })
+    db.close()
+    return rows.filter((row) => row.itemId === itemId).map((row) => ({
+      kind: row.kind,
+      mode: row.mode,
+      quality: row.quality,
+      corners: row.points?.corners?.length ?? 0,
+      photoSha256: row.photoSha256,
+    }))
+  }, 'item-measure')
+  check(
+    'Measurement menyimpan geometri kartu (corners) + photoSha256 dan hanya dimensi aktif',
+    rowsAfterFirst.length === 1 &&
+      rowsAfterFirst[0].kind === 'length' &&
+      rowsAfterFirst[0].corners === 4 &&
+      rowsAfterFirst[0].quality === 'estimate' &&
+      Boolean(rowsAfterFirst[0].photoSha256),
+    JSON.stringify(rowsAfterFirst)
+  )
+  await page.getByRole('button', { name: /^Lebar/ }).click()
+  await page.waitForTimeout(250)
+  await dragLine(page, { x: 0.5, y: 0.3143 }, { x: 0.5, y: 0.4571 })
+  await page.getByRole('button', { name: 'Lihat hasil' }).click()
+  await page.waitForTimeout(500)
+  fields = await measureFields()
+  const rowsAfterSecond = await page.evaluate(async (itemId) => {
+    const db = await new Promise((r) => { const q = indexedDB.open('purchase-field-v1'); q.onsuccess = () => r(q.result) })
+    const rows = await new Promise((r) => { const q = db.transaction('measurements').objectStore('measurements').getAll(); q.onsuccess = () => r(q.result) })
+    db.close()
+    return rows.filter((row) => row.itemId === itemId).map((row) => row.kind).sort()
+  }, 'item-measure')
+  check(
+    'Dimensi berikutnya memakai ulang kartu terdeteksi dan tidak mengarang Tinggi',
+    Math.abs(fields['Lebar (cm)'] - 5) <= 0.5 &&
+      rowsAfterSecond.length === 2 &&
+      rowsAfterSecond.includes('length') &&
+      rowsAfterSecond.includes('width') &&
+      !rowsAfterSecond.includes('height'),
+    `${JSON.stringify(fields)} rows=${JSON.stringify(rowsAfterSecond)}`
+  )
+  await page.locator('.measure-screen .field-back').click()
+  await page.waitForTimeout(400)
+
+  // Fallback manual
+  await page.getByRole('button', { name: 'Ukur dari foto' }).click()
+  await page.waitForSelector('.measure-screen')
+  await page.waitForTimeout(800)
+  await page.getByRole('button', { name: 'Garis kartu manual' }).click()
+  await page.waitForTimeout(250)
+  const fallbackManual = await page.locator('.measure-hint').innerText()
+  check('Fallback manual kembali ke langkah kartu', fallbackManual.includes('Tarik garis pada sisi kartu'))
+  await page.locator('.measure-screen .field-back').click()
+  await page.waitForTimeout(300)
+
+  // Camera fallback in headless
+  await page.evaluate(() => { window.location.hash = '#/visit/visit-1/item/item-fast' })
+  await page.waitForSelector('.field-screen')
+  await page.waitForTimeout(500)
+  const captureButton = page.locator('.field-photo-tile').first().getByRole('button', { name: /Ambil|Tambah/ })
+  await captureButton.click()
+  await page.waitForSelector('.camera-modal')
+  await page.waitForTimeout(1200)
+  const cameraText = await page.locator('.camera-modal').innerText()
+  const fallbackButton = await page.getByRole('button', { name: /Kamera sistem/ }).count()
+  check(
+    'Kamera dalam aplikasi menangani error/izin dan menawarkan kamera sistem',
+    fallbackButton > 0 && (cameraText.includes('kamera') || cameraText.includes('Ambil foto')),
+    cameraText.slice(0, 180).replace(/\n/g, ' | ')
+  )
+  const orientationButtons = await page.locator('.camera-orientation__button').count()
+  if (orientationButtons >= 2) {
+    const frameMetrics = () =>
+      page.evaluate(() => {
+        const preview = document.querySelector('.camera-preview')?.getBoundingClientRect()
+        const frame = document.querySelector('.camera-guide__card')?.getBoundingClientRect()
+        if (!preview || !frame) return null
+        return {
+          width: Math.round(frame.width),
+          height: Math.round(frame.height),
+          inside:
+            frame.left >= preview.left - 1 &&
+            frame.top >= preview.top - 1 &&
+            frame.right <= preview.right + 1 &&
+            frame.bottom <= preview.bottom + 1,
+        }
+      })
+    const landscape = await frameMetrics()
+    const hasObjectArea = await page.locator('.camera-guide__object').count()
+    const guideSnapshot = await page.evaluate(() => {
+      const preview = document.querySelector('.camera-preview')?.getBoundingClientRect()
+      const card = document.querySelector('.camera-guide__card')?.getBoundingClientRect()
+      if (!preview || !card) return null
+      return {
+        cardWidthRatio: card.width / preview.width,
+        cardHeightRatio: card.height / preview.height,
+      }
+    })
+    await page.getByRole('button', { name: 'Potret' }).click()
+    await page.waitForTimeout(150)
+    const portrait = await frameMetrics()
+    await page.getByRole('button', { name: 'Mendatar' }).click()
+    await page.waitForTimeout(150)
+    const controlDistance = await page.evaluate(() => {
+      const preview = document.querySelector('.camera-preview')?.getBoundingClientRect()
+      const orientation = document.querySelector('.camera-orientation')?.getBoundingClientRect()
+      const shutter = document.querySelector('.camera-shutter')?.getBoundingClientRect()
+      const dialog = document.querySelector('.camera-modal')?.getBoundingClientRect()
+      if (!preview || !orientation || !shutter || !dialog) return null
+      return {
+        orientationBelowPreview: orientation.top >= preview.bottom - 1,
+        shutterBelowPreview: shutter.top >= preview.bottom - 1,
+        orientationFromBottom: Math.round(dialog.bottom - orientation.bottom),
+        shutterFromBottom: Math.round(dialog.bottom - shutter.bottom),
+      }
+    })
+    check(
+      'Kontrol kamera dekat jempol (di bawah pratinjau, orientasi & shutter berdekatan)',
+      Boolean(
+        controlDistance &&
+          controlDistance.orientationBelowPreview &&
+          controlDistance.shutterBelowPreview &&
+          controlDistance.orientationFromBottom <= 230
+      ),
+      JSON.stringify(controlDistance)
+    )
+    check(
+      'Bingkai kamera punya pilihan mendatar & potret, kecil untuk kartu, dan area barang tersedia',
+      Boolean(
+        landscape &&
+          landscape.inside &&
+          landscape.width > landscape.height &&
+          portrait &&
+          portrait.inside &&
+          portrait.height > portrait.width &&
+          hasObjectArea === 1 &&
+          guideSnapshot &&
+          guideSnapshot.cardWidthRatio >= 0.35 &&
+          guideSnapshot.cardWidthRatio <= 0.46 &&
+          guideSnapshot.cardHeightRatio <= 0.38
+      ),
+      `landscape=${JSON.stringify(landscape)} portrait=${JSON.stringify(portrait)} guide=${JSON.stringify(guideSnapshot)}`
+    )
+  }
+  await page.locator('.camera-modal__close').click()
+  await page.waitForTimeout(200)
+
+  // Layout kamera pada viewport sempit, portrait besar, dan landscape
+  for (const [width, height] of [[320, 640], [360, 800], [844, 390]]) {
+    await page.setViewportSize({ width, height })
+    await page.waitForTimeout(150)
+    const captureButton2 = page
+      .locator('.field-photo-tile')
+      .first()
+      .getByRole('button', { name: /Ambil|Tambah/ })
+    await captureButton2.click()
+    await page.waitForSelector('.camera-modal')
+    await page.waitForTimeout(450)
+    const layout = await page.evaluate(() => {
+      const rect = (selector) => {
+        const el = document.querySelector(selector)
+        if (!el) return null
+        const r = el.getBoundingClientRect()
+        return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height }
+      }
+      const preview = rect('.camera-preview')
+      const card = rect('.camera-guide__card')
+      const object = rect('.camera-guide__object')
+      const hint = rect('.camera-guide__hint')
+      const orientation = rect('.camera-orientation')
+      const shutter = rect('.camera-shutter')
+      if (!preview || !card || !object || !hint || !orientation || !shutter) return { ok: false, reason: 'missing' }
+      const insidePreview = (b) =>
+        b.left >= preview.left - 1 && b.right <= preview.right + 1 && b.top >= preview.top - 1 && b.bottom <= preview.bottom + 1
+      const overlap = (a, b) =>
+        a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
+      const viewportOk =
+        document.documentElement.scrollWidth <= window.innerWidth + 1 &&
+        orientation.top >= preview.bottom - 1 &&
+        shutter.top >= preview.bottom - 1 &&
+        shutter.bottom <= window.innerHeight + 1 &&
+        orientation.height >= 44 &&
+        shutter.height >= 44
+      return {
+        ok:
+          insidePreview(card) &&
+          insidePreview(object) &&
+          insidePreview(hint) &&
+          !overlap(card, object) &&
+          !overlap(card, hint) &&
+          viewportOk,
+        preview,
+        card,
+        object,
+        hint,
+        viewportOk,
+      }
+    })
+    check(`Layout kamera @${width}x${height}`, layout.ok, JSON.stringify(layout))
+    await page.locator('.camera-modal__close').click()
+    await page.waitForTimeout(150)
+  }
+  await page.setViewportSize({ width: 390, height: 844 })
+
+  // Responsive matrix
+  const viewports = [
+    [320, 640],
+    [360, 800],
+    [390, 844],
+    [430, 932],
+    [600, 960],
+    [768, 1024],
+    [844, 390],
+  ]
+  for (const [width, height] of viewports) {
+    await page.setViewportSize({ width, height })
+    const routes = [
+      '#/',
+      '#/visit/visit-1',
+      '#/visit/visit-1/item/item-fast',
+      '#/visit/visit-1/item/item-measure',
+    ]
+    let overflow = false
+    let detail = ''
+    for (const hash of routes) {
+      await page.evaluate((value) => { window.location.hash = value }, hash)
+      await page.waitForTimeout(250)
+      if (hash.includes('item-measure')) {
+        const details = page.locator('details.field-later')
+        if (await details.count()) {
+          const open = await details.evaluate((el) => el.open)
+          if (!open) await details.locator('summary').click()
+        }
+        const button = page.getByRole('button', { name: 'Ukur dari foto' })
+        if (await button.count()) {
+          await button.click()
+          await page.waitForTimeout(650)
+        }
+      }
+      const metrics = await page.evaluate(() => ({
+        scrollWidth: document.documentElement.scrollWidth,
+        innerWidth: window.innerWidth,
+      }))
+      if (metrics.scrollWidth > metrics.innerWidth + 1) {
+        overflow = true
+        detail = `${hash} ${metrics.scrollWidth}>${metrics.innerWidth}`
+        break
+      }
+      if (hash.includes('item-measure') && (await page.locator('.measure-screen').count())) {
+        await page.locator('.measure-screen .field-back').click()
+        await page.waitForTimeout(150)
+      }
+    }
+    check(`Tanpa overflow horizontal @${width}x${height}`, !overflow, detail)
+  }
+  await page.setViewportSize({ width: 390, height: 844 })
+  check('Tidak ada error console/runtime', errors.length === 0, errors.slice(0, 3).join(' | '))
+  await browser.close()
+  server.close()
+  const failed = results.filter((r) => !r.ok)
+  console.log(`\n${results.length - failed.length}/${results.length} checks lulus`)
+  if (failed.length) process.exit(1)
+}
+
+main().catch((error) => {
+  console.error(error)
+  process.exit(1)
+})

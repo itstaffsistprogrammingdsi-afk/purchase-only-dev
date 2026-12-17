@@ -116,10 +116,12 @@
 }
 
 .field-banner button {
+  min-width: 44px;
+  min-height: 44px;
   border: 0;
   background: transparent;
   color: inherit;
-  font-size: 19px;
+  font-size: 22px;
   line-height: 1;
   cursor: pointer;
   padding: 0 2px;
@@ -182,7 +184,7 @@
   align-items: center;
   justify-content: center;
   gap: 7px;
-  min-height: 40px;
+  min-height: 44px;
   padding: 0 14px;
   border: 1px solid var(--line-2);
   border-radius: 9px;
@@ -222,6 +224,10 @@
 }
 
 .field-link-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
   border: 0;
   background: transparent;
   color: var(--accent);
@@ -530,6 +536,7 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  min-height: 44px;
   color: var(--accent);
   font-weight: 650;
 }

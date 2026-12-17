@@ -111,6 +111,14 @@ async function viewportLayout(page) {
   })
 }
 
+async function useManualCard(page) {
+  const manual = page.getByRole('button', { name: 'Garis kartu manual' })
+  if (await manual.count()) {
+    await manual.click()
+    await page.waitForTimeout(250)
+  }
+}
+
 async function closeGuide(page, action = 'Lewati') {
   const guide = page.locator('.measure-guide')
   if (await guide.count()) {
@@ -467,7 +475,31 @@ async function main() {
     await dragBox(page, from, to)
   }
 
-  // Mode garis default: garis kartu harus diberi tahu sisi panjang/pendek
+  // Deteksi kartu offline: foto sintetis punya kartu jelas sehingga sudut
+  // terdeteksi otomatis dan pengguna dapat langsung menggambar garis barang.
+  await page.waitForTimeout(400)
+  const detectedNote = page.locator('.measure-detection-note.is-found')
+  if (await detectedNote.count()) {
+    check(
+      'Deteksi kartu offline menemukan kartu jelas',
+      (await detectedNote.innerText()).includes('Kartu terdeteksi otomatis')
+    )
+    check(
+      'Garis kartu manual tetap tersedia sebagai fallback',
+      (await page.getByRole('button', { name: 'Garis kartu manual' }).count()) > 0
+    )
+  } else {
+    const noteText = (await page.locator('.measure-detection-note').allTextContents()).join(' ')
+    const hintText = await page.locator('.measure-hint').innerText()
+    check(
+      'Deteksi kartu offline menolak kandidat ambigu dan kembali ke garis manual',
+      noteText.includes('tidak terdeteksi') && hintText.includes('Tarik garis pada sisi kartu'),
+      `${noteText} | ${hintText}`
+    )
+  }
+  await useManualCard(page)
+
+  // Mode garis manual: garis kartu harus diberi tahu sisi panjang/pendek
   await selectPhoto('Atas')
   const expectedLengthMm = Math.round(((0.542857 - 0.2) / CARD.height) * 53.98 * 10) / 10
   const expectedLengthCm = expectedLengthMm / 10
@@ -600,6 +632,7 @@ async function main() {
   await closeGuide(page)
   await page.getByRole('button', { name: 'Tabung' }).click()
   await selectPhoto('Atas')
+  await useManualCard(page)
   await drawLine({ x: CARD.x, y: CARD.y + 0.022 }, { x: CARD.x + CARD.width, y: CARD.y + 0.022 })
   await page.getByRole('button', { name: /Sisi pendek/ }).click()
   await page.getByRole('button', { name: 'Lanjut ke barang' }).click()
@@ -624,6 +657,7 @@ async function main() {
   await closeGuide(page)
   await page.getByRole('button', { name: 'Bola' }).click()
   await selectPhoto('Depan')
+  await useManualCard(page)
   await drawLine({ x: CARD.x, y: CARD.y + 0.022 }, { x: CARD.x + CARD.width, y: CARD.y + 0.022 })
   await page.getByRole('button', { name: /Sisi pendek/ }).click()
   await page.getByRole('button', { name: 'Lanjut ke barang' }).click()

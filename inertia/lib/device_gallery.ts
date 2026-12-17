@@ -1,4 +1,68 @@
+import type { NativeSaveResult, NativeVerifyResult, PhotoBackupAdapter } from '@shared/photo_backup'
+
 const GALLERY_SAVE_WINDOW_MS = 2 * 60 * 1000
+
+type NativePhotoBackupPlugin = {
+  savePhoto(options: {
+    fileName: string
+    mimeType: string
+    base64: string
+    expectedSha256: string
+  }): Promise<NativeSaveResult>
+  verifyPhoto(options: {
+    uri: string
+    expectedSha256?: string
+    expectedSize?: number
+  }): Promise<NativeVerifyResult>
+  findPhoto(options: { fileName: string; expectedSha256?: string }): Promise<NativeVerifyResult>
+}
+
+type CapacitorGlobal = {
+  isNativePlatform?: () => boolean
+  getPlatform?: () => string
+  Plugins?: Record<string, unknown>
+}
+
+function capacitorGlobal(): CapacitorGlobal | null {
+  if (typeof window === 'undefined') return null
+  return (window as unknown as { Capacitor?: CapacitorGlobal }).Capacitor ?? null
+}
+
+function nativePlugin(): NativePhotoBackupPlugin | null {
+  const cap = capacitorGlobal()
+  if (!cap || !isNativeAndroid()) return null
+  return (cap.Plugins?.PhotoBackup as NativePhotoBackupPlugin | undefined) ?? null
+}
+
+export function isNativeAndroid() {
+  const cap = capacitorGlobal()
+  return Boolean(cap?.isNativePlatform?.() && cap.getPlatform?.() === 'android')
+}
+
+export function hasNativePhotoBackup() {
+  return Boolean(nativePlugin())
+}
+
+export function nativePhotoBackupAdapter(): PhotoBackupAdapter {
+  return {
+    isNative: isNativeAndroid(),
+    savePhoto: async (input) => {
+      const plugin = nativePlugin()
+      if (!plugin) throw new Error('Plugin cadangan foto belum tersedia di APK ini.')
+      return plugin.savePhoto(input)
+    },
+    verifyPhoto: async (input): Promise<NativeVerifyResult> => {
+      const plugin = nativePlugin()
+      if (!plugin) return { exists: false, canDecode: false, error: 'Plugin cadangan belum ada.' }
+      return plugin.verifyPhoto(input)
+    },
+    findPhoto: async (input): Promise<NativeVerifyResult> => {
+      const plugin = nativePlugin()
+      if (!plugin) return { exists: false, canDecode: false }
+      return plugin.findPhoto(input)
+    },
+  }
+}
 
 function extensionOf(file: Blob, fallback = 'jpg') {
   const name = 'name' in file && typeof file.name === 'string' ? file.name : ''

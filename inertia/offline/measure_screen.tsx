@@ -3,6 +3,7 @@ import { ArrowLeft, Check, HelpCircle, RotateCcw, ZoomIn, ZoomOut } from 'lucide
 import {
   boundingBoxMm,
   computeHomography,
+  distanceMm,
   measureLineMm,
   referenceCorners,
   referenceSideForLine,
@@ -11,6 +12,7 @@ import {
   type Point,
   type ReferenceSide,
 } from '@shared/measure/geometry'
+import { detectCardQuad } from '@shared/measure/card_detection'
 import { assessLineView, assessView } from '@shared/measure/quality'
 import { shapeLabels, type ShapeKind, type ViewKind } from '@shared/measure/shapes'
 import { cmToMm, formatCm } from '@shared/measure/units'
@@ -19,6 +21,7 @@ import {
   kindsForShape,
   photoRequirementGroups,
   photoRequirementSatisfied,
+  preciseDimensionValuesForSide,
   targetKey,
   targetLabel,
   type MeasureKind,
@@ -163,15 +166,7 @@ function preciseKindValues(
   widthMm: number,
   heightMm: number
 ): Partial<Record<Kind, number>> {
-  if (shape === 'sphere') return { diameter: (widthMm + heightMm) / 2 }
-  if (shape === 'cylinder') {
-    return side === 'top' || side === 'bottom'
-      ? { diameter: widthMm }
-      : { diameter: widthMm, height: heightMm }
-  }
-  if (side === 'left' || side === 'right') return { width: widthMm }
-  if (side === 'top' || side === 'bottom') return { length: widthMm, width: heightMm }
-  return { length: widthMm, height: heightMm }
+  return preciseDimensionValuesForSide(shape, side, widthMm, heightMm)
 }
 
 export default function MeasureScreen({
@@ -216,6 +211,11 @@ export default function MeasureScreen({
   const [message, setMessage] = useState<string | null>(null)
   const [guideOpen, setGuideOpen] = useState(false)
   const [showHand, setShowHand] = useState(false)
+  const [detectedCard, setDetectedCard] = useState<Point[] | null>(null)
+  const [detectionStatus, setDetectionStatus] = useState<'idle' | 'detecting' | 'found' | 'failed'>(
+    'idle'
+  )
+  const [detectionMessage, setDetectionMessage] = useState<string | null>(null)
 
   const viewportRef = useRef<HTMLDivElement>(null)
   const resultRef = useRef<HTMLElement>(null)
@@ -305,6 +305,72 @@ export default function MeasureScreen({
   }, [photoUrl])
 
   useEffect(() => {
+    if (mode !== 'line' || !bitmap || !selectedPhoto || !card) return
+    let cancelled = false
+    const timer = window.setTimeout(() => {
+      if (cancelled) return
+      setDetectionStatus('detecting')
+      setDetectionMessage(null)
+      if (cardId === 'custom') {
+        setDetectedCard(null)
+        setDetectionStatus('failed')
+        setDetectionMessage(
+          'Kartu kustom ditandai manual. Tarik garis kartu dan garis barang, atau pakai mode presisi.'
+        )
+        return
+      }
+      try {
+        const maxSide = 1000
+        const scale = Math.min(1, maxSide / Math.max(bitmap.naturalWidth, bitmap.naturalHeight))
+        const width = Math.max(24, Math.round(bitmap.naturalWidth * scale))
+        const height = Math.max(24, Math.round(bitmap.naturalHeight * scale))
+        const canvas = document.createElement('canvas')
+        canvas.width = width
+        canvas.height = height
+        const context = canvas.getContext('2d', { willReadFrequently: true })
+        if (!context) throw new Error('Canvas tidak tersedia')
+        context.drawImage(bitmap, 0, 0, width, height)
+        const pixels = context.getImageData(0, 0, width, height)
+        const result = detectCardQuad({
+          data: pixels.data,
+          width,
+          height,
+          channels: 4,
+          cardAspect: card.widthMm / card.heightMm,
+        })
+        if (cancelled) return
+        if (result) {
+          setDetectedCard(result.corners)
+          setCorners(result.corners)
+          setCardLine(null)
+          setObjectLine(null)
+          setReferenceSide('auto')
+          setStep('object')
+          setDetectionStatus('found')
+          setDetectionMessage(
+            `Kartu terdeteksi otomatis (${Math.round(result.confidence * 100)}% yakin). Periksa atau geser sudut kartu, lalu gambar garis barang.`
+          )
+        } else {
+          setDetectedCard(null)
+          setDetectionStatus('failed')
+          setDetectionMessage(
+            'Kartu tidak terdeteksi otomatis dengan cukup yakin. Tarik garis kartu manual atau pakai mode presisi.'
+          )
+        }
+      } catch {
+        if (cancelled) return
+        setDetectedCard(null)
+        setDetectionStatus('failed')
+        setDetectionMessage('Deteksi kartu gagal di perangkat ini. Gunakan garis kartu manual.')
+      }
+    }, 30)
+    return () => {
+      cancelled = true
+      window.clearTimeout(timer)
+    }
+  }, [mode, bitmap, selectedPhoto, card, cardId])
+
+  useEffect(() => {
     let active = true
     Promise.all([
       listPhotos(item.id),
@@ -384,6 +450,53 @@ export default function MeasureScreen({
       referenceSide: effectiveReferenceSide,
     })
   }, [mode, card, cardLine, objectLine, effectiveReferenceSide, viewBoxHeight])
+
+  const detectedReferenceSideAuto = useMemo<ReferenceSide | null>(() => {
+    if (!detectedCard || detectedCard.length !== 4) return null
+    const [tl, tr, br, bl] = detectedCard
+    const horizontal =
+      (Math.hypot(tr.x - tl.x, tr.y - tl.y) + Math.hypot(br.x - bl.x, br.y - bl.y)) / 2
+    const vertical =
+      (Math.hypot(bl.x - tl.x, bl.y - tl.y) + Math.hypot(br.x - tr.x, br.y - tr.y)) / 2
+    return horizontal >= vertical ? 'long' : 'short'
+  }, [detectedCard])
+
+  const effectiveDetectedSide: ReferenceSide | null =
+    referenceSide !== 'auto' ? referenceSide : detectedReferenceSideAuto
+
+  const detectedQuadPx = useMemo(
+    () =>
+      detectedCard && detectedCard.length === 4
+        ? detectedCard.map((point) => pixelPoint(point, viewBoxHeight))
+        : null,
+    [detectedCard, viewBoxHeight]
+  )
+
+  const detectedHomography = useMemo(() => {
+    if (mode !== 'line' || !detectedQuadPx || !card || !effectiveDetectedSide) return null
+    const longSide = Math.max(card.widthMm, card.heightMm)
+    const shortSide = Math.min(card.widthMm, card.heightMm)
+    const reference =
+      effectiveDetectedSide === 'long'
+        ? referenceCorners(longSide, shortSide)
+        : referenceCorners(shortSide, longSide)
+    return computeHomography(detectedQuadPx, reference)
+  }, [mode, detectedQuadPx, card, effectiveDetectedSide])
+
+  const detectedGeometry = useMemo(() => {
+    if (mode !== 'line' || !detectedHomography || !objectLine) return null
+    try {
+      const lengthMm = distanceMm(
+        detectedHomography,
+        pixelPoint(objectLine.start, viewBoxHeight),
+        pixelPoint(objectLine.end, viewBoxHeight)
+      )
+      if (!Number.isFinite(lengthMm) || lengthMm <= 0) return null
+      return { lengthMm }
+    } catch {
+      return null
+    }
+  }, [mode, detectedHomography, objectLine, viewBoxHeight])
 
   const longCardMm = card ? Math.max(card.widthMm, card.heightMm) : 0
   const shortCardMm = card ? Math.min(card.widthMm, card.heightMm) : 0
@@ -558,6 +671,15 @@ export default function MeasureScreen({
       return
     }
 
+    if (mode === 'line' && step === 'object' && detectedCard && corners.length === 4) {
+      const index = corners.findIndex((corner) => distanceUnits(corner, point) <= HANDLE_HIT)
+      if (index >= 0) {
+        changeDrag({ kind: 'corner', index })
+        rememberHand()
+        return
+      }
+    }
+
     if (mode === 'line') {
       const target = step === 'card' ? 'card' : step === 'object' ? 'object' : null
       if (!target) return
@@ -652,11 +774,16 @@ export default function MeasureScreen({
     }
 
     if (current.kind === 'corner') {
-      setCorners((currentCorners) =>
+      const updateCorners = (currentCorners: Point[]) =>
         currentCorners.map((corner, index) =>
           index === current.index ? { x: clamp(point.x, 0, 1), y: clamp(point.y, 0, 1) } : corner
         )
-      )
+      setCorners(updateCorners)
+      if (mode === 'line') {
+        setDetectedCard((currentCorners) =>
+          currentCorners ? updateCorners(currentCorners) : currentCorners
+        )
+      }
       return
     }
 
@@ -745,8 +872,26 @@ export default function MeasureScreen({
     setCorners([])
     setCardLine(null)
     setObjectLine(null)
+    setDetectedCard(null)
+    setDetectionStatus('idle')
+    setDetectionMessage(null)
     setReferenceSide('auto')
     setEditedFields({})
+    changeDrag(null)
+    setMessage(null)
+  }
+
+  function discardDetectedCard() {
+    setDetectedCard(null)
+    setCorners([])
+    setCardLine(null)
+    setObjectLine(null)
+    setStep('card')
+    setReferenceSide('auto')
+    setDetectionStatus('idle')
+    setDetectionMessage(
+      'Mode garis kartu manual. Tarik garis pada sisi kartu, lalu garis pada barang.'
+    )
     changeDrag(null)
     setMessage(null)
   }
@@ -772,6 +917,13 @@ export default function MeasureScreen({
 
   function selectKind(kind: Kind) {
     setActiveKind(kind)
+    if (mode === 'line' && detectedCard) {
+      setObjectLine(null)
+      setStep('object')
+      changeDrag(null)
+      setMessage(null)
+      return
+    }
     setStep('card')
     setCardLine(null)
     setObjectLine(null)
@@ -780,6 +932,13 @@ export default function MeasureScreen({
   }
 
   function retakeDimension() {
+    if (mode === 'line' && detectedCard) {
+      setObjectLine(null)
+      setStep('object')
+      changeDrag(null)
+      setMessage(null)
+      return
+    }
     setStep('card')
     setCardLine(null)
     setObjectLine(null)
@@ -822,20 +981,64 @@ export default function MeasureScreen({
     }
 
     if (mode === 'line') {
-      if (!cardLine || !objectLine) {
-        setMessage('Tarik garis pada kartu lalu garis pada barang.')
+      const usingDetected = Boolean(detectedCard && corners.length === 4)
+      if (!objectLine) {
+        setMessage('Gambar garis pada barang terlebih dahulu.')
         return
       }
-      if (!lineGeometry || !lineAssessment || lineAssessment.quality === 'rejected') {
-        setMessage(
-          lineAssessment?.reasons[0] || 'Garis belum valid. Periksa garis kartu dan garis barang.'
-        )
-        return
+      let lengthMm: number | null = null
+      let quality: LocalMeasurement['quality'] = 'estimate'
+      let rowPoints: LocalMeasurement['points']
+      if (usingDetected) {
+        if (!detectedGeometry || !effectiveDetectedSide) {
+          setMessage(
+            'Sudut kartu terdeteksi belum valid. Geser sudut atau pakai garis kartu manual.'
+          )
+          return
+        }
+        if (detectedGeometry.lengthMm > 5000) {
+          setMessage('Ukuran melebihi 500 cm.')
+          return
+        }
+        lengthMm = detectedGeometry.lengthMm
+        rowPoints = {
+          corners: corners.map((point) => ({ x: point.x, y: point.y })),
+          cardStart: corners[0],
+          cardEnd: corners[1],
+          start: objectLine.start,
+          end: objectLine.end,
+          targetKind,
+          targetName: targetKind === 'part' ? partName.trim() || null : null,
+          referenceSide: effectiveDetectedSide,
+        }
+      } else {
+        if (!cardLine) {
+          setMessage('Tarik garis pada kartu lalu garis pada barang.')
+          return
+        }
+        if (!lineGeometry || !lineAssessment || lineAssessment.quality === 'rejected') {
+          setMessage(
+            lineAssessment?.reasons[0] || 'Garis belum valid. Periksa garis kartu dan garis barang.'
+          )
+          return
+        }
+        if (lineGeometry.lengthMm > 5000) {
+          setMessage('Ukuran melebihi 500 cm.')
+          return
+        }
+        lengthMm = lineGeometry.lengthMm
+        quality = lineAssessment.quality
+        rowPoints = {
+          cardStart: cardLine.start,
+          cardEnd: cardLine.end,
+          start: objectLine.start,
+          end: objectLine.end,
+          targetKind,
+          targetName: targetKind === 'part' ? partName.trim() || null : null,
+          referenceSide: lineGeometry.referenceSide,
+        }
       }
-      if (lineGeometry.lengthMm > 5000) {
-        setMessage('Ukuran melebihi 500 cm.')
-        return
-      }
+      if (lengthMm === null) return
 
       const row: LocalMeasurement = {
         id: crypto.randomUUID(),
@@ -849,19 +1052,11 @@ export default function MeasureScreen({
         view: storedView,
         cardBox: null,
         objectBox: null,
-        points: {
-          cardStart: cardLine.start,
-          cardEnd: cardLine.end,
-          start: objectLine.start,
-          end: objectLine.end,
-          targetKind,
-          targetName: targetKind === 'part' ? partName.trim() || null : null,
-          referenceSide: lineGeometry.referenceSide,
-        },
+        points: rowPoints,
         reference: { name: card.name, widthMm: card.widthMm, heightMm: card.heightMm },
-        measuredMm: roundMmField(lineGeometry.lengthMm),
+        measuredMm: roundMmField(lengthMm),
         correctedMm: null,
-        quality: lineAssessment.quality,
+        quality,
         method: 'photo_manual',
         photoSha256: selectedPhoto.sha256,
         stale: false,
@@ -1049,6 +1244,10 @@ export default function MeasureScreen({
   const draftBox = drag?.kind === 'draw' ? boxFromPoints(drag.start, drag.current) : null
   const draftLine = lineDraft()
   const hasTargetPhotos = targetPhotos.length > 0
+  const usingDetectedCard = Boolean(
+    mode === 'line' && detectedCard && detectedCard.length === 4 && corners.length === 4
+  )
+  const shownReferenceSide = usingDetectedCard ? effectiveDetectedSide : effectiveReferenceSide
 
   return (
     <div className="field-screen measure-screen">
@@ -1075,6 +1274,25 @@ export default function MeasureScreen({
       </div>
 
       {message && <div className="field-inline-notice field-inline-notice--error">{message}</div>}
+
+      {mode === 'line' && hasTargetPhotos && detectionStatus === 'detecting' && (
+        <div className="measure-detection-note" role="status">
+          Mendeteksi kartu acuan langsung di perangkat…
+        </div>
+      )}
+      {mode === 'line' && hasTargetPhotos && detectionMessage && (
+        <div
+          className={`measure-detection-note${detectionStatus === 'found' ? ' is-found' : ''}`}
+          role="status"
+        >
+          <span>{detectionMessage}</span>
+          {detectionStatus === 'found' && (
+            <button type="button" className="field-link-button" onClick={discardDetectedCard}>
+              Garis kartu manual
+            </button>
+          )}
+        </div>
+      )}
 
       {!hasTargetPhotos ? (
         <div className="field-empty">
@@ -1196,7 +1414,19 @@ export default function MeasureScreen({
                 id="measure-card"
                 className="field-input"
                 value={cardId}
-                onChange={(event) => setCardId(event.target.value)}
+                onChange={(event) => {
+                  setCardId(event.target.value)
+                  setCorners([])
+                  setCardLine(null)
+                  setObjectLine(null)
+                  setDetectedCard(null)
+                  setDetectionStatus('idle')
+                  setDetectionMessage(null)
+                  setStep('card')
+                  setReferenceSide('auto')
+                  changeDrag(null)
+                  setMessage(null)
+                }}
               >
                 {CARD_PRESETS.map((preset) => (
                   <option key={preset.id} value={preset.id}>
@@ -1214,7 +1444,11 @@ export default function MeasureScreen({
                   className="field-input"
                   inputMode="decimal"
                   value={customWidth}
-                  onChange={(event) => setCustomWidth(event.target.value)}
+                  onChange={(event) => {
+                    setCustomWidth(event.target.value)
+                    setStep('card')
+                    resetDrawing()
+                  }}
                   aria-label="Lebar kartu (cm)"
                   placeholder="Lebar cm"
                 />
@@ -1222,7 +1456,11 @@ export default function MeasureScreen({
                   className="field-input"
                   inputMode="decimal"
                   value={customHeight}
-                  onChange={(event) => setCustomHeight(event.target.value)}
+                  onChange={(event) => {
+                    setCustomHeight(event.target.value)
+                    setStep('card')
+                    resetDrawing()
+                  }}
                   aria-label="Tinggi kartu (cm)"
                   placeholder="Tinggi cm"
                 />
@@ -1283,6 +1521,34 @@ export default function MeasureScreen({
                         </text>
                       </g>
                     ))}
+
+                  {mode === 'line' && detectedCard && corners.length === 4 && step !== 'result' && (
+                    <>
+                      <polygon
+                        points={corners
+                          .map((point) => `${point.x * VIEW_BOX_WIDTH},${point.y * viewBoxHeight}`)
+                          .join(' ')}
+                        className="measure-polygon"
+                      />
+                      {corners.map((point, index) => (
+                        <g key={`detected-${index}`}>
+                          <circle
+                            cx={point.x * VIEW_BOX_WIDTH}
+                            cy={point.y * viewBoxHeight}
+                            r={HANDLE_RADIUS}
+                            className="measure-handle"
+                          />
+                          <text
+                            x={point.x * VIEW_BOX_WIDTH}
+                            y={point.y * viewBoxHeight + 5}
+                            className="measure-handle-text"
+                          >
+                            {index + 1}
+                          </text>
+                        </g>
+                      ))}
+                    </>
+                  )}
 
                   {mode === 'precise' && step !== 'card' && objectBox && (
                     <BoxShape
@@ -1357,38 +1623,44 @@ export default function MeasureScreen({
             </div>
           )}
 
-          {mode === 'line' && cardLine && step !== 'result' && (
-            <div className="measure-ref-side" role="group" aria-label="Sisi kartu yang digambar">
-              <span className="field-label">Garis kartu yang digambar adalah</span>
-              <div className="measure-ref-side__buttons">
-                <button
-                  type="button"
-                  className={`field-choice${effectiveReferenceSide === 'long' ? ' is-active' : ''}`}
-                  onClick={() => {
-                    setReferenceSide('long')
-                    setMessage(null)
-                  }}
-                >
-                  Sisi panjang ({cardCmLabel(longCardMm)} cm)
-                </button>
-                <button
-                  type="button"
-                  className={`field-choice${
-                    effectiveReferenceSide === 'short' ? ' is-active' : ''
-                  }`}
-                  onClick={() => {
-                    setReferenceSide('short')
-                    setMessage(null)
-                  }}
-                >
-                  Sisi pendek ({cardCmLabel(shortCardMm)} cm)
-                </button>
+          {mode === 'line' &&
+            (cardLine || (detectedCard && corners.length === 4)) &&
+            step !== 'result' && (
+              <div className="measure-ref-side" role="group" aria-label="Sisi kartu yang digambar">
+                <span className="field-label">
+                  {usingDetectedCard
+                    ? 'Sisi atas kartu yang terdeteksi adalah'
+                    : 'Garis kartu yang digambar adalah'}
+                </span>
+                <div className="measure-ref-side__buttons">
+                  <button
+                    type="button"
+                    className={`field-choice${shownReferenceSide === 'long' ? ' is-active' : ''}`}
+                    onClick={() => {
+                      setReferenceSide('long')
+                      setMessage(null)
+                    }}
+                  >
+                    Sisi panjang ({cardCmLabel(longCardMm)} cm)
+                  </button>
+                  <button
+                    type="button"
+                    className={`field-choice${shownReferenceSide === 'short' ? ' is-active' : ''}`}
+                    onClick={() => {
+                      setReferenceSide('short')
+                      setMessage(null)
+                    }}
+                  >
+                    Sisi pendek ({cardCmLabel(shortCardMm)} cm)
+                  </button>
+                </div>
+                <span className="field-note">
+                  {usingDetectedCard
+                    ? 'Dipilih dari bentuk kartu terdeteksi; koreksi bila orientasi kartu berbeda.'
+                    : 'Dipilih otomatis dari arah garis; koreksi bila sisi yang digambar berbeda.'}
+                </span>
               </div>
-              <span className="field-note">
-                Dipilih otomatis dari arah garis; koreksi bila sisi yang digambar berbeda.
-              </span>
-            </div>
-          )}
+            )}
 
           {step !== 'result' && (
             <button
@@ -1406,12 +1678,24 @@ export default function MeasureScreen({
               type="button"
               className="field-button"
               onClick={() => {
+                if (mode === 'line' && detectedCard) {
+                  setObjectLine(null)
+                  setEditedFields({})
+                  changeDrag(null)
+                  setMessage(null)
+                  setStep('object')
+                  return
+                }
                 setStep('card')
                 setCardBox(null)
                 setObjectBox(null)
                 setCorners([])
                 setCardLine(null)
                 setObjectLine(null)
+                setDetectedCard(null)
+                setDetectionStatus('idle')
+                setDetectionMessage(null)
+                setReferenceSide('auto')
                 setEditedFields({})
                 changeDrag(null)
                 setMessage(null)
@@ -1515,8 +1799,8 @@ export default function MeasureScreen({
                 <div className="measure-result__meta">
                   <span>
                     Target: <strong>{currentLabel}</strong> · {shapeLabels[shape]}
-                    {mode === 'line' && effectiveReferenceSide && (
-                      <> · Acuan: sisi {effectiveReferenceSide === 'long' ? 'panjang' : 'pendek'}</>
+                    {mode === 'line' && shownReferenceSide && (
+                      <> · Acuan: sisi {shownReferenceSide === 'long' ? 'panjang' : 'pendek'}</>
                     )}
                   </span>
                   <strong
@@ -1544,7 +1828,13 @@ export default function MeasureScreen({
                   </div>
                   <div>
                     <span>Metode</span>
-                    <strong>{mode === 'line' ? 'Garis' : 'Presisi'}</strong>
+                    <strong>
+                      {mode === 'line'
+                        ? usingDetectedCard
+                          ? 'Garis (kartu terdeteksi)'
+                          : 'Garis'
+                        : 'Presisi'}
+                    </strong>
                   </div>
                 </div>
 
@@ -1573,6 +1863,8 @@ export default function MeasureScreen({
                   <p className="field-note">
                     Estimasi garis menganggap kartu dan barang sejajar di bidang yang sama. Jika
                     kartu atau barang lebih dekat ke kamera, hasil bisa meleset.
+                    {usingDetectedCard &&
+                      ' Geometri kartu dideteksi offline dari piksel foto; geser sudut bila posisinya meleset.'}
                   </p>
                 )}
 

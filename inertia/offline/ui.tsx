@@ -88,7 +88,7 @@ export function InlineNotice({
   tone = 'info',
   children,
 }: {
-  tone?: 'info' | 'error' | 'success'
+  tone?: 'info' | 'warning' | 'error' | 'success'
   children: ReactNode
 }) {
   return <div className={`field-inline-notice field-inline-notice--${tone}`}>{children}</div>

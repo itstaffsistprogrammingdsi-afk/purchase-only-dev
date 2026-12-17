@@ -143,6 +143,112 @@ export function assessView(input: {
   return { quality, reasons, cardWidthRatio, areaRatio, edgeRatio }
 }
 
+export type ImageQuality = {
+  quality: Quality
+  luminance: number
+  contrast: number
+  sharpness: number
+  reasons: string[]
+}
+
+/**
+ * Pemeriksaan ringan sebelum pengguna mengandalkan foto: gambar terlalu
+ * gelap/terang, kontras datar, atau buram. Dipakai kamera dalam aplikasi agar
+ * kegagalan tidak menghasilkan pengukuran otomatis yang tampak pasti.
+ */
+export function assessImageQuality(input: {
+  data: Uint8ClampedArray | Uint8Array | number[]
+  width: number
+  height: number
+  channels?: 1 | 4
+}): ImageQuality {
+  const { width, height } = input
+  if (!(width >= 8) || !(height >= 8)) {
+    return {
+      quality: 'rejected',
+      luminance: 0,
+      contrast: 0,
+      sharpness: 0,
+      reasons: ['Resolusi gambar terlalu kecil.'],
+    }
+  }
+  const channels = input.channels ?? (input.data.length === width * height * 4 ? 4 : 1)
+  const gray = new Float32Array(width * height)
+  let sum = 0
+  for (const [index] of gray.entries()) {
+    let value: number
+    if (channels === 4) {
+      const offset = index * 4
+      value =
+        0.299 * Number(input.data[offset] ?? 0) +
+        0.587 * Number(input.data[offset + 1] ?? 0) +
+        0.114 * Number(input.data[offset + 2] ?? 0)
+    } else {
+      value = Number(input.data[index] ?? 0)
+    }
+    gray[index] = value
+    sum += value
+  }
+  const luminance = sum / gray.length
+  let varianceSum = 0
+  for (const value of gray) {
+    const diff = value - luminance
+    varianceSum += diff * diff
+  }
+  const contrast = Math.sqrt(varianceSum / gray.length)
+
+  let lapSum = 0
+  let lapSqSum = 0
+  let lapCount = 0
+  for (let y = 1; y < height - 1; y++) {
+    const row = y * width
+    for (let x = 1; x < width - 1; x++) {
+      const index = row + x
+      const lap =
+        4 * gray[index] -
+        gray[index - 1] -
+        gray[index + 1] -
+        gray[index - width] -
+        gray[index + width]
+      lapSum += lap
+      lapSqSum += lap * lap
+      lapCount += 1
+    }
+  }
+  const lapMean = lapCount > 0 ? lapSum / lapCount : 0
+  const sharpness =
+    lapCount > 0 ? Math.sqrt(Math.max(0, lapSqSum / lapCount - lapMean * lapMean)) : 0
+
+  const reasons: string[] = []
+  let quality: Quality = 'good'
+  if (luminance < 28) {
+    quality = 'rejected'
+    reasons.push('Gambar terlalu gelap. Tambahkan cahaya atau nyalakan lampu lalu ambil ulang.')
+  } else if (luminance < 42) {
+    quality = worstQuality(quality, 'fair')
+    reasons.push('Gambar agak gelap; hasil bisa kurang jelas.')
+  }
+  if (luminance > 250) {
+    quality = 'rejected'
+    reasons.push('Gambar terlalu terang. Kurangi silau lalu ambil ulang.')
+  }
+  if (contrast < 4) {
+    quality = 'rejected'
+    reasons.push('Gambar tampak datar/kosong. Arahkan kamera ke barang dan kartu acuan.')
+  } else if (contrast < 8) {
+    quality = worstQuality(quality, 'fair')
+    reasons.push('Kontras gambar rendah; pastikan kartu dan barang terlihat jelas.')
+  }
+  if (sharpness < 10) {
+    quality = 'rejected'
+    reasons.push('Gambar tampak buram. Tahan kamera lalu ambil ulang.')
+  } else if (sharpness < 22) {
+    quality = worstQuality(quality, 'fair')
+    reasons.push('Gambar agak kurang tajam; periksa hasil sebelum mengukur.')
+  }
+  return { quality, luminance, contrast, sharpness, reasons }
+}
+
 export type LineAssessment = {
   quality: Quality
   reasons: string[]

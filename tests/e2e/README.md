@@ -47,3 +47,16 @@ Jika Playwright hanya punya Chromium penuh (bukan headless shell), arahkan
 - Panduan tetap terbuka saat offline (shell service worker; aktif di build produksi).
 - Tanpa overflow horizontal pada 360/390 px.
 - Tidak ada error console (online dan offline).
+
+## E2E lokal tanpa server (`field_flow.cjs`)
+
+```bash
+npm run build:native
+node tests/e2e/field_flow.cjs
+```
+
+Skrip menyajikan `dist-native` lokal, mengisi IndexedDB browser uji, dan
+memverifikasi alur cepat pembelian, antrean "Perlu dilengkapi", status foto
+PWA, deteksi kartu + rata-rata selisih (target 0,5 cm), fallback manual/kamera,
+layout kamera 320×640/360×800/844×390, serta matriks viewport tanpa overflow.
+Tidak memerlukan kredensial atau mengubah database.

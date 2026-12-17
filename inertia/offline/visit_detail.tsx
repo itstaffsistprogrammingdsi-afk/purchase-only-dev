@@ -1,7 +1,18 @@
-import { useEffect, useMemo, useState } from 'react'
-import { Camera, Check, Pencil, Plus, Trash2 } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Camera, Check, Pencil, Plus, RefreshCw, ShieldCheck, Trash2 } from 'lucide-react'
 import { formatCm } from '@shared/measure/units'
-import { listPhotosForItems, type LocalItem, type LocalPhoto, type LocalVisit } from './store'
+import { shapeLabels } from '@shared/measure/shapes'
+import {
+  assessVisitCompleteness,
+  issueSummary,
+  setPhotoGroupException,
+  type CompletenessIssue,
+  type ItemFocus,
+  type VisitCompleteness,
+} from './completeness'
+import { backfillPhotoCopies, ensurePhotoCopy, summarizePhotoCopyStatuses } from './photo_backup'
+import { sideLabel } from './photos'
+import { listPhotosForItems, type LocalItem, type LocalVisit } from './store'
 import { ScreenHeader, formatDate, formatDateTime, formatMoney } from './ui'
 
 function dimensionsLabel(item: LocalItem) {
@@ -30,70 +41,180 @@ export default function VisitDetail({
   submitting,
   onDeleteVisit,
   setError,
+  setNotice,
 }: {
   visit: LocalVisit
   items: LocalItem[]
   onEditVisit: () => void
   onAddItem: () => void
-  onEditItem: (itemId: string) => void
+  onEditItem: (itemId: string, focus?: ItemFocus) => void
   onBack: () => void
   onSubmit: () => void
   submitting: boolean
   onDeleteVisit: () => void
   setError: (message: string | null) => void
+  setNotice: (message: string | null) => void
 }) {
-  const [photos, setPhotos] = useState<LocalPhoto[]>([])
+  const [assessmentState, setAssessmentState] = useState<{
+    key: string
+    value: VisitCompleteness
+  } | null>(null)
+  const [checkingBackups, setCheckingBackups] = useState(false)
+  const [backfilling, setBackfilling] = useState(false)
+  const [backfillProgress, setBackfillProgress] = useState<string | null>(null)
+  const [busyPhotoId, setBusyPhotoId] = useState<string | null>(null)
+  const requestRef = useRef(0)
+  const currentKey = `${visit.id}:${items.map((item) => item.id).join(',')}`
+
+  const refreshAssessment = useCallback(async () => {
+    const requestId = ++requestRef.current
+    const key = `${visit.id}:${items.map((item) => item.id).join(',')}`
+    setCheckingBackups(true)
+    try {
+      const rows = await listPhotosForItems(items.map((item) => item.id))
+      const next = await assessVisitCompleteness(visit, items, { photos: rows })
+      if (requestRef.current !== requestId) return
+      setAssessmentState({ key, value: next })
+    } catch {
+      if (requestRef.current === requestId) {
+        setError('Kelengkapan kunjungan atau cadangan foto tidak dapat diperiksa.')
+      }
+    } finally {
+      if (requestRef.current === requestId) setCheckingBackups(false)
+    }
+  }, [items, setError, visit])
 
   useEffect(() => {
-    let active = true
-    listPhotosForItems(items.map((item) => item.id))
-      .then((rows) => {
-        if (active) setPhotos(rows)
-      })
-      .catch(() => setError('Foto lokal tidak dapat dibaca.'))
+    let cancelled = false
+    const timer = window.setTimeout(() => {
+      if (!cancelled) void refreshAssessment()
+    }, 0)
     return () => {
-      active = false
+      cancelled = true
+      window.clearTimeout(timer)
+      requestRef.current += 1
     }
-  }, [items, setError])
+  }, [refreshAssessment])
 
-  const photoCountByItem = useMemo(() => {
-    const counts = new Map<string, number>()
-    for (const photo of photos) {
-      counts.set(photo.itemId, (counts.get(photo.itemId) ?? 0) + 1)
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') void refreshAssessment()
     }
-    return counts
-  }, [photos])
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
+  }, [refreshAssessment])
 
-  const completeness = useMemo(() => {
-    const checks = [
-      { label: 'Batch terisi', ready: Boolean(visit.batchNumber) },
-      { label: 'Supplier terisi', ready: Boolean(visit.supplierName) },
-      { label: 'Invoice supplier terisi', ready: Boolean(visit.supplierInvoiceNumber) },
-      {
-        label: 'Kurs terisi bila non-IDR',
-        ready: visit.currency === 'IDR' || Boolean(visit.exchangeRate),
-      },
-      { label: 'Tujuan default terisi', ready: Boolean(visit.warehouseId && visit.divisionId) },
-      { label: 'Minimal satu item', ready: items.length > 0 },
-      {
-        label: 'Dimensi item lengkap',
-        ready: items.length > 0 && items.every(dimensionsComplete),
-      },
-      {
-        label: 'Gudang & divisi item lengkap',
-        ready: items.every((item) => Boolean(item.targetWarehouseId && item.targetDivisionId)),
-      },
-    ]
-    return checks
-  }, [items, visit])
+  const assessment =
+    assessmentState && assessmentState.key === currentKey ? assessmentState.value : null
 
-  const ready = completeness.every((check) => check.ready)
+  const photos = useMemo(() => assessment?.photos ?? [], [assessment])
+  const photoStatuses = useMemo(() => assessment?.photoStatuses ?? [], [assessment])
+  const backupSummary = useMemo(
+    () =>
+      assessment?.backupSummary ?? {
+        total: 0,
+        verified: 0,
+        incomplete: 0,
+        localOnly: 0,
+        needsBackup: 0,
+      },
+    [assessment]
+  )
+  const nativeBackup = Boolean(assessment?.nativeBackup)
   const readOnly = visit.submitStatus === 'finalized' || visit.submitStatus === 'pending_review'
+  const ready = Boolean(assessment?.ready)
+
+  const photoById = useMemo(() => new Map(photos.map((photo) => [photo.id, photo])), [photos])
+  const itemById = useMemo(() => new Map(items.map((item) => [item.id, item])), [items])
+  const problemPhotos = useMemo(
+    () => photoStatuses.filter((status) => status.status === 'incomplete'),
+    [photoStatuses]
+  )
+
+  async function retryPhotoBackup(photoId: string) {
+    setBusyPhotoId(photoId)
+    try {
+      const status = await ensurePhotoCopy(photoId)
+      if (status.status === 'verified') {
+        setNotice('Salinan Galeri terverifikasi.')
+      } else {
+        setError(`Cadangan foto belum lengkap: ${status.reason ?? 'salinan Galeri gagal.'}`)
+      }
+      await refreshAssessment()
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Cadangan foto belum lengkap.')
+    } finally {
+      setBusyPhotoId(null)
+    }
+  }
+
+  async function backfillPhotos(photoIds?: string[]) {
+    const ids = photoIds && photoIds.length > 0 ? photoIds : photos.map((photo) => photo.id)
+    if (ids.length === 0) return
+    setBackfilling(true)
+    setBackfillProgress(null)
+    try {
+      const results = await backfillPhotoCopies(ids, (progress) => {
+        setBackfillProgress(`${progress.current}/${progress.total} foto diproses…`)
+      })
+      const summary = summarizePhotoCopyStatuses(results)
+      if (summary.needsBackup > 0) {
+        setError(
+          `${summary.verified} foto aman di HP, ${summary.needsBackup} masih perlu cadangan.`
+        )
+      } else {
+        setNotice(`${summary.verified} foto sudah punya dua salinan terverifikasi.`)
+      }
+      await refreshAssessment()
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Backfill cadangan foto gagal.')
+    } finally {
+      setBackfilling(false)
+      setBackfillProgress(null)
+    }
+  }
+
+  async function markContinueWithoutPhoto(issue: CompletenessIssue) {
+    if (!issue.itemId || !issue.group) return
+    const confirmed = window.confirm(
+      'Lanjut tanpa foto untuk kelompok ini? Status item tetap “Perlu foto”; Anda tetap harus mengisi dimensi secara manual.'
+    )
+    if (!confirmed) return
+    await setPhotoGroupException(issue.itemId, issue.group, true)
+    setNotice('Ditandai lanjut tanpa foto. Status item tetap “Perlu foto”.')
+    await refreshAssessment()
+  }
+
+  function runIssueAction(issue: CompletenessIssue) {
+    if (issue.action.type === 'editVisit') {
+      onEditVisit()
+      return
+    }
+    if (issue.action.type === 'addItem') {
+      onAddItem()
+      return
+    }
+    if (issue.action.type === 'backup') {
+      void backfillPhotos(issue.action.photoIds)
+      return
+    }
+    onEditItem(issue.action.itemId, issue.action.focus)
+  }
+
+  function issueActionLabel(issue: CompletenessIssue) {
+    if (issue.action.type === 'editVisit') return 'Ubah kunjungan'
+    if (issue.action.type === 'addItem') return 'Tambah item'
+    if (issue.action.type === 'backup') return 'Cadangkan'
+    if (issue.kind === 'photos') return 'Buka foto'
+    if (issue.kind === 'stale') return 'Ukur ulang / perbaiki'
+    if (issue.kind === 'dimensions') return 'Isi dimensi'
+    return 'Lengkapi'
+  }
 
   async function removeVisit() {
     if (
       !window.confirm(
-        `Hapus kunjungan "${visit.name}" beserta ${items.length} item dan ${photos.length} foto?`
+        `Hapus kunjungan "${visit.name}" beserta ${items.length} item dan ${photos.length} foto dari draft? Salinan foto di Galeri tidak dihapus otomatis.`
       )
     ) {
       return
@@ -124,8 +245,12 @@ export default function VisitDetail({
       <div className="field-summary-card">
         <div className="field-summary-card__head">
           <span className="field-eyebrow">Draft lokal</span>
-          <span className={`field-state${ready ? ' is-ready' : ''}`}>
-            {ready ? 'Siap sync' : 'Belum lengkap'}
+          <span
+            className={`field-state${
+              ready ? ' is-ready' : assessment && assessment.issues.length > 0 ? ' is-danger' : ''
+            }`}
+          >
+            {!assessment ? 'Memeriksa…' : ready ? 'Siap sync' : 'Perlu dilengkapi'}
           </span>
         </div>
         <dl className="field-summary-list">
@@ -156,6 +281,143 @@ export default function VisitDetail({
         {visit.notes && <p className="field-summary-note">{visit.notes}</p>}
       </div>
 
+      {photos.length > 0 && (
+        <section
+          className={`field-card field-photo-backup-card${
+            nativeBackup && backupSummary.needsBackup > 0 ? ' is-warning' : ''
+          }`}
+          aria-live="polite"
+        >
+          <div className="field-card__head">
+            <div>
+              <span className="field-eyebrow">Cadangan foto</span>
+              <h3>
+                {nativeBackup
+                  ? `${backupSummary.verified} foto aman di HP / ${backupSummary.needsBackup} perlu cadangan`
+                  : `${backupSummary.localOnly} foto tersimpan di draft perangkat`}
+              </h3>
+            </div>
+            <span
+              className={`field-state${
+                nativeBackup && backupSummary.needsBackup === 0 ? ' is-ready' : ''
+              }`}
+            >
+              {checkingBackups
+                ? 'Memeriksa…'
+                : nativeBackup
+                  ? backupSummary.needsBackup === 0
+                    ? 'Lengkap'
+                    : 'Belum lengkap'
+                  : 'PWA'}
+            </span>
+          </div>
+          <p className="field-note">
+            {nativeBackup
+              ? 'Status aman hanya tampil setelah record database dan file di Pictures/Pembelian Lapangan dibaca ulang dan terbukti valid.'
+              : 'PWA menyimpan Blob di database draft. Bila browser mengunduh file ke folder Download, lokasi itu tidak dapat diverifikasi otomatis oleh aplikasi.'}
+          </p>
+          {nativeBackup && problemPhotos.length > 0 && (
+            <>
+              <div className="field-photo-backup-problems">
+                {problemPhotos.map((status) => {
+                  const photo = photoById.get(status.photoId)
+                  const item = photo ? itemById.get(photo.itemId) : undefined
+                  return (
+                    <div key={status.photoId} className="field-photo-backup-problem">
+                      <div>
+                        <strong>
+                          {item?.name || 'Item'} · {sideLabel(photo?.side ?? '')}
+                        </strong>
+                        <span>{status.reason ?? 'Salinan galeri belum lengkap.'}</span>
+                      </div>
+                      <button
+                        type="button"
+                        className="field-button"
+                        onClick={() => void retryPhotoBackup(status.photoId)}
+                        disabled={backfilling || busyPhotoId === status.photoId}
+                      >
+                        <RefreshCw size={14} /> Cadangkan
+                      </button>
+                    </div>
+                  )
+                })}
+              </div>
+              <button
+                type="button"
+                className="field-button field-button--primary field-photo-backup-all"
+                onClick={() => void backfillPhotos()}
+                disabled={backfilling || checkingBackups}
+              >
+                <ShieldCheck size={15} />
+                {backfilling
+                  ? (backfillProgress ?? 'Mencadangkan…')
+                  : `Cadangkan ${backupSummary.needsBackup} foto bermasalah`}
+              </button>
+            </>
+          )}
+          {nativeBackup && backupSummary.needsBackup === 0 && (
+            <div className="field-photo-backup-ok" role="status">
+              <ShieldCheck size={16} /> Semua foto punya dua salinan terverifikasi di HP ini.
+            </div>
+          )}
+          <button
+            type="button"
+            className="field-link-button"
+            onClick={() => void refreshAssessment()}
+            disabled={checkingBackups || backfilling}
+          >
+            <RefreshCw size={14} className={checkingBackups ? 'is-spinning' : undefined} /> Periksa
+            ulang cadangan
+          </button>
+        </section>
+      )}
+
+      {!readOnly && assessment && assessment.issues.length > 0 && (
+        <section className="field-card field-issue-card" aria-labelledby="issues-title">
+          <div className="field-card__head">
+            <div>
+              <span className="field-eyebrow">Perlu dilengkapi</span>
+              <h3 id="issues-title">Pekerjaan sebelum finalisasi</h3>
+            </div>
+            <span className="field-count">{assessment.issues.length}</span>
+          </div>
+          <ul className="field-issue-list">
+            {assessment.issues.map((issue) => (
+              <li key={issue.id} className={`field-issue-item is-${issue.kind}`}>
+                <div className="field-issue-item__copy">
+                  <strong>{issue.label}</strong>
+                  {issue.detail && <span>{issue.detail}</span>}
+                </div>
+                <div className="field-issue-item__actions">
+                  <button
+                    type="button"
+                    className="field-button"
+                    onClick={() => runIssueAction(issue)}
+                    disabled={backfilling || busyPhotoId === issue.photoId}
+                  >
+                    {issueActionLabel(issue)}
+                  </button>
+                  {issue.kind === 'photos' && issue.action.type === 'item' && (
+                    <button
+                      type="button"
+                      className="field-link-button"
+                      onClick={() => void markContinueWithoutPhoto(issue)}
+                    >
+                      Lanjut tanpa foto
+                    </button>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+          <p className="field-photo-hint">
+            Foto yang hilang adalah pekerjaan lapangan: setelah meninggalkan pemasok sisi itu
+            mungkin tidak bisa difoto lagi. Jika memilih lanjut tanpa foto, status item tetap “Perlu
+            foto” dan dimensi harus diisi manual.
+          </p>
+        </section>
+      )}
+
       <section className="field-card">
         <div className="field-card__head">
           <div>
@@ -163,12 +425,14 @@ export default function VisitDetail({
             <h3>Checklist sebelum sync</h3>
           </div>
           <span className="field-count">
-            {completeness.filter((check) => check.ready).length}/{completeness.length}
+            {assessment
+              ? `${assessment.checks.filter((check) => check.ready).length}/${assessment.checks.length}`
+              : '—'}
           </span>
         </div>
         <ul className="field-checklist">
-          {completeness.map((check) => (
-            <li key={check.label} className={check.ready ? 'is-ready' : undefined}>
+          {(assessment?.checks ?? []).map((check) => (
+            <li key={check.id} className={check.ready ? 'is-ready' : undefined}>
               <span className="field-checklist__icon">
                 {check.ready ? <Check size={13} /> : <span />}
               </span>
@@ -177,8 +441,8 @@ export default function VisitDetail({
           ))}
         </ul>
         <p className="field-photo-hint">
-          Foto bersifat kondisional dan tidak masuk checklist wajib. Draft tetap aman di perangkat
-          dan bisa disinkronkan saat online; finalisasi menunggu checklist lengkap.
+          Sinkronkan draft tetap mengirim data parsial sebagai cadangan saat online. Finalisasi
+          menunggu checklist lokal lengkap dan validasi server tetap otoritatif.
         </p>
       </section>
 
@@ -258,8 +522,10 @@ export default function VisitDetail({
             <strong>Selesaikan offline?</strong>
             <span>
               {ready
-                ? 'Data wajib sudah lengkap. Finalisasi akan membuat pembelian final di server.'
-                : 'Lengkapi checklist di atas sebelum finalisasi.'}
+                ? 'Semua pekerjaan wajib sudah lengkap. Finalisasi akan membuat pembelian final di server.'
+                : assessment
+                  ? `Masih perlu dilengkapi: ${issueSummary(assessment.issues)}`
+                  : 'Memeriksa kelengkapan…'}
             </span>
           </div>
           <button
@@ -297,34 +563,62 @@ export default function VisitDetail({
           </div>
         ) : (
           <ul className="field-item-list">
-            {items.map((item) => (
-              <li key={item.id}>
-                <button
-                  type="button"
-                  className="field-item-card"
-                  onClick={() => onEditItem(item.id)}
-                  disabled={readOnly}
-                >
-                  <span className="field-item-card__main">
-                    <strong>{item.name || 'Item baru'}</strong>
-                    <span>
-                      {item.qty} × {formatMoney(item.pricePerUnit, item.currency)} ·{' '}
-                      {dimensionsLabel(item)}
+            {items.map((item) => {
+              const result = assessment?.items[item.id]
+              const photoCount = result?.photos.length ?? 0
+              const status = result?.completeness.status
+              const badge =
+                status === 'needs_remeasure'
+                  ? 'Perlu ukur ulang'
+                  : status === 'needs_photo'
+                    ? result?.completeness.photoStatus === 'excepted'
+                      ? 'Perlu foto (tanpa foto)'
+                      : 'Perlu foto'
+                    : status === 'needs_dimensions'
+                      ? 'Dimensi kurang'
+                      : status === 'complete'
+                        ? 'Siap'
+                        : dimensionsComplete(item)
+                          ? 'Dimensi ok'
+                          : 'Dimensi kurang'
+              const badgeReady = status === 'complete'
+              return (
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    className="field-item-card"
+                    onClick={() => onEditItem(item.id)}
+                    disabled={readOnly}
+                  >
+                    <span className="field-item-card__main">
+                      <strong>{item.name || 'Item baru'}</strong>
+                      <span>
+                        {item.qty} × {formatMoney(item.pricePerUnit, item.currency)} ·{' '}
+                        {dimensionsLabel(item)}
+                      </span>
+                      <span className="field-item-card__meta">
+                        <Camera size={13} />
+                        {photoCount} foto
+                        {result && (
+                          <>
+                            {' '}
+                            · {shapeLabels[result.shape]}
+                            {result.completeness.missingPhotoGroups.length > 0 &&
+                              ` · perlu ${result.completeness.missingPhotoGroups
+                                .map((group) => group.map((side) => sideLabel(side)).join('/'))
+                                .join(', ')}`}
+                          </>
+                        )}
+                      </span>
                     </span>
-                    <span className="field-item-card__meta">
-                      <Camera size={13} />
-                      {photoCountByItem.get(item.id) ?? 0} foto
+                    <span className="field-item-card__side">
+                      <span className={badgeReady ? 'field-ok' : 'field-warn'}>{badge}</span>
+                      {!readOnly && <Pencil size={16} />}
                     </span>
-                  </span>
-                  <span className="field-item-card__side">
-                    <span className={dimensionsComplete(item) ? 'field-ok' : 'field-warn'}>
-                      {dimensionsComplete(item) ? 'Dimensi ok' : 'Dimensi kurang'}
-                    </span>
-                    {!readOnly && <Pencil size={16} />}
-                  </span>
-                </button>
-              </li>
-            ))}
+                  </button>
+                </li>
+              )
+            })}
           </ul>
         )}
 

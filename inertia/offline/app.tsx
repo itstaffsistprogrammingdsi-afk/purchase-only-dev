@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertTriangle,
   ArrowLeft,
@@ -52,15 +52,17 @@ import ItemEditor from './item_editor'
 import VisitDetail from './visit_detail'
 import VisitForm from './visit_form'
 import { pendingSyncCount, syncLocalDrafts, type SyncProgress } from './sync'
+import { assessVisitCompleteness, issueSummary } from './completeness'
 import { formatDateTime } from './ui'
 import type { BootstrapUser } from './types'
 
+type ItemFocus = 'photos' | 'dimensions' | 'details'
 type Route =
   | { name: 'home' }
   | { name: 'new' }
   | { name: 'visit'; visitId: string }
   | { name: 'editVisit'; visitId: string }
-  | { name: 'item'; visitId: string; itemId: string }
+  | { name: 'item'; visitId: string; itemId: string; focus?: ItemFocus }
 
 type Counts = Record<MasterKind, number>
 type LocalCounts = Awaited<ReturnType<typeof localCounts>>
@@ -112,7 +114,11 @@ function parseRoute(hash: string): Route {
   if (parts[0] === 'visit' && parts[1]) {
     if (parts[2] === 'edit') return { name: 'editVisit', visitId: parts[1] }
     if (parts[2] === 'item' && parts[3]) {
-      return { name: 'item', visitId: parts[1], itemId: parts[3] }
+      const focus: ItemFocus | undefined =
+        parts[4] === 'photos' || parts[4] === 'dimensions' || parts[4] === 'details'
+          ? parts[4]
+          : undefined
+      return { name: 'item', visitId: parts[1], itemId: parts[3], ...(focus ? { focus } : {}) }
     }
     return { name: 'visit', visitId: parts[1] }
   }
@@ -212,6 +218,7 @@ export default function OfflineApp() {
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [authenticated, setAuthenticated] = useState(() => !NATIVE_APP || Boolean(readToken()))
+  const addingItemRef = useRef(false)
 
   const navigate = useCallback((path: string) => {
     const next = path.startsWith('/') ? path : `/${path}`
@@ -537,6 +544,15 @@ export default function OfflineApp() {
       return
     }
 
+    if (currentVisit.submitStatus !== 'pending_review') {
+      const currentItems = await listItems(currentVisit.id)
+      const assessment = await assessVisitCompleteness(currentVisit, currentItems)
+      if (!assessment.ready) {
+        setError(`Finalisasi belum bisa dimulai. Lengkapi dulu: ${issueSummary(assessment.issues)}`)
+        return
+      }
+    }
+
     setSubmitting(true)
     setError(null)
     setNotice(null)
@@ -594,8 +610,9 @@ export default function OfflineApp() {
     }
   }
 
-  async function addItemToVisit(currentVisit: LocalVisit) {
-    if (!user) return
+  async function addItemToVisit(currentVisit: LocalVisit): Promise<boolean> {
+    if (!user || addingItemRef.current) return false
+    addingItemRef.current = true
     setBusy(true)
     setError(null)
     try {
@@ -604,9 +621,12 @@ export default function OfflineApp() {
       await touchVisit(currentVisit.id)
       setItems(await listItems(currentVisit.id))
       navigate(`/visit/${currentVisit.id}/item/${item.id}`)
+      return true
     } catch {
       setError('Item baru gagal dibuat.')
+      return false
     } finally {
+      addingItemRef.current = false
       setBusy(false)
     }
   }
@@ -1004,7 +1024,9 @@ export default function OfflineApp() {
             items={items}
             onEditVisit={() => navigate(`/visit/${visit.id}/edit`)}
             onAddItem={() => void addItemToVisit(visit)}
-            onEditItem={(itemId) => navigate(`/visit/${visit.id}/item/${itemId}`)}
+            onEditItem={(itemId, focus) =>
+              navigate(`/visit/${visit.id}/item/${itemId}${focus ? `/${focus}` : ''}`)
+            }
             onBack={() => navigate('/')}
             onSubmit={() => void submitVisit(visit)}
             submitting={submitting}
@@ -1020,6 +1042,7 @@ export default function OfflineApp() {
               }
             }}
             setError={setError}
+            setNotice={setNotice}
           />
         )}
 
@@ -1028,11 +1051,13 @@ export default function OfflineApp() {
             visit={visit}
             item={currentItem}
             options={options}
+            focus={route.focus}
             onSaved={(next) => {
               setCurrentItem(next)
               setNotice('Item tersimpan di perangkat.')
               navigate(`/visit/${visit.id}`)
             }}
+            onAddAnother={() => addItemToVisit(visit)}
             onDeleted={() => navigate(`/visit/${visit.id}`)}
             onBack={() => navigate(`/visit/${visit.id}`)}
             setError={setError}

@@ -5,7 +5,7 @@ const screens = [
   {
     title: 'Pilih target dan foto',
     text: 'Tentukan Barang, Kemasan, atau Bagian set. Ambil foto sesuai bentuk; kartu boleh potret atau mendatar.',
-    label: 'Diagram target barang, kemasan, dan kartu potret',
+    label: 'Diagram target barang, kemasan, kartu potret, dan kartu mendatar',
   },
   {
     title: 'Sejajarkan kartu dan barang',
@@ -75,27 +75,39 @@ function ScreenArt({ step }: { step: number }) {
   if (step === 0) {
     return (
       <svg viewBox="0 0 320 160" role="img" aria-label={screens[0].label}>
-        <rect x="18" y="36" width="86" height="76" rx="8" className="guide-box" />
-        <rect x="34" y="56" width="42" height="34" rx="4" className="guide-card guide-card--good" />
-        <text x="26" y="138" className="guide-caption">
-          Barang / kemasan
+        <rect x="14" y="34" width="72" height="66" rx="8" className="guide-box" />
+        <rect x="28" y="52" width="38" height="30" rx="4" className="guide-card guide-card--good" />
+        <text x="16" y="138" className="guide-caption">
+          Barang
         </text>
         <rect
-          x="128"
-          y="42"
-          width="54"
-          height="70"
+          x="108"
+          y="48"
+          width="62"
+          height="39"
           rx="5"
           className="guide-card guide-card--good"
         />
-        <line x1="155" y1="48" x2="155" y2="106" className="guide-level" />
-        <rect x="232" y="48" width="54" height="70" rx="5" className="guide-box" />
-        <line x1="259" y1="56" x2="259" y2="110" className="guide-level" />
-        <text x="126" y="138" className="guide-caption">
+        <line x1="112" y1="67" x2="164" y2="67" className="guide-level" />
+        <rect
+          x="182"
+          y="30"
+          width="38"
+          height="58"
+          rx="5"
+          className="guide-card guide-card--good"
+        />
+        <line x1="202" y1="36" x2="202" y2="82" className="guide-level" />
+        <text x="108" y="126" className="guide-caption">
           Kartu potret
         </text>
-        <text x="228" y="138" className="guide-caption">
-          Target terpisah
+        <text x="108" y="141" className="guide-caption">
+          atau mendatar
+        </text>
+        <rect x="262" y="38" width="46" height="62" rx="5" className="guide-box" />
+        <line x1="285" y1="48" x2="285" y2="92" className="guide-level" />
+        <text x="260" y="138" className="guide-caption">
+          Target
         </text>
       </svg>
     )

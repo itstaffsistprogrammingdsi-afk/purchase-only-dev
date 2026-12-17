@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { Camera, Image as ImageIcon, Trash2 } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Camera, Image as ImageIcon, RefreshCw, Trash2 } from 'lucide-react'
 import { shapeLabels, type ShapeKind } from '@shared/measure/shapes'
 import {
   orderedPhotoSides,
@@ -28,7 +28,15 @@ import {
   touchVisit,
   type LocalPhoto,
 } from './store'
-import { saveRecentCaptureToGallery } from '../lib/device_gallery'
+import {
+  attemptWebDownloadCopy,
+  ensurePhotoCopy,
+  isNativePhotoBackupAvailable,
+  summarizePhotoCopyStatuses,
+  verifyPhotoCopies,
+  type PhotoBackupStatus,
+} from './photo_backup'
+import CameraCapture from './camera_capture'
 
 const SHAPES: ShapeKind[] = ['box', 'cylinder', 'sphere', 'irregular']
 const requirementLabels: Record<PhotoSideRequirement, string> = {
@@ -62,13 +70,23 @@ function useObjectUrl(blob?: Blob) {
   return url
 }
 
+export function backupStatusLabel(status?: PhotoBackupStatus) {
+  if (!status) return 'Memeriksa cadangan…'
+  if (status.status === 'verified') return 'Foto aman di HP'
+  if (status.status === 'local-only') return 'Draft perangkat (PWA)'
+  return 'Cadangan belum lengkap'
+}
+
 function PhotoTile({
   photo,
   side,
   busy,
   count,
   requirement,
+  backup,
+  retrying,
   onCapture,
+  onRetry,
   onDelete,
 }: {
   photo?: LocalPhoto
@@ -76,17 +94,21 @@ function PhotoTile({
   busy: boolean
   count: number
   requirement: PhotoSideRequirement
+  backup?: PhotoBackupStatus
+  retrying: boolean
   onCapture: () => void
+  onRetry?: () => void
   onDelete: () => void
 }) {
   const url = useObjectUrl(photo?.blob)
   const label = sideLabel(side)
+  const needsBackup = Boolean(photo) && (backup?.status === 'incomplete' || !backup)
 
   return (
     <div
       className={`field-photo-tile${photo ? ' has-photo' : ''}${
         requirement === 'required' ? ' is-required' : ''
-      }`}
+      }${photo && backup?.status === 'incomplete' ? ' is-backup-warning' : ''}`}
     >
       <div className="field-photo-tile__preview">
         {url ? (
@@ -106,17 +128,34 @@ function PhotoTile({
       </div>
       <div className="field-photo-tile__body">
         <strong>{label}</strong>
-        <span>
+        <span className={backup?.status === 'incomplete' ? 'is-danger' : undefined}>
           {photo
-            ? `${formatPhotoSize(photo.size ?? photo.blob?.size ?? 0)} · tersimpan`
+            ? `${formatPhotoSize(photo.size ?? photo.blob?.size ?? 0)} · ${backupStatusLabel(
+                backup
+              )}`
             : 'Belum ada foto'}
         </span>
+        {photo && backup?.status === 'incomplete' && backup.reason && (
+          <span className="field-photo-tile__backup-reason">{backup.reason}</span>
+        )}
       </div>
       <div className="field-photo-tile__actions">
         <button type="button" className="field-photo-action" onClick={onCapture} disabled={busy}>
           <Camera size={14} />
           {photo ? 'Tambah' : 'Ambil'}
         </button>
+        {photo && backup?.status === 'incomplete' && onRetry && (
+          <button
+            type="button"
+            className="field-photo-action field-photo-action--warning"
+            onClick={onRetry}
+            disabled={busy || retrying || !needsBackup}
+            title="Tulis ulang dan verifikasi salinan di Galeri"
+          >
+            <RefreshCw size={14} className={retrying ? 'is-spinning' : undefined} />
+            {retrying ? 'Proses' : 'Cadangkan'}
+          </button>
+        )}
         {photo && (
           <button
             type="button"
@@ -145,7 +184,7 @@ export default function PhotoGrid({
   itemId: string
   visitId: string
   ownerId: string
-  onPhotosChanged?: (count: number) => void
+  onPhotosChanged?: (count: number, ready?: boolean) => void
   setError: (message: string | null) => void
   setNotice: (message: string | null) => void
 }) {
@@ -154,16 +193,52 @@ export default function PhotoGrid({
   const [partName, setPartName] = useState('')
   const [shape, setShape] = useState<ShapeKind>('box')
   const [busySide, setBusySide] = useState<PhotoSide | null>(null)
+  const [cameraSide, setCameraSide] = useState<PhotoSide | null>(null)
+  const [retryingPhotoId, setRetryingPhotoId] = useState<string | null>(null)
+  const [backupStatuses, setBackupStatuses] = useState<Record<string, PhotoBackupStatus>>({})
   const inputRef = useRef<HTMLInputElement>(null)
   const pendingSide = useRef<PhotoSide>('top')
   const currentKey = targetKey(target, target === 'part' ? partName : null)
   const activeLabel = targetLabel(target, target === 'part' ? partName : null)
 
-  async function refresh() {
+  const refreshBackupStatuses = useCallback(async (rows: LocalPhoto[]) => {
+    if (rows.length === 0) {
+      setBackupStatuses({})
+      return
+    }
+    const statuses = await verifyPhotoCopies(
+      rows.map((row) => row.id),
+      Math.min(4, rows.length)
+    )
+    setBackupStatuses(Object.fromEntries(statuses.map((status) => [status.photoId, status])))
+  }, [])
+
+  const refresh = useCallback(async () => {
     const rows = await listPhotos(itemId)
     setPhotos(rows)
-    onPhotosChanged?.(rows.length)
-  }
+    onPhotosChanged?.(
+      rows.length,
+      photoRequirementSatisfied(
+        shape,
+        rows.filter((photo) => photoTarget(photo).key === currentKey).map((photo) => photo.side)
+      )
+    )
+    void refreshBackupStatuses(rows).catch(() => undefined)
+  }, [currentKey, itemId, onPhotosChanged, refreshBackupStatuses, shape])
+
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible') return
+      listPhotos(itemId)
+        .then((rows) => {
+          setPhotos(rows)
+          return refreshBackupStatuses(rows)
+        })
+        .catch(() => undefined)
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    return () => document.removeEventListener('visibilitychange', onVisible)
+  }, [itemId, refreshBackupStatuses])
 
   useEffect(() => {
     let active = true
@@ -172,13 +247,20 @@ export default function PhotoGrid({
         if (!active) return
         setPhotos(rows)
         if (savedShape && SHAPES.includes(savedShape)) setShape(savedShape)
-        onPhotosChanged?.(rows.length)
+        onPhotosChanged?.(
+          rows.length,
+          photoRequirementSatisfied(
+            savedShape && SHAPES.includes(savedShape) ? savedShape : 'box',
+            rows.filter((photo) => photoTarget(photo).key === 'item').map((photo) => photo.side)
+          )
+        )
+        void refreshBackupStatuses(rows).catch(() => undefined)
       })
       .catch(() => setError('Foto lokal tidak dapat dibaca.'))
     return () => {
       active = false
     }
-  }, [itemId, onPhotosChanged, setError])
+  }, [itemId, onPhotosChanged, refreshBackupStatuses, setError])
 
   const targetPhotos = useMemo(
     () => photos.filter((photo) => photoTarget(photo).key === currentKey),
@@ -203,6 +285,15 @@ export default function PhotoGrid({
         .filter((entry): entry is (typeof PHOTO_SIDES)[number] => Boolean(entry)),
     [shape]
   )
+  const backupSummary = useMemo(
+    () => summarizePhotoCopyStatuses(Object.values(backupStatuses)),
+    [backupStatuses]
+  )
+  const backupsLoading = photos.length > 0 && photos.some((photo) => !backupStatuses[photo.id])
+
+  useEffect(() => {
+    onPhotosChanged?.(photos.length, requirementReady)
+  }, [onPhotosChanged, photos.length, requirementReady])
 
   function changeShape(next: ShapeKind) {
     setShape(next)
@@ -220,9 +311,17 @@ export default function PhotoGrid({
     inputRef.current?.click()
   }
 
-  async function handleFile(file: File | undefined) {
+  function startCapture(side: PhotoSide) {
+    if (!navigator.mediaDevices?.getUserMedia) {
+      pick(side)
+      return
+    }
+    setCameraSide(side)
+  }
+
+  async function handleFile(file: File | undefined, explicitSide?: PhotoSide) {
     if (!file) return
-    const side = pendingSide.current
+    const side = explicitSide ?? pendingSide.current
     setBusySide(side)
     setError(null)
 
@@ -230,7 +329,6 @@ export default function PhotoGrid({
       if (file.size > 25 * 1024 * 1024) {
         throw new Error('Foto terlalu besar. Maksimal file asli 25 MB.')
       }
-      saveRecentCaptureToGallery(file, 'foto-lapangan')
       const compressed = await compressImage(file)
       const digest = await sha256Hex(compressed.blob)
       const photo: LocalPhoto = {
@@ -253,10 +351,49 @@ export default function PhotoGrid({
         updatedAt: Date.now(),
       }
 
+      // Blob lokal selalu ditulis lebih dulu agar kegagalan salinan eksternal
+      // tidak menghilangkan foto dari draft.
       await savePhoto(photo)
       await touchVisit(visitId)
+
+      if (isNativePhotoBackupAvailable()) {
+        let status: PhotoBackupStatus
+        try {
+          status = await ensurePhotoCopy(photo.id)
+        } catch (caught) {
+          status = {
+            photoId: photo.id,
+            status: 'incomplete',
+            dbOk: true,
+            externalOk: false,
+            needsBackup: true,
+            platform: 'android',
+            reason:
+              caught instanceof Error && caught.message
+                ? caught.message
+                : 'Salinan Galeri gagal dibuat.',
+          }
+        }
+        if (status.status === 'verified') {
+          setNotice(
+            `Foto ${sideLabel(side).toLowerCase()} (${activeLabel}) tersimpan dan salinan Galeri terverifikasi.`
+          )
+        } else {
+          setNotice(
+            `Foto ${sideLabel(side).toLowerCase()} (${activeLabel}) tersimpan di draft lokal.`
+          )
+          setError(
+            `Cadangan foto belum lengkap: ${status.reason ?? 'salinan Galeri gagal dibuat.'} Tekan Cadangkan untuk mencoba lagi.`
+          )
+        }
+      } else {
+        await attemptWebDownloadCopy(photo).catch(() => undefined)
+        setNotice(
+          `Foto ${sideLabel(side).toLowerCase()} (${activeLabel}) tersimpan di draft perangkat. Di PWA, file unduhan ada di folder Download dan tidak dapat diverifikasi otomatis.`
+        )
+      }
+
       await refresh()
-      setNotice(`Foto ${sideLabel(side).toLowerCase()} (${activeLabel}) tersimpan di perangkat.`)
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Foto gagal disimpan.')
     } finally {
@@ -265,12 +402,30 @@ export default function PhotoGrid({
     }
   }
 
+  async function retryBackup(photo: LocalPhoto) {
+    setRetryingPhotoId(photo.id)
+    setError(null)
+    try {
+      const status = await ensurePhotoCopy(photo.id)
+      setBackupStatuses((current) => ({ ...current, [photo.id]: status }))
+      if (status.status === 'verified') {
+        setNotice('Salinan Galeri terverifikasi.')
+      } else {
+        setError(`Cadangan foto belum lengkap: ${status.reason ?? 'salinan Galeri gagal dibuat.'}`)
+      }
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Cadangan foto belum lengkap.')
+    } finally {
+      setRetryingPhotoId(null)
+    }
+  }
+
   async function remove(photo: LocalPhoto) {
     const targetInfo = photoTarget(photo)
     const label = targetLabel(targetInfo.kind, targetInfo.name)
     if (
       !window.confirm(
-        `Hapus foto ${sideLabel(photo.side).toLowerCase()} untuk ${label}? Hasil ukur yang memakai foto ini ditandai perlu diukur ulang.`
+        `Hapus foto ${sideLabel(photo.side).toLowerCase()} untuk ${label}? Hasil ukur yang memakai foto ini ditandai perlu diukur ulang. Salinan foto di Galeri tetap disimpan sebagai arsip.`
       )
     ) {
       return
@@ -279,8 +434,13 @@ export default function PhotoGrid({
     try {
       await deletePhoto(photo.id)
       await touchVisit(visitId)
+      setBackupStatuses((current) => {
+        const next = { ...current }
+        delete next[photo.id]
+        return next
+      })
       await refresh()
-      setNotice('Foto dihapus dari perangkat.')
+      setNotice('Foto dihapus dari draft perangkat. Salinan di Galeri tidak dihapus otomatis.')
     } catch {
       setError('Foto gagal dihapus.')
     } finally {
@@ -295,10 +455,33 @@ export default function PhotoGrid({
           <h3>Foto barang</h3>
           <p>
             Pilih yang difoto: barang, kemasan, atau bagian set. Satu sisi bisa punya beberapa foto.
+            Untuk foto ukur, pastikan kartu acuan terlihat sebidang dengan sisi barang.
           </p>
         </div>
         <span className="field-count">{photos.length} foto</span>
       </div>
+
+      {photos.length > 0 && (
+        <div
+          className={`field-photo-backup-summary${
+            backupSummary.needsBackup > 0 ? ' is-warning' : ''
+          }`}
+          role="status"
+        >
+          <span>
+            {backupsLoading
+              ? 'Memeriksa cadangan foto…'
+              : isNativePhotoBackupAvailable()
+                ? `${backupSummary.verified} foto aman di HP / ${backupSummary.needsBackup} perlu cadangan`
+                : `${backupSummary.localOnly} foto tersimpan di draft perangkat (PWA)`}
+          </span>
+          {isNativePhotoBackupAvailable() && backupSummary.needsBackup > 0 && (
+            <span className="field-photo-backup-summary__hint">
+              Salinan Galeri belum lengkap. Ketuk Cadangkan pada foto yang bermasalah.
+            </span>
+          )}
+        </div>
+      )}
 
       <div className="field-choice-row photo-target-row" role="group" aria-label="Target foto">
         {TARGET_OPTIONS.map((option) => (
@@ -354,6 +537,12 @@ export default function PhotoGrid({
         </span>
       </div>
 
+      <p className="field-photo-requirement-note">
+        Foto ukur minimum ini hanya untuk barang (bukan kemasan/bagian). Jika sisi tidak dapat
+        difoto di lokasi, isi dimensi manual; jangan andalkan ukur dari foto tanpa kartu setelah
+        meninggalkan pemasok.
+      </p>
+
       <input
         ref={inputRef}
         className="field-hidden-input"
@@ -374,8 +563,13 @@ export default function PhotoGrid({
               photo={photo}
               count={count}
               requirement={photoSideRequirement(shape, targetSides, side.id)}
+              backup={photo ? backupStatuses[photo.id] : undefined}
+              retrying={photo ? retryingPhotoId === photo.id : false}
               busy={busySide === side.id}
-              onCapture={() => pick(side.id)}
+              onCapture={() => startCapture(side.id)}
+              onRetry={() => {
+                if (photo) void retryBackup(photo)
+              }}
               onDelete={() => {
                 if (photo) void remove(photo)
               }}
@@ -392,30 +586,66 @@ export default function PhotoGrid({
           <ul>
             {[...targetPhotos]
               .sort((left, right) => right.updatedAt - left.updatedAt)
-              .map((photo) => (
-                <li key={photo.id}>
-                  <span>
-                    {sideLabel(photo.side)} · {formatPhotoSize(photo.size ?? photo.blob?.size ?? 0)}
-                  </span>
-                  <button
-                    type="button"
-                    className="field-link-button"
-                    onClick={() => void remove(photo)}
-                    aria-label={`Hapus foto ${sideLabel(photo.side)}`}
-                  >
-                    <Trash2 size={14} /> Hapus
-                  </button>
-                </li>
-              ))}
+              .map((photo) => {
+                const backup = backupStatuses[photo.id]
+                return (
+                  <li key={photo.id}>
+                    <span>
+                      {sideLabel(photo.side)} ·{' '}
+                      {formatPhotoSize(photo.size ?? photo.blob?.size ?? 0)} ·{' '}
+                      {backupStatusLabel(backup)}
+                    </span>
+                    <span className="field-photo-history__actions">
+                      {backup?.status === 'incomplete' && (
+                        <button
+                          type="button"
+                          className="field-link-button"
+                          onClick={() => void retryBackup(photo)}
+                          disabled={retryingPhotoId === photo.id}
+                        >
+                          <RefreshCw size={14} /> Cadangkan
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="field-link-button"
+                        onClick={() => void remove(photo)}
+                        aria-label={`Hapus foto ${sideLabel(photo.side)}`}
+                      >
+                        <Trash2 size={14} /> Hapus
+                      </button>
+                    </span>
+                  </li>
+                )
+              })}
           </ul>
         </details>
       )}
 
       <p className="field-photo-hint">
         Tanda <strong>Wajib</strong> mengikuti bentuk dan target aktif; foto bertanda{' '}
-        <strong>Opsional</strong> adalah alternatif. Foto dikompres di perangkat (maksimal 1600 px),
-        disimpan lokal, dan di Android foto kamera baru disalin ke galeri HP.
+        <strong>Opsional</strong> adalah alternatif. Foto dikompres di perangkat (maksimal 1600 px)
+        dan disimpan sebagai Blob lokal. Di APK, setiap foto juga ditulis ke{' '}
+        <strong>Pictures/Pembelian Lapangan</strong> lalu dibaca ulang; status “Foto aman di HP”
+        hanya tampil bila kedua salinan terbukti valid.
       </p>
+
+      {cameraSide && (
+        <CameraCapture
+          sideLabel={sideLabel(cameraSide)}
+          onCapture={(file) => {
+            const side = cameraSide
+            setCameraSide(null)
+            void handleFile(file, side)
+          }}
+          onFallback={() => {
+            const side = cameraSide
+            setCameraSide(null)
+            pick(side)
+          }}
+          onClose={() => setCameraSide(null)}
+        />
+      )}
     </div>
   )
 }

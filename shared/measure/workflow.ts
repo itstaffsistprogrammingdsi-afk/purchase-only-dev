@@ -90,3 +90,128 @@ export function photoSideRequirement(
   if (group.some((item) => available.has(item))) return 'optional'
   return group[0] === target ? 'required' : 'optional'
 }
+
+const PHOTO_SIDE_NAMES = new Set(['top', 'bottom', 'front', 'back', 'left', 'right'])
+
+export type ItemDimensions = {
+  lengthMm?: number | null
+  widthMm?: number | null
+  heightMm?: number | null
+  diameterMm?: number | null
+}
+
+function positive(value: number | null | undefined): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0
+}
+
+export function missingDimensions(shape: ShapeKind, dimensions: ItemDimensions): MeasureKind[] {
+  return kindsForShape(shape).filter((kind) => !positive(dimensions[`${kind}Mm`]))
+}
+
+export function dimensionsComplete(shape: ShapeKind, dimensions: ItemDimensions): boolean {
+  return missingDimensions(shape, dimensions).length === 0
+}
+
+export function photoGroupKey(group: string[]): string {
+  return group
+    .map((side) => String(side).toLowerCase())
+    .slice()
+    .sort()
+    .join('+')
+}
+
+export function missingPhotoGroups(shape: ShapeKind, sides: string[]): string[][] {
+  const available = new Set(sides.map((side) => String(side).toLowerCase()))
+  return photoRequirementGroups(shape).filter(
+    (group) => !group.some((side) => available.has(side.toLowerCase()))
+  )
+}
+
+/**
+ * Dimensi yang benar-benar dapat diisi mode presisi dari sebuah sisi foto.
+ * Sisi tegak kiri/kanan kini juga mengisi tinggi agar konsisten dengan janji
+ * "sisi pengganti depan" pada photoRequirementGroups().
+ */
+export function dimensionKindsForPhotoSide(shape: ShapeKind, side: string): MeasureKind[] {
+  const normalized = String(side).toLowerCase()
+  if (!PHOTO_SIDE_NAMES.has(normalized)) return []
+  if (shape === 'sphere') return ['diameter']
+  if (shape === 'cylinder') {
+    return normalized === 'top' || normalized === 'bottom' ? ['diameter'] : ['diameter', 'height']
+  }
+  if (normalized === 'top' || normalized === 'bottom') return ['length', 'width']
+  if (normalized === 'left' || normalized === 'right') return ['width', 'height']
+  return ['length', 'height']
+}
+
+export function preciseDimensionValuesForSide(
+  shape: ShapeKind,
+  side: string,
+  widthMm: number,
+  heightMm: number
+): Partial<Record<MeasureKind, number>> {
+  const normalized = String(side).toLowerCase()
+  if (shape === 'sphere') return { diameter: (widthMm + heightMm) / 2 }
+  if (shape === 'cylinder') {
+    return normalized === 'top' || normalized === 'bottom'
+      ? { diameter: widthMm }
+      : { diameter: widthMm, height: heightMm }
+  }
+  if (normalized === 'left' || normalized === 'right') {
+    return { width: widthMm, height: heightMm }
+  }
+  if (normalized === 'top' || normalized === 'bottom') {
+    return { length: widthMm, width: heightMm }
+  }
+  return { length: widthMm, height: heightMm }
+}
+
+export type ItemCompletenessInput = {
+  shape: ShapeKind
+  dimensions: ItemDimensions
+  sides: string[]
+  staleMeasurementCount?: number
+  exceptedPhotoGroups?: string[][]
+}
+
+export type ItemCompleteness = {
+  missingDimensions: MeasureKind[]
+  missingPhotoGroups: string[][]
+  exceptedPhotoGroups: string[][]
+  blockedPhotoGroups: string[][]
+  staleMeasurementCount: number
+  photoStatus: 'complete' | 'needs_photo' | 'excepted'
+  status: 'complete' | 'needs_photo' | 'needs_dimensions' | 'needs_remeasure'
+  ready: boolean
+}
+
+export function assessItemCompleteness(input: ItemCompletenessInput): ItemCompleteness {
+  const missingDims = missingDimensions(input.shape, input.dimensions)
+  const missingGroups = missingPhotoGroups(input.shape, input.sides)
+  const exceptedKeys = new Set(
+    (input.exceptedPhotoGroups ?? []).map((group) => photoGroupKey(group))
+  )
+  const excepted = missingGroups.filter((group) => exceptedKeys.has(photoGroupKey(group)))
+  const blocked = missingGroups.filter((group) => !exceptedKeys.has(photoGroupKey(group)))
+  const staleCount = Math.max(0, input.staleMeasurementCount ?? 0)
+  const photoStatus: ItemCompleteness['photoStatus'] =
+    missingGroups.length === 0 ? 'complete' : blocked.length === 0 ? 'excepted' : 'needs_photo'
+  const status: ItemCompleteness['status'] =
+    staleCount > 0
+      ? 'needs_remeasure'
+      : missingGroups.length > 0
+        ? 'needs_photo'
+        : missingDims.length > 0
+          ? 'needs_dimensions'
+          : 'complete'
+  return {
+    missingDimensions: missingDims,
+    missingPhotoGroups: missingGroups,
+    exceptedPhotoGroups: excepted,
+    blockedPhotoGroups: blocked,
+    staleMeasurementCount: staleCount,
+    photoStatus,
+    status,
+    ready: missingDims.length === 0 && blocked.length === 0 && staleCount === 0,
+  }
+}

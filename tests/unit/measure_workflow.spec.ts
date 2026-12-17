@@ -1,12 +1,20 @@
 import { test } from '@japa/runner'
 import {
+  assessItemCompleteness,
+  dimensionKindsForPhotoSide,
   dimensionLabel,
+  dimensionsComplete,
   kindsForShape,
+  missingDimensions,
+  missingPhotoGroups,
   orderedPhotoSides,
+  photoGroupKey,
   photoRequirementSatisfied,
   photoSideRequirement,
+  preciseDimensionValuesForSide,
   targetKey,
   targetLabel,
+  type ItemDimensions,
 } from '../../shared/measure/workflow.js'
 
 test.group('Measure workflow', () => {
@@ -105,5 +113,104 @@ test.group('Measure workflow', () => {
     assert.equal(targetLabel('item'), 'Barang')
     assert.equal(targetLabel('package'), 'Kemasan')
     assert.equal(targetLabel('part', 'Tutup Botol'), 'Bagian: Tutup Botol')
+  })
+
+  test('checks dimensions according to shape', ({ assert }) => {
+    const box: ItemDimensions = { lengthMm: 10, widthMm: 20, heightMm: 30 }
+    assert.isTrue(dimensionsComplete('box', box))
+    assert.deepEqual(missingDimensions('box', { lengthMm: 10 }), ['width', 'height'])
+    assert.isTrue(dimensionsComplete('cylinder', { diameterMm: 10, heightMm: 20 }))
+    assert.deepEqual(missingDimensions('cylinder', { diameterMm: 10 }), ['height'])
+    assert.isTrue(dimensionsComplete('sphere', { diameterMm: 10 }))
+    assert.deepEqual(missingDimensions('sphere', { diameterMm: 0 }), ['diameter'])
+    assert.isFalse(dimensionsComplete('box', { lengthMm: 10, widthMm: Number.NaN, heightMm: 1 }))
+  })
+
+  test('reports missing measurement photo groups without optional documentation', ({ assert }) => {
+    assert.deepEqual(missingPhotoGroups('box', ['top', 'front']), [])
+    assert.deepEqual(missingPhotoGroups('box', ['top']), [['front', 'back', 'left', 'right']])
+    assert.deepEqual(missingPhotoGroups('box', ['left', 'bottom']), [])
+    assert.deepEqual(missingPhotoGroups('cylinder', ['top']), [['front', 'back', 'left', 'right']])
+    assert.equal(photoGroupKey(['front', 'back']), 'back+front')
+  })
+
+  test('maps photo sides to dimensions that precise mode can really fill', ({ assert }) => {
+    assert.deepEqual(dimensionKindsForPhotoSide('box', 'top'), ['length', 'width'])
+    assert.deepEqual(dimensionKindsForPhotoSide('box', 'front'), ['length', 'height'])
+    assert.deepEqual(dimensionKindsForPhotoSide('box', 'back'), ['length', 'height'])
+    assert.deepEqual(dimensionKindsForPhotoSide('box', 'left'), ['width', 'height'])
+    assert.deepEqual(dimensionKindsForPhotoSide('box', 'right'), ['width', 'height'])
+    assert.deepEqual(dimensionKindsForPhotoSide('cylinder', 'top'), ['diameter'])
+    assert.deepEqual(dimensionKindsForPhotoSide('cylinder', 'front'), ['diameter', 'height'])
+    assert.deepEqual(dimensionKindsForPhotoSide('sphere', 'top'), ['diameter'])
+    assert.deepEqual(dimensionKindsForPhotoSide('box', 'unknown'), [])
+
+    const top = preciseDimensionValuesForSide('box', 'top', 200, 100)
+    assert.deepEqual(top, { length: 200, width: 100 })
+    const front = preciseDimensionValuesForSide('box', 'front', 200, 120)
+    assert.deepEqual(front, { length: 200, height: 120 })
+    const left = preciseDimensionValuesForSide('box', 'left', 80, 120)
+    assert.deepEqual(left, { width: 80, height: 120 })
+    assert.deepEqual(preciseDimensionValuesForSide('box', 'right', 80, 120), {
+      width: 80,
+      height: 120,
+    })
+  })
+
+  test('assesses item completeness including stale and excepted photos', ({ assert }) => {
+    const complete = assessItemCompleteness({
+      shape: 'box',
+      dimensions: { lengthMm: 10, widthMm: 20, heightMm: 30 },
+      sides: ['top', 'front'],
+    })
+    assert.equal(complete.status, 'complete')
+    assert.isTrue(complete.ready)
+    assert.equal(complete.photoStatus, 'complete')
+
+    const missingPhoto = assessItemCompleteness({
+      shape: 'box',
+      dimensions: { lengthMm: 10, widthMm: 20, heightMm: 30 },
+      sides: ['top'],
+    })
+    assert.equal(missingPhoto.status, 'needs_photo')
+    assert.isFalse(missingPhoto.ready)
+    assert.deepEqual(missingPhoto.missingDimensions, [])
+    assert.deepEqual(missingPhoto.blockedPhotoGroups, [['front', 'back', 'left', 'right']])
+
+    const missingDims = assessItemCompleteness({
+      shape: 'sphere',
+      dimensions: { lengthMm: 10, widthMm: 20, heightMm: 30 },
+      sides: ['front'],
+    })
+    assert.equal(missingDims.status, 'needs_dimensions')
+    assert.deepEqual(missingDims.missingDimensions, ['diameter'])
+    assert.isFalse(missingDims.ready)
+
+    const stale = assessItemCompleteness({
+      shape: 'box',
+      dimensions: { lengthMm: 10, widthMm: 20, heightMm: 30 },
+      sides: ['top', 'front'],
+      staleMeasurementCount: 1,
+    })
+    assert.equal(stale.status, 'needs_remeasure')
+    assert.isFalse(stale.ready)
+
+    const excepted = assessItemCompleteness({
+      shape: 'box',
+      dimensions: { lengthMm: 10, widthMm: 20, heightMm: 30 },
+      sides: ['top'],
+      exceptedPhotoGroups: [['front', 'back', 'left', 'right']],
+    })
+    assert.equal(excepted.status, 'needs_photo')
+    assert.equal(excepted.photoStatus, 'excepted')
+    assert.isTrue(excepted.ready)
+
+    const exceptedButDimsMissing = assessItemCompleteness({
+      shape: 'box',
+      dimensions: { lengthMm: 10 },
+      sides: ['top'],
+      exceptedPhotoGroups: [['front', 'back', 'left', 'right']],
+    })
+    assert.isFalse(exceptedButDimsMissing.ready)
   })
 })
