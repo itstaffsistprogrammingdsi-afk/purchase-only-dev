@@ -13,7 +13,7 @@ import {
   type ReferenceSide,
 } from '@shared/measure/geometry'
 import { detectCardQuad } from '@shared/measure/card_detection'
-import { assessLineView, assessView } from '@shared/measure/quality'
+import { assessImageQuality, assessLineView, assessView } from '@shared/measure/quality'
 import { shapeLabels, type ShapeKind, type ViewKind } from '@shared/measure/shapes'
 import { cmToMm, formatCm } from '@shared/measure/units'
 import {
@@ -216,6 +216,7 @@ export default function MeasureScreen({
     'idle'
   )
   const [detectionMessage, setDetectionMessage] = useState<string | null>(null)
+  const [detectionRun, setDetectionRun] = useState(0)
 
   const viewportRef = useRef<HTMLDivElement>(null)
   const resultRef = useRef<HTMLElement>(null)
@@ -331,6 +332,21 @@ export default function MeasureScreen({
         if (!context) throw new Error('Canvas tidak tersedia')
         context.drawImage(bitmap, 0, 0, width, height)
         const pixels = context.getImageData(0, 0, width, height)
+        const imageQuality = assessImageQuality({
+          data: pixels.data,
+          width,
+          height,
+          channels: 4,
+        })
+        if (imageQuality.quality === 'rejected') {
+          if (cancelled) return
+          setDetectedCard(null)
+          setDetectionStatus('failed')
+          setDetectionMessage(
+            `Foto belum bisa dideteksi otomatis: ${imageQuality.reasons.join(' ')} Pilih foto lain yang lebih tajam bila ada, ambil foto ulang, atau tarik garis kartu manual.`
+          )
+          return
+        }
         const result = detectCardQuad({
           data: pixels.data,
           width,
@@ -368,7 +384,7 @@ export default function MeasureScreen({
       cancelled = true
       window.clearTimeout(timer)
     }
-  }, [mode, bitmap, selectedPhoto, card, cardId])
+  }, [mode, bitmap, selectedPhoto, card, cardId, detectionRun])
 
   useEffect(() => {
     let active = true
@@ -875,6 +891,7 @@ export default function MeasureScreen({
     setDetectedCard(null)
     setDetectionStatus('idle')
     setDetectionMessage(null)
+    setDetectionRun((value) => value + 1)
     setReferenceSide('auto')
     setEditedFields({})
     changeDrag(null)
@@ -1687,18 +1704,7 @@ export default function MeasureScreen({
                   return
                 }
                 setStep('card')
-                setCardBox(null)
-                setObjectBox(null)
-                setCorners([])
-                setCardLine(null)
-                setObjectLine(null)
-                setDetectedCard(null)
-                setDetectionStatus('idle')
-                setDetectionMessage(null)
-                setReferenceSide('auto')
-                setEditedFields({})
-                changeDrag(null)
-                setMessage(null)
+                resetDrawing()
               }}
             >
               <RotateCcw size={15} /> Ulang

@@ -41,9 +41,6 @@ export default function CameraCapture({
   const [error, setError] = useState<string | null>(null)
   const [captured, setCaptured] = useState<CapturedPhoto | null>(null)
   const [capturing, setCapturing] = useState(false)
-  const [cardOrientation, setCardOrientation] = useState<'landscape' | 'portrait'>('landscape')
-  const previewRef = useRef<HTMLDivElement>(null)
-  const frameRef = useRef<HTMLDivElement>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
   const streamRef = useRef<MediaStream | null>(null)
   const captureAttempt = useRef(0)
@@ -126,36 +123,6 @@ export default function CameraCapture({
   useEffect(() => {
     return () => releasePreview()
   }, [releasePreview])
-
-  useEffect(() => {
-    if (status !== 'ready') return
-    const preview = previewRef.current
-    const frame = frameRef.current
-    if (!preview || !frame) return
-    const aspect = cardOrientation === 'portrait' ? 53.98 / 85.6 : 85.6 / 53.98
-    const update = () => {
-      const rect = preview.getBoundingClientRect()
-      if (!(rect.width > 0) || !(rect.height > 0)) return
-      const maxWidth = rect.width * 0.44
-      const maxHeight = rect.height * 0.34
-      let width = maxWidth
-      let height = width / aspect
-      if (height > maxHeight) {
-        height = maxHeight
-        width = height * aspect
-      }
-      frame.style.width = `${Math.round(width)}px`
-      frame.style.height = `${Math.round(height)}px`
-    }
-    update()
-    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(update) : null
-    observer?.observe(preview)
-    window.addEventListener('resize', update)
-    return () => {
-      observer?.disconnect()
-      window.removeEventListener('resize', update)
-    }
-  }, [cardOrientation, status])
 
   function close() {
     captureAttempt.current += 1
@@ -269,7 +236,7 @@ export default function CameraCapture({
         </div>
       </header>
 
-      <div className="camera-preview" ref={previewRef}>
+      <div className="camera-preview">
         <video
           ref={videoRef}
           className={`camera-preview__video${status === 'review' ? ' is-hidden' : ''}`}
@@ -282,16 +249,9 @@ export default function CameraCapture({
             <div className="camera-guide__object">
               <span>Area barang yang diukur</span>
             </div>
-            <div
-              ref={frameRef}
-              className={`camera-guide__card${
-                cardOrientation === 'portrait' ? ' is-portrait' : ''
-              }`}
-            >
-              <span>Kartu acuan</span>
-            </div>
             <p className="camera-guide__hint">
-              Kartu dan sisi barang harus sebidang — sama jauh dari kamera.
+              Pastikan kartu acuan terlihat sebidang dengan barang — sama jauh dari kamera. Kartu
+              dideteksi otomatis.
             </p>
           </div>
         )}
@@ -326,32 +286,6 @@ export default function CameraCapture({
 
       <div className="camera-controls">
         <div className="camera-controls__top">
-          {status === 'ready' ? (
-            <div className="camera-orientation" role="group" aria-label="Orientasi bingkai kartu">
-              <button
-                type="button"
-                className={`camera-orientation__button${
-                  cardOrientation === 'landscape' ? ' is-active' : ''
-                }`}
-                onClick={() => setCardOrientation('landscape')}
-                aria-pressed={cardOrientation === 'landscape'}
-              >
-                Mendatar
-              </button>
-              <button
-                type="button"
-                className={`camera-orientation__button${
-                  cardOrientation === 'portrait' ? ' is-active' : ''
-                }`}
-                onClick={() => setCardOrientation('portrait')}
-                aria-pressed={cardOrientation === 'portrait'}
-              >
-                Potret
-              </button>
-            </div>
-          ) : (
-            <span />
-          )}
           <button
             type="button"
             className="camera-modal__close"

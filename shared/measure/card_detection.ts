@@ -116,6 +116,26 @@ function quadDistance(left: Point[], right: Point[]) {
   return total / 4
 }
 
+function bboxOverlapRatio(left: Point[], right: Point[]) {
+  const bounds = (points: Point[]) => {
+    const xs = points.map((point) => point.x)
+    const ys = points.map((point) => point.y)
+    return {
+      minX: Math.min(...xs),
+      maxX: Math.max(...xs),
+      minY: Math.min(...ys),
+      maxY: Math.max(...ys),
+    }
+  }
+  const a = bounds(left)
+  const b = bounds(right)
+  const width = Math.max(0, Math.min(a.maxX, b.maxX) - Math.max(a.minX, b.minX))
+  const height = Math.max(0, Math.min(a.maxY, b.maxY) - Math.max(a.minY, b.minY))
+  const areaA = Math.max(0, a.maxX - a.minX) * Math.max(0, a.maxY - a.minY)
+  const areaB = Math.max(0, b.maxX - b.minX) * Math.max(0, b.maxY - b.minY)
+  return (width * height) / Math.max(1, Math.min(areaA, areaB))
+}
+
 export function detectCardQuad(
   input: ImagePixels & { cardAspect?: number; maxCornerDistance?: number }
 ): CardDetectionResult | null {
@@ -194,12 +214,39 @@ export function detectCardQuad(
   if (edgeCount < 45) return null
 
   const minDim = Math.min(width, height)
-  const minVotes = Math.max(12, minDim * 0.11)
+  const minVotes = Math.max(12, minDim * 0.03)
+  const mirrorRho = (value: number) =>
+    Math.max(0, Math.min(rhoCount - 1, Math.round((2 * diag) / rhoStep - value)))
+  const smoothed = new Float32Array(accumulator.length)
+  for (let bin = 0; bin < THETA_BINS; bin++) {
+    for (let rhoBin = 0; rhoBin < rhoCount; rhoBin++) {
+      let total = 0
+      for (let db = -1; db <= 1; db++) {
+        let sampleBin = bin + db
+        let flip = false
+        if (sampleBin < 0) {
+          sampleBin += THETA_BINS
+          flip = true
+        } else if (sampleBin >= THETA_BINS) {
+          sampleBin -= THETA_BINS
+          flip = true
+        }
+        for (let dr = -1; dr <= 1; dr++) {
+          const rawRhoBin = rhoBin + dr
+          if (rawRhoBin < 0 || rawRhoBin >= rhoCount) continue
+          const sampleRhoBin = flip ? mirrorRho(rawRhoBin) : rawRhoBin
+          const weight = db === 0 && dr === 0 ? 1 : db === 0 || dr === 0 ? 0.6 : 0.35
+          total += accumulator[sampleBin * rhoCount + sampleRhoBin] * weight
+        }
+      }
+      smoothed[bin * rhoCount + rhoBin] = total
+    }
+  }
   const peaks: { bin: number; rhoBin: number; votes: number }[] = []
   for (let bin = 0; bin < THETA_BINS; bin++) {
     const offset = bin * rhoCount
     for (let rhoBin = 0; rhoBin < rhoCount; rhoBin++) {
-      const votes = accumulator[offset + rhoBin]
+      const votes = smoothed[offset + rhoBin]
       if (votes >= minVotes) peaks.push({ bin, rhoBin, votes })
     }
   }
@@ -217,7 +264,7 @@ export function detectCardQuad(
     )
     if (duplicate) continue
     lines.push({ theta, rho, votes: peak.votes })
-    if (lines.length >= 16) break
+    if (lines.length >= 32) break
   }
   if (lines.length < 4) return null
 
@@ -264,7 +311,7 @@ export function detectCardQuad(
     if (!quadIsConvex(corners)) return
     const xs = corners.map((point) => point.x)
     const cardWidthRatio = (Math.max(...xs) - Math.min(...xs)) / width
-    if (cardWidthRatio < 0.08 || cardWidthRatio > 0.95) return
+    if (cardWidthRatio < 0.15 || cardWidthRatio > 0.95) return
     const area = quadAreaPx(corners)
     const areaRatio = area / (width * height)
     if (areaRatio < 0.012 || areaRatio > 0.82) return
@@ -273,7 +320,7 @@ export function detectCardQuad(
     for (let index = 0; index < 4; index++) {
       if (
         segmentLengthPx({ start: corners[index], end: corners[(index + 1) % 4] }) <
-        minDim * 0.08
+        minDim * 0.12
       ) {
         return
       }
@@ -317,7 +364,7 @@ export function detectCardQuad(
       edgeScores.push(score)
     }
     const averageEdge = edgeScores.reduce((sum, value) => sum + value, 0) / edgeScores.length
-    if (minEdge < 0.32 || averageEdge < 0.48) return
+    if (minEdge < 0.36 || averageEdge < 0.48) return
 
     const sideLengths = corners.map((corner, index) =>
       segmentLengthPx({ start: corner, end: corners[(index + 1) % 4] })
@@ -326,7 +373,7 @@ export function detectCardQuad(
     const lengthB = (sideLengths[1] + sideLengths[3]) / 2
     const ratio = Math.max(lengthA, lengthB) / Math.max(0.0001, Math.min(lengthA, lengthB))
     const aspectError = Math.abs(ratio - targetAspect) / targetAspect
-    if (aspectError > 0.3) return
+    if (aspectError > 0.25) return
 
     const perspectiveA =
       Math.max(sideLengths[0], sideLengths[2]) /
@@ -348,7 +395,7 @@ export function detectCardQuad(
     const perspectivePenalty = Math.min(1, (Math.max(perspectiveA, perspectiveB) - 1) / 1.3)
     const score =
       0.68 * averageEdge +
-      0.2 * (1 - Math.min(1, aspectError / 0.3)) +
+      0.2 * (1 - Math.min(1, aspectError / 0.25)) +
       0.12 * (1 - perspectivePenalty)
     if (score < 0.6) return
     candidates.push({ corners, score, aspectError })
@@ -411,8 +458,12 @@ export function detectCardQuad(
   const diagonal = Math.hypot(width, height)
   const rival = candidates
     .slice(1)
-    .find((candidate) => quadDistance(candidate.corners, best.corners) > diagonal * 0.07)
-  if (rival && rival.score >= best.score - 0.11) return null
+    .find(
+      (candidate) =>
+        quadDistance(candidate.corners, best.corners) > diagonal * 0.07 &&
+        bboxOverlapRatio(candidate.corners, best.corners) < 0.5
+    )
+  if (rival && rival.score >= best.score - 0.08) return null
 
   const refined = refineQuadCorners(best.corners, {
     width,

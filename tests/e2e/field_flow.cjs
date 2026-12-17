@@ -482,80 +482,58 @@ async function main() {
     fallbackButton > 0 && (cameraText.includes('kamera') || cameraText.includes('Ambil foto')),
     cameraText.slice(0, 180).replace(/\n/g, ' | ')
   )
-  const orientationButtons = await page.locator('.camera-orientation__button').count()
-  if (orientationButtons >= 2) {
-    const frameMetrics = () =>
-      page.evaluate(() => {
-        const preview = document.querySelector('.camera-preview')?.getBoundingClientRect()
-        const frame = document.querySelector('.camera-guide__card')?.getBoundingClientRect()
-        if (!preview || !frame) return null
-        return {
-          width: Math.round(frame.width),
-          height: Math.round(frame.height),
-          inside:
-            frame.left >= preview.left - 1 &&
-            frame.top >= preview.top - 1 &&
-            frame.right <= preview.right + 1 &&
-            frame.bottom <= preview.bottom + 1,
-        }
-      })
-    const landscape = await frameMetrics()
-    const hasObjectArea = await page.locator('.camera-guide__object').count()
-    const guideSnapshot = await page.evaluate(() => {
-      const preview = document.querySelector('.camera-preview')?.getBoundingClientRect()
-      const card = document.querySelector('.camera-guide__card')?.getBoundingClientRect()
-      if (!preview || !card) return null
-      return {
-        cardWidthRatio: card.width / preview.width,
-        cardHeightRatio: card.height / preview.height,
-      }
-    })
-    await page.getByRole('button', { name: 'Potret' }).click()
-    await page.waitForTimeout(150)
-    const portrait = await frameMetrics()
-    await page.getByRole('button', { name: 'Mendatar' }).click()
-    await page.waitForTimeout(150)
-    const controlDistance = await page.evaluate(() => {
-      const preview = document.querySelector('.camera-preview')?.getBoundingClientRect()
-      const orientation = document.querySelector('.camera-orientation')?.getBoundingClientRect()
-      const shutter = document.querySelector('.camera-shutter')?.getBoundingClientRect()
-      const dialog = document.querySelector('.camera-modal')?.getBoundingClientRect()
-      if (!preview || !orientation || !shutter || !dialog) return null
-      return {
-        orientationBelowPreview: orientation.top >= preview.bottom - 1,
-        shutterBelowPreview: shutter.top >= preview.bottom - 1,
-        orientationFromBottom: Math.round(dialog.bottom - orientation.bottom),
-        shutterFromBottom: Math.round(dialog.bottom - shutter.bottom),
-      }
-    })
-    check(
-      'Kontrol kamera dekat jempol (di bawah pratinjau, orientasi & shutter berdekatan)',
-      Boolean(
-        controlDistance &&
-          controlDistance.orientationBelowPreview &&
-          controlDistance.shutterBelowPreview &&
-          controlDistance.orientationFromBottom <= 230
-      ),
-      JSON.stringify(controlDistance)
-    )
-    check(
-      'Bingkai kamera punya pilihan mendatar & potret, kecil untuk kartu, dan area barang tersedia',
-      Boolean(
-        landscape &&
-          landscape.inside &&
-          landscape.width > landscape.height &&
-          portrait &&
-          portrait.inside &&
-          portrait.height > portrait.width &&
-          hasObjectArea === 1 &&
-          guideSnapshot &&
-          guideSnapshot.cardWidthRatio >= 0.35 &&
-          guideSnapshot.cardWidthRatio <= 0.46 &&
-          guideSnapshot.cardHeightRatio <= 0.38
-      ),
-      `landscape=${JSON.stringify(landscape)} portrait=${JSON.stringify(portrait)} guide=${JSON.stringify(guideSnapshot)}`
-    )
-  }
+  const guideState = await page.evaluate(() => {
+    const preview = document.querySelector('.camera-preview')?.getBoundingClientRect()
+    const object = document.querySelector('.camera-guide__object')?.getBoundingClientRect()
+    const hint = document.querySelector('.camera-guide__hint')?.getBoundingClientRect()
+    if (!preview || !object || !hint) return null
+    const inside = (b) =>
+      b.left >= preview.left - 1 &&
+      b.top >= preview.top - 1 &&
+      b.right <= preview.right + 1 &&
+      b.bottom <= preview.bottom + 1
+    return {
+      hasObjectArea: document.querySelectorAll('.camera-guide__object').length === 1,
+      hasCardGuide: Boolean(document.querySelector('.camera-guide__card')),
+      orientationButtons: document.querySelectorAll('.camera-orientation__button').length,
+      objectInside: inside(object),
+      hintInside: inside(hint),
+      hintText: document.querySelector('.camera-guide__hint')?.textContent?.trim() ?? '',
+    }
+  })
+  const controlDistance = await page.evaluate(() => {
+    const preview = document.querySelector('.camera-preview')?.getBoundingClientRect()
+    const shutter = document.querySelector('.camera-shutter')?.getBoundingClientRect()
+    const dialog = document.querySelector('.camera-modal')?.getBoundingClientRect()
+    if (!preview || !shutter || !dialog) return null
+    return {
+      shutterBelowPreview: shutter.top >= preview.bottom - 1,
+      shutterFromBottom: Math.round(dialog.bottom - shutter.bottom),
+    }
+  })
+  check(
+    'Kontrol kamera dekat jempol (tombol ambil di bawah pratinjau dan dekat bawah layar)',
+    Boolean(
+      controlDistance &&
+        controlDistance.shutterBelowPreview &&
+        controlDistance.shutterFromBottom <= 230
+    ),
+    JSON.stringify(controlDistance)
+  )
+  check(
+    'Panduan kamera hanya area barang + pengingat kartu sebidang, tanpa bingkai/orientasi kartu',
+    Boolean(
+      guideState &&
+        guideState.hasObjectArea &&
+        guideState.objectInside &&
+        guideState.hintInside &&
+        !guideState.hasCardGuide &&
+        guideState.orientationButtons === 0 &&
+        guideState.hintText.includes('sebidang') &&
+        guideState.hintText.includes('dideteksi otomatis')
+    ),
+    JSON.stringify(guideState)
+  )
   await page.locator('.camera-modal__close').click()
   await page.waitForTimeout(200)
 
@@ -578,33 +556,30 @@ async function main() {
         return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height }
       }
       const preview = rect('.camera-preview')
-      const card = rect('.camera-guide__card')
       const object = rect('.camera-guide__object')
       const hint = rect('.camera-guide__hint')
-      const orientation = rect('.camera-orientation')
       const shutter = rect('.camera-shutter')
-      if (!preview || !card || !object || !hint || !orientation || !shutter) return { ok: false, reason: 'missing' }
+      if (!preview || !object || !hint || !shutter) return { ok: false, reason: 'missing' }
       const insidePreview = (b) =>
         b.left >= preview.left - 1 && b.right <= preview.right + 1 && b.top >= preview.top - 1 && b.bottom <= preview.bottom + 1
       const overlap = (a, b) =>
         a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
+      const noCardGuide =
+        !document.querySelector('.camera-guide__card') &&
+        !document.querySelector('.camera-orientation__button')
       const viewportOk =
         document.documentElement.scrollWidth <= window.innerWidth + 1 &&
-        orientation.top >= preview.bottom - 1 &&
         shutter.top >= preview.bottom - 1 &&
         shutter.bottom <= window.innerHeight + 1 &&
-        orientation.height >= 44 &&
         shutter.height >= 44
       return {
         ok:
-          insidePreview(card) &&
           insidePreview(object) &&
           insidePreview(hint) &&
-          !overlap(card, object) &&
-          !overlap(card, hint) &&
+          !overlap(object, hint) &&
+          noCardGuide &&
           viewportOk,
         preview,
-        card,
         object,
         hint,
         viewportOk,
