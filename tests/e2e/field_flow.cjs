@@ -253,7 +253,10 @@ async function seed(page) {
 async function main() {
   const server = await startServer()
   BASE = `http://127.0.0.1:${server.address().port}/`
-  const browser = await chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] })
+  const browser = await chromium.launch({
+    executablePath: process.env.FIELD_E2E_CHROME || process.env.MEASURE_E2E_CHROME || undefined,
+    args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'],
+  })
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } })
   const page = await context.newPage()
   const errors = []
@@ -282,16 +285,37 @@ async function main() {
       .filter(Boolean)
   )
   check(
-    'Urutan utama produk → jumlah → foto → harga → lengkapi nanti',
+    'Urutan utama produk → jumlah → harga → foto → ukuran → lengkapi nanti',
     sectionOrder[0] === 'Produk' &&
       sectionOrder[1] === 'Jumlah' &&
-      sectionOrder[2] === 'Foto barang' &&
-      sectionOrder[3] === 'Harga' &&
-      sectionOrder[4] === 'Lengkapi nanti',
+      sectionOrder[2] === 'Harga' &&
+      sectionOrder[3] === 'Foto barang' &&
+      sectionOrder[4] === 'Ukuran (cm)' &&
+      sectionOrder[5] === 'Lengkapi nanti',
     sectionOrder.join(' | ')
   )
   const laterOpen = await page.locator('details.field-later').evaluate((el) => el.open)
   check('Bagian Lengkapi nanti tertutup secara default', laterOpen === false)
+  const progressText = await page.locator('.item-progress').innerText().catch(() => '')
+  check(
+    'Checklist progres barang tampil jelas',
+    progressText.includes('Produk') &&
+      progressText.includes('Harga') &&
+      progressText.includes('Foto') &&
+      progressText.includes('Ukuran 0/3'),
+    progressText.replace(/\n/g, ' | ')
+  )
+  await page.waitForTimeout(300)
+  const measureDisabled = await page
+    .getByRole('button', { name: 'Ukur dari foto' })
+    .isDisabled()
+    .catch(() => false)
+  const measureNote = await page.locator('.item-measure-cta .field-note').innerText().catch(() => '')
+  check(
+    'Tombol ukur menuntun ambil foto wajib dulu sebelum foto lengkap',
+    measureDisabled && measureNote.includes('Ambil foto wajib dulu'),
+    `disabled=${measureDisabled} note=${measureNote}`
+  )
   const photoTileText = await page.locator('.field-photo-tile__body').first().innerText()
   check(
     'Status foto PWA tidak mengklaim aman di HP',
@@ -310,7 +334,7 @@ async function main() {
   })
   check('Simpan gagal validasi tidak membuat item kosong', afterInvalid === seeded.itemCount, `${afterInvalid}`)
   await page.locator('input[placeholder="Contoh: Lampu LED 12V"]').fill('Produk cepat')
-  await page.locator('.field-form__field', { hasText: 'Qty' }).locator('input').fill('3')
+  await page.locator('.field-form__field', { hasText: 'Jumlah barang' }).locator('input').fill('3')
   await page.locator('.field-form__field', { hasText: 'Harga satuan' }).locator('input').fill('15000')
   await page.getByRole('button', { name: 'Simpan & tambah barang' }).click()
   await page.waitForTimeout(800)
@@ -351,7 +375,7 @@ async function main() {
     issueText.includes('foto ukur') && issueText.includes('dimensi'),
     issueText.slice(0, 200).replace(/\n/g, ' | ')
   )
-  const submitDisabled = await page.getByRole('button', { name: 'Selesaikan offline' }).isDisabled()
+  const submitDisabled = await page.getByRole('button', { name: 'Selesaikan Pembelian' }).isDisabled()
   check('Finalisasi lokal terkunci saat checklist belum siap', submitDisabled)
   const photoAction = page.locator('.field-issue-item.is-photos .field-button').first()
   await photoAction.click()
@@ -362,18 +386,21 @@ async function main() {
   const dimAction = page.locator('.field-issue-item.is-dimensions .field-button').first()
   await dimAction.click()
   await page.waitForTimeout(500)
-  const dimLaterOpen = await page.locator('details.field-later').evaluate((el) => el.open)
-  check('Aksi masalah dimensi membuka Lengkapi nanti', dimLaterOpen && page.url().includes('/dimensions'))
+  const measureSectionVisible = await page.locator('.item-measure-section').isVisible()
+  check(
+    'Aksi masalah dimensi langsung menuju bagian Ukuran',
+    measureSectionVisible && page.url().includes('/dimensions')
+  )
 
   // Visit ready
   await page.evaluate(() => { window.location.hash = '#/visit/visit-ready' })
   await page.waitForTimeout(2500)
   const readyText = await page.locator('.field-app').innerText()
-  const readySubmitDisabled = await page.getByRole('button', { name: 'Selesaikan offline' }).isDisabled()
+  const readySubmitDisabled = await page.getByRole('button', { name: 'Selesaikan Pembelian' }).isDisabled()
   const readyIssues = await page.locator('.field-issue-card').innerText().catch(() => 'no-issue-card')
   check(
     'Kunjungan lengkap (foto + dimensi bentuk) siap finalisasi',
-    !readySubmitDisabled && (await page.locator('.field-app').innerText()).toLowerCase().includes('siap sync'),
+    !readySubmitDisabled && (await page.locator('.field-app').innerText()).toLowerCase().includes('siap dikirim'),
     `disabled=${readySubmitDisabled} text=${readyText.slice(0, 180).replace(/\n/g, ' | ')} issues=${readyIssues.slice(0, 300).replace(/\n/g, ' | ')}`
   )
 
@@ -389,11 +416,35 @@ async function main() {
   const detected = await page.locator('.measure-detection-note.is-found').count()
   const detectText = detected ? await page.locator('.measure-detection-note.is-found').innerText() : await page.locator('.measure-detection-note').allTextContents()
   check('Deteksi kartu offline berjalan di browser dan menampilkan sudut', detected > 0 && detectText.includes('Kartu terdeteksi otomatis'), JSON.stringify(detectText))
+  const measureGuideLines = await page.locator('.measure-guide-line').count()
+  check('Garis bantu grid tampil di viewport ukur', measureGuideLines === 4, `${measureGuideLines}`)
   const manualFallback = await page.getByRole('button', { name: 'Garis kartu manual' }).count()
   check('Fallback garis kartu manual tersedia', manualFallback > 0)
+  const placementText = (await page.locator('.measure-placement').innerText().catch(() => '')).toLowerCase()
+  const confirmBox = page.locator('.measure-confirm input[type="checkbox"]')
+  check(
+    'Panel cek posisi kartu & konfirmasi datar tersedia',
+    placementText.includes('cek posisi kartu') &&
+      placementText.includes('sisi kartu lurus') &&
+      (await confirmBox.count()) === 1,
+    placementText.slice(0, 180).replace(/\n/g, ' | ')
+  )
 
   // Satu garis barang hanya berlaku untuk dimensi aktif
   await dragLine(page, { x: 0.32, y: 0.3714 }, { x: 0.72, y: 0.3714 })
+  await page.getByRole('button', { name: 'Lihat hasil' }).click()
+  await page.waitForTimeout(400)
+  const blockedNotice = await page
+    .locator('.measure-screen .field-inline-notice')
+    .innerText()
+    .catch(() => '')
+  const stepAfterBlocked = await page.locator('.measure-result__meta').innerText().catch(() => '')
+  check(
+    'Hasil terblokir sebelum konfirmasi posisi kartu',
+    blockedNotice.includes('Centang konfirmasi') && stepAfterBlocked.includes('Langkah 2'),
+    `${blockedNotice} | ${stepAfterBlocked.replace(/\n/g, ' ')}`
+  )
+  await confirmBox.check()
   await page.getByRole('button', { name: 'Lihat hasil' }).click()
   await page.waitForTimeout(500)
   const measureFields = async () =>
@@ -432,7 +483,15 @@ async function main() {
       Boolean(rowsAfterFirst[0].photoSha256),
     JSON.stringify(rowsAfterFirst)
   )
-  await page.getByRole('button', { name: /^Lebar/ }).click()
+  const firstNext = await page.locator('.measure-next-kind').innerText().catch(() => '')
+  check(
+    'Hasil ukur pertama menuntun ukuran berikutnya',
+    firstNext.includes('Ukuran belum lengkap (1/3)') &&
+      firstNext.includes('Ukur Lebar') &&
+      firstNext.includes('Ukur Tinggi'),
+    firstNext.replace(/\n/g, ' | ')
+  )
+  await page.getByRole('button', { name: /^Ukur Lebar/ }).click()
   await page.waitForTimeout(250)
   await dragLine(page, { x: 0.5, y: 0.3143 }, { x: 0.5, y: 0.4571 })
   await page.getByRole('button', { name: 'Lihat hasil' }).click()
@@ -445,7 +504,7 @@ async function main() {
     return rows.filter((row) => row.itemId === itemId).map((row) => row.kind).sort()
   }, 'item-measure')
   check(
-    'Dimensi berikutnya memakai ulang kartu terdeteksi dan tidak mengarang Tinggi',
+    'Tombol lanjut mengukur Lebar memakai ulang kartu terdeteksi tanpa mengarang Tinggi',
     Math.abs(fields['Lebar (cm)'] - 5) <= 0.5 &&
       rowsAfterSecond.length === 2 &&
       rowsAfterSecond.includes('length') &&
@@ -453,8 +512,64 @@ async function main() {
       !rowsAfterSecond.includes('height'),
     `${JSON.stringify(fields)} rows=${JSON.stringify(rowsAfterSecond)}`
   )
-  await page.locator('.measure-screen .field-back').click()
-  await page.waitForTimeout(400)
+  const secondNext = await page.locator('.measure-next-kind').innerText().catch(() => '')
+  const heightButtonLabel = await page
+    .getByRole('button', { name: /^Ukur Tinggi/ })
+    .innerText()
+    .catch(() => '')
+  check(
+    'Langkah berikutnya menuntun Tinggi dari foto Depan',
+    secondNext.includes('Ukuran belum lengkap (2/3)') &&
+      heightButtonLabel.includes('Tinggi') &&
+      heightButtonLabel.includes('Depan'),
+    `${secondNext.replace(/\n/g, ' | ')} | ${heightButtonLabel}`
+  )
+  await page.getByRole('button', { name: /^Ukur Tinggi/ }).click()
+  await page.waitForFunction(
+    () => {
+      const hint = document.querySelector('.measure-hint')?.textContent ?? ''
+      return hint.includes('Tinggi') && hint.includes('foto Depan')
+    },
+    { timeout: 6000 }
+  )
+  await page.waitForTimeout(200)
+  await confirmBox.check()
+  await dragLine(page, { x: 0.5, y: 0.3286 }, { x: 0.5, y: 0.4429 })
+  await page.getByRole('button', { name: 'Lihat hasil' }).click()
+  await page.waitForTimeout(500)
+  fields = await measureFields()
+  const rowsAfterThird = await page.evaluate(async (itemId) => {
+    const db = await new Promise((r) => { const q = indexedDB.open('purchase-field-v1'); q.onsuccess = () => r(q.result) })
+    const rows = await new Promise((r) => { const q = db.transaction('measurements').objectStore('measurements').getAll(); q.onsuccess = () => r(q.result) })
+    db.close()
+    return rows.filter((row) => row.itemId === itemId).map((row) => row.kind).sort()
+  }, 'item-measure')
+  const completeNotice = await page.locator('.measure-next-kind.is-complete').innerText().catch(() => '')
+  check(
+    'Tinggi terukur dari foto Depan dan semua ukuran dinyatakan lengkap',
+    Math.abs(fields['Tinggi (cm)'] - 4.25) <= 0.5 &&
+      rowsAfterThird.length === 3 &&
+      rowsAfterThird.includes('height') &&
+      completeNotice.includes('Semua ukuran sudah terisi (3/3)'),
+    `${JSON.stringify(fields)} rows=${JSON.stringify(rowsAfterThird)} notice=${completeNotice.replace(/\n/g, ' | ')}`
+  )
+  await page.getByRole('button', { name: 'Gunakan untuk item pembelian' }).click()
+  await page.waitForTimeout(700)
+  const applied = await page.evaluate(() => ({
+    measureOpen: Boolean(document.querySelector('.measure-screen')),
+    progress: document.querySelector('.item-progress')?.innerText ?? '',
+    values: [...document.querySelectorAll('.item-dimension-grid input')].map((input) =>
+      Number(input.value.replace(',', '.'))
+    ),
+  }))
+  check(
+    'Gunakan untuk item pembelian mengisi semua ukuran dan menutup layar ukur',
+    !applied.measureOpen &&
+      applied.progress.includes('Ukuran 3/3') &&
+      applied.values.length === 3 &&
+      applied.values.every((value) => value > 0),
+    JSON.stringify(applied)
+  )
 
   // Fallback manual
   await page.getByRole('button', { name: 'Ukur dari foto' }).click()
@@ -482,6 +597,16 @@ async function main() {
     fallbackButton > 0 && (cameraText.includes('kamera') || cameraText.includes('Ambil foto')),
     cameraText.slice(0, 180).replace(/\n/g, ' | ')
   )
+  const liveCameraCheck = await page
+    .locator('.camera-live-check')
+    .innerText()
+    .catch(() => '')
+  check(
+    'Pratinjau kamera menampilkan cek kartu langsung',
+    liveCameraCheck.toLowerCase().includes('kartu') &&
+      (await page.locator('.camera-live-check').count()) === 1,
+    liveCameraCheck.replace(/\n/g, ' | ')
+  )
   const guideState = await page.evaluate(() => {
     const preview = document.querySelector('.camera-preview')?.getBoundingClientRect()
     const object = document.querySelector('.camera-guide__object')?.getBoundingClientRect()
@@ -496,6 +621,8 @@ async function main() {
       hasObjectArea: document.querySelectorAll('.camera-guide__object').length === 1,
       hasCardGuide: Boolean(document.querySelector('.camera-guide__card')),
       orientationButtons: document.querySelectorAll('.camera-orientation__button').length,
+      cameraGridLines: document.querySelectorAll('.camera-grid line').length,
+      guideInStage: Boolean(document.querySelector('.camera-stage .camera-guide')),
       objectInside: inside(object),
       hintInside: inside(hint),
       hintText: document.querySelector('.camera-guide__hint')?.textContent?.trim() ?? '',
@@ -507,18 +634,65 @@ async function main() {
     const dialog = document.querySelector('.camera-modal')?.getBoundingClientRect()
     if (!preview || !shutter || !dialog) return null
     return {
-      shutterBelowPreview: shutter.top >= preview.bottom - 1,
+      previewCoversScreen:
+        preview.width >= dialog.width - 2 && preview.height >= dialog.height - 2,
+      shutterInsidePreview:
+        shutter.top >= preview.top - 1 && shutter.bottom <= preview.bottom + 1,
       shutterFromBottom: Math.round(dialog.bottom - shutter.bottom),
     }
   })
   check(
-    'Kontrol kamera dekat jempol (tombol ambil di bawah pratinjau dan dekat bawah layar)',
+    'Tampilan kamera penuh (seperti kamera bawaan) dengan tombol ambil dekat jempol',
     Boolean(
       controlDistance &&
-        controlDistance.shutterBelowPreview &&
+        controlDistance.previewCoversScreen &&
+        controlDistance.shutterInsidePreview &&
         controlDistance.shutterFromBottom <= 230
     ),
     JSON.stringify(controlDistance)
+  )
+  const framing = await page.evaluate(() => {
+    const preview = document.querySelector('.camera-preview')?.getBoundingClientRect()
+    const stage = document.querySelector('.camera-stage')?.getBoundingClientRect()
+    const video = document.querySelector('.camera-preview__video')
+    if (
+      !preview ||
+      !stage ||
+      !(video instanceof HTMLVideoElement) ||
+      !(video.videoWidth > 0) ||
+      !(video.videoHeight > 0)
+    ) {
+      return null
+    }
+    const objectFit = getComputedStyle(video).objectFit
+    const stageAspect = stage.width / stage.height
+    const videoAspect = video.videoWidth / video.videoHeight
+    return {
+      noCrop: objectFit === 'contain' && Math.abs(stageAspect - videoAspect) < 0.02,
+      objectFit,
+      stageAspect: Number(stageAspect.toFixed(3)),
+      videoAspect: Number(videoAspect.toFixed(3)),
+      stageInsidePreview:
+        stage.left >= preview.left - 1 &&
+        stage.right <= preview.right + 1 &&
+        stage.top >= preview.top - 1 &&
+        stage.bottom <= preview.bottom + 1,
+      fillsOneAxis:
+        Math.abs(stage.width - preview.width) <= 2 ||
+        Math.abs(stage.height - preview.height) <= 2,
+      stageSize: [Math.round(stage.width), Math.round(stage.height)],
+    }
+  })
+  check(
+    'Pratinjau kamera menampilkan seluruh bingkai (tanpa zoom/crop) dan sejajar dengan panduan',
+    Boolean(
+      framing &&
+        framing.noCrop &&
+        framing.stageInsidePreview &&
+        framing.fillsOneAxis &&
+        guideState?.guideInStage
+    ),
+    JSON.stringify(framing)
   )
   check(
     'Panduan kamera hanya area barang + pengingat kartu sebidang, tanpa bingkai/orientasi kartu',
@@ -527,8 +701,10 @@ async function main() {
         guideState.hasObjectArea &&
         guideState.objectInside &&
         guideState.hintInside &&
+        guideState.guideInStage &&
         !guideState.hasCardGuide &&
         guideState.orientationButtons === 0 &&
+        guideState.cameraGridLines === 4 &&
         guideState.hintText.includes('sebidang') &&
         guideState.hintText.includes('dideteksi otomatis')
     ),
@@ -537,8 +713,16 @@ async function main() {
   await page.locator('.camera-modal__close').click()
   await page.waitForTimeout(200)
 
-  // Layout kamera pada viewport sempit, portrait besar, dan landscape
-  for (const [width, height] of [[320, 640], [360, 800], [844, 390]]) {
+  // Layout kamera pada berbagai ukuran: HP kecil/besar, tablet, dan landscape
+  for (const [width, height] of [
+    [320, 568],
+    [360, 800],
+    [390, 844],
+    [430, 932],
+    [768, 1024],
+    [844, 390],
+    [1024, 768],
+  ]) {
     await page.setViewportSize({ width, height })
     await page.waitForTimeout(150)
     const captureButton2 = page
@@ -547,7 +731,7 @@ async function main() {
       .getByRole('button', { name: /Ambil|Tambah/ })
     await captureButton2.click()
     await page.waitForSelector('.camera-modal')
-    await page.waitForTimeout(450)
+    await page.waitForTimeout(500)
     const layout = await page.evaluate(() => {
       const rect = (selector) => {
         const el = document.querySelector(selector)
@@ -556,32 +740,65 @@ async function main() {
         return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height }
       }
       const preview = rect('.camera-preview')
+      const stage = rect('.camera-stage')
+      const guide = rect('.camera-guide')
       const object = rect('.camera-guide__object')
+      const live = rect('.camera-live-check')
       const hint = rect('.camera-guide__hint')
       const shutter = rect('.camera-shutter')
-      if (!preview || !object || !hint || !shutter) return { ok: false, reason: 'missing' }
-      const insidePreview = (b) =>
-        b.left >= preview.left - 1 && b.right <= preview.right + 1 && b.top >= preview.top - 1 && b.bottom <= preview.bottom + 1
+      const head = rect('.camera-modal__head')
+      const controls = rect('.camera-controls')
+      const video = document.querySelector('.camera-preview__video')
+      if (!preview || !stage || !guide || !object || !live || !hint || !shutter || !head || !controls) {
+        return { ok: false, reason: 'missing' }
+      }
+      const eps = 1.5
+      const inside = (a, b) =>
+        a.left >= b.left - eps &&
+        a.right <= b.right + eps &&
+        a.top >= b.top - eps &&
+        a.bottom <= b.bottom + eps
       const overlap = (a, b) =>
-        a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
+        a.left < b.right - eps && a.right > b.left + eps && a.top < b.bottom - eps && a.bottom > b.top + eps
+      const vw = video?.videoWidth ?? 0
+      const vh = video?.videoHeight ?? 0
+      const videoAspect = vw > 0 && vh > 0 ? vw / vh : 0
+      const stageMaximized =
+        videoAspect > 0 &&
+        Math.abs(stage.width / stage.height - videoAspect) < 0.02 &&
+        Math.abs(stage.width - Math.min(preview.width, preview.height * videoAspect)) < 2 &&
+        Math.abs(stage.height - Math.min(preview.width, preview.height * videoAspect) / videoAspect) < 2
       const noCardGuide =
         !document.querySelector('.camera-guide__card') &&
         !document.querySelector('.camera-orientation__button')
       const viewportOk =
         document.documentElement.scrollWidth <= window.innerWidth + 1 &&
-        shutter.top >= preview.bottom - 1 &&
+        preview.width >= window.innerWidth - 1 &&
+        preview.height >= window.innerHeight - 1 &&
+        shutter.top >= preview.top - 1 &&
         shutter.bottom <= window.innerHeight + 1 &&
         shutter.height >= 44
       return {
         ok:
-          insidePreview(object) &&
-          insidePreview(hint) &&
-          !overlap(object, hint) &&
+          inside(stage, preview) &&
+          stageMaximized &&
+          inside(guide, stage) &&
+          inside(object, guide) &&
+          inside(live, guide) &&
+          inside(hint, guide) &&
+          live.top >= head.bottom - 0.5 &&
+          hint.bottom <= controls.top + 0.5 &&
+          !overlap(object, live) &&
+          !overlap(live, hint) &&
+          object.height >= 40 &&
           noCardGuide &&
           viewportOk,
         preview,
-        object,
-        hint,
+        stage: [Math.round(stage.width), Math.round(stage.height)],
+        objectHeight: Math.round(object.height),
+        stageMaximized,
+        captionsClear:
+          live.top >= head.bottom - 0.5 && hint.bottom <= controls.top + 0.5,
         viewportOk,
       }
     })

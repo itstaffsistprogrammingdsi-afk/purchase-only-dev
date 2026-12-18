@@ -175,7 +175,7 @@ export function assessImageQuality(input: {
   const channels = input.channels ?? (input.data.length === width * height * 4 ? 4 : 1)
   const gray = new Float32Array(width * height)
   let sum = 0
-  for (const [index] of gray.entries()) {
+  for (let index = 0; index < gray.length; index++) {
     let value: number
     if (channels === 4) {
       const offset = index * 4

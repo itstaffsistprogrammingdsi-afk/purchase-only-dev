@@ -1,4 +1,4 @@
-import { quadAreaPx, quadIsConvex, segmentLengthPx, type Point } from './geometry.js'
+﻿import { quadAreaPx, quadIsConvex, segmentLengthPx, type Point } from './geometry.js'
 import { assessImageQuality } from './quality.js'
 
 export type ImagePixels = {
@@ -18,6 +18,8 @@ export type CardDetectionResult = {
 const DEFAULT_CARD_ASPECT = 85.6 / 53.98
 const THETA_BINS = 90 // 2 derajat per bin, 0..pi
 const THETA_STEP = Math.PI / THETA_BINS
+const THETA_COS = Array.from({ length: THETA_BINS }, (_, bin) => Math.cos(bin * THETA_STEP))
+const THETA_SIN = Array.from({ length: THETA_BINS }, (_, bin) => Math.sin(bin * THETA_STEP))
 
 type Line = { theta: number; rho: number; votes: number }
 type Candidate = { corners: Point[]; score: number; aspectError: number }
@@ -137,21 +139,25 @@ function bboxOverlapRatio(left: Point[], right: Point[]) {
 }
 
 export function detectCardQuad(
-  input: ImagePixels & { cardAspect?: number; maxCornerDistance?: number }
+  input: ImagePixels & { cardAspect?: number; maxCornerDistance?: number; skipQuality?: boolean }
 ): CardDetectionResult | null {
   const { width, height } = input
   if (!(width >= 24) || !(height >= 24)) return null
   const channels = input.channels ?? (input.data.length === width * height * 4 ? 4 : 1)
   if (input.data.length < width * height * (channels === 4 ? 4 : 1)) return null
-  const quality = assessImageQuality({ data: input.data, width, height, channels })
-  if (quality.quality === 'rejected') return null
+  if (!input.skipQuality) {
+    const quality = assessImageQuality({ data: input.data, width, height, channels })
+    if (quality.quality === 'rejected') return null
+  }
 
   const gray = blur3x3(grayscale(input.data, width, height, channels), width, height)
   const size = width * height
   const gx = new Float32Array(size)
   const gy = new Float32Array(size)
   const mag = new Float32Array(size)
-  const magnitudes: number[] = []
+  const histogram = new Uint32Array(1025)
+  let magnitudeCount = 0
+  let maxMag = 1
 
   for (let y = 1; y < height - 1; y++) {
     const row = y * width
@@ -169,20 +175,34 @@ export function detectCardQuad(
         (gray[i - width - 1] + 2 * gray[i - width] + gray[i - width + 1])
       gx[i] = gxv
       gy[i] = gyv
-      const value = Math.hypot(gxv, gyv)
+      const value = Math.sqrt(gxv * gxv + gyv * gyv)
       mag[i] = value
-      if ((x + y) % 2 === 0 && value > 4) magnitudes.push(value)
+      if ((x + y) % 2 === 0 && value > 4) {
+        magnitudeCount += 1
+        histogram[Math.min(1024, Math.floor(value))] += 1
+        if (value > maxMag) maxMag = value
+      }
     }
   }
 
-  if (magnitudes.length < 40) return null
-  magnitudes.sort((left, right) => left - right)
-  const threshold = Math.max(22, magnitudes[Math.floor(magnitudes.length * 0.35)] * 0.45)
+  if (magnitudeCount < 40) return null
+  const targetIndex = Math.floor(magnitudeCount * 0.35)
+  let runningCount = 0
+  let percentile = 22
+  for (let bin = 0; bin <= 1024; bin++) {
+    runningCount += histogram[bin]
+    if (runningCount > targetIndex) {
+      percentile = bin
+      break
+    }
+  }
+  const threshold = Math.max(22, percentile * 0.45)
   const diag = Math.hypot(width, height)
+  const centerX = width / 2
+  const centerY = height / 2
   const rhoStep = 1.5
   const rhoCount = Math.ceil((diag * 2) / rhoStep) + 1
   const accumulator = new Float32Array(THETA_BINS * rhoCount)
-  const maxMag = magnitudes[magnitudes.length - 1] || 1
 
   let edgeCount = 0
   for (let y = 2; y < height - 2; y++) {
@@ -201,14 +221,19 @@ export function detectCardQuad(
       let theta = Math.atan2(gy[i], gx[i])
       if (theta < 0) theta += Math.PI
       if (theta >= Math.PI) theta -= Math.PI
-      let bin = Math.round(theta / THETA_STEP)
-      if (bin >= THETA_BINS) bin -= THETA_BINS
-      const thetaCenter = bin * THETA_STEP
-      const rho = x * Math.cos(thetaCenter) + y * Math.sin(thetaCenter)
-      const rhoBin = Math.round((rho + diag) / rhoStep)
-      if (rhoBin < 0 || rhoBin >= rhoCount) continue
+      const baseBin = Math.round(theta / THETA_STEP)
       const weight = 1 + Math.min(1, value / maxMag) * 0.5
-      accumulator[bin * rhoCount + rhoBin] += weight
+      const localX = x - centerX
+      const localY = y - centerY
+      for (let offset = -2; offset <= 2; offset++) {
+        let sampleBin = (baseBin + offset) % THETA_BINS
+        if (sampleBin < 0) sampleBin += THETA_BINS
+        const rho = localX * THETA_COS[sampleBin] + localY * THETA_SIN[sampleBin]
+        const rhoBin = Math.round((rho + diag) / rhoStep)
+        if (rhoBin < 0 || rhoBin >= rhoCount) continue
+        const falloff = offset === 0 ? 1 : Math.abs(offset) === 1 ? 0.55 : 0.25
+        accumulator[sampleBin * rhoCount + rhoBin] += weight * falloff
+      }
     }
   }
   if (edgeCount < 45) return null
@@ -251,23 +276,64 @@ export function detectCardQuad(
     }
   }
   if (peaks.length < 4) return null
-  peaks.sort((left, right) => right.votes - left.votes)
+  const lineChord = (theta: number) => {
+    const sinAbs = Math.abs(Math.sin(theta))
+    const cosAbs = Math.abs(Math.cos(theta))
+    const horizontalSpan = sinAbs > 1e-6 ? width / sinAbs : Number.POSITIVE_INFINITY
+    const verticalSpan = cosAbs > 1e-6 ? height / cosAbs : Number.POSITIVE_INFINITY
+    return Math.max(1, Math.min(horizontalSpan, verticalSpan))
+  }
+  const peakScore = (peak: { bin: number; votes: number }) =>
+    peak.votes / Math.sqrt(lineChord(peak.bin * THETA_STEP))
+  peaks.sort((left, right) => peakScore(right) - peakScore(left))
 
   const lines: Line[] = []
+  const cellCounts = new Map<string, number>()
+  const lineCenteredRho = new Map<Line, number>()
   for (const peak of peaks) {
-    const theta = peak.bin * THETA_STEP
-    const rho = peak.rhoBin * rhoStep - diag
-    const duplicate = lines.some(
-      (line) =>
-        angleDistance(line.theta, theta) < 0.13 &&
-        Math.abs(line.rho - rho) < Math.max(4, minDim * 0.035)
-    )
+    let theta = peak.bin * THETA_STEP
+    let centeredRho = peak.rhoBin * rhoStep - diag
+    if (theta > Math.PI - 0.06) {
+      theta -= Math.PI
+      centeredRho = -centeredRho
+    }
+    const duplicate = lines.some((line) => {
+      const existingCentered = lineCenteredRho.get(line) ?? 0
+      return (
+        angleDistance(line.theta, theta) < 0.07 &&
+        Math.abs(existingCentered - centeredRho) < Math.max(6, minDim * 0.012)
+      )
+    })
     if (duplicate) continue
-    lines.push({ theta, rho, votes: peak.votes })
-    if (lines.length >= 32) break
+    const cosTheta = Math.cos(theta)
+    const sinTheta = Math.sin(theta)
+    const anchorX = centerX + centeredRho * cosTheta
+    const anchorY = centerY + centeredRho * sinTheta
+    const sector = ((Math.round(theta / (Math.PI / 12)) % 12) + 12) % 12
+    const col = Math.max(0, Math.min(15, Math.floor((anchorX / width) * 16)))
+    const row = Math.max(0, Math.min(15, Math.floor((anchorY / height) * 16)))
+    const key = `${sector}:${col}:${row}`
+    const count = cellCounts.get(key) ?? 0
+    if (count >= 2) continue
+    cellCounts.set(key, count + 1)
+    const rho = centeredRho + centerX * cosTheta + centerY * sinTheta
+    const line: Line = { theta, rho, votes: peak.votes }
+    lines.push(line)
+    lineCenteredRho.set(line, centeredRho)
+    if (lines.length >= 64) break
   }
   if (lines.length < 4) return null
 
+  const parallel: boolean[][] = Array.from({ length: lines.length }, () =>
+    Array.from({ length: lines.length }, () => false)
+  )
+  for (let i = 0; i < lines.length; i++) {
+    for (let j = i + 1; j < lines.length; j++) {
+      const close = angleDistance(lines[i].theta, lines[j].theta) < 0.62
+      parallel[i][j] = close
+      parallel[j][i] = close
+    }
+  }
   const intersections: (Point | null)[][] = Array.from({ length: lines.length }, () =>
     Array.from({ length: lines.length }, () => null)
   )
@@ -294,6 +360,62 @@ export function detectCardQuad(
   const margin = Math.max(1.5, minDim * 0.012)
   const candidates: Candidate[] = []
 
+  function pointInsideQuad(points: Point[], x: number, y: number) {
+    let positive = false
+    let negative = false
+    for (let index = 0; index < 4; index++) {
+      const current = points[index]
+      const next = points[(index + 1) % 4]
+      const cross = (next.x - current.x) * (y - current.y) - (next.y - current.y) * (x - current.x)
+      if (cross > 0) positive = true
+      else if (cross < 0) negative = true
+      if (positive && negative) return false
+    }
+    return true
+  }
+
+  function sampleAppearance(corners: Point[]) {
+    let count = 0
+    let lumTotal = 0
+    let brightCount = 0
+    let satTotal = 0
+    const columns = 11
+    const rows = 7
+    for (let row = 1; row < rows; row++) {
+      const v = row / rows
+      for (let column = 1; column < columns; column++) {
+        const u = column / columns
+        const topX = corners[0].x + (corners[1].x - corners[0].x) * u
+        const topY = corners[0].y + (corners[1].y - corners[0].y) * u
+        const bottomX = corners[3].x + (corners[2].x - corners[3].x) * u
+        const bottomY = corners[3].y + (corners[2].y - corners[3].y) * u
+        const px = Math.round(topX + (bottomX - topX) * v)
+        const py = Math.round(topY + (bottomY - topY) * v)
+        if (px < 0 || py < 0 || px >= width || py >= height) continue
+        if (!pointInsideQuad(corners, px, py)) continue
+        const index = py * width + px
+        const luminance = gray[index]
+        lumTotal += luminance
+        if (luminance >= 110) brightCount += 1
+        if (channels === 4) {
+          const offset = index * 4
+          const red = Number(input.data[offset] ?? 0)
+          const green = Number(input.data[offset + 1] ?? 0)
+          const blue = Number(input.data[offset + 2] ?? 0)
+          const maximum = Math.max(red, green, blue)
+          satTotal += maximum > 0 ? (maximum - Math.min(red, green, blue)) / maximum : 0
+        }
+        count += 1
+      }
+    }
+    if (count < 20) return null
+    return {
+      meanLuminance: lumTotal / count,
+      brightFraction: brightCount / count,
+      meanSaturation: channels === 4 ? satTotal / count : 0,
+    }
+  }
+
   function consider(cornersInput: Point[]) {
     const corners = orderCorners(cornersInput)
     for (const point of corners) {
@@ -314,61 +436,15 @@ export function detectCardQuad(
     if (cardWidthRatio < 0.15 || cardWidthRatio > 0.95) return
     const area = quadAreaPx(corners)
     const areaRatio = area / (width * height)
-    if (areaRatio < 0.012 || areaRatio > 0.82) return
-
-    let minEdge = Number.POSITIVE_INFINITY
-    for (let index = 0; index < 4; index++) {
-      if (
-        segmentLengthPx({ start: corners[index], end: corners[(index + 1) % 4] }) <
-        minDim * 0.12
-      ) {
-        return
-      }
-    }
-
-    const edgeScores: number[] = []
-    const samples = 18
-    for (let edge = 0; edge < 4; edge++) {
-      const start = corners[edge]
-      const end = corners[(edge + 1) % 4]
-      const dx = end.x - start.x
-      const dy = end.y - start.y
-      const length = Math.hypot(dx, dy)
-      if (!(length > 0)) return
-      const nx = -dy / length
-      const ny = dx / length
-      let total = 0
-      for (let sample = 1; sample <= samples; sample++) {
-        const t = sample / (samples + 1)
-        const px = Math.round(start.x + dx * t)
-        const py = Math.round(start.y + dy * t)
-        let best = 0
-        for (let oy = -1; oy <= 1; oy++) {
-          for (let ox = -1; ox <= 1; ox++) {
-            const sx = px + ox
-            const sy = py + oy
-            if (sx < 1 || sy < 1 || sx >= width - 1 || sy >= height - 1) continue
-            const index = sy * width + sx
-            const value = mag[index]
-            if (!(value > 0)) continue
-            const alignment = Math.abs((gx[index] * nx + gy[index] * ny) / value)
-            const strength = Math.min(1, value / (threshold * 2.2))
-            const weighted = alignment * strength
-            if (weighted > best) best = weighted
-          }
-        }
-        total += best
-      }
-      const score = total / samples
-      if (score < minEdge) minEdge = score
-      edgeScores.push(score)
-    }
-    const averageEdge = edgeScores.reduce((sum, value) => sum + value, 0) / edgeScores.length
-    if (minEdge < 0.36 || averageEdge < 0.48) return
+    if (areaRatio < 0.012 || areaRatio > 0.5) return
 
     const sideLengths = corners.map((corner, index) =>
       segmentLengthPx({ start: corner, end: corners[(index + 1) % 4] })
     )
+    for (const sideLength of sideLengths) {
+      if (sideLength < minDim * 0.09) return
+    }
+
     const lengthA = (sideLengths[0] + sideLengths[2]) / 2
     const lengthB = (sideLengths[1] + sideLengths[3]) / 2
     const ratio = Math.max(lengthA, lengthB) / Math.max(0.0001, Math.min(lengthA, lengthB))
@@ -392,60 +468,105 @@ export function detectCardQuad(
       if (angle < 42 || angle > 138) return
     }
 
+    let minEdge = Number.POSITIVE_INFINITY
+    const edgeScores: number[] = []
+    const samples = 18
+    for (let edge = 0; edge < 4; edge++) {
+      const start = corners[edge]
+      const end = corners[(edge + 1) % 4]
+      const dx = end.x - start.x
+      const dy = end.y - start.y
+      const length = Math.hypot(dx, dy)
+      if (!(length > 0)) return
+      const nx = -dy / length
+      const ny = dx / length
+      let total = 0
+      let strongSamples = 0
+      for (let sample = 1; sample <= samples; sample++) {
+        const t = sample / (samples + 1)
+        const px = Math.round(start.x + dx * t)
+        const py = Math.round(start.y + dy * t)
+        let best = 0
+        for (let oy = -1; oy <= 1; oy++) {
+          for (let ox = -1; ox <= 1; ox++) {
+            const sx = px + ox
+            const sy = py + oy
+            if (sx < 1 || sy < 1 || sx >= width - 1 || sy >= height - 1) continue
+            const index = sy * width + sx
+            const value = mag[index]
+            if (!(value > 0)) continue
+            const alignment = Math.abs((gx[index] * nx + gy[index] * ny) / value)
+            const strength = Math.min(1, value / (threshold * 2.2))
+            const weighted = alignment * strength
+            if (weighted > best) best = weighted
+          }
+        }
+        total += best
+        if (best >= 0.42) strongSamples += 1
+      }
+      const score = total / samples
+      if (score < 0.62 || strongSamples < 14) return
+      if (score < minEdge) minEdge = score
+      edgeScores.push(score)
+    }
+    const averageEdge = edgeScores.reduce((sum, value) => sum + value, 0) / edgeScores.length
+    if (averageEdge < 0.72) return
+
+    const appearance = sampleAppearance(corners)
+    if (!appearance) return
+    if (appearance.meanLuminance < 100 || appearance.brightFraction < 0.65) return
+    if (appearance.meanSaturation > 0.42) return
+
     const perspectivePenalty = Math.min(1, (Math.max(perspectiveA, perspectiveB) - 1) / 1.3)
+    const luminanceScore = Math.min(1, (appearance.meanLuminance - 70) / 80)
+    const saturationScore = 1 - Math.min(1, appearance.meanSaturation / 0.5)
     const score =
-      0.68 * averageEdge +
-      0.2 * (1 - Math.min(1, aspectError / 0.25)) +
-      0.12 * (1 - perspectivePenalty)
-    if (score < 0.6) return
+      0.62 * averageEdge +
+      0.14 * minEdge +
+      0.12 * (1 - Math.min(1, aspectError / 0.25)) +
+      0.07 * (1 - perspectivePenalty) +
+      0.035 * luminanceScore +
+      0.015 * saturationScore
+    if (score < 0.62) return
     candidates.push({ corners, score, aspectError })
+  }
+  function considerIfValid(
+    first: Point | null,
+    second: Point | null,
+    third: Point | null,
+    fourth: Point | null
+  ) {
+    if (!first || !second || !third || !fourth) return
+    consider([first, second, third, fourth])
   }
 
   for (let a = 0; a < lines.length - 3; a++) {
     for (let b = a + 1; b < lines.length - 2; b++) {
-      const abParallel = angleDistance(lines[a].theta, lines[b].theta) < 0.62
       for (let c = b + 1; c < lines.length - 1; c++) {
         for (let d = c + 1; d < lines.length; d++) {
-          const pairings: {
-            parallelOk: boolean
-            points: (Point | null)[]
-          }[] = [
-            {
-              parallelOk: abParallel && angleDistance(lines[c].theta, lines[d].theta) < 0.62,
-              points: [
-                intersections[a][c],
-                intersections[a][d],
-                intersections[b][d],
-                intersections[b][c],
-              ],
-            },
-            {
-              parallelOk:
-                angleDistance(lines[a].theta, lines[c].theta) < 0.62 &&
-                angleDistance(lines[b].theta, lines[d].theta) < 0.62,
-              points: [
-                intersections[a][b],
-                intersections[a][d],
-                intersections[c][d],
-                intersections[c][b],
-              ],
-            },
-            {
-              parallelOk:
-                angleDistance(lines[a].theta, lines[d].theta) < 0.62 &&
-                angleDistance(lines[b].theta, lines[c].theta) < 0.62,
-              points: [
-                intersections[a][b],
-                intersections[a][c],
-                intersections[d][c],
-                intersections[d][b],
-              ],
-            },
-          ]
-          for (const pairing of pairings) {
-            if (!pairing.parallelOk) continue
-            if (pairing.points.some((point) => !point)) continue
-            consider(pairing.points as Point[])
+          if (parallel[a][b] && parallel[c][d]) {
+            considerIfValid(
+              intersections[a][c],
+              intersections[a][d],
+              intersections[b][d],
+              intersections[b][c]
+            )
+          }
+          if (parallel[a][c] && parallel[b][d]) {
+            considerIfValid(
+              intersections[a][b],
+              intersections[a][d],
+              intersections[c][d],
+              intersections[c][b]
+            )
+          }
+          if (parallel[a][d] && parallel[b][c]) {
+            considerIfValid(
+              intersections[a][b],
+              intersections[a][c],
+              intersections[d][c],
+              intersections[d][b]
+            )
           }
         }
       }
@@ -454,15 +575,21 @@ export function detectCardQuad(
 
   if (candidates.length === 0) return null
   candidates.sort((left, right) => right.score - left.score)
-  const best = candidates[0]
+  const topScore = candidates[0].score
+  let best = candidates[0]
+  for (let index = 1; index < candidates.length; index++) {
+    const candidate = candidates[index]
+    if (candidate.score < topScore - 0.01) break
+    if (bboxOverlapRatio(candidate.corners, best.corners) < 0.6) continue
+    if (quadAreaPx(candidate.corners) > quadAreaPx(best.corners)) best = candidate
+  }
   const diagonal = Math.hypot(width, height)
-  const rival = candidates
-    .slice(1)
-    .find(
-      (candidate) =>
-        quadDistance(candidate.corners, best.corners) > diagonal * 0.07 &&
-        bboxOverlapRatio(candidate.corners, best.corners) < 0.5
-    )
+  const rival = candidates.find(
+    (candidate) =>
+      candidate !== best &&
+      quadDistance(candidate.corners, best.corners) > diagonal * 0.07 &&
+      bboxOverlapRatio(candidate.corners, best.corners) < 0.5
+  )
   if (rival && rival.score >= best.score - 0.08) return null
 
   const refined = refineQuadCorners(best.corners, {

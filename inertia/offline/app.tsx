@@ -5,8 +5,6 @@ import {
   Check,
   ChevronRight,
   CloudOff,
-  Database,
-  HardDrive,
   Plus,
   RefreshCw,
   ShieldCheck,
@@ -653,19 +651,10 @@ export default function OfflineApp() {
     <>
       <section className="field-hero">
         <div>
-          <span className="field-hero__eyebrow">Persiapan perangkat</span>
-          <h2>
-            {ready
-              ? 'Siap dipakai di lokasi'
-              : canCapture
-                ? 'Bisa dipakai tanpa master'
-                : 'Siapkan sebelum berangkat'}
-          </h2>
+          <span className="field-hero__eyebrow">Mode lapangan</span>
+          <h2>{canCapture ? 'Catat pembelian di lokasi' : 'Siapkan dulu sebelum ke lokasi'}</h2>
           <p>
-            Unduh master data sekali saat online agar supplier, batch, dan produk lama bisa dipilih.
-            Tanpa master pun kunjungan bisa dibuat dengan mengetik data baru; tujuan dilengkapi saat
-            online sebelum finalisasi. Panduan ukur dari foto juga tersimpan untuk dipakai tanpa
-            jaringan.
+            Tidak perlu internet. Data tersimpan di HP, lalu dikirim ke sistem saat sudah online.
           </p>
         </div>
         <div className="field-hero__actions">
@@ -689,117 +678,50 @@ export default function OfflineApp() {
               Siapkan mode offline
             </button>
           )}
-          {canCapture && (
-            <button
-              type="button"
-              className="field-button"
-              onClick={() => void prime()}
-              disabled={!online || busy}
-            >
-              <RefreshCw size={16} className={busy ? 'is-spinning' : undefined} />
-              Sinkronkan master
-            </button>
-          )}
         </div>
       </section>
 
-      <section className="field-card" aria-labelledby="readiness-title">
+      <section className="field-card field-howto" aria-labelledby="howto-title">
         <div className="field-card__head">
           <div>
-            <span className="field-eyebrow">Checklist</span>
-            <h3 id="readiness-title">Kesiapan offline</h3>
+            <span className="field-eyebrow">Panduan singkat</span>
+            <h3 id="howto-title">3 langkah mudah</h3>
           </div>
-          <span className={`field-state${ready ? ' is-ready' : ''}`}>
-            {ready ? 'Siap' : 'Belum siap'}
-          </span>
         </div>
-
-        <div className="field-readiness">
-          <ReadinessRow
-            ready={appReady}
-            title="Aplikasi tersimpan"
-            description={
-              NATIVE_APP
-                ? 'Aset aplikasi sudah terpasang di perangkat ini.'
-                : serviceWorkerReady
-                  ? 'Shell aplikasi tersedia untuk dibuka tanpa jaringan.'
-                  : 'Aktif setelah aplikasi dibuka sekali pada build production.'
-            }
-          />
-          <ReadinessRow
-            ready
-            title="Panduan ukur"
-            description="Tersimpan di aplikasi; bisa dibuka tanpa jaringan lewat tombol ? di layar ukur."
-          />
-          <ReadinessRow
-            ready={masterReady}
-            title="Master data"
-            description={
-              summary
-                ? `${masterTotal.toLocaleString('id-ID')} baris · sinkron ${formatDateTime(lastSync)}`
-                : 'Belum diunduh. Opsional; tanpa master pun kunjungan bisa dibuat.'
-            }
-          />
-          <ReadinessRow
-            ready={storageReady}
-            title="Penyimpanan perangkat"
-            description={
-              storage
-                ? `${formatBytes(storage.usage)} terpakai dari ${formatBytes(storage.quota)}${storage.persisted ? ' · persisten' : ''}`
-                : 'Memeriksa ruang penyimpanan…'
-            }
-            action={
-              storage?.supported && !storage.persisted ? (
-                <button
-                  type="button"
-                  className="field-link-button"
-                  onClick={makePersistent}
-                  disabled={busy}
-                >
-                  Aktifkan
-                </button>
-              ) : undefined
-            }
-          />
-          <ReadinessRow
-            ready={sessionReady}
-            title="Sesi pengguna"
-            description={
-              user
-                ? `${user.fullName ?? user.username} · ${roleLabels[user.role as AppRole] ?? user.role}`
-                : 'Masuk saat online untuk menyimpan sesi di perangkat.'
-            }
-            action={
-              NATIVE_APP && user ? (
-                <button
-                  type="button"
-                  className="field-link-button"
-                  onClick={handleLogout}
-                  disabled={busy}
-                >
-                  Keluar
-                </button>
-              ) : undefined
-            }
-          />
-        </div>
-
-        {!serviceWorkerReady && (
-          <button type="button" className="field-link-button" onClick={updateApp} disabled={busy}>
-            Periksa versi aplikasi
-          </button>
-        )}
+        <ol className="field-howto__list">
+          <li>
+            <span className="field-howto__num">1</span>
+            <div>
+              <strong>Isi data pembelian</strong>
+              <span>Pilih batch &amp; supplier, lalu isi nomor invoice.</span>
+            </div>
+          </li>
+          <li>
+            <span className="field-howto__num">2</span>
+            <div>
+              <strong>Tambah barang &amp; foto</strong>
+              <span>Isi jumlah, harga, foto barang, dan ukurannya.</span>
+            </div>
+          </li>
+          <li>
+            <span className="field-howto__num">3</span>
+            <div>
+              <strong>Selesaikan saat online</strong>
+              <span>Tekan Selesaikan Pembelian agar masuk ke sistem.</span>
+            </div>
+          </li>
+        </ol>
       </section>
 
       {pendingSync > 0 && (
         <section className="field-card field-sync-card">
           <div className="field-sync-card__copy">
             <span className="field-eyebrow">Sinkronisasi</span>
-            <strong>{pendingSync} perubahan belum tersinkron</strong>
+            <strong>{pendingSync} perubahan belum dikirim</strong>
             <span>
               {syncing && syncProgress
                 ? `${syncProgress.label} · ${syncProgress.current}/${syncProgress.total}`
-                : 'Kunjungan, item, dan foto akan diunggah ke server.'}
+                : 'Data akan dikirim ke server saat online.'}
             </span>
           </div>
           <button
@@ -809,39 +731,16 @@ export default function OfflineApp() {
             disabled={!online || syncing}
           >
             <RefreshCw size={16} className={syncing ? 'is-spinning' : undefined} />
-            {syncing ? 'Menyinkronkan…' : 'Sinkronkan draft'}
+            {syncing ? 'Mengirim…' : 'Kirim sekarang'}
           </button>
         </section>
       )}
 
-      <section className="field-stats" aria-label="Ringkasan data">
-        <article className="field-stat">
-          <Database size={18} />
-          <strong>{counts.supplier.toLocaleString('id-ID')}</strong>
-          <span>Supplier</span>
-        </article>
-        <article className="field-stat">
-          <Database size={18} />
-          <strong>{counts.product.toLocaleString('id-ID')}</strong>
-          <span>Produk</span>
-        </article>
-        <article className="field-stat">
-          <Database size={18} />
-          <strong>{counts.batch.toLocaleString('id-ID')}</strong>
-          <span>Batch</span>
-        </article>
-        <article className="field-stat">
-          <HardDrive size={18} />
-          <strong>{local.items.toLocaleString('id-ID')}</strong>
-          <span>Item lokal</span>
-        </article>
-      </section>
-
       <section className="field-card" aria-labelledby="visits-title">
         <div className="field-card__head">
           <div>
-            <span className="field-eyebrow">Draft offline</span>
-            <h3 id="visits-title">Kunjungan di perangkat</h3>
+            <span className="field-eyebrow">Tersimpan di HP</span>
+            <h3 id="visits-title">Pembelian offline</h3>
           </div>
           <span className="field-count">{myDrafts.length}</span>
         </div>
@@ -849,21 +748,18 @@ export default function OfflineApp() {
         {myDrafts.length === 0 ? (
           <div className="field-empty">
             <ShieldCheck size={26} />
-            <strong>Belum ada kunjungan lokal</strong>
-            <span>
-              Buat kunjungan pertama untuk mencatat batch, supplier, item, dan foto barang tanpa
-              jaringan.
-            </span>
+            <strong>Belum ada pembelian tersimpan</strong>
+            <span>Tekan tombol di atas untuk mulai mencatat pembelian.</span>
             {canCapture ? (
               <button
                 type="button"
                 className="field-button field-button--primary"
                 onClick={() => navigate('/new')}
               >
-                Buat kunjungan
+                Mulai pembelian
               </button>
             ) : (
-              <span className="field-empty__hint">Siapkan master data terlebih dahulu.</span>
+              <span className="field-empty__hint">Siapkan mode offline terlebih dahulu.</span>
             )}
           </div>
         ) : (
@@ -878,45 +774,148 @@ export default function OfflineApp() {
 
         {myDrafts.length > 0 && canCapture && (
           <button type="button" className="field-add-button" onClick={() => navigate('/new')}>
-            <Plus size={16} /> Buat kunjungan baru
+            <Plus size={16} /> Buat pembelian baru
           </button>
         )}
       </section>
 
-      <section className="field-card field-card--quiet">
-        <div className="field-card__head">
-          <div>
-            <span className="field-eyebrow">Perangkat</span>
-            <h3>Informasi sesi</h3>
-          </div>
+      <details className="field-card field-details">
+        <summary className="field-details__summary">
+          <span>
+            <strong>Pengaturan &amp; status perangkat</strong>
+            <small>Master data, penyimpanan, sesi</small>
+          </span>
+          <span className={`field-state${ready ? ' is-ready' : ''}`}>
+            {ready ? 'Siap' : 'Belum siap'}
+          </span>
+        </summary>
+        <div className="field-details__body">
+          {canCapture && (
+            <button
+              type="button"
+              className="field-button"
+              onClick={() => void prime()}
+              disabled={!online || busy}
+            >
+              <RefreshCw size={16} className={busy ? 'is-spinning' : undefined} />
+              Sinkronkan master
+            </button>
+          )}
+
+          <section className="field-card" aria-labelledby="readiness-title">
+            <div className="field-card__head">
+              <div>
+                <span className="field-eyebrow">Status</span>
+                <h3 id="readiness-title">Kesiapan offline</h3>
+              </div>
+            </div>
+
+            <div className="field-readiness">
+              <ReadinessRow
+                ready={appReady}
+                title="Aplikasi tersimpan"
+                description={
+                  NATIVE_APP
+                    ? 'Aplikasi sudah terpasang di perangkat ini.'
+                    : serviceWorkerReady
+                      ? 'Aplikasi bisa dibuka tanpa jaringan.'
+                      : 'Aktif setelah aplikasi dibuka sekali saat online.'
+                }
+              />
+              <ReadinessRow
+                ready
+                title="Panduan ukur"
+                description="Bisa dibuka lewat tombol ? di layar ukur."
+              />
+              <ReadinessRow
+                ready={masterReady}
+                title="Master data"
+                description={
+                  summary
+                    ? `${masterTotal.toLocaleString('id-ID')} data · ${formatDateTime(lastSync)}`
+                    : 'Belum diunduh. Bisa dicatat manual tanpa master.'
+                }
+              />
+              <ReadinessRow
+                ready={storageReady}
+                title="Ruang penyimpanan"
+                description={
+                  storage
+                    ? `${formatBytes(storage.usage)} terpakai dari ${formatBytes(storage.quota)}`
+                    : 'Memeriksa ruang penyimpanan…'
+                }
+                action={
+                  storage?.supported && !storage.persisted ? (
+                    <button
+                      type="button"
+                      className="field-link-button"
+                      onClick={makePersistent}
+                      disabled={busy}
+                    >
+                      Aktifkan
+                    </button>
+                  ) : undefined
+                }
+              />
+              <ReadinessRow
+                ready={sessionReady}
+                title="Pengguna"
+                description={
+                  user
+                    ? `${user.fullName ?? user.username} · ${roleLabels[user.role as AppRole] ?? user.role}`
+                    : 'Masuk saat online agar sesi tersimpan.'
+                }
+                action={
+                  NATIVE_APP && user ? (
+                    <button
+                      type="button"
+                      className="field-link-button"
+                      onClick={handleLogout}
+                      disabled={busy}
+                    >
+                      Keluar
+                    </button>
+                  ) : undefined
+                }
+              />
+            </div>
+
+            {!serviceWorkerReady && (
+              <button
+                type="button"
+                className="field-link-button"
+                onClick={updateApp}
+                disabled={busy}
+              >
+                Periksa versi aplikasi
+              </button>
+            )}
+          </section>
+
+          <section className="field-card field-card--quiet">
+            <div className="field-card__head">
+              <div>
+                <span className="field-eyebrow">Perangkat</span>
+                <h3>Informasi sesi</h3>
+              </div>
+            </div>
+            <dl className="field-meta">
+              <div>
+                <dt>Terakhir sinkron</dt>
+                <dd>{formatDateTime(lastSync)}</dd>
+              </div>
+              <div>
+                <dt>Ruang terpakai</dt>
+                <dd>{storage ? formatBytes(storage.usage) : '—'}</dd>
+              </div>
+              <div>
+                <dt>ID perangkat</dt>
+                <dd className="field-mono">{deviceId.slice(0, 18)}…</dd>
+              </div>
+            </dl>
+          </section>
         </div>
-        <dl className="field-meta">
-          <div>
-            <dt>Device ID</dt>
-            <dd className="field-mono">{deviceId.slice(0, 18)}…</dd>
-          </div>
-          <div>
-            <dt>Terakhir sinkron</dt>
-            <dd>{formatDateTime(lastSync)}</dd>
-          </div>
-          <div>
-            <dt>Status tabel capture</dt>
-            <dd>{summary?.captureTablesReady ? 'Siap' : 'Belum terverifikasi'}</dd>
-          </div>
-          <div>
-            <dt>Ruang terpakai</dt>
-            <dd>{storage ? formatBytes(storage.usage) : '—'}</dd>
-          </div>
-        </dl>
-        {storage && (
-          <div
-            className="field-meter"
-            aria-label={`Penyimpanan terpakai ${usagePercent.toFixed(0)} persen`}
-          >
-            <span style={{ width: `${usagePercent}%` }} />
-          </div>
-        )}
-      </section>
+      </details>
 
       <footer className="field-footer">
         {online ? (
@@ -928,7 +927,7 @@ export default function OfflineApp() {
             <ArrowLeft size={15} /> Kembali saat online
           </span>
         )}
-        <span>Fase 2 · capture offline</span>
+        <span>Pembelian Lapangan</span>
       </footer>
     </>
   )
@@ -945,7 +944,7 @@ export default function OfflineApp() {
             <Smartphone size={19} />
           </span>
           <div>
-            <span className="field-brand__eyebrow">Purchase / Offline</span>
+            <span className="field-brand__eyebrow">Mode Lapangan</span>
             <h1>Pembelian Offline</h1>
           </div>
         </div>
@@ -995,8 +994,11 @@ export default function OfflineApp() {
             isNew
             onSaved={(next) => {
               setVisit(next)
-              setNotice('Kunjungan tersimpan di perangkat.')
-              navigate(`/visit/${next.id}`)
+              setNotice('Pembelian tersimpan. Lanjut isi barang pertama.')
+              void (async () => {
+                const added = await addItemToVisit(next)
+                if (!added) navigate(`/visit/${next.id}`)
+              })()
             }}
             onCancel={() => navigate('/')}
             setError={setError}

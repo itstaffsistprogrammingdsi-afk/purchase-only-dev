@@ -86,8 +86,10 @@ function initialForm(visit: LocalVisit, options: MasterOptions): FormState {
     dueDate: visit.dueDate?.slice(0, 10) ?? '',
     currency: visit.currency || 'IDR',
     exchangeRate: numberText(visit.exchangeRate),
-    warehouseId: visit.warehouseId ?? '',
-    divisionId: visit.divisionId ?? '',
+    warehouseId:
+      visit.warehouseId ?? (options.warehouse.length === 1 ? options.warehouse[0].refId : ''),
+    divisionId:
+      visit.divisionId ?? (options.division.length === 1 ? options.division[0].refId : ''),
     notes: visit.notes ?? '',
   }
 }
@@ -247,20 +249,22 @@ export default function VisitForm({
   return (
     <div className="field-screen">
       <ScreenHeader
-        title={isNew ? 'Kunjungan baru' : 'Ubah kunjungan'}
-        subtitle="Isi konteks pembelian sebelum menambahkan item."
+        title={isNew ? 'Pembelian baru' : 'Ubah pembelian'}
+        subtitle="Isi data utama dulu, sisanya bisa dilengkapi nanti."
         onBack={onCancel}
       />
 
+      <div className="field-step-banner">Langkah 1 dari 3 · Isi data pembelian</div>
+
       {formError && <InlineNotice tone="error">{formError}</InlineNotice>}
 
-      <Section title="Kunjungan" hint="Nama yang mudah dikenali tim.">
-        <Field label="Nama kunjungan" required wide>
+      <Section title="Pembelian" hint="Nama yang mudah dikenali.">
+        <Field label="Nama pembelian" required wide>
           <input
             className="field-input"
             value={form.name}
             onChange={(event) => update('name', event.target.value)}
-            placeholder="Contoh: Kunjungan Guangzhou — Toko A"
+            placeholder="Contoh: Beli barang di Toko A"
             autoFocus
           />
         </Field>
@@ -274,7 +278,7 @@ export default function VisitForm({
               className={`field-choice${form.batchMode === 'existing' ? ' is-active' : ''}`}
               onClick={() => update('batchMode', 'existing')}
             >
-              Batch existing
+              Pilih batch
             </button>
             <button
               type="button"
@@ -362,7 +366,7 @@ export default function VisitForm({
               className={`field-choice${form.supplierMode === 'existing' ? ' is-active' : ''}`}
               onClick={() => update('supplierMode', 'existing')}
             >
-              Supplier existing
+              Pilih supplier
             </button>
             <button
               type="button"
@@ -426,73 +430,87 @@ export default function VisitForm({
         )}
       </Section>
 
-      <Section title="Dokumen pembelian">
-        <Field label="Nomor invoice supplier">
+      <Section title="Invoice" hint="Nomor invoice wajib ada untuk menyelesaikan pembelian.">
+        <Field label="Nomor invoice dari supplier" required wide>
           <input
             className="field-input"
             value={form.supplierInvoiceNumber}
             onChange={(event) => update('supplierInvoiceNumber', event.target.value)}
-            placeholder="INV-2026-001"
-          />
-        </Field>
-        <Field label="Tanggal invoice">
-          <input
-            className="field-input"
-            type="date"
-            value={form.invoiceDate}
-            onChange={(event) => update('invoiceDate', event.target.value)}
-          />
-        </Field>
-        <Field label="Mata uang">
-          <select
-            className="field-input"
-            value={form.currency}
-            onChange={(event) => update('currency', event.target.value)}
-          >
-            {currencyOptions.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.value}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label="Kurs" hint="Wajib diisi saat finalisasi jika mata uang bukan IDR.">
-          <input
-            className="field-input"
-            type="number"
-            min="0"
-            step="0.0001"
-            inputMode="decimal"
-            value={form.exchangeRate}
-            onChange={(event) => update('exchangeRate', event.target.value)}
-            placeholder="Contoh: 2180"
-          />
-        </Field>
-        <Field label="Jatuh tempo">
-          <input
-            className="field-input"
-            type="date"
-            value={form.dueDate}
-            onChange={(event) => update('dueDate', event.target.value)}
-          />
-        </Field>
-        <Field label="Catatan" wide>
-          <textarea
-            className="field-input field-textarea"
-            rows={3}
-            value={form.notes}
-            onChange={(event) => update('notes', event.target.value)}
-            placeholder="Termin, instruksi pengiriman, atau catatan tambahan"
+            placeholder="Contoh: INV-2026-001"
           />
         </Field>
       </Section>
 
+      <details className="field-form__section field-later">
+        <summary className="field-later__summary">
+          <span>
+            <strong>Opsional</strong>
+            <small>Tanggal invoice, mata uang, jatuh tempo, catatan</small>
+          </span>
+          <span className="field-later__state">{form.currency}</span>
+        </summary>
+        <div className="field-later__body">
+          <Section title="Detail lainnya">
+            <Field label="Tanggal invoice">
+              <input
+                className="field-input"
+                type="date"
+                value={form.invoiceDate}
+                onChange={(event) => update('invoiceDate', event.target.value)}
+              />
+            </Field>
+            <Field label="Mata uang">
+              <select
+                className="field-input"
+                value={form.currency}
+                onChange={(event) => update('currency', event.target.value)}
+              >
+                {currencyOptions.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.value}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Kurs" hint="Wajib diisi jika mata uang bukan IDR.">
+              <input
+                className="field-input"
+                type="number"
+                min="0"
+                step="0.0001"
+                inputMode="decimal"
+                value={form.exchangeRate}
+                onChange={(event) => update('exchangeRate', event.target.value)}
+                placeholder="Contoh: 2180"
+              />
+            </Field>
+            <Field label="Jatuh tempo">
+              <input
+                className="field-input"
+                type="date"
+                value={form.dueDate}
+                onChange={(event) => update('dueDate', event.target.value)}
+              />
+            </Field>
+            <Field label="Catatan" wide>
+              <textarea
+                className="field-input field-textarea"
+                rows={3}
+                value={form.notes}
+                onChange={(event) => update('notes', event.target.value)}
+                placeholder="Catatan tambahan (opsional)"
+              />
+            </Field>
+          </Section>
+        </div>
+      </details>
+
       <Section
-        title="Tujuan default"
+        title="Tujuan barang"
         hint={
           options.warehouse.length === 0 || options.division.length === 0
-            ? 'Master data belum tersedia. Tujuan bisa dipilih nanti saat online, sebelum finalisasi.'
-            : 'Dipakai untuk item baru; bisa diubah per item.'
+            ? 'Belum ada master. Tujuan bisa dipilih nanti saat online.'
+            : 'Biasanya sudah terisi otomatis. Bisa diubah.'
         }
       >
         <Field label="Gudang tujuan" required={options.warehouse.length > 0}>
@@ -544,7 +562,7 @@ export default function VisitForm({
           onClick={submit}
           disabled={saving}
         >
-          {saving ? 'Menyimpan…' : 'Simpan & lanjut'}
+          {saving ? 'Menyimpan…' : 'Simpan & lanjut ke barang'}
         </button>
       </div>
     </div>

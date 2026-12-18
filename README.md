@@ -32,7 +32,7 @@ npm run test:db:down   # hentikan container (data dev tetap tersimpan)
 
 ## Pembelian lapangan (offline)
 
-Mode lapangan tersedia dari tab **Lapangan** di halaman **Pembelian**, dan route `/purchasing/offline` untuk `superadmin` dan `procurement`. Tersedia form kunjungan/batch/supplier, editor item, dimensi mm, dan foto enam sisi; draft disimpan di perangkat.
+Mode lapangan tersedia dari tab **Lapangan** di halaman **Pembelian**, dan route `/purchasing/offline` untuk `superadmin` dan `procurement`. Panduan pengguna versi mobile ada di [`docs/manual-pembelian-offline-mobile.md`](docs/manual-pembelian-offline-mobile.md) (PDF: [`docs/manual-pembelian-offline-mobile.pdf`](docs/manual-pembelian-offline-mobile.pdf)). Tersedia form kunjungan/batch/supplier, editor item, dimensi mm, dan foto enam sisi; draft disimpan di perangkat.
 
 - Buka halaman saat online, lalu tekan **Siapkan mode offline** untuk mengunduh master data ke perangkat.
 - Master dan draft disimpan di IndexedDB `purchase-field-v1`; API bootstrap ada di `GET /api/purchasing/capture/bootstrap`.
