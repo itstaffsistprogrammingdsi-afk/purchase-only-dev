@@ -119,6 +119,11 @@ async function useManualCard(page) {
   }
 }
 
+async function confirmPlacement(page) {
+  const box = page.locator('.measure-confirm input[type="checkbox"]')
+  if (await box.count()) await box.check()
+}
+
 async function closeGuide(page, action = 'Lewati') {
   const guide = page.locator('.measure-guide')
   if (await guide.count()) {
@@ -368,9 +373,11 @@ async function main() {
   const photoShapeValue = await page.locator('.photo-shape-row select').inputValue()
   const photoTileLabels = await page.locator('.field-photo-tile__body strong').allTextContents()
   check(
-    'Bagian foto hanya menandai patokan wajib',
-    photoRequirementHead.includes('Foto wajib lengkap') &&
-      photoRequirementHead.includes('Patokan') &&
+    'Bagian foto menandai patokan wajib dengan jelas',
+    (photoRequirementHead.includes('Foto lengkap') ||
+      photoRequirementHead.includes('Perlu Atas + Depan')) &&
+      (photoRequirementHead.includes('Semua foto wajib') ||
+        photoRequirementHead.includes('Ambil foto')) &&
       photoBadges.length <= 2 &&
       photoBadges.every((text) => text.includes('Wajib')),
     `${photoRequirementHead} | ${photoBadges.join(', ')}`
@@ -382,10 +389,14 @@ async function main() {
   )
   check('Bentuk barang di bagian foto tersimpan', photoShapeValue === 'box', photoShapeValue)
 
-  // Panduan pertama kali + screenshot
+  // Panduan bisa dibuka lewat tombol ? tanpa menghalangi alur pertama
   await openMeasure(page)
+  const guideAutoCount = await page.locator('.measure-guide').count()
+  check('Panduan tidak menghalangi alur saat pertama membuka ukur', guideAutoCount === 0)
+  await page.locator('.measure-help').click()
+  await page.waitForTimeout(300)
   const guideVisible = await page.locator('.measure-guide').isVisible()
-  check('Panduan muncul saat pertama membuka', guideVisible)
+  check('Tombol ? membuka panduan singkat', guideVisible)
 
   if (guideVisible) {
     for (let index = 0; index < 4; index++) {
@@ -403,7 +414,7 @@ async function main() {
   await page.waitForTimeout(700)
   await openMeasure(page)
   check(
-    'Panduan tidak muncul lagi setelah reload',
+    'Panduan tetap tidak muncul otomatis setelah reload',
     (await page.locator('.measure-guide').count()) === 0
   )
 
@@ -513,9 +524,11 @@ async function main() {
   )
   await page.getByRole('button', { name: /Sisi pendek/ }).click()
   await page.waitForTimeout(150)
+  await confirmPlacement(page)
   await page.getByRole('button', { name: 'Lanjut ke barang' }).click()
   await page.waitForTimeout(300)
   await drawLine({ x: 0.4, y: 0.2 }, { x: 0.4, y: 0.542857 })
+  await confirmPlacement(page)
   await page.getByRole('button', { name: 'Lihat hasil' }).click()
   await page.waitForTimeout(500)
 
@@ -607,9 +620,11 @@ async function main() {
   ]) {
     await tapPoint(page, { x: corner[0], y: corner[1] })
   }
+  await confirmPlacement(page)
   await page.getByRole('button', { name: 'Lanjut ke barang' }).click()
   await page.waitForTimeout(300)
   await drawBox(page, OBJECT)
+  await confirmPlacement(page)
   await page.getByRole('button', { name: 'Lihat hasil' }).click()
   await page.waitForTimeout(500)
   values = await measureFieldValues()
@@ -635,9 +650,11 @@ async function main() {
   await useManualCard(page)
   await drawLine({ x: CARD.x, y: CARD.y + 0.022 }, { x: CARD.x + CARD.width, y: CARD.y + 0.022 })
   await page.getByRole('button', { name: /Sisi pendek/ }).click()
+  await confirmPlacement(page)
   await page.getByRole('button', { name: 'Lanjut ke barang' }).click()
   await page.waitForTimeout(300)
   await drawLine({ x: 0.26, y: 0.25 }, { x: 0.66, y: 0.25 })
+  await confirmPlacement(page)
   await page.getByRole('button', { name: 'Lihat hasil' }).click()
   await page.waitForTimeout(500)
   const cylinderFields = await page.locator('.measure-field').allTextContents()
@@ -660,12 +677,14 @@ async function main() {
   await useManualCard(page)
   await drawLine({ x: CARD.x, y: CARD.y + 0.022 }, { x: CARD.x + CARD.width, y: CARD.y + 0.022 })
   await page.getByRole('button', { name: /Sisi pendek/ }).click()
+  await confirmPlacement(page)
   await page.getByRole('button', { name: 'Lanjut ke barang' }).click()
   await page.waitForTimeout(300)
   await drawLine(
     { x: SQUARE.x, y: SQUARE.y + 0.04 },
     { x: SQUARE.x + SQUARE.width, y: SQUARE.y + 0.04 }
   )
+  await confirmPlacement(page)
   await page.getByRole('button', { name: 'Lihat hasil' }).click()
   await page.waitForTimeout(500)
   const sphereFields = await page.locator('.measure-field').allTextContents()

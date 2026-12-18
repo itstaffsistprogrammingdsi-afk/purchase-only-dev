@@ -1,0 +1,217 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="860" viewBox="0 0 1200 860" role="img" aria-labelledby="judul deskripsi">
+  <title id="judul">Alur cek kartu dan ukur dari foto</title>
+  <desc id="deskripsi">Tiga langkah: kartu diletakkan datar sebidang di sebelah barang; saat memotret kamera mendeteksi kartu langsung dan menampilkan kartu siap difoto; setelah foto kartu terdeteksi otomatis dan layar ukur menampilkan cek posisi kartu serta konfirmasi datar sebidang.</desc>
+
+  <defs>
+    <marker id="arrow-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#1f6f54"/>
+    </marker>
+    <marker id="arrow-gray" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#5b6c64"/>
+    </marker>
+    <style>
+      .title { font-family: "Segoe UI", Arial, sans-serif; font-size: 27px; font-weight: 700; fill: #10201a; }
+      .subtitle { font-family: "Segoe UI", Arial, sans-serif; font-size: 13.5px; fill: #5b6c64; }
+      .panel-title { font-family: "Segoe UI", Arial, sans-serif; font-size: 16px; font-weight: 700; fill: #10201a; }
+      .panel-sub { font-family: "Segoe UI", Arial, sans-serif; font-size: 11.5px; fill: #5b6c64; }
+      .label { font-family: "Segoe UI", Arial, sans-serif; font-size: 12px; font-weight: 700; fill: #10201a; }
+      .label-white { font-family: "Segoe UI", Arial, sans-serif; font-size: 11.5px; font-weight: 700; fill: #ffffff; }
+      .body { font-family: "Segoe UI", Arial, sans-serif; font-size: 11px; fill: #3e5148; }
+      .small { font-family: "Segoe UI", Arial, sans-serif; font-size: 10px; fill: #5b6c64; }
+      .eyebrow { font-family: "Segoe UI", Arial, sans-serif; font-size: 10px; font-weight: 700; letter-spacing: 1px; fill: #5b6c64; }
+      .green { fill: #1f6f54; }
+      .red { fill: #b42318; }
+      .amber { fill: #a15c00; }
+      .st-panel { fill: #ffffff; stroke: #d5e0da; stroke-width: 1.5; }
+      .st-card { fill: #fffdf8; stroke: #c9bfae; stroke-width: 2; }
+      .st-box { fill: #d8b185; stroke: #8b6a45; stroke-width: 2; }
+      .st-check { fill: #e7f5ed; stroke: #4cc38a; stroke-width: 1.5; }
+      .st-checkbox { fill: #e7f5ed; stroke: #1f6f54; stroke-width: 1.5; }
+      .st-overlay { fill: rgba(76,195,138,0.12); stroke: #4cc38a; stroke-width: 3; stroke-linejoin: round; }
+      .st-yellow { fill: none; stroke: #e0a92f; stroke-width: 3; stroke-linejoin: round; }
+      .st-btn { fill: #1f6f54; }
+      .st-btn-text { font-family: "Segoe UI", Arial, sans-serif; font-size: 13px; font-weight: 700; fill: #ffffff; }
+    </style>
+  </defs>
+
+  <rect width="1200" height="860" rx="22" fill="#f4f7f4"/>
+
+  <text x="48" y="52" class="title">Alur Cek Kartu &amp; Ukur dari Foto</text>
+  <text x="48" y="76" class="subtitle">Kartu boleh di sebelah barang — tidak harus di tengah. Yang penting kartu DATAR sebidang dengan sisi yang diukur.</text>
+
+  <!-- PANEL 1: PENEMPATAN -->
+  <rect x="48" y="96" width="1104" height="246" rx="18" class="st-panel"/>
+  <text x="72" y="128" class="panel-title">1 · Penempatan kartu</text>
+
+  <!-- Benar -->
+  <g>
+    <rect x="72" y="146" width="482" height="176" rx="14" fill="#f1faf5" stroke="#9fd9bc"/>
+    <circle cx="96" cy="170" r="11" fill="#1f6f54"/>
+    <path d="M90.5 170 l4 4 l7 -8" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="114" y="175" class="label green">BENAR — kartu datar sebidang, di sebelah barang</text>
+
+    <!-- plane tint -->
+    <rect x="94" y="196" width="438" height="96" rx="8" fill="#e3f2e9" stroke="#bfe3cf" stroke-dasharray="6 5"/>
+    <text x="108" y="211" class="small green">Bidang yang sama dengan sisi barang</text>
+
+    <!-- box -->
+    <rect x="122" y="222" width="170" height="56" rx="5" class="st-box"/>
+    <line x1="122" y1="236" x2="292" y2="236" stroke="#a47c52" stroke-width="1.5"/>
+    <text x="169" y="259" class="label">KOTAK</text>
+
+    <!-- measurement line -->
+    <line x1="122" y1="296" x2="292" y2="296" stroke="#1f6f54" stroke-width="2.5" marker-start="url(#arrow-green)" marker-end="url(#arrow-green)"/>
+    <circle cx="122" cy="296" r="4" fill="#fff" stroke="#1f6f54" stroke-width="2"/>
+    <circle cx="292" cy="296" r="4" fill="#fff" stroke="#1f6f54" stroke-width="2"/>
+    <text x="207" y="315" class="small">garis ukur ujung ke ujung</text>
+
+    <!-- card flat -->
+    <g>
+      <rect x="380" y="225" width="128" height="52" rx="5" class="st-card"/>
+      <rect x="380" y="263" width="128" height="14" rx="4" fill="#e56a5c"/>
+      <circle cx="489" cy="240" r="11" fill="#d8c8b4"/>
+      <rect x="396" y="235" width="58" height="4" rx="2" fill="#8b9a94"/>
+      <rect x="396" y="244" width="42" height="4" rx="2" fill="#b3c0bb"/>
+      <rect x="396" y="253" width="50" height="4" rx="2" fill="#b3c0bb"/>
+      <text x="380" y="222" class="small">KTP (datar)</text>
+    </g>
+    <text x="380" y="296" class="small green">boleh di kiri / kanan / atas / bawah</text>
+
+    <!-- height hint -->
+    <text x="94" y="333" class="body"><tspan font-weight="700">Untuk mengukur tinggi:</tspan> tempelkan kartu datar menempel di sisi vertikal barang.</text>
+  </g>
+
+  <!-- Salah -->
+  <g>
+    <rect x="590" y="146" width="538" height="176" rx="14" fill="#fdf0ee" stroke="#efb4ac"/>
+    <circle cx="614" cy="170" r="11" fill="#b42318"/>
+    <path d="M609 165 l10 10 M619 165 l-10 10" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/>
+    <text x="632" y="175" class="label red">SALAH — kartu berdiri / bidang berbeda</text>
+
+    <rect x="624" y="226" width="176" height="58" rx="5" class="st-box"/>
+    <line x1="624" y1="240" x2="800" y2="240" stroke="#a47c52" stroke-width="1.5"/>
+    <text x="674" y="264" class="label">KOTAK</text>
+
+    <line x1="838" y1="232" x2="868" y2="232" stroke="#3e5148" stroke-width="1" stroke-dasharray="3 3"/>
+    <rect x="842" y="186" width="40" height="70" rx="4" fill="#fffdf8" stroke="#b42318" stroke-width="2">
+      <animate attributeName="opacity" values="1;1" dur="1s"/>
+    </rect>
+    <rect x="842" y="238" width="40" height="18" rx="3" fill="#e56a5c"/>
+    <text x="892" y="214" class="body red">kartu berdiri tegak di meja</text>
+    <text x="892" y="231" class="small">bidang/kedalaman berbeda dari sisi atas kotak</text>
+    <text x="892" y="248" class="small">→ skala bisa meleset beberapa cm</text>
+    <text x="624" y="333" class="body">Jika kartu tidak sebidang, hasil ukur tidak bisa dijamin akurat meskipun kartu terlihat tegak menghadap kamera.</text>
+  </g>
+
+  <!-- PANEL 2: KAMERA -->
+  <rect x="48" y="366" width="520" height="460" rx="18" class="st-panel"/>
+  <text x="72" y="398" class="panel-title">2 · Saat memotret — cek kartu langsung</text>
+  <text x="72" y="416" class="panel-sub">Kamera memeriksa kartu otomatis di seluruh bingkai (±0,85 dtk).</text>
+
+  <!-- preview frame -->
+  <rect x="72" y="432" width="472" height="298" rx="16" fill="#0d1916"/>
+  <!-- object area dashed -->
+  <rect x="96" y="452" width="424" height="212" rx="14" fill="rgba(255,255,255,0.03)" stroke="rgba(255,255,255,0.65)" stroke-width="2" stroke-dasharray="9 7"/>
+  <!-- grid -->
+  <g stroke="rgba(255,255,255,0.25)" stroke-width="1">
+    <line x1="237" y1="452" x2="237" y2="664"/>
+    <line x1="378" y1="452" x2="378" y2="664"/>
+    <line x1="96" y1="522" x2="520" y2="522"/>
+    <line x1="96" y1="593" x2="520" y2="593"/>
+  </g>
+  <rect x="112" y="464" width="176" height="28" rx="7" fill="rgba(13,25,22,0.82)"/>
+  <text x="124" y="482" class="label-white">Area barang yang diukur</text>
+
+  <!-- box object -->
+  <rect x="150" y="532" width="172" height="90" rx="6" fill="#d8b185" stroke="#8a6a45" stroke-width="2"/>
+  <text x="203" y="583" class="label">KOTAK</text>
+
+  <!-- card with green overlay -->
+  <g>
+    <rect x="368" y="534" width="112" height="70" rx="5" class="st-card"/>
+    <rect x="368" y="585" width="112" height="19" rx="4" fill="#e56a5c"/>
+    <circle cx="458" cy="556" r="13" fill="#d8c8b4"/>
+    <rect x="382" y="548" width="48" height="4" rx="2" fill="#8b9a94"/>
+    <rect x="382" y="558" width="36" height="4" rx="2" fill="#b3c0bb"/>
+    <rect x="382" y="568" width="44" height="4" rx="2" fill="#b3c0bb"/>
+    <polygon points="364,530 484,530 484,608 364,608" class="st-overlay"/>
+    <circle cx="364" cy="530" r="4.5" fill="#fff" stroke="#4cc38a" stroke-width="2.5"/>
+    <circle cx="484" cy="530" r="4.5" fill="#fff" stroke="#4cc38a" stroke-width="2.5"/>
+    <circle cx="484" cy="608" r="4.5" fill="#fff" stroke="#4cc38a" stroke-width="2.5"/>
+    <circle cx="364" cy="608" r="4.5" fill="#fff" stroke="#4cc38a" stroke-width="2.5"/>
+  </g>
+
+  <!-- live check panel inside preview -->
+  <rect x="96" y="676" width="424" height="42" rx="10" fill="#0d2d20" stroke="#4cc38a" stroke-width="1.5"/>
+  <circle cx="116" cy="697" r="8" fill="#4cc38a"/>
+  <path d="M112 697 l3 3 l5 -6" fill="none" stroke="#0d2d20" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="132" y="693" class="label-white">Kartu siap difoto</text>
+  <text x="132" y="708" class="small" style="fill:#cfe9dc">Utuh, lurus, jelas. Pastikan kartu DATAR sebidang dengan barang.</text>
+
+  <!-- shutter button -->
+  <rect x="72" y="742" width="472" height="42" rx="11" class="st-btn"/>
+  <text x="270" y="769" class="st-btn-text" text-anchor="middle">Ambil foto</text>
+  <text x="72" y="808" class="small">Kartu boleh di sebelah barang, asal masuk bingkai &amp; tidak terpotong.</text>
+
+  <!-- PANEL 3: LAYAR UKUR -->
+  <rect x="592" y="366" width="560" height="460" rx="18" class="st-panel"/>
+  <text x="616" y="398" class="panel-title">3 · Setelah foto — ukur &amp; konfirmasi</text>
+  <text x="616" y="416" class="panel-sub">Sudut kartu terdeteksi otomatis (kotak kuning); Anda tinggal menarik garis barang.</text>
+
+  <!-- photo mock -->
+  <rect x="616" y="432" width="512" height="128" rx="14" fill="#eceee9" stroke="#d5e0da"/>
+  <rect x="640" y="468" width="150" height="58" rx="5" class="st-box"/>
+  <text x="684" y="501" class="label">KOTAK</text>
+  <!-- yellow card outline -->
+  <rect x="802" y="472" width="106" height="66" rx="5" class="st-card"/>
+  <rect x="802" y="520" width="106" height="18" rx="4" fill="#e56a5c"/>
+  <polygon points="798,468 912,468 912,542 798,542" class="st-yellow"/>
+  <circle cx="798" cy="468" r="4" fill="#e0a92f"/>
+  <circle cx="912" cy="468" r="4" fill="#e0a92f"/>
+  <circle cx="912" cy="542" r="4" fill="#e0a92f"/>
+  <circle cx="798" cy="542" r="4" fill="#e0a92f"/>
+  <!-- object measurement line -->
+  <line x1="640" y1="454" x2="790" y2="454" stroke="#1f6f54" stroke-width="3"/>
+  <circle cx="640" cy="454" r="4.5" fill="#fff" stroke="#1f6f54" stroke-width="2.5"/>
+  <circle cx="790" cy="454" r="4.5" fill="#fff" stroke="#1f6f54" stroke-width="2.5"/>
+  <text x="640" y="446" class="small green">garis ukur barang</text>
+  <text x="916" y="462" class="small">kartu terdeteksi</text>
+  <text x="916" y="476" class="small">otomatis</text>
+  <text x="916" y="494" class="small">(boleh di sebelah</text>
+  <text x="916" y="508" class="small">barang)</text>
+
+  <!-- placement panel -->
+  <rect x="616" y="574" width="512" height="222" rx="14" fill="#ffffff" stroke="#9fd9bc" stroke-width="1.5"/>
+  <text x="634" y="598" class="eyebrow">CEK POSISI KARTU</text>
+  <rect x="1036" y="582" width="74" height="24" rx="12" fill="#e7f5ed"/>
+  <text x="1073" y="598" class="label green" text-anchor="middle">Siap</text>
+  <text x="634" y="618" class="panel-title" style="font-size:14px">Pastikan kartu datar &amp; lurus</text>
+
+  <!-- checks -->
+  <g>
+    <circle cx="642" cy="639" r="8" fill="#e7f5ed"/>
+    <path d="M638 639 l3 3 l5 -6" fill="none" stroke="#1f6f54" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="658" y="643" class="body">Kartu terlihat utuh &amp; cukup besar</text>
+
+    <circle cx="642" cy="661" r="8" fill="#e7f5ed"/>
+    <path d="M638 661 l3 3 l5 -6" fill="none" stroke="#1f6f54" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="658" y="665" class="body">Bentuk kartu lurus &amp; wajar</text>
+
+    <circle cx="642" cy="683" r="8" fill="#e7f5ed"/>
+    <path d="M638 683 l3 3 l5 -6" fill="none" stroke="#1f6f54" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="658" y="687" class="body">Sisi kartu lurus &amp; jelas</text>
+  </g>
+
+  <!-- confirm checkbox -->
+  <rect x="634" y="704" width="476" height="36" rx="10" class="st-checkbox"/>
+  <rect x="648" y="714" width="16" height="16" rx="4" fill="#1f6f54"/>
+  <path d="M652 722 l3.5 3.5 l6 -7" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="676" y="726" class="label green">Kartu sudah datar sebidang (bukan berdiri/dipegang tegak)</text>
+
+  <!-- result button -->
+  <rect x="634" y="750" width="476" height="32" rx="9" class="st-btn"/>
+  <text x="872" y="771" class="st-btn-text" text-anchor="middle" style="font-size:12.5px">Lihat hasil</text>
+
+  <!-- footer -->
+  <text x="600" y="846" class="small" text-anchor="middle">Deteksi kartu otomatis saat memotret &amp; di layar ukur · cek utuh/lurus/jelas · konfirmasi datar sebidang wajib sebelum melihat hasil.</text>
+</svg>

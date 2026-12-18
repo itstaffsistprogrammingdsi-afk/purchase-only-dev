@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Ruler, Trash2 } from 'lucide-react'
+import type { ShapeKind } from '@shared/measure/shapes'
 import { cmToMm, formatCm } from '@shared/measure/units'
+import { dimensionLabel, kindsForShape, type MeasureKind } from '@shared/measure/workflow'
 import MeasureScreen, { type MeasureApplyPatch } from './measure_screen'
 import { activeSetRows, getActiveTargetKey } from './measure_sets'
 import PhotoGrid from './photo_grid'
@@ -18,7 +20,7 @@ import {
 import { Field, InlineNotice, ScreenHeader, Section } from './ui'
 
 type ProductMode = 'existing' | 'new'
-type DimensionKind = 'length' | 'width' | 'height' | 'diameter'
+type DimensionKind = MeasureKind
 type DimensionBadge = 'photo' | 'corrected'
 
 type FormState = {
@@ -165,6 +167,7 @@ export default function ItemEditor({
   const [savingAction, setSavingAction] = useState<'back' | 'add' | null>(null)
   const [laterOpen, setLaterOpen] = useState(false)
   const [photoReady, setPhotoReady] = useState<boolean | null>(null)
+  const [shape, setShape] = useState<ShapeKind>('box')
   const [measureOpen, setMeasureOpen] = useState(false)
   const [staleMeasurements, setStaleMeasurements] = useState(0)
   const [measurementBadges, setMeasurementBadges] = useState<
@@ -174,9 +177,12 @@ export default function ItemEditor({
   const timerRef = useRef<number | null>(null)
   const skipCleanupRef = useRef(false)
   const actionInFlightRef = useRef(false)
+  const autoMeasureRef = useRef(false)
   const itemRef = useRef(item)
   const photoSectionRef = useRef<HTMLElement>(null)
+  const measureSectionRef = useRef<HTMLElement>(null)
   const laterSectionRef = useRef<HTMLDetailsElement>(null)
+  const relevantKinds = useMemo(() => kindsForShape(shape), [shape])
 
   useEffect(() => {
     itemRef.current = item
@@ -187,6 +193,12 @@ export default function ItemEditor({
     if (focus === 'photos') {
       const frame = window.setTimeout(() => {
         photoSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      }, 120)
+      return () => window.clearTimeout(frame)
+    }
+    if (focus === 'dimensions') {
+      const frame = window.setTimeout(() => {
+        measureSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
       }, 120)
       return () => window.clearTimeout(frame)
     }
@@ -232,6 +244,7 @@ export default function ItemEditor({
       version: base.version + 1,
       dirty: true,
       syncState: 'pending',
+      // eslint-disable-next-line react-hooks/purity -- timestamp dibuat saat aksi simpan
       updatedAt: Date.now(),
     }
   }
@@ -279,11 +292,30 @@ export default function ItemEditor({
   }, [item.id])
 
   const handlePhotosChanged = useCallback(
-    (_count: number, ready?: boolean) => {
-      if (typeof ready === 'boolean') setPhotoReady(ready)
+    (_count: number, ready?: boolean, nextShape?: ShapeKind) => {
+      if (typeof ready === 'boolean') {
+        setPhotoReady(ready)
+        if (!ready) autoMeasureRef.current = false
+      }
+      if (nextShape) setShape(nextShape)
       void refreshMeasurements()
     },
     [refreshMeasurements]
+  )
+
+  const handlePhotoCaptured = useCallback(
+    (readyForMeasure: boolean) => {
+      if (!readyForMeasure || autoMeasureRef.current) return
+      autoMeasureRef.current = true
+      const current = formRef.current
+      const hasAny = [current.lengthMm, current.widthMm, current.heightMm, current.diameterMm].some(
+        (value) => value.trim() !== ''
+      )
+      if (hasAny) return
+      setNotice('Foto lengkap. Silakan ukur barang dari foto.')
+      setMeasureOpen(true)
+    },
+    [setNotice]
   )
 
   /**
@@ -324,6 +356,7 @@ export default function ItemEditor({
         dirty: true,
         syncState: 'pending',
         syncError: null,
+        // eslint-disable-next-line react-hooks/purity -- timestamp dibuat saat aksi simpan
         updatedAt: Date.now(),
       })
       changed = true
@@ -503,25 +536,52 @@ export default function ItemEditor({
   const destinationMissing =
     (options.warehouse.length > 0 && !form.targetWarehouseId) ||
     (options.division.length > 0 && !form.targetDivisionId)
+  const dimensionText: Record<DimensionKind, string> = {
+    length: form.lengthMm,
+    width: form.widthMm,
+    height: form.heightMm,
+    diameter: form.diameterMm,
+  }
+  function updateDimension(kind: DimensionKind, value: string) {
+    if (kind === 'length') update('lengthMm', value)
+    else if (kind === 'width') update('widthMm', value)
+    else if (kind === 'height') update('heightMm', value)
+    else update('diameterMm', value)
+  }
+  const filledDimensionCount = relevantKinds.filter(
+    (kind) => dimensionText[kind].trim() !== ''
+  ).length
+  const dimensionsDone = relevantKinds.length > 0 && filledDimensionCount === relevantKinds.length
+  const productDone =
+    form.productMode === 'existing' ? Boolean(form.productId) : Boolean(form.name.trim())
+  const priceNumber = Number(form.pricePerUnit.replace(',', '.'))
+  const priceDone =
+    form.pricePerUnit.trim() !== '' && Number.isFinite(priceNumber) && priceNumber >= 0
+  const dimensionList = relevantKinds.map(dimensionLabel).join(', ')
 
   return (
     <div className="field-screen">
       <ScreenHeader
-        title={item.name || 'Item baru'}
+        title={item.name || 'Barang baru'}
         subtitle={`${visit.name} · ${photoCountLabel}`}
         onBack={flushAndBack}
       />
 
-      {formError && <InlineNotice tone="error">{formError}</InlineNotice>}
-      {photoReady === false && (
-        <InlineNotice tone="warning">
-          Foto ukur minimum belum lengkap untuk bentuk barang ini. Ambil foto yang dibutuhkan di
-          lokasi sebelum pergi; jika sisi tidak dapat difoto, isi dimensi manual di “Lengkapi
-          nanti”.
-        </InlineNotice>
-      )}
+      <div className="field-step-banner">Tambah barang · isi yang perlu saja</div>
 
-      <Section title="Produk" hint="Pilih produk master atau buat kandidat produk baru.">
+      <ol className="item-progress" aria-label="Progres barang">
+        <li className={productDone ? 'is-done' : undefined}>Produk</li>
+        <li className={priceDone ? 'is-done' : undefined}>Harga</li>
+        <li className={photoReady === true ? 'is-done' : undefined}>Foto</li>
+        <li className={dimensionsDone ? 'is-done' : undefined}>
+          Ukuran {filledDimensionCount}/{relevantKinds.length}
+        </li>
+        {destinationMissing && <li>Tujuan</li>}
+      </ol>
+
+      {formError && <InlineNotice tone="error">{formError}</InlineNotice>}
+
+      <Section title="Produk" hint="Pilih produk yang sudah ada atau ketik produk baru.">
         <Field label="Sumber produk" wide as="div">
           <div className="field-choice-row">
             <button
@@ -529,7 +589,7 @@ export default function ItemEditor({
               className={`field-choice${form.productMode === 'existing' ? ' is-active' : ''}`}
               onClick={() => switchMode('existing')}
             >
-              Produk existing
+              Pilih produk
             </button>
             <button
               type="button"
@@ -574,8 +634,8 @@ export default function ItemEditor({
         )}
       </Section>
 
-      <Section title="Jumlah" hint="Qty harus bilangan bulat.">
-        <Field label="Qty" required wide>
+      <Section title="Jumlah" hint="Isi berapa banyak barang yang dibeli.">
+        <Field label="Jumlah barang" required wide>
           <input
             className="field-input"
             type="number"
@@ -588,20 +648,9 @@ export default function ItemEditor({
         </Field>
       </Section>
 
-      <section className="field-form__section" ref={photoSectionRef}>
-        <PhotoGrid
-          itemId={item.id}
-          visitId={visit.id}
-          ownerId={visit.ownerId}
-          onPhotosChanged={handlePhotosChanged}
-          setError={setError}
-          setNotice={setNotice}
-        />
-      </section>
-
       <Section
         title="Harga"
-        hint={`Satuan mata uang ${visit.currency || 'IDR'}. Gudang/divisi tujuan bisa diubah di “Lengkapi nanti”.`}
+        hint={`Satuan mata uang ${visit.currency || 'IDR'}. Tujuan & detail lain ada di “Lengkapi nanti”.`}
       >
         <Field label={`Harga satuan (${visit.currency || 'IDR'})`} required wide>
           <input
@@ -616,6 +665,68 @@ export default function ItemEditor({
         </Field>
       </Section>
 
+      <section className="field-form__section" ref={photoSectionRef}>
+        <PhotoGrid
+          itemId={item.id}
+          visitId={visit.id}
+          ownerId={visit.ownerId}
+          onPhotosChanged={handlePhotosChanged}
+          onPhotoCaptured={handlePhotoCaptured}
+          setError={setError}
+          setNotice={setNotice}
+        />
+      </section>
+
+      <section className="field-form__section item-measure-section" ref={measureSectionRef}>
+        <div className="field-form__section-head">
+          <h3>Ukuran (cm)</h3>
+          <p>Wajib lengkap: {dimensionList}. Ukur dari foto atau ketik manual.</p>
+        </div>
+        <div className="field-form__grid">
+          <div className="item-measure-cta">
+            <button
+              type="button"
+              className="field-button field-button--primary"
+              onClick={() => setMeasureOpen(true)}
+              disabled={photoReady === false || saving}
+            >
+              <Ruler size={16} /> Ukur dari foto
+            </button>
+            <p className="field-note">
+              {photoReady === false
+                ? 'Ambil foto wajib dulu, lalu ukur otomatis dari foto. Sementara itu angka bisa diisi manual.'
+                : 'Semua sisi bisa diukur dalam satu layar; hasil langsung mengisi kolom di bawah.'}
+            </p>
+          </div>
+
+          {staleMeasurements > 0 && (
+            <InlineNotice tone="error">
+              Foto diambil ulang sejak pengukuran terakhir. Ukur ulang agar dimensi sesuai foto.
+            </InlineNotice>
+          )}
+
+          <div className={`item-dimension-grid${relevantKinds.length === 1 ? ' is-single' : ''}`}>
+            {relevantKinds.map((kind) => (
+              <Field
+                key={kind}
+                label={`${dimensionLabel(kind)} (cm)`}
+                labelExtra={dimensionBadge(kind)}
+              >
+                <input
+                  className="field-input"
+                  type="number"
+                  min="0"
+                  step="0.1"
+                  inputMode="decimal"
+                  value={dimensionText[kind]}
+                  onChange={(event) => updateDimension(kind, event.target.value)}
+                />
+              </Field>
+            ))}
+          </div>
+        </div>
+      </section>
+
       <details
         className="field-form__section field-later"
         ref={laterSectionRef}
@@ -625,7 +736,7 @@ export default function ItemEditor({
         <summary className="field-later__summary">
           <span>
             <strong>Lengkapi nanti</strong>
-            <small>Dimensi, tujuan, detail produk, catatan</small>
+            <small>Tujuan, detail produk, catatan</small>
           </span>
           <span className={`field-later__state${destinationMissing ? ' is-warning' : ''}`}>
             {destinationMissing
@@ -677,70 +788,6 @@ export default function ItemEditor({
                 Tujuan item bisa dipilih nanti saat online, sebelum finalisasi.
               </InlineNotice>
             )}
-          </Section>
-
-          <Section
-            title="Dimensi (cm)"
-            hint="Opsional saat mencatat. Satuan cm. Finalisasi menunggu diameter, atau panjang + lebar + tinggi sesuai bentuk."
-          >
-            <button
-              type="button"
-              className="field-button field-button--primary"
-              onClick={() => setMeasureOpen(true)}
-            >
-              <Ruler size={16} /> Ukur dari foto
-            </button>
-
-            {staleMeasurements > 0 && (
-              <InlineNotice tone="error">
-                Foto diambil ulang sejak pengukuran terakhir. Ukur ulang agar dimensi sesuai foto.
-              </InlineNotice>
-            )}
-
-            <Field label="Diameter (cm)" labelExtra={dimensionBadge('diameter')}>
-              <input
-                className="field-input"
-                type="number"
-                min="0"
-                step="0.1"
-                inputMode="decimal"
-                value={form.diameterMm}
-                onChange={(event) => update('diameterMm', event.target.value)}
-              />
-            </Field>
-            <Field label="Panjang (cm)" labelExtra={dimensionBadge('length')}>
-              <input
-                className="field-input"
-                type="number"
-                min="0"
-                step="0.1"
-                inputMode="decimal"
-                value={form.lengthMm}
-                onChange={(event) => update('lengthMm', event.target.value)}
-              />
-            </Field>
-            <Field label="Lebar (cm)" labelExtra={dimensionBadge('width')}>
-              <input
-                className="field-input"
-                type="number"
-                min="0"
-                step="0.1"
-                inputMode="decimal"
-                value={form.widthMm}
-                onChange={(event) => update('widthMm', event.target.value)}
-              />
-            </Field>
-            <Field label="Tinggi (cm)" labelExtra={dimensionBadge('height')}>
-              <input
-                className="field-input"
-                type="number"
-                min="0"
-                step="0.1"
-                inputMode="decimal"
-                value={form.heightMm}
-                onChange={(event) => update('heightMm', event.target.value)}
-              />
-            </Field>
           </Section>
 
           {form.productMode === 'new' && (
@@ -842,24 +889,21 @@ export default function ItemEditor({
       </div>
 
       <div className="field-sticky-actions field-sticky-actions--item">
-        <button type="button" className="field-button" onClick={flushAndBack} disabled={saving}>
-          Kembali
-        </button>
         <button
           type="button"
           className="field-button"
-          onClick={() => void saveAction('back')}
-          disabled={saving}
-        >
-          {savingAction === 'back' ? 'Menyimpan…' : 'Simpan & kembali'}
-        </button>
-        <button
-          type="button"
-          className="field-button field-button--primary"
           onClick={() => void saveAction('add')}
           disabled={saving}
         >
           {savingAction === 'add' ? 'Menyimpan…' : 'Simpan & tambah barang'}
+        </button>
+        <button
+          type="button"
+          className="field-button field-button--primary"
+          onClick={() => void saveAction('back')}
+          disabled={saving}
+        >
+          {savingAction === 'back' ? 'Menyimpan…' : 'Simpan barang'}
         </button>
       </div>
 

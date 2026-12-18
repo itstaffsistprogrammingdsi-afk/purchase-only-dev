@@ -8,13 +8,13 @@ const screens = [
     label: 'Diagram target barang, kemasan, kartu potret, dan kartu mendatar',
   },
   {
-    title: 'Sejajarkan kartu dan barang',
-    text: 'Kartu boleh dipegang, asal rata di samping sisi barang yang diukur dan sama jauh dari kamera. Arahkan kamera tegak lurus.',
-    label: 'Animasi HP ditegakkan dengan garis level',
+    title: 'Letakkan kartu datar sebidang',
+    text: 'Letakkan kartu datar menempel pada bidang yang sama dengan sisi barang yang diukur (misalnya di atas permukaan barang atau di sampingnya). Jangan berdiri atau dipegang tegak. Kartu dan barang harus sama jauh dari kamera; arahkan kamera tegak lurus.',
+    label: 'Animasi HP ditegakkan dengan garis level dan kartu datar sebidang',
   },
   {
     title: 'Tarik garis acuan lalu garis barang',
-    text: 'Untuk tiap dimensi, tarik satu garis pada sisi kartu, pilih sisi panjang atau pendek, lalu garis ujung ke ujung barang.',
+    text: 'Untuk tiap dimensi, tarik satu garis pada sisi kartu, pilih sisi panjang atau pendek yang benar, lalu garis ujung ke ujung barang. Perbesar foto (zoom) dan geser dengan dua jari atau tombol Geser foto agar ujung garis tepat.',
     label: 'Animasi garis kuning pada kartu lalu garis hijau pada barang',
   },
   {
@@ -50,14 +50,16 @@ function StaticSteps({ step }: { step: number }) {
         ]
       : step === 1
         ? [
-            'Kartu boleh dipegang di samping barang',
+            'Kartu diletakkan datar sebidang dengan sisi barang',
+            'Jangan berdiri atau dipegang tegak',
             'Kartu dan barang sama jauh dari kamera',
             'Pegang HP tegak lurus',
           ]
         : step === 2
           ? [
               'Tarik garis pada sisi kartu (kuning)',
-              'Pilih sisi panjang atau pendek',
+              'Pilih sisi panjang atau pendek dengan benar',
+              'Perbesar/zoom untuk menempatkan ujung garis presisi',
               'Tarik garis ujung ke ujung barang (hijau)',
             ]
           : ['Hasil garis adalah estimasi', 'Edit angka bila perlu', 'Pilih set untuk item']
@@ -115,13 +117,22 @@ function ScreenArt({ step }: { step: number }) {
 
   if (step === 1) {
     return (
-      <svg viewBox="0 0 320 160" role="img" aria-label={screens[1].label}>
-        <rect x="216" y="20" width="72" height="120" rx="12" className="guide-phone" />
-        <rect x="228" y="34" width="48" height="86" rx="6" className="guide-screen" />
-        <line x1="24" y1="80" x2="200" y2="80" className="guide-level" />
-        <line x1="80" y1="40" x2="220" y2="120" className="guide-tilt" />
-        <text x="24" y="140" className="guide-caption">
-          Kartu dan sisi harus sebidang
+      <svg
+        viewBox="0 0 320 160"
+        role="img"
+        aria-label="Contoh kartu datar sebidang yang benar dan kartu berdiri yang salah"
+      >
+        <rect x="18" y="30" width="132" height="94" rx="10" className="guide-box" />
+        <rect x="52" y="54" width="92" height="50" rx="6" className="guide-card guide-card--good" />
+        <path d="M100 87 l9 9 l17 -19" className="guide-check" />
+        <text x="28" y="140" className="guide-caption">
+          BENAR: kartu datar sebidang
+        </text>
+        <rect x="180" y="58" width="122" height="66" rx="10" className="guide-box" />
+        <rect x="156" y="26" width="20" height="70" rx="4" className="guide-card guide-card--bad" />
+        <path d="M246 82 l22 22 M268 82 l-22 22" className="guide-cross" />
+        <text x="164" y="146" className="guide-caption">
+          SALAH: berdiri / beda bidang
         </text>
       </svg>
     )

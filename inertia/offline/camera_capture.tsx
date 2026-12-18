@@ -1,8 +1,102 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { Camera, Image as ImageIcon, RefreshCw, X } from 'lucide-react'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+} from 'react'
+import { AlertTriangle, Camera, CheckCircle2, Image as ImageIcon, RefreshCw, X } from 'lucide-react'
+import { detectCardQuad } from '@shared/measure/card_detection'
+import { assessCardQuadPlacement, type PlacementCheck } from '@shared/measure/placement'
 import { assessImageQuality, type ImageQuality } from '@shared/measure/quality'
 
 type CameraStatus = 'starting' | 'ready' | 'review' | 'error'
+
+type LiveCardCheck = {
+  state: 'searching' | 'pass' | 'warn' | 'fail'
+  corners: { x: number; y: number }[] | null
+  frameWidth: number
+  frameHeight: number
+  checks: PlacementCheck[]
+}
+
+const LIVE_CARD_INITIAL: LiveCardCheck = {
+  state: 'searching',
+  corners: null,
+  frameWidth: 0,
+  frameHeight: 0,
+  checks: [],
+}
+
+const CAMERA_CARD_ASPECT = 85.6 / 53.98
+
+type CameraResizeMode = 'none' | 'crop-and-scale'
+type CameraVideoConstraints = MediaTrackConstraints & {
+  resizeMode?: { ideal?: CameraResizeMode } | { exact?: CameraResizeMode }
+}
+
+type CameraStageStyle = CSSProperties & {
+  '--camera-guide-top': string
+  '--camera-guide-bottom': string
+}
+
+async function openCameraStream() {
+  const preferred: CameraVideoConstraints = {
+    facingMode: { ideal: 'environment' },
+    width: { ideal: 1600 },
+    height: { ideal: 1200 },
+    aspectRatio: { ideal: 4 / 3 },
+    // Hindari crop-and-scale WebView yang mempersempit bidang pandang kamera.
+    resizeMode: { ideal: 'none' },
+  }
+  const candidates: CameraVideoConstraints[] = [
+    preferred,
+    {
+      facingMode: { ideal: 'environment' },
+      width: { ideal: 1600 },
+      height: { ideal: 1200 },
+      aspectRatio: { ideal: 4 / 3 },
+    },
+    { facingMode: { ideal: 'environment' }, width: { ideal: 1600 }, height: { ideal: 1200 } },
+    { facingMode: { ideal: 'environment' } },
+  ]
+  let lastError: unknown
+  for (const video of candidates) {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video })
+      const settings = (stream.getVideoTracks()[0]?.getSettings?.() ?? {}) as {
+        resizeMode?: string
+      }
+      if (video === preferred && settings.resizeMode === 'crop-and-scale') {
+        for (const track of stream.getTracks()) track.stop()
+        try {
+          const strict: CameraVideoConstraints = {
+            ...preferred,
+            resizeMode: { exact: 'none' },
+          }
+          return await navigator.mediaDevices.getUserMedia({ audio: false, video: strict })
+        } catch {
+          // Coba kandidat berikutnya bila resizeMode exact tidak didukung.
+        }
+        continue
+      }
+      return stream
+    } catch (caught) {
+      lastError = caught
+      const name = caught instanceof DOMException ? caught.name : ''
+      const retryable =
+        name === 'OverconstrainedError' ||
+        name === 'ConstraintNotSatisfiedError' ||
+        name === 'NotSupportedError' ||
+        caught instanceof TypeError
+      if (!retryable) throw caught
+    }
+  }
+  throw lastError instanceof Error
+    ? lastError
+    : new Error('Kamera dalam aplikasi tidak dapat dibuka. Pakai kamera sistem / pilih foto.')
+}
 
 type CapturedPhoto = {
   file: File
@@ -41,7 +135,14 @@ export default function CameraCapture({
   const [error, setError] = useState<string | null>(null)
   const [captured, setCaptured] = useState<CapturedPhoto | null>(null)
   const [capturing, setCapturing] = useState(false)
+  const [liveCard, setLiveCard] = useState<LiveCardCheck>(LIVE_CARD_INITIAL)
+  const [frameAspect, setFrameAspect] = useState(3 / 4)
+  const [stageBox, setStageBox] = useState({ width: 0, height: 0 })
+  const [guideInsets, setGuideInsets] = useState({ top: 10, bottom: 10 })
   const videoRef = useRef<HTMLVideoElement>(null)
+  const previewRef = useRef<HTMLDivElement>(null)
+  const headRef = useRef<HTMLElement>(null)
+  const controlsRef = useRef<HTMLDivElement>(null)
   const streamRef = useRef<MediaStream | null>(null)
   const captureAttempt = useRef(0)
   const previewUrlRef = useRef('')
@@ -62,12 +163,98 @@ export default function CameraCapture({
     if (videoRef.current) videoRef.current.srcObject = null
   }, [])
 
+  const syncFrameAspect = useCallback(() => {
+    const video = videoRef.current
+    if (!video || !(video.videoWidth > 0) || !(video.videoHeight > 0)) return
+    setFrameAspect(video.videoWidth / video.videoHeight)
+  }, [])
+
+  useEffect(() => {
+    const video = videoRef.current
+    const sync = () => syncFrameAspect()
+    if (video) {
+      video.addEventListener('loadedmetadata', sync)
+      video.addEventListener('resize', sync)
+    }
+    window.addEventListener('resize', sync)
+    window.addEventListener('orientationchange', sync)
+    sync()
+    return () => {
+      if (video) {
+        video.removeEventListener('loadedmetadata', sync)
+        video.removeEventListener('resize', sync)
+      }
+      window.removeEventListener('resize', sync)
+      window.removeEventListener('orientationchange', sync)
+    }
+  }, [syncFrameAspect])
+
+  useLayoutEffect(() => {
+    const preview = previewRef.current
+    if (!preview) return
+    const update = () => {
+      const rect = preview.getBoundingClientRect()
+      if (!(rect.width > 0) || !(rect.height > 0)) return
+      const width = Math.min(rect.width, rect.height * frameAspect)
+      const height = width / frameAspect
+      setStageBox((previous) =>
+        Math.abs(previous.width - width) < 0.5 && Math.abs(previous.height - height) < 0.5
+          ? previous
+          : { width, height }
+      )
+    }
+    update()
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(update) : null
+    observer?.observe(preview)
+    window.addEventListener('resize', update)
+    window.addEventListener('orientationchange', update)
+    return () => {
+      observer?.disconnect()
+      window.removeEventListener('resize', update)
+      window.removeEventListener('orientationchange', update)
+    }
+  }, [frameAspect])
+
+  useLayoutEffect(() => {
+    const update = () => {
+      const preview = previewRef.current
+      const head = headRef.current
+      const controls = controlsRef.current
+      if (!preview || !head || !controls || !(stageBox.width > 0) || !(stageBox.height > 0)) {
+        return
+      }
+      const previewRect = preview.getBoundingClientRect()
+      const stageTop = previewRect.top + (previewRect.height - stageBox.height) / 2
+      const stageBottom = stageTop + stageBox.height
+      const headBottom = head.getBoundingClientRect().bottom
+      const controlsTop = controls.getBoundingClientRect().top
+      const top = Math.max(10, Math.ceil(headBottom - stageTop + 8))
+      const bottom = Math.max(10, Math.ceil(stageBottom - controlsTop + 8))
+      setGuideInsets((previous) =>
+        previous.top === top && previous.bottom === bottom ? previous : { top, bottom }
+      )
+    }
+    update()
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(update) : null
+    if (previewRef.current) observer?.observe(previewRef.current)
+    if (headRef.current) observer?.observe(headRef.current)
+    if (controlsRef.current) observer?.observe(controlsRef.current)
+    window.addEventListener('resize', update)
+    window.addEventListener('orientationchange', update)
+    return () => {
+      observer?.disconnect()
+      window.removeEventListener('resize', update)
+      window.removeEventListener('orientationchange', update)
+    }
+  }, [stageBox.width, stageBox.height, status])
+
   const startCamera = useCallback(async () => {
     captureAttempt.current += 1
     const attempt = captureAttempt.current
     stopStream()
     releasePreview()
     setCaptured(null)
+    setLiveCard(LIVE_CARD_INITIAL)
     setError(null)
     setStatus('starting')
 
@@ -80,14 +267,7 @@ export default function CameraCapture({
     }
 
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: false,
-        video: {
-          facingMode: { ideal: 'environment' },
-          width: { ideal: 1600 },
-          height: { ideal: 1200 },
-        },
-      })
+      const stream = await openCameraStream()
       if (captureAttempt.current !== attempt) {
         for (const track of stream.getTracks()) track.stop()
         return
@@ -97,6 +277,7 @@ export default function CameraCapture({
       if (video) {
         video.srcObject = stream
         await video.play().catch(() => undefined)
+        syncFrameAspect()
       }
       setStatus('ready')
     } catch (caught) {
@@ -105,7 +286,7 @@ export default function CameraCapture({
       setStatus('error')
       setError(cameraErrorMessage(caught))
     }
-  }, [stopStream, releasePreview])
+  }, [stopStream, releasePreview, syncFrameAspect])
 
   useEffect(() => {
     let cancelled = false
@@ -123,6 +304,96 @@ export default function CameraCapture({
   useEffect(() => {
     return () => releasePreview()
   }, [releasePreview])
+
+  useEffect(() => {
+    if (status !== 'ready') return
+    let cancelled = false
+    let timer: number | undefined
+    const canvas = document.createElement('canvas')
+
+    const inspectFrame = () => {
+      if (cancelled) return
+      const video = videoRef.current
+      if (!video || video.readyState < 2 || !video.videoWidth || !video.videoHeight) {
+        timer = window.setTimeout(inspectFrame, 350)
+        return
+      }
+      try {
+        const maxSide = 640
+        const scale = Math.min(1, maxSide / Math.max(video.videoWidth, video.videoHeight))
+        const width = Math.max(24, Math.round(video.videoWidth * scale))
+        const height = Math.max(24, Math.round(video.videoHeight * scale))
+        canvas.width = width
+        canvas.height = height
+        const context = canvas.getContext('2d', { willReadFrequently: true })
+        if (!context) return
+        context.drawImage(video, 0, 0, width, height)
+        const image = context.getImageData(0, 0, width, height)
+        const detected = detectCardQuad({
+          data: image.data,
+          width,
+          height,
+          channels: 4,
+          cardAspect: CAMERA_CARD_ASPECT,
+          skipQuality: true,
+        })
+        if (cancelled) return
+        if (!detected) {
+          setLiveCard({
+            state: 'searching',
+            corners: null,
+            frameWidth: width,
+            frameHeight: height,
+            checks: [],
+          })
+        } else {
+          const placement = assessCardQuadPlacement({
+            corners: detected.corners,
+            cardAspect: CAMERA_CARD_ASPECT,
+            imageSize: { width, height },
+            pixels: { data: image.data, width, height, channels: 4 },
+          })
+          const failed = placement.blocking
+          const warned = placement.checks.some((check) => check.status === 'warn')
+          setLiveCard({
+            state: failed ? 'fail' : warned ? 'warn' : 'pass',
+            corners: detected.corners,
+            frameWidth: width,
+            frameHeight: height,
+            checks: placement.checks,
+          })
+        }
+      } catch {
+        // Pratinjau langsung tidak boleh menghentikan kamera.
+      }
+      if (!cancelled) timer = window.setTimeout(inspectFrame, 650)
+    }
+
+    timer = window.setTimeout(inspectFrame, 250)
+    return () => {
+      cancelled = true
+      if (timer !== undefined) window.clearTimeout(timer)
+    }
+  }, [status])
+
+  const liveFail = liveCard.checks.find((check) => check.status === 'fail')
+  const liveWarn = liveCard.checks.find((check) => check.status === 'warn')
+  const liveTitle =
+    liveCard.state === 'pass'
+      ? 'Kartu siap difoto'
+      : liveCard.state === 'warn'
+        ? 'Kartu terdeteksi — periksa posisi'
+        : liveCard.state === 'fail'
+          ? 'Posisi kartu belum siap'
+          : 'Mencari kartu acuan…'
+  const liveDetail =
+    liveCard.state === 'pass'
+      ? 'Kartu utuh, lurus, dan jelas. Pastikan kartu DATAR sebidang dengan sisi barang — jangan berdiri/dipegang tegak.'
+      : liveCard.state === 'warn'
+        ? (liveWarn?.detail ?? 'Ada peringatan kecil; perbaiki bila bisa sebelum memotret.')
+        : liveCard.state === 'fail'
+          ? (liveFail?.detail ?? 'Perbaiki posisi kartu terlebih dahulu agar hasil ukur akurat.')
+          : 'Kartu boleh di sebelah barang. Dekatkan kartu ke kamera; pastikan terlihat utuh, terang, dan tidak terpotong.'
 
   function close() {
     captureAttempt.current += 1
@@ -222,6 +493,15 @@ export default function CameraCapture({
     onCapture(current.file, current.quality)
   }
 
+  const stageStyle: CameraStageStyle = {
+    'width': `${stageBox.width}px`,
+    'height': `${stageBox.height}px`,
+    '--camera-guide-top': `${guideInsets.top}px`,
+    '--camera-guide-bottom': `${guideInsets.bottom}px`,
+  }
+  const compactGuide =
+    stageBox.height > 0 && stageBox.height - guideInsets.top - guideInsets.bottom < 250
+
   return (
     <div
       className="camera-modal"
@@ -229,39 +509,101 @@ export default function CameraCapture({
       aria-modal="true"
       aria-label={`Kamera foto ${sideLabel}`}
     >
-      <header className="camera-modal__head">
+      <header ref={headRef} className="camera-modal__head">
         <div className="camera-modal__title">
           <span className="field-eyebrow">Kamera dalam aplikasi</span>
           <strong>Foto {sideLabel}</strong>
         </div>
+        <button
+          type="button"
+          className="camera-modal__close"
+          onClick={close}
+          aria-label="Tutup kamera"
+        >
+          <X size={20} />
+        </button>
       </header>
 
-      <div className="camera-preview">
-        <video
-          ref={videoRef}
-          className={`camera-preview__video${status === 'review' ? ' is-hidden' : ''}`}
-          playsInline
-          muted
-          autoPlay
-        />
-        {status === 'ready' && (
-          <div className="camera-guide" aria-hidden="true">
-            <div className="camera-guide__object">
-              <span>Area barang yang diukur</span>
-            </div>
-            <p className="camera-guide__hint">
-              Pastikan kartu acuan terlihat sebidang dengan barang — sama jauh dari kamera. Kartu
-              dideteksi otomatis.
-            </p>
-          </div>
-        )}
-        {captured && status === 'review' && (
-          <img
-            className="camera-preview__still"
-            src={captured.previewUrl}
-            alt="Pratinjau foto yang baru diambil"
+      <div ref={previewRef} className="camera-preview">
+        <div className="camera-stage" style={stageStyle}>
+          <video
+            ref={videoRef}
+            className={`camera-preview__video${status === 'review' ? ' is-hidden' : ''}`}
+            playsInline
+            muted
+            autoPlay
           />
-        )}
+          {status === 'ready' && (
+            <svg
+              className="camera-grid"
+              viewBox="0 0 100 100"
+              preserveAspectRatio="none"
+              aria-hidden="true"
+            >
+              <line x1="33.333" y1="0" x2="33.333" y2="100" />
+              <line x1="66.667" y1="0" x2="66.667" y2="100" />
+              <line x1="0" y1="33.333" x2="100" y2="33.333" />
+              <line x1="0" y1="66.667" x2="100" y2="66.667" />
+            </svg>
+          )}
+          {status === 'ready' &&
+            liveCard.corners &&
+            liveCard.frameWidth > 0 &&
+            liveCard.frameHeight > 0 && (
+              <svg
+                className={`camera-card-overlay is-${liveCard.state}`}
+                viewBox={`0 0 ${liveCard.frameWidth} ${liveCard.frameHeight}`}
+                preserveAspectRatio="xMidYMid meet"
+                aria-hidden="true"
+              >
+                <polygon
+                  points={liveCard.corners
+                    .map(
+                      (point) =>
+                        `${point.x * liveCard.frameWidth},${point.y * liveCard.frameHeight}`
+                    )
+                    .join(' ')}
+                />
+              </svg>
+            )}
+          {status === 'ready' && (
+            <div className={`camera-guide${compactGuide ? ' is-compact' : ''}`}>
+              <div className="camera-guide__object">
+                <span>Area barang yang diukur</span>
+              </div>
+              <div
+                className={`camera-live-check is-${liveCard.state}`}
+                role="status"
+                aria-live="polite"
+              >
+                {liveCard.state === 'pass' ? (
+                  <CheckCircle2 size={17} aria-hidden="true" />
+                ) : liveCard.state === 'warn' || liveCard.state === 'fail' ? (
+                  <AlertTriangle size={17} aria-hidden="true" />
+                ) : (
+                  <span className="camera-live-check__spinner" aria-hidden="true" />
+                )}
+                <div>
+                  <strong>{liveTitle}</strong>
+                  <span>{liveDetail}</span>
+                </div>
+              </div>
+              <p className="camera-guide__hint">
+                Letakkan kartu acuan <strong>datar sebidang</strong> dengan sisi barang yang diukur
+                — jangan berdiri atau dipegang tegak. Kartu boleh di sebelah barang, asal masuk
+                bingkai dan tidak terpotong; kartu dan barang harus sama jauh dari kamera. Kartu
+                dideteksi otomatis.
+              </p>
+            </div>
+          )}
+          {captured && status === 'review' && (
+            <img
+              className="camera-preview__still"
+              src={captured.previewUrl}
+              alt="Pratinjau foto yang baru diambil"
+            />
+          )}
+        </div>
         {status === 'starting' && <div className="camera-preview__status">Membuka kamera…</div>}
         {status === 'error' && (
           <div className="camera-preview__status camera-preview__status--error" role="alert">
@@ -284,18 +626,7 @@ export default function CameraCapture({
         <div className="field-inline-notice field-inline-notice--error">{error}</div>
       )}
 
-      <div className="camera-controls">
-        <div className="camera-controls__top">
-          <button
-            type="button"
-            className="camera-modal__close"
-            onClick={close}
-            aria-label="Tutup kamera"
-          >
-            <X size={20} />
-          </button>
-        </div>
-
+      <div ref={controlsRef} className="camera-controls">
         <div className="camera-actions">
           {status === 'ready' && (
             <button

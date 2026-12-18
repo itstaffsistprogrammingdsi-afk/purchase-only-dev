@@ -202,12 +202,12 @@ export default function VisitDetail({
   }
 
   function issueActionLabel(issue: CompletenessIssue) {
-    if (issue.action.type === 'editVisit') return 'Ubah kunjungan'
-    if (issue.action.type === 'addItem') return 'Tambah item'
+    if (issue.action.type === 'editVisit') return 'Ubah pembelian'
+    if (issue.action.type === 'addItem') return 'Tambah barang'
     if (issue.action.type === 'backup') return 'Cadangkan'
     if (issue.kind === 'photos') return 'Buka foto'
     if (issue.kind === 'stale') return 'Ukur ulang / perbaiki'
-    if (issue.kind === 'dimensions') return 'Isi dimensi'
+    if (issue.kind === 'dimensions') return 'Isi ukuran'
     return 'Lengkapi'
   }
 
@@ -225,7 +225,7 @@ export default function VisitDetail({
   return (
     <div className="field-screen">
       <ScreenHeader
-        title={visit.name || 'Kunjungan tanpa nama'}
+        title={visit.name || 'Pembelian tanpa nama'}
         subtitle={`${visit.batchNumber ?? 'Batch baru'} · ${visit.supplierName ?? 'Supplier baru'}`}
         onBack={onBack}
         action={
@@ -234,7 +234,7 @@ export default function VisitDetail({
               type="button"
               className="field-icon-button"
               onClick={onEditVisit}
-              aria-label="Ubah kunjungan"
+              aria-label="Ubah pembelian"
             >
               <Pencil size={18} />
             </button>
@@ -242,15 +242,17 @@ export default function VisitDetail({
         }
       />
 
+      <div className="field-step-banner">Langkah 3 dari 3 · Periksa lalu selesaikan</div>
+
       <div className="field-summary-card">
         <div className="field-summary-card__head">
-          <span className="field-eyebrow">Draft lokal</span>
+          <span className="field-eyebrow">Ringkasan</span>
           <span
             className={`field-state${
               ready ? ' is-ready' : assessment && assessment.issues.length > 0 ? ' is-danger' : ''
             }`}
           >
-            {!assessment ? 'Memeriksa…' : ready ? 'Siap sync' : 'Perlu dilengkapi'}
+            {!assessment ? 'Memeriksa…' : ready ? 'Siap dikirim' : 'Perlu dilengkapi'}
           </span>
         </div>
         <dl className="field-summary-list">
@@ -270,7 +272,7 @@ export default function VisitDetail({
             </dd>
           </div>
           <div>
-            <dt>Tujuan default</dt>
+            <dt>Tujuan barang</dt>
             <dd>{[visit.warehouseName, visit.divisionName].filter(Boolean).join(' · ') || '—'}</dd>
           </div>
           <div>
@@ -281,6 +283,96 @@ export default function VisitDetail({
         {visit.notes && <p className="field-summary-note">{visit.notes}</p>}
       </div>
 
+      <section className="field-card">
+        <div className="field-card__head">
+          <div>
+            <span className="field-eyebrow">Barang</span>
+            <h3>Barang yang dibeli</h3>
+          </div>
+          <span className="field-count">{items.length}</span>
+        </div>
+
+        {items.length === 0 ? (
+          <div className="field-empty">
+            <Plus size={24} />
+            <strong>Belum ada barang</strong>
+            <span>Tambahkan barang yang dibeli di lokasi ini.</span>
+            <button
+              type="button"
+              className="field-button field-button--primary"
+              onClick={onAddItem}
+            >
+              Tambah barang pertama
+            </button>
+          </div>
+        ) : (
+          <ul className="field-item-list">
+            {items.map((item) => {
+              const result = assessment?.items[item.id]
+              const photoCount = result?.photos.length ?? 0
+              const status = result?.completeness.status
+              const badge =
+                status === 'needs_remeasure'
+                  ? 'Perlu ukur ulang'
+                  : status === 'needs_photo'
+                    ? result?.completeness.photoStatus === 'excepted'
+                      ? 'Perlu foto (tanpa foto)'
+                      : 'Perlu foto'
+                    : status === 'needs_dimensions'
+                      ? 'Dimensi kurang'
+                      : status === 'complete'
+                        ? 'Siap'
+                        : dimensionsComplete(item)
+                          ? 'Dimensi ok'
+                          : 'Dimensi kurang'
+              const badgeReady = status === 'complete'
+              return (
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    className="field-item-card"
+                    onClick={() => onEditItem(item.id)}
+                    disabled={readOnly}
+                  >
+                    <span className="field-item-card__main">
+                      <strong>{item.name || 'Barang baru'}</strong>
+                      <span>
+                        {item.qty} × {formatMoney(item.pricePerUnit, item.currency)} ·{' '}
+                        {dimensionsLabel(item)}
+                      </span>
+                      <span className="field-item-card__meta">
+                        <Camera size={13} />
+                        {photoCount} foto
+                        {result && (
+                          <>
+                            {' '}
+                            · {shapeLabels[result.shape]}
+                            {result.completeness.missingPhotoGroups.length > 0 &&
+                              ` · perlu ${result.completeness.missingPhotoGroups
+                                .map((group) => group.map((side) => sideLabel(side)).join('/'))
+                                .join(', ')}`}
+                          </>
+                        )}
+                      </span>
+                    </span>
+                    <span className="field-item-card__side">
+                      <span className={badgeReady ? 'field-ok' : 'field-warn'}>{badge}</span>
+                      {!readOnly && <Pencil size={16} />}
+                    </span>
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+
+        {items.length > 0 && !readOnly && (
+          <button type="button" className="field-add-button" onClick={onAddItem}>
+            <Plus size={16} /> Tambah barang
+          </button>
+        )}
+      </section>
+
       {photos.length > 0 && (
         <section
           className={`field-card field-photo-backup-card${
@@ -290,11 +382,11 @@ export default function VisitDetail({
         >
           <div className="field-card__head">
             <div>
-              <span className="field-eyebrow">Cadangan foto</span>
+              <span className="field-eyebrow">Foto tersimpan</span>
               <h3>
                 {nativeBackup
                   ? `${backupSummary.verified} foto aman di HP / ${backupSummary.needsBackup} perlu cadangan`
-                  : `${backupSummary.localOnly} foto tersimpan di draft perangkat`}
+                  : `${backupSummary.localOnly} foto tersimpan di perangkat`}
               </h3>
             </div>
             <span
@@ -308,13 +400,13 @@ export default function VisitDetail({
                   ? backupSummary.needsBackup === 0
                     ? 'Lengkap'
                     : 'Belum lengkap'
-                  : 'PWA'}
+                  : 'Tersimpan'}
             </span>
           </div>
           <p className="field-note">
             {nativeBackup
-              ? 'Status aman hanya tampil setelah record database dan file di Pictures/Pembelian Lapangan dibaca ulang dan terbukti valid.'
-              : 'PWA menyimpan Blob di database draft. Bila browser mengunduh file ke folder Download, lokasi itu tidak dapat diverifikasi otomatis oleh aplikasi.'}
+              ? 'Foto disalin ke Galeri lewat aplikasi dan sudah diperiksa.'
+              : 'Foto tersimpan di browser ini.'}
           </p>
           {nativeBackup && problemPhotos.length > 0 && (
             <>
@@ -377,7 +469,7 @@ export default function VisitDetail({
           <div className="field-card__head">
             <div>
               <span className="field-eyebrow">Perlu dilengkapi</span>
-              <h3 id="issues-title">Pekerjaan sebelum finalisasi</h3>
+              <h3 id="issues-title">Yang masih perlu dilengkapi</h3>
             </div>
             <span className="field-count">{assessment.issues.length}</span>
           </div>
@@ -418,33 +510,35 @@ export default function VisitDetail({
         </section>
       )}
 
-      <section className="field-card">
-        <div className="field-card__head">
-          <div>
-            <span className="field-eyebrow">Kelengkapan</span>
-            <h3>Checklist sebelum sync</h3>
-          </div>
+      <details className="field-card field-details">
+        <summary className="field-details__summary">
+          <span>
+            <strong>Kelengkapan pembelian</strong>
+            <small>Daftar syarat sebelum dikirim</small>
+          </span>
           <span className="field-count">
             {assessment
               ? `${assessment.checks.filter((check) => check.ready).length}/${assessment.checks.length}`
               : '—'}
           </span>
+        </summary>
+        <div className="field-details__body">
+          <ul className="field-checklist">
+            {(assessment?.checks ?? []).map((check) => (
+              <li key={check.id} className={check.ready ? 'is-ready' : undefined}>
+                <span className="field-checklist__icon">
+                  {check.ready ? <Check size={13} /> : <span />}
+                </span>
+                {check.label}
+              </li>
+            ))}
+          </ul>
+          <p className="field-photo-hint">
+            Data tetap aman di HP. Draft bisa dikirim lebih awal lewat tombol Kirim sekarang di
+            halaman utama.
+          </p>
         </div>
-        <ul className="field-checklist">
-          {(assessment?.checks ?? []).map((check) => (
-            <li key={check.id} className={check.ready ? 'is-ready' : undefined}>
-              <span className="field-checklist__icon">
-                {check.ready ? <Check size={13} /> : <span />}
-              </span>
-              {check.label}
-            </li>
-          ))}
-        </ul>
-        <p className="field-photo-hint">
-          Sinkronkan draft tetap mengirim data parsial sebagai cadangan saat online. Finalisasi
-          menunggu checklist lokal lengkap dan validasi server tetap otoritatif.
-        </p>
-      </section>
+      </details>
 
       {visit.submitStatus === 'finalized' && (
         <section className="field-submit-card field-submit-card--success">
@@ -488,7 +582,7 @@ export default function VisitDetail({
             )}
           </div>
           <button type="button" className="field-button" onClick={onSubmit} disabled={submitting}>
-            {submitting ? 'Memeriksa…' : 'Cek status'}
+            {submitting ? 'Memeriksa…' : 'Periksa status'}
           </button>
         </section>
       )}
@@ -511,7 +605,7 @@ export default function VisitDetail({
             )}
           </div>
           <button type="button" className="field-button" onClick={onSubmit} disabled={submitting}>
-            {submitting ? 'Memproses…' : 'Coba finalisasi lagi'}
+            {submitting ? 'Memproses…' : 'Coba lagi'}
           </button>
         </section>
       )}
@@ -519,10 +613,10 @@ export default function VisitDetail({
       {!visit.submitStatus && (
         <section className="field-submit-card">
           <div>
-            <strong>Selesaikan offline?</strong>
+            <strong>Selesaikan pembelian?</strong>
             <span>
               {ready
-                ? 'Semua pekerjaan wajib sudah lengkap. Finalisasi akan membuat pembelian final di server.'
+                ? 'Semua sudah lengkap. Tekan tombol untuk mengirim dan menyelesaikan pembelian.'
                 : assessment
                   ? `Masih perlu dilengkapi: ${issueSummary(assessment.issues)}`
                   : 'Memeriksa kelengkapan…'}
@@ -534,105 +628,15 @@ export default function VisitDetail({
             onClick={onSubmit}
             disabled={!ready || submitting}
           >
-            {submitting ? 'Menyinkronkan…' : 'Selesaikan offline'}
+            {submitting ? 'Mengirim…' : 'Selesaikan Pembelian'}
           </button>
         </section>
       )}
 
-      <section className="field-card">
-        <div className="field-card__head">
-          <div>
-            <span className="field-eyebrow">Item</span>
-            <h3>Barang pada kunjungan</h3>
-          </div>
-          <span className="field-count">{items.length}</span>
-        </div>
-
-        {items.length === 0 ? (
-          <div className="field-empty">
-            <Plus size={24} />
-            <strong>Belum ada item</strong>
-            <span>Tambahkan barang yang dibeli di lokasi ini.</span>
-            <button
-              type="button"
-              className="field-button field-button--primary"
-              onClick={onAddItem}
-            >
-              Tambah item pertama
-            </button>
-          </div>
-        ) : (
-          <ul className="field-item-list">
-            {items.map((item) => {
-              const result = assessment?.items[item.id]
-              const photoCount = result?.photos.length ?? 0
-              const status = result?.completeness.status
-              const badge =
-                status === 'needs_remeasure'
-                  ? 'Perlu ukur ulang'
-                  : status === 'needs_photo'
-                    ? result?.completeness.photoStatus === 'excepted'
-                      ? 'Perlu foto (tanpa foto)'
-                      : 'Perlu foto'
-                    : status === 'needs_dimensions'
-                      ? 'Dimensi kurang'
-                      : status === 'complete'
-                        ? 'Siap'
-                        : dimensionsComplete(item)
-                          ? 'Dimensi ok'
-                          : 'Dimensi kurang'
-              const badgeReady = status === 'complete'
-              return (
-                <li key={item.id}>
-                  <button
-                    type="button"
-                    className="field-item-card"
-                    onClick={() => onEditItem(item.id)}
-                    disabled={readOnly}
-                  >
-                    <span className="field-item-card__main">
-                      <strong>{item.name || 'Item baru'}</strong>
-                      <span>
-                        {item.qty} × {formatMoney(item.pricePerUnit, item.currency)} ·{' '}
-                        {dimensionsLabel(item)}
-                      </span>
-                      <span className="field-item-card__meta">
-                        <Camera size={13} />
-                        {photoCount} foto
-                        {result && (
-                          <>
-                            {' '}
-                            · {shapeLabels[result.shape]}
-                            {result.completeness.missingPhotoGroups.length > 0 &&
-                              ` · perlu ${result.completeness.missingPhotoGroups
-                                .map((group) => group.map((side) => sideLabel(side)).join('/'))
-                                .join(', ')}`}
-                          </>
-                        )}
-                      </span>
-                    </span>
-                    <span className="field-item-card__side">
-                      <span className={badgeReady ? 'field-ok' : 'field-warn'}>{badge}</span>
-                      {!readOnly && <Pencil size={16} />}
-                    </span>
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
-        )}
-
-        {items.length > 0 && !readOnly && (
-          <button type="button" className="field-add-button" onClick={onAddItem}>
-            <Plus size={16} /> Tambah item
-          </button>
-        )}
-      </section>
-
       {!readOnly && (
         <div className="field-item-actions">
           <button type="button" className="field-danger-link" onClick={removeVisit}>
-            <Trash2 size={15} /> Hapus kunjungan
+            <Trash2 size={15} /> Hapus pembelian
           </button>
         </div>
       )}

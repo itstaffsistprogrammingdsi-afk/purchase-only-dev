@@ -320,6 +320,27 @@ export function referenceSideMm(card: CardSize, side: ReferenceSide): number {
 }
 
 /**
+ * Memetakan empat sudut kartu ke bidang mm dengan sisi panjang kartu mengikuti
+ * sumbu yang lebih panjang di foto. Kartu potret maupun mendatar sama-sama
+ * menghasilkan skala yang benar.
+ */
+export function referenceCornersForQuad(quad: Point[], card: CardSize): Corners {
+  const horizontal =
+    (segmentLengthPx({ start: quad[0], end: quad[1] }) +
+      segmentLengthPx({ start: quad[3], end: quad[2] })) /
+    2
+  const vertical =
+    (segmentLengthPx({ start: quad[0], end: quad[3] }) +
+      segmentLengthPx({ start: quad[1], end: quad[2] })) /
+    2
+  const longSide = Math.max(card.widthMm, card.heightMm)
+  const shortSide = Math.min(card.widthMm, card.heightMm)
+  return horizontal >= vertical
+    ? referenceCorners(longSide, shortSide)
+    : referenceCorners(shortSide, longSide)
+}
+
+/**
  * Rasio panjang garis barang terhadap garis acuan pada kartu. Dipakai oleh
  * alur garis cepat sebagai estimasi; tidak melakukan koreksi perspektif.
  */

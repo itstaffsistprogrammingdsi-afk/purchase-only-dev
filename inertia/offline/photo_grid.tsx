@@ -178,13 +178,15 @@ export default function PhotoGrid({
   visitId,
   ownerId,
   onPhotosChanged,
+  onPhotoCaptured,
   setError,
   setNotice,
 }: {
   itemId: string
   visitId: string
   ownerId: string
-  onPhotosChanged?: (count: number, ready?: boolean) => void
+  onPhotosChanged?: (count: number, ready?: boolean, shape?: ShapeKind) => void
+  onPhotoCaptured?: (readyForMeasure: boolean) => void
   setError: (message: string | null) => void
   setNotice: (message: string | null) => void
 }) {
@@ -215,15 +217,14 @@ export default function PhotoGrid({
 
   const refresh = useCallback(async () => {
     const rows = await listPhotos(itemId)
-    setPhotos(rows)
-    onPhotosChanged?.(
-      rows.length,
-      photoRequirementSatisfied(
-        shape,
-        rows.filter((photo) => photoTarget(photo).key === currentKey).map((photo) => photo.side)
-      )
+    const ready = photoRequirementSatisfied(
+      shape,
+      rows.filter((photo) => photoTarget(photo).key === currentKey).map((photo) => photo.side)
     )
+    setPhotos(rows)
+    onPhotosChanged?.(rows.length, ready, shape)
     void refreshBackupStatuses(rows).catch(() => undefined)
+    return ready
   }, [currentKey, itemId, onPhotosChanged, refreshBackupStatuses, shape])
 
   useEffect(() => {
@@ -245,14 +246,17 @@ export default function PhotoGrid({
     Promise.all([listPhotos(itemId), getMeta<ShapeKind>(`measureShape:${itemId}`)])
       .then(([rows, savedShape]) => {
         if (!active) return
+        const effectiveShape =
+          savedShape && SHAPES.includes(savedShape) ? savedShape : ('box' as ShapeKind)
         setPhotos(rows)
         if (savedShape && SHAPES.includes(savedShape)) setShape(savedShape)
         onPhotosChanged?.(
           rows.length,
           photoRequirementSatisfied(
-            savedShape && SHAPES.includes(savedShape) ? savedShape : 'box',
+            effectiveShape,
             rows.filter((photo) => photoTarget(photo).key === 'item').map((photo) => photo.side)
-          )
+          ),
+          effectiveShape
         )
         void refreshBackupStatuses(rows).catch(() => undefined)
       })
@@ -292,8 +296,8 @@ export default function PhotoGrid({
   const backupsLoading = photos.length > 0 && photos.some((photo) => !backupStatuses[photo.id])
 
   useEffect(() => {
-    onPhotosChanged?.(photos.length, requirementReady)
-  }, [onPhotosChanged, photos.length, requirementReady])
+    onPhotosChanged?.(photos.length, requirementReady, shape)
+  }, [onPhotosChanged, photos.length, requirementReady, shape])
 
   function changeShape(next: ShapeKind) {
     setShape(next)
@@ -304,6 +308,40 @@ export default function PhotoGrid({
     return targetPhotos
       .filter((photo) => photo.side === side)
       .sort((left, right) => right.updatedAt - left.updatedAt)[0]
+  }
+
+  const primarySideCount = Math.min(
+    orderedSides.length,
+    Math.max(2, photoRequirementGroups(shape).length)
+  )
+  const primarySides = orderedSides.slice(0, primarySideCount)
+  const extraSides = orderedSides.slice(primarySideCount)
+  const extraPhotoCount = extraSides.reduce(
+    (total, side) => total + targetPhotos.filter((row) => row.side === side.id).length,
+    0
+  )
+  const renderPhotoTile = (side: (typeof orderedSides)[number]) => {
+    const photo = latestForSide(side.id)
+    const count = targetPhotos.filter((row) => row.side === side.id).length
+    return (
+      <PhotoTile
+        key={side.id}
+        side={side.id}
+        photo={photo}
+        count={count}
+        requirement={photoSideRequirement(shape, targetSides, side.id)}
+        backup={photo ? backupStatuses[photo.id] : undefined}
+        retrying={photo ? retryingPhotoId === photo.id : false}
+        busy={busySide === side.id}
+        onCapture={() => startCapture(side.id)}
+        onRetry={() => {
+          if (photo) void retryBackup(photo)
+        }}
+        onDelete={() => {
+          if (photo) void remove(photo)
+        }}
+      />
+    )
   }
 
   function pick(side: PhotoSide) {
@@ -393,7 +431,8 @@ export default function PhotoGrid({
         )
       }
 
-      await refresh()
+      const ready = await refresh()
+      onPhotoCaptured?.(ready)
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Foto gagal disimpan.')
     } finally {
@@ -454,8 +493,7 @@ export default function PhotoGrid({
         <div>
           <h3>Foto barang</h3>
           <p>
-            Pilih yang difoto: barang, kemasan, atau bagian set. Satu sisi bisa punya beberapa foto.
-            Untuk foto ukur, pastikan kartu acuan terlihat sebidang dengan sisi barang.
+            Ambil foto {patokanText.toLowerCase()} dengan kartu acuan terlihat. Sisi lain opsional.
           </p>
         </div>
         <span className="field-count">{photos.length} foto</span>
@@ -483,64 +521,67 @@ export default function PhotoGrid({
         </div>
       )}
 
-      <div className="field-choice-row photo-target-row" role="group" aria-label="Target foto">
-        {TARGET_OPTIONS.map((option) => (
-          <button
-            key={option.id}
-            type="button"
-            className={`field-choice${target === option.id ? ' is-active' : ''}`}
-            onClick={() => setTarget(option.id)}
-          >
-            {option.label}
-          </button>
-        ))}
-      </div>
-
-      {target === 'part' && (
-        <label className="field-label photo-part-name">
-          Nama bagian
-          <input
+      <div className="field-photo-settings">
+        <label className="field-label photo-shape-row" htmlFor={`photo-shape-${itemId}`}>
+          Bentuk barang
+          <select
+            id={`photo-shape-${itemId}`}
             className="field-input"
-            value={partName}
-            onChange={(event) => setPartName(event.target.value)}
-            placeholder="Contoh: Tutup botol"
-          />
+            value={shape}
+            onChange={(event) => changeShape(event.target.value as ShapeKind)}
+          >
+            {SHAPES.map((option) => (
+              <option key={option} value={option}>
+                {shapeLabels[option]}
+              </option>
+            ))}
+          </select>
         </label>
-      )}
 
-      <label className="field-label photo-shape-row" htmlFor={`photo-shape-${itemId}`}>
-        Bentuk barang
-        <select
-          id={`photo-shape-${itemId}`}
-          className="field-input"
-          value={shape}
-          onChange={(event) => changeShape(event.target.value as ShapeKind)}
-        >
-          {SHAPES.map((option) => (
-            <option key={option} value={option}>
-              {shapeLabels[option]}
-            </option>
-          ))}
-        </select>
-      </label>
+        <details className="field-photo-more field-photo-target">
+          <summary>Target ukur: {activeLabel} (ubah)</summary>
+          <div className="field-choice-row photo-target-row" role="group" aria-label="Target foto">
+            {TARGET_OPTIONS.map((option) => (
+              <button
+                key={option.id}
+                type="button"
+                className={`field-choice${target === option.id ? ' is-active' : ''}`}
+                onClick={() => setTarget(option.id)}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+          {target === 'part' && (
+            <label className="field-label photo-part-name">
+              Nama bagian
+              <input
+                className="field-input"
+                value={partName}
+                onChange={(event) => setPartName(event.target.value)}
+                placeholder="Contoh: Tutup botol"
+              />
+            </label>
+          )}
+        </details>
+      </div>
 
       <div
         className={`field-photo-requirement-head${requirementReady ? ' is-ready' : ''}`}
         role="status"
       >
         <span className="field-required-badge">
-          {requirementReady ? 'Foto wajib lengkap' : 'Wajib diisi'}
+          {requirementReady ? 'Foto lengkap' : `Perlu ${patokanText}`}
         </span>
         <span>
-          Patokan {shapeLabels[shape].toLowerCase()}: <strong>{patokanText}</strong>. Sisi lain
-          boleh dipakai sebagai pengganti.
+          {requirementReady
+            ? 'Semua foto wajib sudah ada.'
+            : `Ambil foto ${patokanText.toLowerCase()} dengan kartu acuan terlihat.`}
         </span>
       </div>
 
       <p className="field-photo-requirement-note">
-        Foto ukur minimum ini hanya untuk barang (bukan kemasan/bagian). Jika sisi tidak dapat
-        difoto di lokasi, isi dimensi manual; jangan andalkan ukur dari foto tanpa kartu setelah
-        meninggalkan pemasok.
+        Kartu acuan boleh di sebelah barang, asal terlihat utuh dan datar sebidang.
       </p>
 
       <input
@@ -552,31 +593,16 @@ export default function PhotoGrid({
         onChange={(event) => handleFile(event.target.files?.[0])}
       />
 
-      <div className="field-photo-grid">
-        {orderedSides.map((side) => {
-          const photo = latestForSide(side.id)
-          const count = targetPhotos.filter((row) => row.side === side.id).length
-          return (
-            <PhotoTile
-              key={side.id}
-              side={side.id}
-              photo={photo}
-              count={count}
-              requirement={photoSideRequirement(shape, targetSides, side.id)}
-              backup={photo ? backupStatuses[photo.id] : undefined}
-              retrying={photo ? retryingPhotoId === photo.id : false}
-              busy={busySide === side.id}
-              onCapture={() => startCapture(side.id)}
-              onRetry={() => {
-                if (photo) void retryBackup(photo)
-              }}
-              onDelete={() => {
-                if (photo) void remove(photo)
-              }}
-            />
-          )
-        })}
-      </div>
+      <div className="field-photo-grid">{primarySides.map(renderPhotoTile)}</div>
+
+      {extraSides.length > 0 && (
+        <details className="field-photo-more">
+          <summary>
+            Sisi foto lain (opsional){extraPhotoCount > 0 ? ` · ${extraPhotoCount} foto` : ''}
+          </summary>
+          <div className="field-photo-grid">{extraSides.map(renderPhotoTile)}</div>
+        </details>
+      )}
 
       {targetPhotos.length > 0 && (
         <details className="field-photo-history">
@@ -623,11 +649,7 @@ export default function PhotoGrid({
       )}
 
       <p className="field-photo-hint">
-        Tanda <strong>Wajib</strong> mengikuti bentuk dan target aktif; foto bertanda{' '}
-        <strong>Opsional</strong> adalah alternatif. Foto dikompres di perangkat (maksimal 1600 px)
-        dan disimpan sebagai Blob lokal. Di APK, setiap foto juga ditulis ke{' '}
-        <strong>Pictures/Pembelian Lapangan</strong> lalu dibaca ulang; status “Foto aman di HP”
-        hanya tampil bila kedua salinan terbukti valid.
+        Foto disimpan otomatis di HP. Di aplikasi Android, salinan juga disimpan ke Galeri.
       </p>
 
       {cameraSide && (

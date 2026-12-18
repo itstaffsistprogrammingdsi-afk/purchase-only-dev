@@ -7,6 +7,7 @@ import {
   quadAreaPx,
   quadIsConvex,
   referenceCorners,
+  referenceCornersForQuad,
   scaleFromReferenceBox,
   sizeFromBoxMm,
 } from '../../shared/measure/geometry.js'
@@ -136,6 +137,29 @@ test.group('Measure geometry', () => {
     assert.isNotNull(scale)
     assert.closeTo(scale!.x, 53.98 / 107.96, 0.001)
     assert.closeTo(scale!.y, 85.6 / 171.2, 0.001)
+  })
+
+  test('maps a portrait card quad so the long physical side follows the tall axis', ({
+    assert,
+  }) => {
+    const portraitCorners = referenceCorners(53.98, 85.6)
+    const portraitPx = portraitCorners.map((corner) => project(corner.x, corner.y))
+    const reference = referenceCornersForQuad(portraitPx, { widthMm: 85.6, heightMm: 53.98 })
+    assert.deepEqual(reference, referenceCorners(53.98, 85.6))
+
+    const homography = computeHomography(portraitPx, reference)
+    assert.isNotNull(homography)
+    const measured = distanceMm(homography!, project(20, 0), project(20, 60))
+    assert.closeTo(measured, 60, 0.05)
+  })
+
+  test('maps a landscape card quad so the long physical side follows the wide axis', ({
+    assert,
+  }) => {
+    const landscapeCorners = referenceCorners(85.6, 53.98)
+    const landscapePx = landscapeCorners.map((corner) => project(corner.x, corner.y))
+    const reference = referenceCornersForQuad(landscapePx, { widthMm: 85.6, heightMm: 53.98 })
+    assert.deepEqual(reference, referenceCorners(85.6, 53.98))
   })
 
   test('rejects an empty reference box', ({ assert }) => {
