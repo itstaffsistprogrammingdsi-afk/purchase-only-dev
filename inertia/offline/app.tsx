@@ -5,6 +5,8 @@ import {
   Check,
   ChevronRight,
   CloudOff,
+  CloudUpload,
+  House,
   Plus,
   RefreshCw,
   ShieldCheck,
@@ -55,8 +57,11 @@ import { formatDateTime } from './ui'
 import type { BootstrapUser } from './types'
 
 type ItemFocus = 'photos' | 'dimensions' | 'details'
+type PrimaryTab = 'home' | 'sync' | 'device'
 type Route =
   | { name: 'home' }
+  | { name: 'sync' }
+  | { name: 'device' }
   | { name: 'new' }
   | { name: 'visit'; visitId: string }
   | { name: 'editVisit'; visitId: string }
@@ -111,6 +116,8 @@ function parseRoute(hash: string): Route {
   const parts = path.split('/').filter(Boolean)
 
   if (parts[0] === 'new') return { name: 'new' }
+  if (parts[0] === 'sync') return { name: 'sync' }
+  if (parts[0] === 'device') return { name: 'device' }
   if (parts[0] === 'visit' && parts[1]) {
     if (parts[2] === 'edit') return { name: 'editVisit', visitId: parts[1] }
     if (parts[2] === 'item' && parts[3]) {
@@ -152,6 +159,49 @@ function ReadinessRow({
       </div>
       {action}
     </div>
+  )
+}
+
+function BottomNav({ active, pendingSync }: { active: PrimaryTab; pendingSync: number }) {
+  const tabs: {
+    id: PrimaryTab
+    href: string
+    label: string
+    icon: typeof House
+    badge?: number
+  }[] = [
+    { id: 'home', href: '#/', label: 'Beranda', icon: House },
+    { id: 'sync', href: '#/sync', label: 'Sinkron', icon: CloudUpload, badge: pendingSync },
+    { id: 'device', href: '#/device', label: 'Perangkat', icon: Smartphone },
+  ]
+
+  return (
+    <nav className="field-bottom-nav" aria-label="Navigasi utama">
+      <ul>
+        {tabs.map((tab) => {
+          const Icon = tab.icon
+          const badge = tab.badge && tab.badge > 0 ? tab.badge : null
+          return (
+            <li key={tab.id}>
+              <a
+                href={tab.href}
+                className={`field-bottom-nav__tab${active === tab.id ? ' is-active' : ''}`}
+                aria-current={active === tab.id ? 'page' : undefined}
+                aria-label={badge ? `${tab.label}, ${badge} belum dikirim` : tab.label}
+              >
+                <span className="field-bottom-nav__icon" aria-hidden="true">
+                  <Icon size={19} strokeWidth={2} />
+                  {badge && (
+                    <span className="field-bottom-nav__badge">{badge > 99 ? '99+' : badge}</span>
+                  )}
+                </span>
+                <span>{tab.label}</span>
+              </a>
+            </li>
+          )
+        })}
+      </ul>
+    </nav>
   )
 }
 
@@ -243,6 +293,10 @@ export default function OfflineApp() {
     if (closeModal('.field-duplicate-panel .field-duplicate-cancel')) return true
 
     if (route.name === 'home') return false
+    if (route.name === 'sync' || route.name === 'device') {
+      navigate('/')
+      return true
+    }
     if (closeModal('.field-screen-head .field-icon-button--back')) return true
     if (route.name === 'item' || route.name === 'editVisit') {
       navigate(`/visit/${route.visitId}`)
@@ -453,11 +507,16 @@ export default function OfflineApp() {
     let active = true
 
     async function loadRoute() {
-      if (route.name === 'home' || route.name === 'new') {
+      if (
+        route.name === 'home' ||
+        route.name === 'sync' ||
+        route.name === 'device' ||
+        route.name === 'new'
+      ) {
         setVisit(null)
         setItems([])
         setCurrentItem(null)
-        if (route.name === 'home') await refreshHome()
+        if (route.name !== 'new') await refreshHome()
         return
       }
 
@@ -750,29 +809,6 @@ export default function OfflineApp() {
         </ol>
       </section>
 
-      {pendingSync > 0 && (
-        <section className="field-card field-sync-card">
-          <div className="field-sync-card__copy">
-            <span className="field-eyebrow">Sinkronisasi</span>
-            <strong>{pendingSync} perubahan belum dikirim</strong>
-            <span>
-              {syncing && syncProgress
-                ? `${syncProgress.label} · ${syncProgress.current}/${syncProgress.total}`
-                : 'Data akan dikirim ke server saat online.'}
-            </span>
-          </div>
-          <button
-            type="button"
-            className="field-button field-button--primary"
-            onClick={syncDrafts}
-            disabled={!online || syncing}
-          >
-            <RefreshCw size={16} className={syncing ? 'is-spinning' : undefined} />
-            {syncing ? 'Mengirim…' : 'Kirim sekarang'}
-          </button>
-        </section>
-      )}
-
       <section className="field-card" aria-labelledby="visits-title">
         <div className="field-card__head">
           <div>
@@ -801,144 +837,232 @@ export default function OfflineApp() {
           </ul>
         )}
       </section>
+    </>
+  )
 
-      <details className="field-card field-details">
-        <summary className="field-details__summary">
-          <span>
-            <strong>Pengaturan &amp; status perangkat</strong>
-            <small>Data master, penyimpanan, sesi</small>
-          </span>
+  const syncTab = (
+    <>
+      <header className="field-tab-head">
+        <span className="field-eyebrow">Sinkronisasi</span>
+        <h2>Kirim data lapangan</h2>
+        <p>Perubahan tetap tersimpan di HP dan dikirim ke server saat koneksi tersedia.</p>
+      </header>
+
+      {pendingSync > 0 ? (
+        <section className="field-card field-sync-card" aria-labelledby="sync-title">
+          <div className="field-sync-card__copy">
+            <span className="field-eyebrow">Menunggu dikirim</span>
+            <strong id="sync-title">{pendingSync} perubahan belum dikirim</strong>
+            <span>
+              {syncing && syncProgress
+                ? `${syncProgress.label} · ${syncProgress.current}/${syncProgress.total}`
+                : online
+                  ? 'Tekan kirim untuk mengirim semua perubahan sekarang.'
+                  : 'Perangkat sedang offline. Data tetap aman di HP.'}
+            </span>
+          </div>
+          <button
+            type="button"
+            className="field-button field-button--primary"
+            onClick={syncDrafts}
+            disabled={!online || syncing}
+          >
+            <RefreshCw size={16} className={syncing ? 'is-spinning' : undefined} />
+            {syncing ? 'Mengirim…' : 'Kirim sekarang'}
+          </button>
+        </section>
+      ) : (
+        <section className="field-card field-sync-empty" aria-live="polite">
+          <ShieldCheck size={24} />
+          <div>
+            <strong>Semua perubahan sudah terkirim</strong>
+            <span>
+              {lastSync
+                ? `Terakhir sinkron ${formatDateTime(lastSync)}.`
+                : 'Belum ada perubahan yang menunggu dikirim.'}
+            </span>
+          </div>
+        </section>
+      )}
+
+      <section className="field-card" aria-labelledby="local-summary-title">
+        <div className="field-card__head">
+          <div>
+            <span className="field-eyebrow">Tersimpan di HP</span>
+            <h3 id="local-summary-title">Ringkasan data lokal</h3>
+          </div>
+          <span className="field-state">{online ? 'Online' : 'Offline'}</span>
+        </div>
+        <dl className="field-meta">
+          <div>
+            <dt>Pembelian</dt>
+            <dd>{local.visits.toLocaleString('id-ID')}</dd>
+          </div>
+          <div>
+            <dt>Barang</dt>
+            <dd>{local.items.toLocaleString('id-ID')}</dd>
+          </div>
+          <div>
+            <dt>Foto</dt>
+            <dd>{local.photos.toLocaleString('id-ID')}</dd>
+          </div>
+        </dl>
+        <button
+          type="button"
+          className="field-button field-sync-refresh"
+          onClick={() => void refreshHome()}
+          disabled={busy}
+        >
+          <RefreshCw size={15} /> Periksa ulang
+        </button>
+      </section>
+    </>
+  )
+
+  const deviceTab = (
+    <>
+      <header className="field-tab-head">
+        <span className="field-eyebrow">Perangkat</span>
+        <h2>Data master &amp; sesi</h2>
+        <p>Periksa kesiapan offline, ruang penyimpanan, dan akun yang aktif di HP ini.</p>
+      </header>
+
+      {canCapture && (
+        <section className="field-card" aria-labelledby="master-refresh-title">
+          <div className="field-card__head">
+            <div>
+              <span className="field-eyebrow">Data master</span>
+              <h3 id="master-refresh-title">Unduh data terbaru</h3>
+            </div>
+            <span className={`field-state${masterReady ? ' is-ready' : ''}`}>
+              {masterReady ? 'Siap' : 'Belum siap'}
+            </span>
+          </div>
+          <p className="field-muted-copy">
+            Perbarui produk, supplier, batch, gudang, dan satuan saat perangkat online.
+          </p>
+          <button
+            type="button"
+            className="field-button field-button--primary field-device-action"
+            onClick={() => void prime()}
+            disabled={!online || busy}
+          >
+            <RefreshCw size={16} className={busy ? 'is-spinning' : undefined} />
+            Perbarui data master
+          </button>
+        </section>
+      )}
+
+      <section className="field-card" aria-labelledby="readiness-title">
+        <div className="field-card__head">
+          <div>
+            <span className="field-eyebrow">Status</span>
+            <h3 id="readiness-title">Kesiapan offline</h3>
+          </div>
           <span className={`field-state${ready ? ' is-ready' : ''}`}>
             {ready ? 'Siap' : 'Belum siap'}
           </span>
-        </summary>
-        <div className="field-details__body">
-          {canCapture && (
-            <button
-              type="button"
-              className="field-button"
-              onClick={() => void prime()}
-              disabled={!online || busy}
-            >
-              <RefreshCw size={16} className={busy ? 'is-spinning' : undefined} />
-              Perbarui data master
-            </button>
-          )}
-
-          <section className="field-card" aria-labelledby="readiness-title">
-            <div className="field-card__head">
-              <div>
-                <span className="field-eyebrow">Status</span>
-                <h3 id="readiness-title">Kesiapan offline</h3>
-              </div>
-            </div>
-
-            <div className="field-readiness">
-              <ReadinessRow
-                ready={appReady}
-                title="Aplikasi tersimpan"
-                description={
-                  NATIVE_APP
-                    ? 'Aplikasi sudah terpasang di perangkat ini.'
-                    : serviceWorkerReady
-                      ? 'Aplikasi bisa dibuka tanpa jaringan.'
-                      : 'Aktif setelah aplikasi dibuka sekali saat online.'
-                }
-              />
-              <ReadinessRow
-                ready
-                title="Panduan ukur"
-                description="Bisa dibuka lewat tombol ? di layar ukur."
-              />
-              <ReadinessRow
-                ready={masterReady}
-                title="Data master"
-                description={
-                  summary
-                    ? `${masterTotal.toLocaleString('id-ID')} data · ${formatDateTime(lastSync)}`
-                    : 'Belum diunduh. Pembelian tetap bisa dicatat manual.'
-                }
-              />
-              <ReadinessRow
-                ready={storageReady}
-                title="Ruang penyimpanan"
-                description={
-                  storage
-                    ? `${formatBytes(storage.usage)} terpakai dari ${formatBytes(storage.quota)}`
-                    : 'Memeriksa ruang penyimpanan…'
-                }
-                action={
-                  storage?.supported && !storage.persisted ? (
-                    <button
-                      type="button"
-                      className="field-link-button"
-                      onClick={makePersistent}
-                      disabled={busy}
-                    >
-                      Aktifkan
-                    </button>
-                  ) : undefined
-                }
-              />
-              <ReadinessRow
-                ready={sessionReady}
-                title="Pengguna"
-                description={
-                  user
-                    ? `${user.fullName ?? user.username} · ${roleLabels[user.role as AppRole] ?? user.role}`
-                    : 'Masuk saat online agar sesi tersimpan.'
-                }
-                action={
-                  NATIVE_APP && user ? (
-                    <button
-                      type="button"
-                      className="field-link-button"
-                      onClick={handleLogout}
-                      disabled={busy}
-                    >
-                      Keluar
-                    </button>
-                  ) : undefined
-                }
-              />
-            </div>
-
-            {!serviceWorkerReady && (
-              <button
-                type="button"
-                className="field-link-button"
-                onClick={updateApp}
-                disabled={busy}
-              >
-                Periksa versi aplikasi
-              </button>
-            )}
-          </section>
-
-          <section className="field-card field-card--quiet">
-            <div className="field-card__head">
-              <div>
-                <span className="field-eyebrow">Perangkat</span>
-                <h3>Informasi sesi</h3>
-              </div>
-            </div>
-            <dl className="field-meta">
-              <div>
-                <dt>Terakhir diperbarui</dt>
-                <dd>{formatDateTime(lastSync)}</dd>
-              </div>
-              <div>
-                <dt>Ruang terpakai</dt>
-                <dd>{storage ? formatBytes(storage.usage) : '—'}</dd>
-              </div>
-              <div>
-                <dt>ID perangkat</dt>
-                <dd className="field-mono">{deviceId.slice(0, 18)}…</dd>
-              </div>
-            </dl>
-          </section>
         </div>
-      </details>
+
+        <div className="field-readiness">
+          <ReadinessRow
+            ready={appReady}
+            title="Aplikasi tersimpan"
+            description={
+              NATIVE_APP
+                ? 'Aplikasi sudah terpasang di perangkat ini.'
+                : serviceWorkerReady
+                  ? 'Aplikasi bisa dibuka tanpa jaringan.'
+                  : 'Aktif setelah aplikasi dibuka sekali saat online.'
+            }
+          />
+          <ReadinessRow
+            ready
+            title="Panduan ukur"
+            description="Bisa dibuka lewat tombol ? di layar ukur."
+          />
+          <ReadinessRow
+            ready={masterReady}
+            title="Data master"
+            description={
+              summary
+                ? `${masterTotal.toLocaleString('id-ID')} data · ${formatDateTime(lastSync)}`
+                : 'Belum diunduh. Pembelian tetap bisa dicatat manual.'
+            }
+          />
+          <ReadinessRow
+            ready={storageReady}
+            title="Ruang penyimpanan"
+            description={
+              storage
+                ? `${formatBytes(storage.usage)} terpakai dari ${formatBytes(storage.quota)}`
+                : 'Memeriksa ruang penyimpanan…'
+            }
+            action={
+              storage?.supported && !storage.persisted ? (
+                <button
+                  type="button"
+                  className="field-link-button"
+                  onClick={makePersistent}
+                  disabled={busy}
+                >
+                  Aktifkan
+                </button>
+              ) : undefined
+            }
+          />
+          <ReadinessRow
+            ready={sessionReady}
+            title="Pengguna"
+            description={
+              user
+                ? `${user.fullName ?? user.username} · ${roleLabels[user.role as AppRole] ?? user.role}`
+                : 'Masuk saat online agar sesi tersimpan.'
+            }
+            action={
+              NATIVE_APP && user ? (
+                <button
+                  type="button"
+                  className="field-link-button"
+                  onClick={handleLogout}
+                  disabled={busy}
+                >
+                  Keluar
+                </button>
+              ) : undefined
+            }
+          />
+        </div>
+
+        {!serviceWorkerReady && (
+          <button type="button" className="field-link-button" onClick={updateApp} disabled={busy}>
+            Periksa versi aplikasi
+          </button>
+        )}
+      </section>
+
+      <section className="field-card field-card--quiet">
+        <div className="field-card__head">
+          <div>
+            <span className="field-eyebrow">Perangkat</span>
+            <h3>Informasi sesi</h3>
+          </div>
+        </div>
+        <dl className="field-meta">
+          <div>
+            <dt>Terakhir diperbarui</dt>
+            <dd>{formatDateTime(lastSync)}</dd>
+          </div>
+          <div>
+            <dt>Ruang terpakai</dt>
+            <dd>{storage ? formatBytes(storage.usage) : '—'}</dd>
+          </div>
+          <div>
+            <dt>ID perangkat</dt>
+            <dd className="field-mono">{deviceId.slice(0, 18)}…</dd>
+          </div>
+        </dl>
+      </section>
 
       <footer className="field-footer">
         {online ? (
@@ -959,8 +1083,10 @@ export default function OfflineApp() {
     return <LoginScreen onLoggedIn={handleLoggedIn} />
   }
 
+  const showBottomNav = route.name === 'home' || route.name === 'sync' || route.name === 'device'
+
   return (
-    <div className="field-app">
+    <div className={`field-app${showBottomNav ? ' has-bottom-nav' : ''}`}>
       <header className="field-header">
         <div className="field-brand">
           <span className="field-brand__mark" aria-hidden="true">
@@ -1009,6 +1135,8 @@ export default function OfflineApp() {
 
       <main className="field-main">
         {route.name === 'home' && home}
+        {route.name === 'sync' && syncTab}
+        {route.name === 'device' && deviceTab}
 
         {route.name === 'new' && draftVisit && (
           <VisitForm
@@ -1098,45 +1226,50 @@ export default function OfflineApp() {
           />
         )}
 
-        {route.name !== 'home' && !canCapture && (
-          <div className="field-empty">
-            {busy ? (
-              <>
-                <RefreshCw size={26} className="is-spinning" />
-                <strong>Menyiapkan sesi perangkat…</strong>
-                <span>
-                  Mengambil identitas akun dari server. Setelah itu pembelian bisa dibuat tanpa
-                  jaringan.
-                </span>
-              </>
-            ) : (
-              <>
-                <AlertTriangle size={26} />
-                <strong>{online ? 'Perangkat belum terdaftar' : 'Butuh internet sekali'}</strong>
-                <span>
-                  {online
-                    ? 'Muat sesi akun Anda sekarang. Setelah itu pembelian bisa dibuat tanpa jaringan, tanpa perlu data master.'
-                    : 'Buka halaman ini sekali saat online dengan akun Anda. Setelah itu pembelian bisa dibuat tanpa jaringan sama sekali.'}
-                </span>
-                <button
-                  type="button"
-                  className="field-button field-button--primary"
-                  onClick={() => void prime()}
-                  disabled={!online}
-                >
-                  <RefreshCw size={16} />
-                  {online ? 'Muat sesi sekarang' : 'Menunggu koneksi internet'}
-                </button>
-                {online && (
-                  <button type="button" className="field-button" onClick={() => navigate('/')}>
-                    Kembali ke persiapan
+        {route.name !== 'home' &&
+          route.name !== 'sync' &&
+          route.name !== 'device' &&
+          !canCapture && (
+            <div className="field-empty">
+              {busy ? (
+                <>
+                  <RefreshCw size={26} className="is-spinning" />
+                  <strong>Menyiapkan sesi perangkat…</strong>
+                  <span>
+                    Mengambil identitas akun dari server. Setelah itu pembelian bisa dibuat tanpa
+                    jaringan.
+                  </span>
+                </>
+              ) : (
+                <>
+                  <AlertTriangle size={26} />
+                  <strong>{online ? 'Perangkat belum terdaftar' : 'Butuh internet sekali'}</strong>
+                  <span>
+                    {online
+                      ? 'Muat sesi akun Anda sekarang. Setelah itu pembelian bisa dibuat tanpa jaringan, tanpa perlu data master.'
+                      : 'Buka halaman ini sekali saat online dengan akun Anda. Setelah itu pembelian bisa dibuat tanpa jaringan sama sekali.'}
+                  </span>
+                  <button
+                    type="button"
+                    className="field-button field-button--primary"
+                    onClick={() => void prime()}
+                    disabled={!online}
+                  >
+                    <RefreshCw size={16} />
+                    {online ? 'Muat sesi sekarang' : 'Menunggu koneksi internet'}
                   </button>
-                )}
-              </>
-            )}
-          </div>
-        )}
+                  {online && (
+                    <button type="button" className="field-button" onClick={() => navigate('/')}>
+                      Kembali ke persiapan
+                    </button>
+                  )}
+                </>
+              )}
+            </div>
+          )}
       </main>
+
+      {showBottomNav && <BottomNav active={route.name} pendingSync={pendingSync} />}
     </div>
   )
 }

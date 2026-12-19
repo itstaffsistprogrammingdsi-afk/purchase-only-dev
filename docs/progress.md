@@ -332,3 +332,10 @@ Uji pada Redmi `25062RN2DY` (Android 16) memakai item uji terpisah `lt-item-1` p
 - Penyebab tombol/gestur Back keluar aplikasi: `MainActivity` belum menangani `OnBackPressedDispatcher`, sehingga Back sistem langsung menutup activity.
 - Perbaikan: `MainActivity` memanggil handler JS `window.__purchaseHandleBack()`; handler menutup panduan ukur/kamera/layar ukur/panel duplikat lebih dulu, lalu kembali ke layar induk (item → detail pembelian → daftar; form → halaman sebelumnya). Back hanya keluar aplikasi saat sudah di halaman utama. Manifest mengaktifkan `enableOnBackInvokedCallback`.
 - Tombol kembali di header layar kini menampilkan label `Kembali` (bukan hanya ikon), dan E2E menambah 5 pemeriksaan Back Android (**63/64 lulus**, satu-satunya kegagalan tetap `404 /favicon.ico`). Handler JS terverifikasi di Redmi; APK debug terbaru sudah di-install dengan data tetap utuh.
+
+### Bottom nav & tombol kembali (19 Des 2026)
+
+- Bottom nav tetap di tiga layar utama: **Beranda** (`#/`), **Sinkron** (`#/sync`, badge jumlah perubahan nyata), dan **Perangkat** (`#/device`). Layar detail/editor tetap hierarkis tanpa bottom nav agar tidak bentrok dengan tombol simpan sticky.
+- Konten lama dipindahkan: tombol sinkronisasi dan ringkasan data lokal ke tab Sinkron; perbarui data master, kesiapan offline, penyimpanan, sesi, dan tautan pembelian online ke tab Perangkat.
+- Tombol kembali header diubah dari kotak berbingkai menjadi aksi ikon+teks `Kembali` tanpa border yang menyatu dengan header, target sentuh 44 px. Back Android dari tab Sinkron/Perangkat kembali ke Beranda; dari detail/editor kembali ke layar induk.
+- Verifikasi: typecheck & lint lulus; E2E `field_flow.cjs` **68/69 lulus** (satu-satunya kegagalan tetap `404 /favicon.ico`). Di Redmi: bottom nav fixed bawah setinggi 69 px dengan padding aman untuk gesture bar, 3 tab masing-masing 50 px, badge `Sinkron` menampilkan jumlah nyata, overflow horizontal 0; tombol kembali di item berada di `left=6px`, tinggi 44 px, dan judul tidak bertabrakan.

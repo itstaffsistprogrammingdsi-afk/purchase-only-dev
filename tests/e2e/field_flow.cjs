@@ -1349,18 +1349,115 @@ async function main() {
   )
   check('Handler back Android tersedia dan false di halaman utama', backAtHome === false)
 
+  const bottomNavHome = await page.evaluate(() => {
+    const nav = document.querySelector('.field-bottom-nav')
+    if (!nav) return null
+    const rect = nav.getBoundingClientRect()
+    return {
+      position: getComputedStyle(nav).position,
+      rect: {
+        top: Math.round(rect.top),
+        bottom: Math.round(rect.bottom),
+        height: Math.round(rect.height),
+      },
+      viewportHeight: window.innerHeight,
+      tabs: [...nav.querySelectorAll('a')].map((link) => ({
+        label: link.innerText.trim().replace(/\n+/g, ' '),
+        active: link.getAttribute('aria-current') === 'page',
+        href: link.getAttribute('href'),
+        minHeight: Math.round(link.getBoundingClientRect().height),
+      })),
+      overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    }
+  })
+  check(
+    'Bottom nav 3 tab tampil di layar utama dengan Beranda aktif',
+    Boolean(
+      bottomNavHome &&
+      bottomNavHome.position === 'fixed' &&
+      bottomNavHome.rect.bottom === bottomNavHome.viewportHeight &&
+      bottomNavHome.rect.height >= 56 &&
+      bottomNavHome.tabs.length === 3 &&
+      bottomNavHome.tabs[0].label.includes('Beranda') &&
+      bottomNavHome.tabs[1].label.includes('Sinkron') &&
+      bottomNavHome.tabs[2].label.includes('Perangkat') &&
+      bottomNavHome.tabs.every((tab) => tab.minHeight >= 44) &&
+      bottomNavHome.tabs[0].active &&
+      bottomNavHome.overflow === 0
+    ),
+    JSON.stringify(bottomNavHome)
+  )
+
+  await page.locator('.field-bottom-nav__tab', { hasText: 'Sinkron' }).click()
+  await page.waitForTimeout(450)
+  const syncTab = await page.evaluate(() => ({
+    hash: window.location.hash,
+    heading: document.querySelector('.field-tab-head h2')?.textContent ?? '',
+    active: document
+      .querySelector('.field-bottom-nav__tab.is-active')
+      ?.innerText.trim()
+      .replace(/\n+/g, ' '),
+    hasNav: Boolean(document.querySelector('.field-bottom-nav')),
+    overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  }))
+  check(
+    'Tab Sinkron membuka halaman sinkronisasi yang nyata',
+    syncTab.hash === '#/sync' &&
+      syncTab.heading === 'Kirim data lapangan' &&
+      syncTab.active.includes('Sinkron') &&
+      syncTab.hasNav &&
+      syncTab.overflow === 0,
+    JSON.stringify(syncTab)
+  )
+
+  await page.locator('.field-bottom-nav__tab', { hasText: 'Perangkat' }).click()
+  await page.waitForTimeout(450)
+  const deviceTab = await page.evaluate(() => ({
+    hash: window.location.hash,
+    heading: document.querySelector('.field-tab-head h2')?.textContent ?? '',
+    active: document
+      .querySelector('.field-bottom-nav__tab.is-active')
+      ?.innerText.trim()
+      .replace(/\n+/g, ' '),
+    readiness: Boolean(document.querySelector('#readiness-title')),
+    masterButton: [...document.querySelectorAll('button')].some((b) =>
+      b.textContent?.includes('Perbarui data master')
+    ),
+    overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  }))
+  check(
+    'Tab Perangkat membuka kesiapan offline dan aksi data master',
+    deviceTab.hash === '#/device' &&
+      deviceTab.heading === 'Data master & sesi' &&
+      deviceTab.active.includes('Perangkat') &&
+      deviceTab.readiness &&
+      deviceTab.masterButton &&
+      deviceTab.overflow === 0,
+    JSON.stringify(deviceTab)
+  )
+
+  const tabBack = await page.evaluate(() => window.__purchaseHandleBack?.() ?? null)
+  await page.waitForTimeout(350)
+  const tabBackHash = await page.evaluate(() => window.location.hash)
+  check(
+    'Back Android dari tab Sinkron/Perangkat kembali ke Beranda',
+    tabBack === true && tabBackHash === '#/',
+    `handled=${tabBack} hash=${tabBackHash}`
+  )
+
   await page.evaluate(() => {
     window.location.hash = '#/visit/visit-ready'
   })
   await page.waitForSelector('.field-screen')
   await page.waitForTimeout(250)
+  const navHiddenOnDetail = (await page.locator('.field-bottom-nav').count()) === 0
   const visitBack = await page.evaluate(() => window.__purchaseHandleBack?.() ?? null)
   await page.waitForTimeout(300)
   const visitBackHash = await page.evaluate(() => window.location.hash)
   check(
-    'Back Android dari detail pembelian kembali ke daftar pembelian',
-    visitBack === true && visitBackHash === '#/',
-    `handled=${visitBack} hash=${visitBackHash}`
+    'Detail pembelian menyembunyikan bottom nav dan Back kembali ke daftar',
+    navHiddenOnDetail && visitBack === true && visitBackHash === '#/',
+    `navHidden=${navHiddenOnDetail} handled=${visitBack} hash=${visitBackHash}`
   )
 
   await page.evaluate(() => {
@@ -1368,11 +1465,29 @@ async function main() {
   })
   await page.waitForSelector('.field-screen')
   await page.waitForTimeout(300)
-  const backLabel = await page
-    .locator('.field-screen-head .field-icon-button--back')
-    .innerText()
-    .catch(() => '')
-  check('Tombol kembali di layar memiliki label jelas', backLabel.includes('Kembali'), backLabel)
+  const backButton = await page.evaluate(() => {
+    const el = document.querySelector('.field-screen-head .field-icon-button--back')
+    if (!el) return null
+    const style = getComputedStyle(el)
+    const rect = el.getBoundingClientRect()
+    return {
+      text: el.innerText.trim(),
+      border: style.borderTopWidth,
+      background: style.backgroundColor,
+      height: Math.round(rect.height),
+    }
+  })
+  check(
+    'Tombol kembali menyatu dengan header dan memiliki label jelas',
+    Boolean(
+      backButton &&
+      backButton.text === 'Kembali' &&
+      backButton.border === '0px' &&
+      backButton.background === 'rgba(0, 0, 0, 0)' &&
+      backButton.height >= 44
+    ),
+    JSON.stringify(backButton)
+  )
   await page.getByRole('button', { name: 'Duplikat sebagai varian lain' }).click()
   await page.waitForSelector('.field-duplicate-panel')
   const panelBack = await page.evaluate(() => window.__purchaseHandleBack?.() ?? null)
@@ -1393,6 +1508,20 @@ async function main() {
     'Back Android dari editor item kembali ke detail pembelian',
     itemBack === true && itemBackHash === '#/visit/visit-ready',
     `handled=${itemBack} hash=${itemBackHash}`
+  )
+
+  await page.evaluate(() => {
+    window.location.hash = '#/visit/visit-ready/item/item-ready'
+  })
+  await page.waitForSelector('.field-screen')
+  await page.waitForTimeout(300)
+  await page.locator('.field-screen-head .field-icon-button--back').click()
+  await page.waitForTimeout(400)
+  const headerBackHash = await page.evaluate(() => window.location.hash)
+  check(
+    'Tombol kembali di header mengembalikan ke detail pembelian',
+    headerBackHash === '#/visit/visit-ready',
+    headerBackHash
   )
 
   check('Tidak ada error console/runtime', errors.length === 0, errors.slice(0, 3).join(' | '))
