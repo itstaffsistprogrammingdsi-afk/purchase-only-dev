@@ -317,3 +317,12 @@ Uji pada Redmi `25062RN2DY` (Android 16) memakai item uji terpisah `lt-item-1` p
 - Item editor menampilkan pilihan varian per produk + opsi `Tanpa varian` dan `Tambah varian baru…`, serta aksi `Duplikat sebagai varian lain`. Duplikasi menyalin produk, kategori, tipe, satuan, deskripsi, catatan, qty, harga, tujuan, dan dimensi; tidak menyalin foto, ID, maupun metadata sinkronisasi. Item baru menjadi draft dirty/pending dengan foto kosong.
 - Varian baru yang diketik saat pembelian otomatis dipelajari menjadi master varian saat sinkronisasi (untuk produk terdaftar maupun setelah produk baru disetujui). Ringkasan pembelian mengelompokkan item per produk induk tanpa menggabungkan data/foto item.
 - Test: `tests/unit/item_variant.spec.ts` 3 lulus; functional capture 4 lulus, sync 7 lulus, finalize 3 lulus; typecheck & lint lulus; `build:native` lulus; E2E `field_flow.cjs` **58/59** lulus (satu-satunya kegagalan tetap `404 /favicon.ico`). Toleransi pengukuran 4 mm tetap lulus di E2E.
+
+### Uji perangkat Redmi (19 Des 2026)
+
+- APK debug terbaru di-install sebagai update (`adb install -r`, versionName 2.2/versionCode 13) tanpa menghapus data; data awal 5 pembelian, 9 item, 13 foto tetap utuh.
+- Pengujian memakai pembelian/item uji terisolasi `mob-var-visit-1` / `mob-var-item-1` dengan produk master `CI Product` dan 1 foto sintetis; seluruh data uji dihapus setelah selesai.
+- Lewat UI aplikasi di perangkat: item tanpa varian → pilih `+ Tambah varian baru…` → isi `Merah` / `TMB-M` → judul berubah `Tumbler Uji — Merah` dan tersimpan ke IndexedDB; tombol `Duplikat sebagai varian lain` membuka panel varian tanpa overflow horizontal (viewport 384 px).
+- Duplikasi ke varian baru `Kuning` / `TMB-K` membuat item baru (ID berbeda) dengan qty 2, harga 12500, catatan, deskripsi, dan dimensi 190/70/180 mm tersalin; status draft `dirty`/`pending`; foto item asal tetap 1 dan foto item duplikat 0.
+- Setelah `force-stop` dan buka ulang aplikasi: varian `Merah` tetap ada, dropdown menampilkan `Merah (TMB-M)` dan `Kuning (TMB-K)`; duplikasi memilih varian `Kuning` yang sudah ada berhasil membuat item baru tanpa foto; duplikasi ke varian yang sama ditolak dengan pesan `Nama varian baru harus berbeda dari varian barang ini.` tanpa menambah item.
+- Pembersihan: 3 item uji + 1 foto uji + 1 pembelian uji dihapus; data kembali 5 pembelian, 9 item, 13 foto; 16 file galeri asli tetap utuh. Error console hanya `404 /favicon.ico` yang sudah diketahui.
