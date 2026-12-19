@@ -49,10 +49,7 @@ export default function LoginScreen({ onLoggedIn }: { onLoggedIn: (user: Bootstr
           <span className="field-brand__mark" aria-hidden="true">
             <Smartphone size={19} />
           </span>
-          <div>
-            <span className="field-brand__eyebrow">Mode lapangan</span>
-            <h1>Pembelian Offline</h1>
-          </div>
+          <h1>DSI Purchase</h1>
         </div>
         <div className={`field-network${online ? ' is-online' : ''}`}>
           {online ? <Wifi size={14} /> : <WifiOff size={14} />}

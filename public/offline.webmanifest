@@ -1,6 +1,6 @@
 {
-  "name": "Pembelian Offline",
-  "short_name": "Beli Offline",
+  "name": "DSI Purchase",
+  "short_name": "DSI Purchase",
   "description": "Buat pembelian, item, dan foto barang langsung dari lokasi, lalu sinkronkan saat online.",
   "start_url": "/purchasing/offline",
   "scope": "/purchasing/offline",

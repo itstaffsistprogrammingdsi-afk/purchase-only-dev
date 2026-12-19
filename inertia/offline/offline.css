@@ -40,7 +40,6 @@
   flex: none;
 }
 
-.field-brand__eyebrow,
 .field-eyebrow,
 .field-hero__eyebrow {
   display: block;
@@ -52,9 +51,9 @@
 }
 
 .field-brand h1 {
-  margin: 1px 0 0;
+  margin: 0;
   font-family: var(--serif);
-  font-size: 19px;
+  font-size: 20px;
   font-weight: 600;
   line-height: 1.15;
   letter-spacing: -0.01em;

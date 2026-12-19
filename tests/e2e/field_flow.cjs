@@ -1368,8 +1368,22 @@ async function main() {
         minHeight: Math.round(link.getBoundingClientRect().height),
       })),
       overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      brand: document.querySelector('.field-brand h1')?.textContent ?? '',
+      brandEyebrow: Boolean(document.querySelector('.field-brand__eyebrow')),
+      documentTitle: document.title,
     }
   })
+  check(
+    'Header diringkas menjadi brand DSI Purchase',
+    bottomNavHome?.brand === 'DSI Purchase' &&
+      bottomNavHome.brandEyebrow === false &&
+      bottomNavHome.documentTitle === 'DSI Purchase',
+    JSON.stringify({
+      brand: bottomNavHome?.brand,
+      eyebrow: bottomNavHome?.brandEyebrow,
+      title: bottomNavHome?.documentTitle,
+    })
+  )
   check(
     'Bottom nav 3 tab tampil di layar utama dengan Beranda aktif',
     Boolean(
