@@ -292,3 +292,20 @@ Permintaan pengguna: menyesuaikan penamaan di layar agar lebih cocok dan konsist
 - Bug tambahan ditemukan & diperbaiki saat membuka ulang item produk baru: `initialForm` menganggap item dengan `productId` null sebagai produk terdaftar ketika master produk tersedia, sehingga mode "Produk baru" berubah menjadi "Pilih produk", validasi simpan gagal, dan penyimpanan otomatis menghapus `productRef`. Diperbaiki di `inertia/offline/item_editor.tsx` (mode awal memakai `productRef`) dan `inertia/offline/store.ts` (`emptyItem.productRef = null`); item Milky Candy sudah dipulihkan (mode "Produk baru" aktif dan `productRef` terisi kembali).
 - Verifikasi setelah perbaikan: `npm run typecheck` lulus; eslint 0 error pada file yang diubah; `npm run build:native` lulus (aset `index-pguQOBWO.js`); APK debug dipasang ulang di Redmi; E2E `field_flow.cjs` **51/52** (hanya `404 /favicon.ico`). Item Milky Candy menampilkan `Diameter 3,19 cm` & `Tinggi 9,92 cm` (`Ukuran 2/2`).
 - Validasi manual pengguna (penggaris): Tinggi **9,7 cm** → selisih aplikasi **+2,2 mm**; Lebar/Diameter **3,3 cm** → selisih aplikasi **−1,1 mm**. Kedua dimensi dalam toleransi 4 mm. Gabungan dua sampel tabung (botol FrezFlame & Milky Candy) menunjukkan galat tinggi +2,2 s.d. +3,2 mm dan lebar −0,5 s.d. −1,1 mm; perlu sampel lapangan tambahan dengan kartu benar-benar sebidang.
+
+## Uji beban perangkat Redmi (19 Des 2026)
+
+Uji pada Redmi `25062RN2DY` (Android 16) memakai item uji terpisah `lt-item-1` pada pembelian `lt-visit-1`; seluruh data uji dihapus setelah selesai. Foto sintetis JPEG 1080×1440 ukuran 247.427 byte per foto (+8 byte unik per record) disisipkan langsung ke store `photos` IndexedDB `purchase-field-v1`.
+
+| Tahap | Total foto item | Insert | Storage IndexedDB | Render halaman item | Verifikasi salinan |
+|---|---|---|---|---|---|
+| 10 | 10 | 37 ms (3,7 ms/foto) | 3,36 → 5,74 MB | 82 ms | 394 ms |
+| 100 | 100 | +90: 254 ms (2,8 ms/foto) | 5,74 → 27,15 MB | 176 ms | 3.836 ms |
+| 1000 | 1000 | +900: 2.467 ms (2,7 ms/foto) | 27,15 → 241,31 MB (kuota 10,2 GB) | 544 ms | 44.109 ms |
+
+- Memori (TOTAL PSS): app 143,8 MB (baseline) → 175,2 MB (100 foto) → 209,2 MB (1000 foto); proses WebView renderer 104,1 MB → 188,6 MB. Tidak ada crash/ANR, overflow horizontal 0, error console hanya `404 /favicon.ico`.
+- Temuan performa: `PhotoGrid` memverifikasi salinan semua foto item saat mount (`verifyPhotoCopies`, concurrency 4) secara O(N) ≈ 44 ms/foto; untuk 1000 foto dalam satu item status "Memeriksa salinan…" berlangsung ~44 detik meski UI sudah tampil dalam 544 ms. Untuk jumlah foto normal per item (≤10) biayanya <0,5 detik; perlu batas/optimasi bila satu item bisa memuat ratusan foto.
+- Batch tulis MediaStore native (`PhotoBackup.savePhoto`, 10 file sintetis 247 KB): 10/10 berhasil (`sha256`, ukuran, `canDecode` cocok), 101–165 ms/panggilan (rata-rata 122 ms); panggilan ulang file yang sama idempoten (98 ms, URI sama). File uji dihapus lewat MediaStore setelah uji (koleksi kembali 16 file).
+- Force-kill saat penulisan MediaStore: 20 panggilan `savePhoto` dijalankan beruntun lalu app di-`force-stop` ~450 ms kemudian. 3 file selesai (`is_pending=0`), tidak ada baris pending yatim yang terlihat; setelah app dibuka ulang DB utuh (1013 foto = 1000 uji + 13 nyata) dan pemulihan 20/20 berhasil (3 file lama dipakai ulang dengan URI sama, sisanya ditulis; total tetap 20 baris tanpa duplikat). File uji `ltk` dihapus, koleksi kembali 16 file.
+- Pembersihan: 1000 record uji dihapus; setelah restart app estimasi storage kembali 3,79 MB dan jumlah data kembali (5 pembelian, 9 item, 13 foto, 23 pengukuran).
+- Belum diuji: kondisi ruang penyimpanan benar-benar penuh/`QuotaExceededError` tidak dijalankan di HP fisik karena sisa ruang 77 GB; perlu emulator/partisi terbatas. Uji beban ini memakai injeksi IndexedDB (bukan 1000 kali ambil kamera fisik).
