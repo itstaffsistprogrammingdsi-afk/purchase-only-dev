@@ -267,3 +267,8 @@ Permintaan pengguna: menyesuaikan penamaan di layar agar lebih cocok dan konsist
 - `npm test` **242 test lulus**; `npm run build:native` lulus (523,25 KB JS); E2E `field_flow.cjs` **51/51 check lulus** (tangkap foto kamera palsu 495 ms, akurasi fixture tetap ≤4 mm, tanpa error console/overflow).
 - APK debug **2.2 / versionCode 13** (`sha256 24751457…0c87aed`) terpasang dengan `adb install -r` pada Infinix X6532 (Android 14); data lama tetap ada (draft `Cbcbcb`, 2 foto aman di HP / 0 belum tersalin).
 - Verifikasi via WebView DevTools pada perangkat: beranda menampilkan **Buat pembelian baru** dan judul **Daftar pembelian**; form menampilkan **Judul pembelian**, **Pilih atau buat batch/supplier**, **Invoice / Nota**, **Nomor invoice supplier**; detail menampilkan **Salinan Galeri** dan `status barang tetap`; tidak ada istilah lama yang terdeteksi, tidak ada overflow horizontal (`360 px`), dan tidak ada error console/runtime.
+
+### Push dan deploy (19 Des 2026)
+
+- Commit `79beff3` (`feat: finalize field flow fixes and refine Indonesian UI naming`) sudah di-push ke `origin/main`.
+- Deploy ke instance debug Sumopod (`https://purchase-only.103-42-244-197.sslip.io`) lewat rsync + `npm ci` + `node ace codegen` + `npm run build` + restart `purchase-only.service`; service `active`, `/login` HTTPS `200`, `/purchasing/offline` `302` (redirect login saat tanpa sesi), dan aset build `main-B1g8BWFm.js` memuat teks baru `Judul pembelian` / `Terapkan ke barang`.
