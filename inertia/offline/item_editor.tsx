@@ -1246,7 +1246,7 @@ export default function ItemEditor({
             <div className="field-duplicate-actions">
               <button
                 type="button"
-                className="field-button"
+                className="field-button field-duplicate-cancel"
                 onClick={() => {
                   if (duplicating) return
                   setDuplicateOpen(false)

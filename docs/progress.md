@@ -326,3 +326,9 @@ Uji pada Redmi `25062RN2DY` (Android 16) memakai item uji terpisah `lt-item-1` p
 - Duplikasi ke varian baru `Kuning` / `TMB-K` membuat item baru (ID berbeda) dengan qty 2, harga 12500, catatan, deskripsi, dan dimensi 190/70/180 mm tersalin; status draft `dirty`/`pending`; foto item asal tetap 1 dan foto item duplikat 0.
 - Setelah `force-stop` dan buka ulang aplikasi: varian `Merah` tetap ada, dropdown menampilkan `Merah (TMB-M)` dan `Kuning (TMB-K)`; duplikasi memilih varian `Kuning` yang sudah ada berhasil membuat item baru tanpa foto; duplikasi ke varian yang sama ditolak dengan pesan `Nama varian baru harus berbeda dari varian barang ini.` tanpa menambah item.
 - Pembersihan: 3 item uji + 1 foto uji + 1 pembelian uji dihapus; data kembali 5 pembelian, 9 item, 13 foto; 16 file galeri asli tetap utuh. Error console hanya `404 /favicon.ico` yang sudah diketahui.
+
+### Perbaikan navigasi Back Android (19 Des 2026)
+
+- Penyebab tombol/gestur Back keluar aplikasi: `MainActivity` belum menangani `OnBackPressedDispatcher`, sehingga Back sistem langsung menutup activity.
+- Perbaikan: `MainActivity` memanggil handler JS `window.__purchaseHandleBack()`; handler menutup panduan ukur/kamera/layar ukur/panel duplikat lebih dulu, lalu kembali ke layar induk (item → detail pembelian → daftar; form → halaman sebelumnya). Back hanya keluar aplikasi saat sudah di halaman utama. Manifest mengaktifkan `enableOnBackInvokedCallback`.
+- Tombol kembali di header layar kini menampilkan label `Kembali` (bukan hanya ikon), dan E2E menambah 5 pemeriksaan Back Android (**63/64 lulus**, satu-satunya kegagalan tetap `404 /favicon.ico`). Handler JS terverifikasi di Redmi; APK debug terbaru sudah di-install dengan data tetap utuh.

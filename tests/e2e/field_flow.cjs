@@ -1338,6 +1338,63 @@ async function main() {
     check(`Tanpa overflow horizontal @${width}x${height}`, !overflow, detail)
   }
   await page.setViewportSize({ width: 390, height: 844 })
+
+  // Handler tombol/gestur Back Android
+  await page.evaluate(() => {
+    window.location.hash = '#/'
+  })
+  await page.waitForTimeout(350)
+  const backAtHome = await page.evaluate(() =>
+    typeof window.__purchaseHandleBack === 'function' ? window.__purchaseHandleBack() : null
+  )
+  check('Handler back Android tersedia dan false di halaman utama', backAtHome === false)
+
+  await page.evaluate(() => {
+    window.location.hash = '#/visit/visit-ready'
+  })
+  await page.waitForSelector('.field-screen')
+  await page.waitForTimeout(250)
+  const visitBack = await page.evaluate(() => window.__purchaseHandleBack?.() ?? null)
+  await page.waitForTimeout(300)
+  const visitBackHash = await page.evaluate(() => window.location.hash)
+  check(
+    'Back Android dari detail pembelian kembali ke daftar pembelian',
+    visitBack === true && visitBackHash === '#/',
+    `handled=${visitBack} hash=${visitBackHash}`
+  )
+
+  await page.evaluate(() => {
+    window.location.hash = '#/visit/visit-ready/item/item-ready'
+  })
+  await page.waitForSelector('.field-screen')
+  await page.waitForTimeout(300)
+  const backLabel = await page
+    .locator('.field-screen-head .field-icon-button--back')
+    .innerText()
+    .catch(() => '')
+  check('Tombol kembali di layar memiliki label jelas', backLabel.includes('Kembali'), backLabel)
+  await page.getByRole('button', { name: 'Duplikat sebagai varian lain' }).click()
+  await page.waitForSelector('.field-duplicate-panel')
+  const panelBack = await page.evaluate(() => window.__purchaseHandleBack?.() ?? null)
+  await page.waitForTimeout(250)
+  const panelClosed = await page.evaluate(() => ({
+    panel: Boolean(document.querySelector('.field-duplicate-panel')),
+    hash: window.location.hash,
+  }))
+  check(
+    'Back Android menutup panel duplikat tanpa keluar dari item',
+    panelBack === true && !panelClosed.panel && panelClosed.hash.includes('/item/item-ready'),
+    `handled=${panelBack} panel=${panelClosed.panel} hash=${panelClosed.hash}`
+  )
+  const itemBack = await page.evaluate(() => window.__purchaseHandleBack?.() ?? null)
+  await page.waitForTimeout(300)
+  const itemBackHash = await page.evaluate(() => window.location.hash)
+  check(
+    'Back Android dari editor item kembali ke detail pembelian',
+    itemBack === true && itemBackHash === '#/visit/visit-ready',
+    `handled=${itemBack} hash=${itemBackHash}`
+  )
+
   check('Tidak ada error console/runtime', errors.length === 0, errors.slice(0, 3).join(' | '))
   await browser.close()
   server.close()

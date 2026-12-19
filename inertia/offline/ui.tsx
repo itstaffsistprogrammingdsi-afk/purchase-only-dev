@@ -51,8 +51,14 @@ export function ScreenHeader({
 }) {
   return (
     <div className="field-screen-head">
-      <button type="button" className="field-icon-button" onClick={onBack} aria-label="Kembali">
+      <button
+        type="button"
+        className="field-icon-button field-icon-button--back"
+        onClick={onBack}
+        aria-label="Kembali"
+      >
         <ChevronLeft size={20} />
+        <span>Kembali</span>
       </button>
       <div className="field-screen-head__copy">
         <span className="field-eyebrow">Pembelian offline</span>

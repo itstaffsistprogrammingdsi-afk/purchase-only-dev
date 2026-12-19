@@ -229,6 +229,37 @@ export default function OfflineApp() {
     window.location.hash = next
   }, [])
 
+  const handleAndroidBack = useCallback((): boolean => {
+    const closeModal = (selector: string) => {
+      const control = document.querySelector<HTMLElement>(selector)
+      if (!control) return false
+      control.click()
+      return true
+    }
+
+    if (closeModal('.measure-guide [aria-label="Tutup panduan"]')) return true
+    if (closeModal('.camera-modal .camera-modal__close')) return true
+    if (closeModal('.measure-screen .field-back')) return true
+    if (closeModal('.field-duplicate-panel .field-duplicate-cancel')) return true
+
+    if (route.name === 'home') return false
+    if (closeModal('.field-screen-head .field-icon-button--back')) return true
+    if (route.name === 'item' || route.name === 'editVisit') {
+      navigate(`/visit/${route.visitId}`)
+    } else {
+      navigate('/')
+    }
+    return true
+  }, [navigate, route])
+
+  useEffect(() => {
+    const win = window as unknown as { __purchaseHandleBack?: () => boolean }
+    win.__purchaseHandleBack = handleAndroidBack
+    return () => {
+      if (win.__purchaseHandleBack === handleAndroidBack) delete win.__purchaseHandleBack
+    }
+  }, [handleAndroidBack])
+
   useEffect(() => {
     const onHashChange = () => setRoute(parseRoute(window.location.hash))
     window.addEventListener('hashchange', onHashChange)
