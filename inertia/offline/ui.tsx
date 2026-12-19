@@ -61,7 +61,6 @@ export function ScreenHeader({
         <span>Kembali</span>
       </button>
       <div className="field-screen-head__copy">
-        <span className="field-eyebrow">Pembelian offline</span>
         <h2>{title}</h2>
         {subtitle && <p>{subtitle}</p>}
       </div>

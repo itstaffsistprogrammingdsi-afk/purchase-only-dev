@@ -1489,6 +1489,7 @@ async function main() {
       border: style.borderTopWidth,
       background: style.backgroundColor,
       height: Math.round(rect.height),
+      eyebrow: Boolean(document.querySelector('.field-screen-head .field-eyebrow')),
     }
   })
   check(
@@ -1500,6 +1501,11 @@ async function main() {
       backButton.background === 'rgba(0, 0, 0, 0)' &&
       backButton.height >= 44
     ),
+    JSON.stringify(backButton)
+  )
+  check(
+    'Header layar tidak lagi menampilkan label ganda PEMBELIAN OFFLINE',
+    backButton?.eyebrow === false,
     JSON.stringify(backButton)
   )
   await page.getByRole('button', { name: 'Duplikat sebagai varian lain' }).click()
