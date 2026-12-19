@@ -495,7 +495,11 @@ export default function MeasureScreen({
         if (!active) return
         setPhotos(photoRows)
         setMeasurementRows(measurementList)
-        if (savedShape && SHAPES.includes(savedShape)) setShape(savedShape)
+        if (savedShape && SHAPES.includes(savedShape)) {
+          setShape(savedShape)
+          const nextKinds = kindsForShape(savedShape)
+          setActiveKind((current) => (nextKinds.includes(current) ? current : nextKinds[0]))
+        }
       })
       .catch(() => setMessage('Foto atau hasil ukur barang tidak dapat dibaca.'))
     return () => {

@@ -721,6 +721,48 @@ async function main() {
   await page.locator('.measure-screen .field-back').click()
   await page.waitForTimeout(300)
 
+  // Bentuk tersimpan (bukan default) memilih dimensi aktif yang valid saat layar ukur dibuka ulang
+  await page.evaluate(async (itemId) => {
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open('purchase-field-v1')
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction('meta', 'readwrite')
+      tx.objectStore('meta').put({ key: `measureShape:${itemId}`, value: 'cylinder' })
+      tx.oncomplete = () => resolve(true)
+      tx.onerror = () => reject(tx.error)
+    })
+    db.close()
+  }, 'item-measure')
+  await page.getByRole('button', { name: 'Ukur dari foto' }).click()
+  await page.waitForSelector('.measure-screen')
+  await page.waitForFunction(
+    () => {
+      const active = document.querySelector('.measure-dimension-row .field-choice.is-active')
+      return Boolean(active?.textContent?.trim().startsWith('Diameter'))
+    },
+    { timeout: 6000 }
+  )
+  await page.waitForTimeout(400)
+  const reopenedShape = await page.evaluate(() => ({
+    active: document.querySelector('.measure-dimension-row .field-choice.is-active')?.textContent?.trim() ?? '',
+    hint: document.querySelector('.measure-hint')?.textContent?.trim() ?? '',
+    dims: [...document.querySelectorAll('.measure-dimension-row .field-choice')].map((button) =>
+      button.textContent.trim()
+    ),
+  }))
+  check(
+    'Bentuk Tabung tersimpan memilih Diameter saat dibuka ulang',
+    reopenedShape.active.startsWith('Diameter') &&
+      reopenedShape.dims.length === 2 &&
+      reopenedShape.hint.includes('Diameter'),
+    JSON.stringify(reopenedShape)
+  )
+  await page.locator('.measure-screen .field-back').click()
+  await page.waitForTimeout(300)
+
   // Camera fallback in headless
   await page.evaluate(() => {
     window.location.hash = '#/visit/visit-1/item/item-fast'
