@@ -1,5 +1,22 @@
 import { itemDisplayName } from '@shared/item_variant'
-import { fieldDb, getMeta, type LocalItem, type LocalMeasurement, type LocalVisit } from './store'
+import { backoffDelayMs, classifySyncFailure, type SyncFailureKind } from '@shared/sync_retry'
+import {
+  fieldDb,
+  getMeta,
+  recordAudit,
+  saveSyncJob,
+  type LocalItem,
+  type LocalMeasurement,
+  type LocalPhoto,
+  type LocalVisit,
+  type SyncJobRecord,
+} from './store'
+import {
+  buildDirtyGroups,
+  loadOwnerData,
+  pauseSyncJobForAuth,
+  type DirtyVisitGroup,
+} from './sync_queue'
 import { AuthExpiredError, CaptureApiError, putJson, uploadPhoto } from './api'
 
 export type SyncResult = {
@@ -18,10 +35,16 @@ export type SyncProgress = {
   total: number
 }
 
+export type SyncOptions = {
+  visitIds?: string[]
+}
+
 type ServerVisit = { version: number }
 type ServerItem = { version: number; variantId?: string | null }
 type ServerPhoto = { path: string; sha256: string }
 type ServerMeasurement = { version: number }
+
+type Failure = { kind: SyncFailureKind; message: string }
 
 function measurementPayload(row: LocalMeasurement) {
   return {
@@ -163,31 +186,88 @@ async function markFailed(
   if (current) await fieldDb.photos.put({ ...current, ...patch })
 }
 
-export async function syncLocalDrafts(
+type SyncTable = 'visits' | 'items' | 'photos' | 'measurements'
+
+async function restorePending(
+  table: SyncTable,
+  row: LocalVisit | LocalItem | LocalPhoto | LocalMeasurement
+) {
+  const next = { ...row, syncState: 'pending' as const, syncError: null }
+  if (table === 'visits') await fieldDb.visits.put(next as LocalVisit)
+  else if (table === 'items') await fieldDb.items.put(next as LocalItem)
+  else if (table === 'photos') await fieldDb.photos.put(next as LocalPhoto)
+  else await fieldDb.measurements.put(next as LocalMeasurement)
+}
+
+const FAILURE_PRIORITY: Record<SyncFailureKind, number> = {
+  auth: 1,
+  transient: 2,
+  permanent: 3,
+  conflict: 4,
+}
+
+function failureKind(error: unknown): SyncFailureKind {
+  if (error instanceof AuthExpiredError) return 'auth'
+  if (error instanceof CaptureApiError && error.status === 409) return 'conflict'
+  return classifySyncFailure(error)
+}
+
+function mergeFailure(current: Failure | null, next: Failure): Failure {
+  if (!current) return next
+  return FAILURE_PRIORITY[next.kind] > FAILURE_PRIORITY[current.kind] ? next : current
+}
+
+function errorMessage(error: unknown) {
+  return error instanceof Error ? error.message : 'Sinkronisasi gagal.'
+}
+
+function emptyJob(visitId: string, ownerId: string): SyncJobRecord {
+  return {
+    visitId,
+    ownerId,
+    status: 'pending',
+    attempts: 0,
+    nextAttemptAt: null,
+    lastError: null,
+    lastFailureKind: null,
+    updatedAt: Date.now(),
+  }
+}
+
+let activeSync: { ownerId: string; promise: Promise<SyncResult> } | null = null
+
+export function syncLocalDrafts(
   ownerId: string,
-  onProgress?: (progress: SyncProgress) => void
+  onProgress?: (progress: SyncProgress) => void,
+  options: SyncOptions = {}
 ): Promise<SyncResult> {
-  if (!navigator.onLine) {
+  if (activeSync && activeSync.ownerId === ownerId) return activeSync.promise
+  const run = runSync(ownerId, onProgress, options)
+  let wrapped: Promise<SyncResult>
+  wrapped = run.finally(() => {
+    if (activeSync?.promise === wrapped) activeSync = null
+  })
+  activeSync = { ownerId, promise: wrapped }
+  return wrapped
+}
+
+async function runSync(
+  ownerId: string,
+  onProgress: ((progress: SyncProgress) => void) | undefined,
+  options: SyncOptions
+): Promise<SyncResult> {
+  if (typeof navigator === 'undefined' || !navigator.onLine) {
     throw new Error('Perangkat sedang offline. Data tetap tersimpan di perangkat.')
   }
 
   const deviceId = await getMeta<string>('deviceId')
-  const [allVisits, allItems, allPhotos, allMeasurements] = await Promise.all([
-    fieldDb.visits.toArray(),
-    fieldDb.items.toArray(),
-    fieldDb.photos.toArray(),
-    fieldDb.measurements.toArray(),
-  ])
-  const visits = allVisits.filter((row) => row.ownerId === ownerId && isDirty(row))
-  const items = allItems.filter((row) => row.ownerId === ownerId && isDirty(row))
-  const photos = allPhotos.filter(
-    (row) => row.ownerId === ownerId && isDirty(row) && Boolean(row.blob)
-  )
-  const measurements = allMeasurements.filter(
-    (row) => row.ownerId === ownerId && isDirty(row) && !row.stale
-  )
+  const data = await loadOwnerData(ownerId)
+  const groups = buildDirtyGroups(data, ownerId)
+  const wanted = options.visitIds ? new Set(options.visitIds) : null
+  const selected = [...groups.values()]
+    .filter((group) => group.total > 0 && (!wanted || wanted.has(group.visitId)))
+    .sort((left, right) => (left.visit?.updatedAt ?? 0) - (right.visit?.updatedAt ?? 0))
 
-  const total = visits.length + items.length + photos.length + measurements.length
   const result: SyncResult = {
     visits: 0,
     items: 0,
@@ -197,13 +277,72 @@ export async function syncLocalDrafts(
     failed: 0,
     skipped: 0,
   }
+  const total = selected.reduce((sum, group) => sum + group.total, 0)
   let current = 0
   const progress = (label: string) => {
     current += 1
     onProgress?.({ label, current, total })
   }
 
-  for (const visit of visits) {
+  for (const group of selected) {
+    await syncVisitGroup(group, ownerId, deviceId, result, progress)
+  }
+
+  return result
+}
+
+async function syncVisitGroup(
+  group: DirtyVisitGroup,
+  ownerId: string,
+  deviceId: string | undefined,
+  result: SyncResult,
+  progress: (label: string) => void
+) {
+  const visitId = group.visitId
+  const existingJob = await fieldDb.syncJobs.get(visitId)
+  const job = existingJob ?? emptyJob(visitId, ownerId)
+  const attempts = job.attempts
+  const startedAt = Date.now()
+  await saveSyncJob({
+    ...job,
+    status: 'syncing',
+    lastError: null,
+    nextAttemptAt: null,
+    updatedAt: startedAt,
+  })
+
+  let failure: Failure | null = null
+  let aborted = false
+  let skipped = 0
+  let groupSent = 0
+  let processed = 0
+
+  const handleEntityError = async (
+    table: SyncTable,
+    row: LocalVisit | LocalItem | LocalPhoto | LocalMeasurement,
+    error: unknown
+  ) => {
+    if (error instanceof AuthExpiredError) {
+      await restorePending(table, row)
+      await pauseSyncJobForAuth(ownerId, visitId, error.message)
+      await recordAudit({
+        ownerId,
+        visitId,
+        type: 'sync_failed',
+        summary: `Sesi berakhir saat mengirim: ${error.message}`,
+      })
+      throw error
+    }
+    const kind = failureKind(error)
+    if (kind === 'conflict') result.conflicts += 1
+    else result.failed += 1
+    await markFailed(table, String(row.id), error)
+    failure = mergeFailure(failure, { kind, message: errorMessage(error) })
+    if (kind === 'transient' || kind === 'auth') aborted = true
+  }
+
+  if (group.dirtyVisit) {
+    const visit = group.dirtyVisit
     await fieldDb.visits.put({ ...visit, syncState: 'syncing', syncError: null })
     try {
       const response = await putJson<ServerVisit>(
@@ -221,122 +360,226 @@ export async function syncLocalDrafts(
           conflictServer: null,
         })
         result.visits += 1
+        groupSent += 1
+        processed += 1
       } else {
         if (latest) await fieldDb.visits.put({ ...latest, syncState: 'pending' })
         result.skipped += 1
+        skipped += 1
       }
     } catch (error) {
-      if (error instanceof AuthExpiredError) throw error
-      if (error instanceof CaptureApiError && error.status === 409) result.conflicts += 1
-      else result.failed += 1
-      await markFailed('visits', visit.id, error)
+      await handleEntityError('visits', visit, error)
     } finally {
       progress(`Pembelian ${visit.name || 'tanpa judul'}`)
     }
   }
 
-  for (const item of items) {
-    await fieldDb.items.put({ ...item, syncState: 'syncing', syncError: null })
-    try {
-      const response = await putJson<ServerItem>(
-        `/api/purchasing/capture/items/${item.id}`,
-        itemPayload(item)
-      )
-      const latest = await fieldDb.items.get(item.id)
-      if (latest && latest.updatedAt === item.updatedAt) {
-        await fieldDb.items.put({
-          ...latest,
-          variantId: response.variantId ?? latest.variantId,
-          version: response.version,
-          dirty: false,
-          syncState: 'synced',
-          syncError: null,
-          conflictServer: null,
-        })
-        result.items += 1
-      } else {
-        if (latest) await fieldDb.items.put({ ...latest, syncState: 'pending' })
-        result.skipped += 1
+  if (!aborted) {
+    for (const item of group.dirtyItems) {
+      await fieldDb.items.put({ ...item, syncState: 'syncing', syncError: null })
+      try {
+        const response = await putJson<ServerItem>(
+          `/api/purchasing/capture/items/${item.id}`,
+          itemPayload(item)
+        )
+        const latest = await fieldDb.items.get(item.id)
+        if (latest && latest.updatedAt === item.updatedAt) {
+          await fieldDb.items.put({
+            ...latest,
+            variantId: response.variantId ?? latest.variantId,
+            version: response.version,
+            dirty: false,
+            syncState: 'synced',
+            syncError: null,
+            conflictServer: null,
+          })
+          result.items += 1
+          groupSent += 1
+          processed += 1
+        } else {
+          if (latest) await fieldDb.items.put({ ...latest, syncState: 'pending' })
+          result.skipped += 1
+          skipped += 1
+        }
+      } catch (error) {
+        await handleEntityError('items', item, error)
+      } finally {
+        progress(
+          `Barang ${item.variantName ? itemDisplayName(item.name, item.variantName) : item.name || 'baru'}`
+        )
       }
-    } catch (error) {
-      if (error instanceof AuthExpiredError) throw error
-      if (error instanceof CaptureApiError && error.status === 409) result.conflicts += 1
-      else result.failed += 1
-      await markFailed('items', item.id, error)
-    } finally {
-      progress(
-        `Barang ${item.variantName ? itemDisplayName(item.name, item.variantName) : item.name || 'baru'}`
-      )
+      if (aborted) break
     }
   }
 
-  for (const photo of photos) {
-    if (!photo.blob) continue
-    await fieldDb.photos.put({ ...photo, syncState: 'syncing', syncError: null })
-    try {
-      const response = await uploadPhoto<ServerPhoto>(
-        photo.itemId,
-        photo.side,
-        photo.id,
-        photo.blob
-      )
-      const latest = await fieldDb.photos.get(photo.id)
-      if (latest && latest.updatedAt === photo.updatedAt) {
-        await fieldDb.photos.put({
-          ...latest,
-          path: response.path,
-          sha256: response.sha256,
-          dirty: false,
-          syncState: 'synced',
-          syncError: null,
-          conflictServer: null,
-        })
-        result.photos += 1
-      } else {
-        if (latest) await fieldDb.photos.put({ ...latest, syncState: 'pending' })
-        result.skipped += 1
+  if (!aborted) {
+    for (const photo of group.dirtyPhotos) {
+      if (!photo.blob) continue
+      await fieldDb.photos.put({ ...photo, syncState: 'syncing', syncError: null })
+      try {
+        const response = await uploadPhoto<ServerPhoto>(
+          photo.itemId,
+          photo.side,
+          photo.id,
+          photo.blob
+        )
+        const latest = await fieldDb.photos.get(photo.id)
+        if (latest && latest.updatedAt === photo.updatedAt) {
+          await fieldDb.photos.put({
+            ...latest,
+            path: response.path,
+            sha256: response.sha256,
+            dirty: false,
+            syncState: 'synced',
+            syncError: null,
+            conflictServer: null,
+          })
+          result.photos += 1
+          groupSent += 1
+          processed += 1
+        } else {
+          if (latest) await fieldDb.photos.put({ ...latest, syncState: 'pending' })
+          result.skipped += 1
+          skipped += 1
+        }
+      } catch (error) {
+        await handleEntityError('photos', photo, error)
+      } finally {
+        progress(`Foto ${photo.side}`)
       }
-    } catch (error) {
-      if (error instanceof AuthExpiredError) throw error
-      if (error instanceof CaptureApiError && error.status === 409) result.conflicts += 1
-      else result.failed += 1
-      await markFailed('photos', photo.id, error)
-    } finally {
-      progress(`Foto ${photo.side}`)
+      if (aborted) break
     }
   }
 
-  for (const measurement of measurements) {
-    await fieldDb.measurements.put({ ...measurement, syncState: 'syncing', syncError: null })
-    try {
-      const response = await putJson<ServerMeasurement>(
-        `/api/purchasing/capture/measurements/${measurement.id}`,
-        measurementPayload(measurement)
-      )
-      const latest = await fieldDb.measurements.get(measurement.id)
-      if (latest && latest.updatedAt === measurement.updatedAt) {
-        await fieldDb.measurements.put({
-          ...latest,
-          version: response.version,
-          dirty: false,
-          syncState: 'synced',
-          syncError: null,
-          conflictServer: null,
-        })
-        result.measurements += 1
-      } else {
-        if (latest) await fieldDb.measurements.put({ ...latest, syncState: 'pending' })
-        result.skipped += 1
+  if (!aborted) {
+    for (const measurement of group.dirtyMeasurements) {
+      await fieldDb.measurements.put({ ...measurement, syncState: 'syncing', syncError: null })
+      try {
+        const response = await putJson<ServerMeasurement>(
+          `/api/purchasing/capture/measurements/${measurement.id}`,
+          measurementPayload(measurement)
+        )
+        const latest = await fieldDb.measurements.get(measurement.id)
+        if (latest && latest.updatedAt === measurement.updatedAt) {
+          await fieldDb.measurements.put({
+            ...latest,
+            version: response.version,
+            dirty: false,
+            syncState: 'synced',
+            syncError: null,
+            conflictServer: null,
+          })
+          result.measurements += 1
+          groupSent += 1
+          processed += 1
+        } else {
+          if (latest) await fieldDb.measurements.put({ ...latest, syncState: 'pending' })
+          result.skipped += 1
+          skipped += 1
+        }
+      } catch (error) {
+        await handleEntityError('measurements', measurement, error)
+      } finally {
+        progress(`Ukuran ${measurement.label || measurement.kind}`)
       }
-    } catch (error) {
-      if (error instanceof AuthExpiredError) throw error
-      if (error instanceof CaptureApiError && error.status === 409) result.conflicts += 1
-      else result.failed += 1
-      await markFailed('measurements', measurement.id, error)
-    } finally {
-      progress(`Ukuran ${measurement.label || measurement.kind}`)
+      if (aborted) break
     }
   }
 
-  return result
+  if (!failure) {
+    const visitItems = await fieldDb.items.where('visitId').equals(visitId).toArray()
+    const itemIds = visitItems.map((item) => item.id)
+    const [currentVisit, conflictPhotoCount, conflictMeasurementCount] = await Promise.all([
+      fieldDb.visits.get(visitId),
+      itemIds.length > 0
+        ? fieldDb.photos
+            .where('itemId')
+            .anyOf(itemIds)
+            .filter((row) => row.syncState === 'conflict')
+            .count()
+        : Promise.resolve(0),
+      itemIds.length > 0
+        ? fieldDb.measurements
+            .where('itemId')
+            .anyOf(itemIds)
+            .filter((row) => row.syncState === 'conflict')
+            .count()
+        : Promise.resolve(0),
+    ])
+    const conflictItem = visitItems.find((item) => item.syncState === 'conflict')
+    const conflict =
+      currentVisit?.syncState === 'conflict'
+        ? currentVisit
+        : (conflictItem ??
+          (conflictPhotoCount > 0 || conflictMeasurementCount > 0 ? currentVisit : null))
+    if (conflict) {
+      failure = {
+        kind: 'conflict',
+        message:
+          conflict.syncError ??
+          (conflictItem?.syncError || 'Ada data yang berkonflik dengan server.'),
+      }
+    }
+  }
+
+  const finalNow = Date.now()
+  if (failure) {
+    const failed = failure as Failure
+    const nextAttempts = attempts + 1
+    const retryable = failed.kind === 'transient'
+    await saveSyncJob({
+      ...job,
+      status: 'failed',
+      attempts: nextAttempts,
+      lastError: failed.message,
+      lastFailureKind: failed.kind,
+      nextAttemptAt: retryable ? finalNow + backoffDelayMs(nextAttempts, Math.random()) : null,
+      updatedAt: finalNow,
+    })
+    await recordAudit({
+      ownerId,
+      visitId,
+      type: 'sync_failed',
+      summary: `${
+        failed.kind === 'conflict'
+          ? 'Konflik data'
+          : retryable
+            ? 'Gagal sementara'
+            : failed.kind === 'permanent'
+              ? 'Gagal'
+              : 'Gagal'
+      }: ${failed.message}`,
+    })
+    return
+  }
+
+  if (skipped > 0) {
+    await saveSyncJob({
+      ...job,
+      status: 'pending',
+      nextAttemptAt: finalNow + 2_000,
+      lastError: null,
+      lastFailureKind: null,
+      updatedAt: finalNow,
+    })
+    return
+  }
+
+  await saveSyncJob({
+    ...job,
+    status: 'sent',
+    attempts: 0,
+    nextAttemptAt: null,
+    lastError: null,
+    lastFailureKind: null,
+    updatedAt: finalNow,
+  })
+  if (processed > 0 || groupSent > 0) {
+    await recordAudit({
+      ownerId,
+      visitId,
+      type: 'sync_succeeded',
+      summary: `${groupSent} perubahan terkirim ke server.`,
+    })
+  }
 }

@@ -254,6 +254,230 @@ async function seed(page) {
   })
 }
 
+async function idbReadAll(page, store) {
+  return page.evaluate(
+    (name) =>
+      new Promise((resolve, reject) => {
+        const request = indexedDB.open('purchase-field-v1')
+        request.onerror = () => reject(request.error)
+        request.onsuccess = () => {
+          const db = request.result
+          if (!db.objectStoreNames.contains(name)) {
+            db.close()
+            resolve([])
+            return
+          }
+          const tx = db.transaction(name, 'readonly')
+          const all = tx.objectStore(name).getAll()
+          all.onsuccess = () => {
+            db.close()
+            resolve(
+              all.result.map((row) => {
+                if (row && row.blob instanceof Blob) {
+                  return {
+                    ...row,
+                    blob: { __blob: true, size: row.blob.size, type: row.blob.type },
+                  }
+                }
+                return row
+              })
+            )
+          }
+          all.onerror = () => {
+            db.close()
+            reject(all.error)
+          }
+        }
+      }),
+    store
+  )
+}
+
+async function idbApply(page, operations) {
+  return page.evaluate(
+    (ops) =>
+      new Promise((resolve, reject) => {
+        const request = indexedDB.open('purchase-field-v1')
+        request.onerror = () => reject(request.error)
+        request.onsuccess = () => {
+          const db = request.result
+          const names = [...new Set(ops.map((op) => op.store))].filter((name) =>
+            db.objectStoreNames.contains(name)
+          )
+          if (names.length === 0) {
+            db.close()
+            resolve(true)
+            return
+          }
+          const tx = db.transaction(names, 'readwrite')
+          for (const op of ops) {
+            if (!db.objectStoreNames.contains(op.store)) continue
+            const store = tx.objectStore(op.store)
+            if (op.type === 'put') store.put(op.value)
+            else if (op.type === 'delete') store.delete(op.key)
+            else if (op.type === 'clear') store.clear()
+          }
+          tx.oncomplete = () => {
+            db.close()
+            resolve(true)
+          }
+          tx.onerror = () => {
+            db.close()
+            reject(tx.error)
+          }
+          tx.onabort = () => {
+            db.close()
+            reject(tx.error)
+          }
+        }
+      }),
+    operations
+  )
+}
+
+async function cleanupVisit(page, visitId) {
+  const [items, photos, measurements, drafts] = await Promise.all([
+    idbReadAll(page, 'items'),
+    idbReadAll(page, 'photos'),
+    idbReadAll(page, 'measurements'),
+    idbReadAll(page, 'formDrafts'),
+  ])
+  const visitItems = items.filter((item) => item.visitId === visitId)
+  const itemIds = new Set(visitItems.map((item) => item.id))
+  const operations = [
+    { type: 'delete', store: 'visits', key: visitId },
+    { type: 'delete', store: 'syncJobs', key: visitId },
+    ...visitItems.map((item) => ({ type: 'delete', store: 'items', key: item.id })),
+    ...photos
+      .filter((photo) => itemIds.has(photo.itemId))
+      .map((photo) => ({ type: 'delete', store: 'photos', key: photo.id })),
+    ...measurements
+      .filter((measurement) => itemIds.has(measurement.itemId))
+      .map((measurement) => ({ type: 'delete', store: 'measurements', key: measurement.id })),
+    ...drafts
+      .filter((draft) => draft.visitId === visitId)
+      .map((draft) => ({ type: 'delete', store: 'formDrafts', key: draft.id })),
+  ]
+  await idbApply(page, operations)
+}
+
+async function waitUntil(predicate, timeoutMs = 8000, intervalMs = 100) {
+  const started = Date.now()
+  while (Date.now() - started < timeoutMs) {
+    if (await predicate()) return true
+    await new Promise((resolve) => setTimeout(resolve, intervalMs))
+  }
+  throw new Error(`waitUntil timeout setelah ${timeoutMs}ms`)
+}
+
+async function readSyncTestState(page, visitId, itemId) {
+  return page.evaluate(
+    async ({ visitId: targetVisitId, itemId: targetItemId }) => {
+      const db = await new Promise((resolve, reject) => {
+        const request = indexedDB.open('purchase-field-v1')
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })
+      try {
+        const read = (storeName) =>
+          new Promise((resolve, reject) => {
+            const tx = db.transaction(storeName, 'readonly')
+            const request = tx.objectStore(storeName).getAll()
+            request.onsuccess = () => resolve(request.result)
+            request.onerror = () => reject(request.error)
+          })
+        const [jobs, visits, items] = await Promise.all([
+          read('syncJobs'),
+          read('visits'),
+          read('items'),
+        ])
+        return {
+          job: jobs.find((row) => row.visitId === targetVisitId) ?? null,
+          visit: visits.find((row) => row.id === targetVisitId) ?? null,
+          item: targetItemId ? (items.find((row) => row.id === targetItemId) ?? null) : null,
+        }
+      } finally {
+        db.close()
+      }
+    },
+    { visitId, itemId }
+  )
+}
+
+function testVisit(overrides) {
+  const now = Date.now()
+  return {
+    id: crypto.randomUUID(),
+    ownerId: 'owner-1',
+    name: 'Pembelian uji',
+    supplierId: null,
+    supplierName: 'Supplier Uji',
+    supplierCity: null,
+    supplierAddress: null,
+    supplierPhone: null,
+    purchaseBatchId: null,
+    batchNumber: 'B-1',
+    purchaseType: 'local',
+    countries: [],
+    departureDate: null,
+    targetCbm: null,
+    supplierInvoiceNumber: 'INV-UJI',
+    invoiceDate: '2026-12-19',
+    dueDate: null,
+    currency: 'IDR',
+    exchangeRate: null,
+    warehouseId: 'wh-1',
+    warehouseName: 'Gudang Uji',
+    divisionId: 'div-1',
+    divisionName: 'Divisi Uji',
+    notes: null,
+    status: 'draft',
+    version: 1,
+    dirty: true,
+    syncState: 'pending',
+    updatedAt: now,
+    ...overrides,
+  }
+}
+
+function testItem(visitId, overrides) {
+  const now = Date.now()
+  return {
+    id: crypto.randomUUID(),
+    ownerId: 'owner-1',
+    visitId,
+    name: 'Barang uji',
+    code: null,
+    productId: null,
+    productRef: crypto.randomUUID(),
+    variantId: null,
+    variantName: null,
+    variantCode: null,
+    variantGroup: null,
+    categoryId: null,
+    typeId: null,
+    typeName: null,
+    unit: null,
+    tradeName: null,
+    description: null,
+    qty: 1,
+    pricePerUnit: 1000,
+    currency: 'IDR',
+    notes: null,
+    lengthMm: 100,
+    widthMm: 100,
+    heightMm: 100,
+    diameterMm: null,
+    targetWarehouseId: 'wh-1',
+    targetDivisionId: 'div-1',
+    version: 1,
+    dirty: true,
+    syncState: 'pending',
+    updatedAt: now,
+    ...overrides,
+  }
+}
+
 async function main() {
   const server = await startServer()
   BASE = `http://127.0.0.1:${server.address().port}/`
@@ -1542,6 +1766,796 @@ async function main() {
     'Tombol kembali di header mengembalikan ke detail pembelian',
     headerBackHash === '#/visit/visit-ready',
     headerBackHash
+  )
+
+  // ===== Tahap 1: Autosave dan pemulihan draft =====
+  await context.setOffline(true)
+  await page.evaluate(() => {
+    window.location.hash = '#/new'
+  })
+  await page.waitForSelector('.field-screen')
+  await page.waitForTimeout(350)
+  await page
+    .locator('.field-form__field', { hasText: 'Judul pembelian' })
+    .locator('input')
+    .fill('Draft uji autosave')
+  await page.waitForTimeout(850)
+  const draftsAfterSave = await idbReadAll(page, 'formDrafts')
+  const autoDraft = draftsAfterSave.find((draft) => draft.id === 'new:owner-1')
+  const draftStatusText = await page.locator('.field-draft-bar__status').innerText()
+  check(
+    'Autosave form pembelian menyimpan draft dan status Tersimpan lokal',
+    autoDraft?.values?.name === 'Draft uji autosave' && draftStatusText.includes('Tersimpan lokal'),
+    JSON.stringify({ name: autoDraft?.values?.name, status: draftStatusText })
+  )
+
+  await context.setOffline(false)
+  await page.reload()
+  await page.waitForSelector('.field-screen')
+  await page.waitForTimeout(500)
+  await context.setOffline(true)
+  const restoredDraftName = await page
+    .locator('.field-form__field', { hasText: 'Judul pembelian' })
+    .locator('input')
+    .inputValue()
+  const restoredDraftBar = await page.locator('.field-draft-bar__status').innerText()
+  check(
+    'Draft pembelian pulih setelah reload/force-close',
+    restoredDraftName === 'Draft uji autosave' && restoredDraftBar.includes('Tersimpan lokal'),
+    JSON.stringify({ name: restoredDraftName, status: restoredDraftBar })
+  )
+
+  await idbApply(page, [
+    {
+      type: 'put',
+      store: 'formDrafts',
+      value: {
+        id: 'new:owner-1',
+        ownerId: 'owner-1',
+        visitId: 'draft-rusak',
+        kind: 'new',
+        values: { rusak: true },
+        updatedAt: Date.now(),
+      },
+    },
+  ])
+  await context.setOffline(false)
+  await page.reload()
+  await page.waitForSelector('.field-screen')
+  await page.waitForTimeout(600)
+  await context.setOffline(true)
+  const corruptDraftName = await page
+    .locator('.field-form__field', { hasText: 'Judul pembelian' })
+    .locator('input')
+    .inputValue()
+  const draftsAfterCorrupt = await idbReadAll(page, 'formDrafts')
+  const corruptDraftNotices = await page.locator('.field-inline-notice').allInnerTexts()
+  check(
+    'Draft rusak diabaikan tanpa crash dan dibersihkan',
+    corruptDraftName === '' &&
+      !draftsAfterCorrupt.some((draft) => draft.id === 'new:owner-1') &&
+      corruptDraftNotices.some((text) => text.includes('rusak')),
+    JSON.stringify({ name: corruptDraftName, notices: corruptDraftNotices })
+  )
+
+  await page
+    .locator('.field-form__field', { hasText: 'Judul pembelian' })
+    .locator('input')
+    .fill('Draft pulih beranda')
+  await page.waitForTimeout(850)
+  await page.evaluate(() => {
+    window.location.hash = '#/'
+  })
+  await page.waitForSelector('.field-new-draft')
+  const homeDraftText = await page.locator('.field-new-draft').innerText()
+  check(
+    'Beranda menawarkan lanjutkan dan hapus draft pembelian baru',
+    homeDraftText.includes('Draft pulih beranda') &&
+      homeDraftText.includes('Lanjutkan draft') &&
+      homeDraftText.includes('Hapus draft'),
+    homeDraftText.replace(/\n/g, ' | ')
+  )
+  await page.getByRole('button', { name: 'Hapus draft' }).click()
+  await page.waitForTimeout(450)
+  const draftsAfterDiscard = await idbReadAll(page, 'formDrafts')
+  check(
+    'Hapus draft membersihkan draft dan kartu beranda',
+    (await page.locator('.field-new-draft').count()) === 0 &&
+      !draftsAfterDiscard.some((draft) => draft.id === 'new:owner-1')
+  )
+
+  await page.evaluate(() => {
+    window.location.hash = '#/new'
+  })
+  await page.waitForSelector('.field-screen')
+  await page.waitForTimeout(350)
+  await page.evaluate(() => {
+    const original = IDBObjectStore.prototype.put
+    window.__restoreFormPut = () => {
+      IDBObjectStore.prototype.put = original
+    }
+    IDBObjectStore.prototype.put = function (...args) {
+      if (this.name === 'formDrafts') {
+        throw new DOMException('Kuota penyimpanan penuh', 'QuotaExceededError')
+      }
+      return original.apply(this, args)
+    }
+  })
+  await page
+    .locator('.field-form__field', { hasText: 'Judul pembelian' })
+    .locator('input')
+    .fill('Draft penuh')
+  await page.waitForTimeout(900)
+  const quotaStatus = await page.locator('.field-draft-bar__status').innerText()
+  const quotaNotices = await page.locator('.field-inline-notice').allInnerTexts()
+  await page.evaluate(() => window.__restoreFormPut?.())
+  check(
+    'Storage penuh menampilkan kegagalan simpan draft tanpa crash',
+    quotaStatus.includes('Gagal menyimpan draft') &&
+      quotaNotices.some((text) => text.includes('Gagal menyimpan draft')),
+    JSON.stringify({ status: quotaStatus, notices: quotaNotices })
+  )
+  await page.getByRole('button', { name: 'Buang draft' }).click()
+  await page.waitForTimeout(250)
+
+  // ===== Tahap 2: Validasi per field dan peringatan duplikat =====
+  await page.evaluate(() => {
+    window.location.hash = '#/visit/visit-1/item/item-fast'
+  })
+  await page.waitForSelector('.field-screen')
+  await page.waitForTimeout(400)
+  const itemCountBeforeInvalid = (await idbReadAll(page, 'items')).length
+  await page.locator('.field-form__field', { hasText: 'Jumlah barang' }).locator('input').fill('0')
+  await page
+    .locator('.field-form__field', { hasText: 'Harga satuan' })
+    .locator('input')
+    .fill('1000')
+  await page.getByRole('button', { name: 'Simpan & tambah barang' }).click()
+  await page.waitForTimeout(350)
+  const qtyFieldError = await page
+    .locator('.field-form__field', { hasText: 'Jumlah barang' })
+    .locator('.field-form__error')
+    .innerText()
+    .catch(() => '')
+  const itemCountAfterInvalid = (await idbReadAll(page, 'items')).length
+  check(
+    'Validasi qty menampilkan pesan spesifik per field',
+    qtyFieldError.includes('Qty harus bilangan bulat minimal 1.') &&
+      itemCountAfterInvalid === itemCountBeforeInvalid,
+    JSON.stringify({ error: qtyFieldError, count: itemCountAfterInvalid })
+  )
+
+  await page.evaluate(() => {
+    window.location.hash = '#/new'
+  })
+  await page.waitForSelector('.field-screen')
+  await page.waitForTimeout(350)
+  const visitsBeforeDuplicate = (await idbReadAll(page, 'visits')).length
+  await page
+    .locator('.field-form__field', { hasText: 'Judul pembelian' })
+    .locator('input')
+    .fill('Duplikat uji')
+  await page.locator('.field-form__field', { hasText: 'Nomor batch' }).locator('input').fill('B-1')
+  await page
+    .locator('.field-form__field', { hasText: 'Nama supplier / toko' })
+    .locator('input')
+    .fill('Supplier Uji')
+  await page
+    .locator('.field-form__field', { hasText: 'Nomor invoice supplier' })
+    .locator('input')
+    .fill('INV-1')
+  await page.locator('details.field-later summary').first().click()
+  await page
+    .locator('.field-form__field', { hasText: 'Tanggal invoice' })
+    .locator('input')
+    .fill('2026-12-16')
+  await page.getByRole('button', { name: 'Simpan & lanjut ke barang' }).click()
+  await page.waitForSelector('.field-duplicate-panel')
+  const duplicateWarningText = await page.locator('.field-duplicate-panel').innerText()
+  const visitsDuringDuplicate = (await idbReadAll(page, 'visits')).length
+  check(
+    'Peringatan pembelian mirip muncul dan bisa dibatalkan',
+    duplicateWarningText.includes('Pembelian mirip sudah ada') &&
+      duplicateWarningText.includes('Nomor invoice dan supplier sama') &&
+      duplicateWarningText.includes('Tetap simpan') &&
+      visitsDuringDuplicate === visitsBeforeDuplicate,
+    JSON.stringify({ visitsDuringDuplicate, visitsBeforeDuplicate })
+  )
+  await page.locator('.field-duplicate-cancel').click()
+  await page.waitForTimeout(250)
+  check(
+    'Batal pada peringatan duplikat tidak menyimpan pembelian',
+    (await page.locator('.field-duplicate-panel').count()) === 0 &&
+      (await idbReadAll(page, 'visits')).length === visitsBeforeDuplicate
+  )
+  await page.getByRole('button', { name: 'Simpan & lanjut ke barang' }).click()
+  await page.waitForSelector('.field-duplicate-panel')
+  await page.getByRole('button', { name: 'Tetap simpan' }).click()
+  await page.waitForFunction(() => window.location.hash.includes('/item/'))
+  await page.waitForTimeout(550)
+  const visitsAfterDuplicate = await idbReadAll(page, 'visits')
+  const duplicateCreated = visitsAfterDuplicate.find((visit) => visit.name === 'Duplikat uji')
+  check(
+    'Konfirmasi tetap simpan tidak memblokir pembelian yang mirip',
+    Boolean(duplicateCreated) && visitsAfterDuplicate.length === visitsBeforeDuplicate + 1,
+    `count=${visitsAfterDuplicate.length}`
+  )
+  if (duplicateCreated) await cleanupVisit(page, duplicateCreated.id)
+
+  // ===== Tahap 5: Pencarian dan filter offline =====
+  const failedVisitId = 'visit-gagal'
+  const failedItemId = 'item-gagal'
+  await cleanupVisit(page, failedVisitId)
+  await idbApply(page, [
+    {
+      type: 'put',
+      store: 'visits',
+      value: testVisit({
+        id: failedVisitId,
+        name: 'Pembelian gagal uji',
+        supplierName: 'Toko Khusus',
+        supplierInvoiceNumber: 'INV-GAGAL-9',
+        invoiceDate: '2026-12-19',
+        syncState: 'failed',
+        syncError: 'Gagal uji',
+        updatedAt: Date.now(),
+      }),
+    },
+    {
+      type: 'put',
+      store: 'items',
+      value: testItem(failedVisitId, { id: failedItemId, name: 'Barang khusus' }),
+    },
+    {
+      type: 'put',
+      store: 'syncJobs',
+      value: {
+        visitId: failedVisitId,
+        ownerId: 'owner-1',
+        status: 'failed',
+        attempts: 2,
+        nextAttemptAt: null,
+        lastError: 'Gagal uji',
+        lastFailureKind: 'permanent',
+        updatedAt: Date.now(),
+      },
+    },
+  ])
+  await page.evaluate(() => {
+    window.location.hash = '#/sync'
+  })
+  await page.waitForTimeout(250)
+  await page.evaluate(() => {
+    window.location.hash = '#/'
+  })
+  await page.waitForSelector('.field-search input[type="search"]')
+  const searchInput = page.locator('.field-search input[type="search"]')
+  await searchInput.fill('barang khusus')
+  await page.waitForTimeout(200)
+  let searchCardTexts = await page.locator('.field-visit-card').allInnerTexts()
+  check(
+    'Pencarian offline menemukan barang di dalam pembelian',
+    searchCardTexts.length === 1 && searchCardTexts[0].includes('Pembelian gagal uji'),
+    JSON.stringify(searchCardTexts)
+  )
+
+  await searchInput.fill('')
+  await page.locator('.field-chip', { hasText: 'Gagal' }).click()
+  await page.waitForTimeout(200)
+  searchCardTexts = await page.locator('.field-visit-card').allInnerTexts()
+  check(
+    'Filter Gagal menampilkan transaksi gagal dengan status jelas',
+    searchCardTexts.length === 1 &&
+      searchCardTexts[0].includes('Pembelian gagal uji') &&
+      searchCardTexts[0].toUpperCase().includes('GAGAL'),
+    JSON.stringify(searchCardTexts)
+  )
+  await page.locator('.field-chip', { hasText: 'Belum terkirim' }).click()
+  await page.waitForTimeout(200)
+  searchCardTexts = await page.locator('.field-visit-card').allInnerTexts()
+  check(
+    'Filter Belum terkirim mencakup transaksi pending dan gagal',
+    searchCardTexts.some((text) => text.includes('Kunjungan Uji')) &&
+      searchCardTexts.some((text) => text.includes('Pembelian gagal uji')),
+    `cards=${searchCardTexts.length}`
+  )
+  await page.locator('.field-chip', { hasText: 'Semua' }).click()
+  const dateInputs = page.locator('.field-filter-dates input')
+  await dateInputs.nth(0).fill('2026-12-16')
+  await dateInputs.nth(1).fill('2026-12-16')
+  await page.waitForTimeout(200)
+  searchCardTexts = await page.locator('.field-visit-card').allInnerTexts()
+  check(
+    'Filter tanggal memakai tanggal invoice dan tetap berjalan offline',
+    searchCardTexts.some((text) => text.includes('Kunjungan Uji')) &&
+      !searchCardTexts.some((text) => text.includes('Pembelian gagal uji')),
+    JSON.stringify(searchCardTexts.map((text) => text.split('\n')[0]))
+  )
+  await dateInputs.nth(0).fill('')
+  await dateInputs.nth(1).fill('')
+  await searchInput.fill('tidak-ada-hasil-xyz')
+  await page.waitForTimeout(200)
+  const emptyFilterVisible = await page.locator('.field-empty--filter').isVisible()
+  await page.getByRole('button', { name: 'Hapus filter' }).click()
+  await page.waitForTimeout(200)
+  searchCardTexts = await page.locator('.field-visit-card').allInnerTexts()
+  check(
+    'Pencarian tanpa hasil menampilkan aksi hapus filter',
+    emptyFilterVisible &&
+      searchCardTexts.some((text) => text.includes('Kunjungan Uji')) &&
+      searchCardTexts.some((text) => text.includes('Pembelian gagal uji'))
+  )
+  await page.setViewportSize({ width: 360, height: 640 })
+  await page.waitForTimeout(200)
+  const searchOverflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+  )
+  check(
+    'Kontrol pencarian dan filter tidak overflow di 360px',
+    searchOverflow <= 0,
+    `${searchOverflow}`
+  )
+  await page.setViewportSize({ width: 390, height: 844 })
+
+  // ===== Tahap 6: Backup dan pemulihan =====
+  await page.evaluate(() => {
+    window.location.hash = '#/device'
+  })
+  await page.waitForSelector('#backup-title')
+  const backupBefore = {
+    visits: await idbReadAll(page, 'visits'),
+    items: await idbReadAll(page, 'items'),
+    photos: await idbReadAll(page, 'photos'),
+    measurements: await idbReadAll(page, 'measurements'),
+  }
+  const [backupDownload] = await Promise.all([
+    page.waitForEvent('download', { timeout: 15000 }),
+    page.getByRole('button', { name: 'Ekspor backup' }).click(),
+  ])
+  const backupPath = await backupDownload.path()
+  const backupText = fs.readFileSync(backupPath, 'utf8')
+  const backupJson = JSON.parse(backupText)
+  check(
+    'Ekspor backup menghasilkan JSON berisi data dan foto lokal',
+    backupJson.format === 'dsi-purchase-backup' &&
+      backupJson.version === 1 &&
+      backupDownload.suggestedFilename().startsWith('dsi-purchase-backup-') &&
+      backupJson.summary.visits === backupBefore.visits.length &&
+      backupJson.summary.items === backupBefore.items.length &&
+      backupJson.summary.photos === backupBefore.photos.length &&
+      backupJson.data.photos.some(
+        (photo) => typeof photo.blobBase64 === 'string' && photo.blobBase64.length > 0
+      ),
+    JSON.stringify({
+      file: backupDownload.suggestedFilename(),
+      visits: backupJson.summary.visits,
+      items: backupJson.summary.items,
+      photos: backupJson.summary.photos,
+    })
+  )
+  check(
+    'Backup tidak memuat token, password, atau kredensial',
+    !backupText.includes('test-token') &&
+      !backupText.includes('purchase-field-api-token') &&
+      !/"password"\s*:/i.test(backupText)
+  )
+
+  await page.locator('.field-backup-input').setInputFiles({
+    name: 'rusak.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify({ format: 'bukan-backup', version: 1 })),
+  })
+  await page.waitForTimeout(350)
+  const corruptBackupBanner = await page
+    .locator('.field-banner--error')
+    .innerText()
+    .catch(() => '')
+  const afterCorruptImport = await idbReadAll(page, 'visits')
+  check(
+    'Import menolak file bukan backup tanpa mengubah data',
+    corruptBackupBanner.includes('bukan backup') &&
+      afterCorruptImport.length === backupBefore.visits.length,
+    corruptBackupBanner.replace(/\n/g, ' | ').slice(0, 200)
+  )
+
+  await cleanupVisit(page, 'visit-ready')
+  await cleanupVisit(page, 'visit-extra')
+  await idbApply(page, [
+    {
+      type: 'put',
+      store: 'visits',
+      value: testVisit({ id: 'visit-extra', name: 'Pembelian ekstra' }),
+    },
+    {
+      type: 'put',
+      store: 'items',
+      value: testItem('visit-extra', { id: 'item-extra', name: 'Barang ekstra' }),
+    },
+  ])
+  const backupBuffer = Buffer.from(backupText)
+  await page.locator('.field-backup-input').setInputFiles({
+    name: 'backup-uji.json',
+    mimeType: 'application/json',
+    buffer: backupBuffer,
+  })
+  await page.waitForSelector('.field-backup-preview')
+  const backupPreviewText = await page.locator('.field-backup-preview').innerText()
+  const visitsAtPreview = await idbReadAll(page, 'visits')
+  check(
+    'Preview backup menampilkan ringkasan sebelum menimpa data aktif',
+    backupPreviewText.includes('Backup siap dipulihkan') &&
+      backupPreviewText.includes('Konfirmasi pulihkan') &&
+      backupPreviewText.includes('mengganti seluruh data lokal') &&
+      backupPreviewText.includes(String(backupJson.summary.visits)) &&
+      visitsAtPreview.some((visit) => visit.id === 'visit-extra') &&
+      !visitsAtPreview.some((visit) => visit.id === 'visit-ready'),
+    backupPreviewText.replace(/\n/g, ' | ').slice(0, 220)
+  )
+  await page.locator('.field-backup-preview').getByRole('button', { name: 'Batal' }).click()
+  await page.waitForTimeout(250)
+  const visitsAfterCancelImport = await idbReadAll(page, 'visits')
+  check(
+    'Batal memulihkan backup tidak mengubah data aktif',
+    (await page.locator('.field-backup-preview').count()) === 0 &&
+      visitsAfterCancelImport.some((visit) => visit.id === 'visit-extra')
+  )
+
+  await page.locator('.field-backup-input').setInputFiles({
+    name: 'backup-uji.json',
+    mimeType: 'application/json',
+    buffer: backupBuffer,
+  })
+  await page.waitForSelector('.field-backup-preview')
+  await page.getByRole('button', { name: 'Konfirmasi pulihkan' }).click()
+  await page.waitForFunction(
+    () =>
+      document.querySelector('.field-banner--success')?.textContent?.includes('Backup dipulihkan'),
+    null,
+    { timeout: 15000 }
+  )
+  await page.waitForTimeout(600)
+  const restoredVisits = await idbReadAll(page, 'visits')
+  const restoredItems = await idbReadAll(page, 'items')
+  const restoredPhotos = await idbReadAll(page, 'photos')
+  const restoredMeasurements = await idbReadAll(page, 'measurements')
+  check(
+    'Konfirmasi memulihkan backup tanpa korupsi data',
+    restoredVisits.length === backupBefore.visits.length &&
+      restoredItems.length === backupBefore.items.length &&
+      restoredPhotos.length === backupBefore.photos.length &&
+      restoredMeasurements.length === backupBefore.measurements.length &&
+      restoredVisits.some((visit) => visit.id === 'visit-ready') &&
+      !restoredVisits.some((visit) => visit.id === 'visit-extra') &&
+      restoredPhotos.some((photo) => photo.blob?.__blob === true && photo.blob.size > 0),
+    JSON.stringify({
+      visits: restoredVisits.length,
+      items: restoredItems.length,
+      photos: restoredPhotos.length,
+      measurements: restoredMeasurements.length,
+    })
+  )
+
+  // ===== Tahap 3: Antrean sinkronisasi, retry, dan idempotency =====
+  const syncVisitId = 'visit-sync'
+  const syncItemId = 'item-sync'
+  const autoVisitId = 'visit-auto'
+  const autoItemId = 'item-auto'
+  await cleanupVisit(page, syncVisitId)
+  await cleanupVisit(page, autoVisitId)
+  await idbApply(page, [
+    { type: 'put', store: 'visits', value: testVisit({ id: syncVisitId, name: 'Uji sync' }) },
+    {
+      type: 'put',
+      store: 'items',
+      value: testItem(syncVisitId, { id: syncItemId, name: 'Barang sync' }),
+    },
+    {
+      type: 'put',
+      store: 'syncJobs',
+      value: {
+        visitId: syncVisitId,
+        ownerId: 'owner-1',
+        status: 'failed',
+        attempts: 1,
+        nextAttemptAt: null,
+        lastError: 'Gagal sebelumnya',
+        lastFailureKind: 'permanent',
+        updatedAt: Date.now(),
+      },
+    },
+    { type: 'put', store: 'visits', value: testVisit({ id: autoVisitId, name: 'Uji auto retry' }) },
+    {
+      type: 'put',
+      store: 'items',
+      value: testItem(autoVisitId, { id: autoItemId, name: 'Barang auto retry' }),
+    },
+    {
+      type: 'put',
+      store: 'syncJobs',
+      value: {
+        visitId: autoVisitId,
+        ownerId: 'owner-1',
+        status: 'failed',
+        attempts: 1,
+        nextAttemptAt: Date.now() + 60000,
+        lastError: 'Gagal sementara',
+        lastFailureKind: 'transient',
+        updatedAt: Date.now(),
+      },
+    },
+  ])
+
+  const syncRequests = []
+  let syncMode = 'fail-once'
+  let holdReached = null
+  let releaseHold = null
+  const holdPromise = new Promise((resolve) => {
+    holdReached = resolve
+  })
+  await page.route('**/api/mobile/capture/**', async (route) => {
+    const request = route.request()
+    const url = request.url()
+    const method = request.method()
+    let body = null
+    try {
+      body = request.postDataJSON()
+    } catch {
+      body = null
+    }
+    syncRequests.push({ method, url, body })
+
+    if (url.includes('/capture/bootstrap')) {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          user: { id: 'owner-1', username: 'tester', fullName: 'Tester', role: 'procurement' },
+          serverTime: new Date().toISOString(),
+          captureTablesReady: true,
+          limits: { suppliers: 0, products: 0, batches: 0 },
+          truncated: { suppliers: false, products: false, batches: false },
+          masters: {
+            suppliers: [],
+            products: [],
+            batches: [],
+            warehouses: [],
+            divisions: [],
+            categories: [],
+            types: [],
+            units: [],
+            variants: [],
+          },
+          capture: { visits: [], items: [], photos: [], measurements: [], references: [] },
+          counts: {
+            suppliers: 0,
+            products: 0,
+            variants: 0,
+            batches: 0,
+            visits: 0,
+            items: 0,
+            photos: 0,
+          },
+        }),
+      })
+      return
+    }
+
+    if (url.endsWith('/visits/visit-sync') && syncMode === 'fail-once') {
+      await route.abort('failed')
+      return
+    }
+    if (url.endsWith('/visits/visit-sync') && syncMode === 'hold') {
+      syncMode = 'success'
+      holdReached?.()
+      await new Promise((resolve) => {
+        releaseHold = resolve
+      })
+    }
+    if (url.includes('/photos/')) {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ path: '/photos/uji.jpg', sha256: 'uji' }),
+      })
+      return
+    }
+    if (url.endsWith('/submit')) {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ status: 'finalized', message: 'ok' }),
+      })
+      return
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        version: body?.version ?? 1,
+        variantId: body?.variantId ?? null,
+      }),
+    })
+  })
+
+  await context.setOffline(false)
+  await page.waitForTimeout(400)
+  await page.evaluate(() => {
+    window.location.hash = '#/sync'
+  })
+  await page.waitForSelector('.field-sync-queue')
+  await page.waitForTimeout(400)
+  const pendingQueueRow = page.locator('.field-sync-job', { hasText: 'Kunjungan Uji' }).first()
+  const syncQueueRow = page.locator('.field-sync-job', { hasText: 'Uji sync' })
+  await syncQueueRow.waitFor()
+  check(
+    'Antrean per transaksi menampilkan status Belum dikirim dan Gagal',
+    (await pendingQueueRow.innerText()).includes('Belum dikirim') &&
+      (await syncQueueRow.innerText()).includes('Gagal'),
+    JSON.stringify({
+      pending: (await pendingQueueRow.innerText()).replace(/\n/g, ' | ').slice(0, 120),
+      failed: (await syncQueueRow.innerText()).replace(/\n/g, ' | ').slice(0, 160),
+    })
+  )
+
+  await syncQueueRow.getByRole('button', { name: 'Coba lagi' }).click()
+  await waitUntil(async () => {
+    const state = await readSyncTestState(page, syncVisitId, syncItemId)
+    return (
+      state.job?.status === 'failed' &&
+      state.job.lastFailureKind === 'transient' &&
+      state.job.attempts >= 2 &&
+      typeof state.job.nextAttemptAt === 'number' &&
+      state.job.nextAttemptAt > Date.now()
+    )
+  }, 8000)
+  await page.waitForTimeout(300)
+  const failedSyncRowText = await syncQueueRow.innerText()
+  const visitSyncRequestsAfterFail = syncRequests.filter((request) =>
+    request.url.endsWith('/visits/visit-sync')
+  )
+  check(
+    'Transaksi gagal sementara menampilkan Gagal, percobaan, dan jadwal retry',
+    failedSyncRowText.includes('Gagal') &&
+      failedSyncRowText.includes('Percobaan ke-2') &&
+      failedSyncRowText.includes('otomatis dicoba lagi') &&
+      visitSyncRequestsAfterFail.length === 1,
+    failedSyncRowText.replace(/\n/g, ' | ').slice(0, 220)
+  )
+
+  syncMode = 'hold'
+  await syncQueueRow.getByRole('button', { name: 'Coba lagi' }).click()
+  await holdPromise
+  await page.waitForTimeout(150)
+  const syncingRowText = await page.locator('.field-sync-job', { hasText: 'Uji sync' }).innerText()
+  const syncingJob = (await idbReadAll(page, 'syncJobs')).find((job) => job.visitId === syncVisitId)
+  check(
+    'Status Mengirim terlihat saat transaksi sedang dikirim',
+    syncingRowText.includes('Mengirim') && syncingJob?.status === 'syncing',
+    JSON.stringify({ row: syncingRowText.replace(/\n/g, ' | '), db: syncingJob?.status })
+  )
+  releaseHold?.()
+  await waitUntil(async () => {
+    const state = await readSyncTestState(page, syncVisitId, syncItemId)
+    return (
+      state.job?.status === 'sent' &&
+      state.job.attempts === 0 &&
+      state.visit?.syncState === 'synced' &&
+      state.item?.syncState === 'synced'
+    )
+  }, 8000)
+  const visitSyncRequests = syncRequests.filter((request) =>
+    request.url.endsWith('/visits/visit-sync')
+  )
+  const itemSyncRequests = syncRequests.filter((request) =>
+    request.url.endsWith('/items/item-sync')
+  )
+  check(
+    'Retry memakai URL, versi, dan payload yang sama (idempoten)',
+    visitSyncRequests.length === 2 &&
+      visitSyncRequests[0].method === 'PUT' &&
+      JSON.stringify(visitSyncRequests[0].body) === JSON.stringify(visitSyncRequests[1].body) &&
+      itemSyncRequests.length === 1,
+    JSON.stringify({
+      visitRequests: visitSyncRequests.length,
+      sameBody:
+        visitSyncRequests.length === 2 &&
+        JSON.stringify(visitSyncRequests[0].body) === JSON.stringify(visitSyncRequests[1].body),
+      itemRequests: itemSyncRequests.length,
+      urls: syncRequests.map(
+        (request) => request.url.split('/api/mobile/capture/')[1] ?? request.url
+      ),
+    })
+  )
+  await page.evaluate(() => {
+    window.location.hash = '#/'
+  })
+  await page.waitForFunction(() =>
+    [...document.querySelectorAll('.field-visit-card')].some(
+      (card) => card.textContent?.includes('Uji sync') && card.textContent?.includes('Terkirim')
+    )
+  )
+  check('Kartu transaksi menampilkan status Terkirim setelah sinkronisasi', true)
+
+  await page.evaluate(async (visitId) => {
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open('purchase-field-v1')
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction('syncJobs', 'readwrite')
+      const store = tx.objectStore('syncJobs')
+      const get = store.get(visitId)
+      get.onsuccess = () => {
+        const job = get.result
+        if (!job) {
+          tx.abort()
+          reject(new Error('job tidak ditemukan'))
+          return
+        }
+        store.put({ ...job, nextAttemptAt: Date.now() - 1000 })
+      }
+      tx.oncomplete = () => resolve(true)
+      tx.onerror = () => reject(tx.error)
+      tx.onabort = () => reject(tx.error)
+    })
+    db.close()
+  }, autoVisitId)
+  await page.evaluate(() => {
+    window.location.hash = '#/device'
+  })
+  await page.waitForTimeout(300)
+  await page.evaluate(() => {
+    window.location.hash = '#/sync'
+  })
+  await page.waitForTimeout(400)
+  await waitUntil(async () => {
+    const state = await readSyncTestState(page, autoVisitId, autoItemId)
+    return (
+      state.job?.status === 'sent' &&
+      state.visit?.syncState === 'synced' &&
+      state.item?.syncState === 'synced'
+    )
+  }, 10000)
+  const autoVisitRequests = syncRequests.filter((request) =>
+    request.url.endsWith('/visits/visit-auto')
+  )
+  const autoItemRequests = syncRequests.filter((request) =>
+    request.url.endsWith('/items/item-auto')
+  )
+  check(
+    'Retry otomatis menjalankan transaksi terjadwal secara diam-diam',
+    autoVisitRequests.length === 1 && autoItemRequests.length === 1,
+    JSON.stringify({
+      visitAuto: autoVisitRequests.length,
+      itemAuto: autoItemRequests.length,
+    })
+  )
+
+  // ===== Tahap 4: Riwayat dan audit =====
+  await page.evaluate(() => {
+    window.location.hash = '#/visit/visit-sync'
+  })
+  await page.waitForSelector('.field-audit-card')
+  await page.waitForFunction(
+    () => document.querySelector('.field-audit-card')?.textContent?.includes('Terkirim ke server'),
+    null,
+    { timeout: 8000 }
+  )
+  const auditTimelineText = await page.locator('.field-audit-card').innerText()
+  const auditRows = await idbReadAll(page, 'auditLog')
+  check(
+    'Detail pembelian menampilkan timeline riwayat perubahan',
+    auditTimelineText.includes('Jejak perubahan') &&
+      auditTimelineText.includes('Terkirim ke server') &&
+      auditRows.some((row) => row.visitId === syncVisitId && row.type === 'sync_succeeded'),
+    auditTimelineText.replace(/\n/g, ' | ').slice(0, 220)
+  )
+  check(
+    'Log audit tidak memuat token atau password',
+    !JSON.stringify(auditRows).includes('test-token') &&
+      !JSON.stringify(auditRows).includes('purchase-field-api-token') &&
+      !/password\s*[:=]/i.test(JSON.stringify(auditRows))
   )
 
   check('Tidak ada error console/runtime', errors.length === 0, errors.slice(0, 3).join(' | '))

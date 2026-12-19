@@ -509,6 +509,151 @@
   margin-top: 2px;
 }
 
+.field-duplicate-panel h3 {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.field-duplicate-panel > p {
+  margin: 0 0 10px;
+}
+
+.field-duplicate-list {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.field-duplicate-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+
+.field-duplicate-list li > div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.field-duplicate-list strong {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.field-duplicate-list span {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.field-sync-inline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.field-sync-inline > div {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.field-sync-badge {
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.field-sync-badge.is-sent {
+  color: var(--tone-success-fg);
+}
+
+.field-sync-badge.is-syncing {
+  color: var(--accent-strong);
+}
+
+.field-sync-badge.is-failed {
+  color: var(--tone-danger-fg);
+}
+
+.field-sync-badge.is-pending {
+  color: var(--tone-warning-fg);
+}
+
+.field-inline-error {
+  margin: 8px 0 0;
+  color: var(--tone-danger-fg);
+  font-size: 11.5px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.field-audit-card .field-card__head > svg {
+  color: var(--muted);
+}
+
+.field-audit-timeline {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.field-audit-timeline li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.field-audit-timeline__dot {
+  width: 8px;
+  height: 8px;
+  margin-top: 5px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.field-audit-timeline__body {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.field-audit-timeline__body strong {
+  font-size: 12px;
+}
+
+.field-audit-timeline__body span {
+  color: var(--ink-2);
+  font-size: 11.5px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.field-audit-timeline__body small {
+  color: var(--muted);
+  font-size: 10.5px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
 .field-duplicate-panel .field-inline-notice,
 .field-duplicate-actions {
   grid-column: 1 / -1;

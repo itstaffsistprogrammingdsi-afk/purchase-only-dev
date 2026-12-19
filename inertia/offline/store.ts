@@ -75,6 +75,9 @@ export type LocalVisit = {
   submittedAt?: number | null
   submitMutationId?: string | null
   fieldFinalizedAt?: string | null
+  createdAt?: number
+  createdBy?: string | null
+  updatedBy?: string | null
   updatedAt: number
 }
 
@@ -180,6 +183,7 @@ export type LocalMeasurement = {
 export type VisitDraftSummary = LocalVisit & {
   itemCount: number
   photoCount: number
+  itemSearch: string
 }
 
 export type MasterOptions = Record<MasterKind, MasterRecord[]>
@@ -195,6 +199,41 @@ export type OutboxRecord = {
   attempts: number
   nextAttemptAt: string
   lastError?: string
+}
+
+export type FormDraftRecord = {
+  id: string
+  ownerId: string
+  visitId: string
+  kind: 'new' | 'edit'
+  values: Record<string, unknown>
+  updatedAt: number
+}
+
+export type SyncJobStatus = 'pending' | 'syncing' | 'failed' | 'sent'
+
+export type SyncJobRecord = {
+  visitId: string
+  ownerId: string
+  status: SyncJobStatus
+  attempts: number
+  nextAttemptAt: number | null
+  lastError: string | null
+  lastFailureKind: 'auth' | 'transient' | 'conflict' | 'permanent' | null
+  updatedAt: number
+}
+
+export type AuditLogRecord = {
+  id?: number
+  ownerId: string
+  visitId: string
+  entityId?: string | null
+  type: string
+  at: number
+  actorUserId?: string | null
+  actorName?: string | null
+  deviceId?: string | null
+  summary?: string | null
 }
 
 export type BootstrapSummary = {
@@ -214,6 +253,9 @@ class FieldPurchasingDatabase extends Dexie {
   photos!: Table<LocalPhoto, string>
   measurements!: Table<LocalMeasurement, string>
   outbox!: Table<OutboxRecord, number>
+  formDrafts!: Table<FormDraftRecord, string>
+  syncJobs!: Table<SyncJobRecord, string>
+  auditLog!: Table<AuditLogRecord, number>
 
   constructor() {
     super('purchase-field-v1')
@@ -281,6 +323,23 @@ class FieldPurchasingDatabase extends Dexie {
             row.variantGroup = row.variantGroup ?? null
           })
       })
+
+    /**
+     * Tabel baru untuk draft form, antrean sinkronisasi per pembelian, dan
+     * riwayat perubahan. Tidak ada tabel/field lama yang dihapus atau diubah.
+     */
+    this.version(4).stores({
+      meta: 'key',
+      masters: 'id, kind, name, code, updatedAt',
+      visits: 'id, updatedAt, syncState',
+      items: 'id, visitId, updatedAt, syncState',
+      photos: 'id, itemId, side, syncState',
+      measurements: 'id, itemId, syncState',
+      outbox: '++id, status, nextAttemptAt, entityType',
+      formDrafts: 'id, ownerId, updatedAt',
+      syncJobs: 'visitId, ownerId, status, nextAttemptAt',
+      auditLog: '++id, ownerId, visitId, at',
+    })
   }
 }
 
@@ -639,6 +698,10 @@ export async function localDraftSummaries(): Promise<VisitDraftSummary[]> {
       ...visit,
       itemCount: visitItems.length,
       photoCount: photos.filter((photo) => itemIds.has(photo.itemId)).length,
+      itemSearch: visitItems
+        .flatMap((item) => [item.name, item.code, item.variantName, item.variantCode])
+        .filter(Boolean)
+        .join(' '),
     }
   })
 }
@@ -673,6 +736,9 @@ export function emptyVisit(ownerId: string): LocalVisit {
     version: 1,
     dirty: true,
     syncState: 'pending',
+    createdAt: Date.now(),
+    createdBy: null,
+    updatedBy: null,
     updatedAt: Date.now(),
   }
 }
@@ -711,6 +777,134 @@ export function emptyItem(visit: LocalVisit, ownerId: string): LocalItem {
     syncState: 'pending',
     updatedAt: Date.now(),
   }
+}
+
+export function newVisitDraftId(ownerId: string) {
+  return `new:${ownerId}`
+}
+
+export function editVisitDraftId(visitId: string) {
+  return `edit:${visitId}`
+}
+
+export async function getFormDraft(id: string) {
+  return fieldDb.formDrafts.get(id)
+}
+
+export async function saveFormDraft(draft: FormDraftRecord) {
+  await fieldDb.formDrafts.put(draft)
+}
+
+export async function deleteFormDraft(id: string) {
+  await fieldDb.formDrafts.delete(id)
+}
+
+export async function listFormDrafts(ownerId: string) {
+  return fieldDb.formDrafts.where('ownerId').equals(ownerId).toArray()
+}
+
+export async function getSyncJob(visitId: string) {
+  return fieldDb.syncJobs.get(visitId)
+}
+
+export async function saveSyncJob(job: SyncJobRecord) {
+  await fieldDb.syncJobs.put(job)
+}
+
+export async function listSyncJobs(ownerId: string) {
+  return fieldDb.syncJobs.where('ownerId').equals(ownerId).toArray()
+}
+
+export async function deleteSyncJob(visitId: string) {
+  await fieldDb.syncJobs.delete(visitId)
+}
+
+export type ActorIdentity = {
+  userId: string | null
+  name: string | null
+  deviceId: string | null
+}
+
+export async function currentActor(): Promise<ActorIdentity> {
+  const [user, deviceId] = await Promise.all([
+    getMeta<{ id?: string; username?: string; fullName?: string | null }>('user'),
+    getMeta<string>('deviceId'),
+  ])
+  return {
+    userId: user?.id ?? null,
+    name: user?.fullName?.trim() || user?.username?.trim() || null,
+    deviceId: typeof deviceId === 'string' && deviceId ? deviceId : null,
+  }
+}
+
+function stripControlCharacters(value: string) {
+  let output = ''
+  for (const char of value) {
+    const code = char.codePointAt(0) ?? 0
+    output += code < 32 || code === 127 ? ' ' : char
+  }
+  return output
+}
+
+export function sanitizeAuditSummary(value: string | null | undefined) {
+  if (!value) return null
+  const cleaned = stripControlCharacters(value)
+    .replace(/Bearer\s+[A-Za-z0-9._~+/=-]+/gi, 'Bearer [disembunyikan]')
+    .replace(/\b(password|passwd|token|secret|authorization)\s*[:=]\s*\S+/gi, '$1=[disembunyikan]')
+    .replace(/\s+/g, ' ')
+    .trim()
+  if (!cleaned) return null
+  return cleaned.slice(0, 180)
+}
+
+/**
+ * Riwayat bersifat best-effort: kegagalan menulis audit tidak boleh
+ * menggagalkan penyimpanan data utama.
+ */
+export async function recordAudit(input: {
+  ownerId: string
+  visitId: string
+  type: string
+  entityId?: string | null
+  summary?: string | null
+  at?: number
+  actor?: Partial<ActorIdentity>
+}) {
+  try {
+    const actor =
+      input.actor?.userId || input.actor?.deviceId
+        ? {
+            userId: input.actor.userId ?? null,
+            name: input.actor.name ?? null,
+            deviceId: input.actor.deviceId ?? null,
+          }
+        : await currentActor()
+    const row: AuditLogRecord = {
+      ownerId: input.ownerId,
+      visitId: input.visitId,
+      entityId: input.entityId ?? null,
+      type: input.type,
+      at: input.at ?? Date.now(),
+      actorUserId: actor.userId,
+      actorName: actor.name,
+      deviceId: actor.deviceId,
+      summary: sanitizeAuditSummary(input.summary),
+    }
+    await fieldDb.auditLog.add(row)
+  } catch {
+    // Audit tidak boleh menghentikan alur simpan utama.
+  }
+}
+
+export async function listAuditForVisit(visitId: string, limit = 30) {
+  const rows = await fieldDb.auditLog.where('visitId').equals(visitId).toArray()
+  return rows.sort((left, right) => right.at - left.at).slice(0, limit)
+}
+
+export async function clearAuditForOwner(ownerId: string) {
+  const rows = await fieldDb.auditLog.where('ownerId').equals(ownerId).toArray()
+  const ids = rows.map((row) => row.id).filter((id): id is number => typeof id === 'number')
+  if (ids.length > 0) await fieldDb.auditLog.bulkDelete(ids)
 }
 
 export type StorageStatus = {

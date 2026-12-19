@@ -1,6 +1,25 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { currencyOptions } from '@shared/currencies'
-import { saveVisit, type LocalVisit, type MasterOptions } from './store'
+import { findDuplicateVisits, type DuplicateMatch } from '@shared/purchase_duplicate'
+import {
+  parseCountryCodes,
+  validateVisitForm,
+  type ValidationIssue,
+} from '@shared/purchase_validation'
+import {
+  currentActor,
+  deleteFormDraft,
+  editVisitDraftId,
+  getFormDraft,
+  listItems,
+  listLocalVisits,
+  newVisitDraftId,
+  recordAudit,
+  saveFormDraft,
+  saveVisit,
+  type LocalVisit,
+  type MasterOptions,
+} from './store'
 import { Field, InlineNotice, ScreenHeader, Section } from './ui'
 
 type BatchMode = 'existing' | 'new'
@@ -31,6 +50,72 @@ type FormState = {
   notes: string
 }
 
+const DRAFT_STRING_FIELDS: (keyof FormState)[] = [
+  'name',
+  'batchId',
+  'batchNumber',
+  'countries',
+  'departureDate',
+  'targetCbm',
+  'supplierId',
+  'supplierName',
+  'supplierCity',
+  'supplierPhone',
+  'supplierAddress',
+  'supplierInvoiceNumber',
+  'invoiceDate',
+  'dueDate',
+  'currency',
+  'exchangeRate',
+  'warehouseId',
+  'divisionId',
+  'notes',
+]
+
+function parseDraftValues(raw: unknown): FormState | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+  const record = raw as Record<string, unknown>
+  if (record.batchMode !== 'existing' && record.batchMode !== 'new') return null
+  if (record.supplierMode !== 'existing' && record.supplierMode !== 'new') return null
+  if (record.purchaseType !== 'import' && record.purchaseType !== 'local') return null
+  for (const key of DRAFT_STRING_FIELDS) {
+    if (typeof record[key] !== 'string') return null
+  }
+  return {
+    name: record.name as string,
+    batchMode: record.batchMode,
+    batchId: record.batchId as string,
+    batchNumber: record.batchNumber as string,
+    purchaseType: record.purchaseType,
+    countries: record.countries as string,
+    departureDate: record.departureDate as string,
+    targetCbm: record.targetCbm as string,
+    supplierMode: record.supplierMode,
+    supplierId: record.supplierId as string,
+    supplierName: record.supplierName as string,
+    supplierCity: record.supplierCity as string,
+    supplierPhone: record.supplierPhone as string,
+    supplierAddress: record.supplierAddress as string,
+    supplierInvoiceNumber: record.supplierInvoiceNumber as string,
+    invoiceDate: record.invoiceDate as string,
+    dueDate: record.dueDate as string,
+    currency: record.currency as string,
+    exchangeRate: record.exchangeRate as string,
+    warehouseId: record.warehouseId as string,
+    divisionId: record.divisionId as string,
+    notes: record.notes as string,
+  }
+}
+
+function savedTimeLabel(timestamp: number | null) {
+  if (!timestamp) return ''
+  try {
+    return new Intl.DateTimeFormat('id-ID', { timeStyle: 'short' }).format(new Date(timestamp))
+  } catch {
+    return ''
+  }
+}
+
 function text(value: unknown) {
   return typeof value === 'string' ? value : ''
 }
@@ -50,14 +135,7 @@ function trimOrNull(value: string) {
 }
 
 function parseCountries(value: string) {
-  return [
-    ...new Set(
-      value
-        .split(/[,\s]+/)
-        .map((code) => code.trim().toUpperCase())
-        .filter((code) => /^[A-Z]{3}$/.test(code))
-    ),
-  ]
+  return parseCountryCodes(value)
 }
 
 function initialForm(visit: LocalVisit, options: MasterOptions): FormState {
@@ -100,6 +178,7 @@ export default function VisitForm({
   isNew,
   onSaved,
   onCancel,
+  onOpenVisit,
   setError,
 }: {
   visit: LocalVisit
@@ -107,11 +186,25 @@ export default function VisitForm({
   isNew: boolean
   onSaved: (visit: LocalVisit) => void
   onCancel: () => void
+  onOpenVisit?: (visitId: string) => void
   setError: (message: string | null) => void
 }) {
   const [form, setForm] = useState<FormState>(() => initialForm(visit, options))
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [formError, setFormError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  const [touched, setTouched] = useState(false)
+  const [draftLoaded, setDraftLoaded] = useState(false)
+  const [draftStatus, setDraftStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
+  const [draftSavedAt, setDraftSavedAt] = useState<number | null>(null)
+  const [draftMessage, setDraftMessage] = useState<string | null>(null)
+  const [duplicateMatches, setDuplicateMatches] = useState<DuplicateMatch[]>([])
+  const duplicateConfirmedRef = useRef(false)
+  const formRef = useRef(form)
+  const draftTimerRef = useRef<number | null>(null)
+  const draftVisitIdRef = useRef<string | null>(isNew ? null : visit.id)
+  const submittedRef = useRef(false)
+  const draftId = isNew ? newVisitDraftId(visit.ownerId) : editVisitDraftId(visit.id)
 
   const selectedBatch = useMemo(
     () => options.batch.find((row) => row.refId === form.batchId),
@@ -130,11 +223,169 @@ export default function VisitForm({
     [options.division, form.divisionId]
   )
 
+  useEffect(() => {
+    let active = true
+    getFormDraft(draftId)
+      .then((draft) => {
+        if (!active) return
+        if (!draft) {
+          setDraftLoaded(true)
+          return
+        }
+        const values = parseDraftValues(draft.values)
+        if (!values) {
+          void deleteFormDraft(draftId).catch(() => undefined)
+          setDraftMessage('Draft lokal rusak dan diabaikan. Form dimulai dari data awal.')
+          setDraftLoaded(true)
+          return
+        }
+        formRef.current = values
+        setForm(values)
+        if (isNew && draft.visitId) draftVisitIdRef.current = draft.visitId
+        setDraftSavedAt(draft.updatedAt)
+        setDraftStatus('saved')
+        setDraftMessage(
+          isNew
+            ? 'Draft pembelian baru dipulihkan dari penyimpanan lokal.'
+            : 'Perubahan yang belum disimpan dipulihkan dari draft lokal.'
+        )
+        setDraftLoaded(true)
+      })
+      .catch(() => {
+        if (active) {
+          setDraftMessage('Draft lokal tidak dapat dibaca.')
+          setDraftLoaded(true)
+        }
+      })
+    return () => {
+      active = false
+    }
+  }, [draftId, isNew])
+
+  function cancelDraftTimer() {
+    if (draftTimerRef.current !== null) {
+      window.clearTimeout(draftTimerRef.current)
+      draftTimerRef.current = null
+    }
+  }
+
+  const writeDraft = useCallback(
+    async (current: FormState) => {
+      const visitId = isNew ? (draftVisitIdRef.current ?? crypto.randomUUID()) : visit.id
+      if (isNew) draftVisitIdRef.current = visitId
+      const now = Date.now()
+      await saveFormDraft({
+        id: draftId,
+        ownerId: visit.ownerId,
+        visitId,
+        kind: isNew ? 'new' : 'edit',
+        values: { ...current },
+        updatedAt: now,
+      })
+      return now
+    },
+    [draftId, isNew, visit.id, visit.ownerId]
+  )
+
+  useEffect(() => {
+    formRef.current = form
+    if (!draftLoaded || !touched || saving || submittedRef.current) return
+    setDraftStatus('saving')
+    cancelDraftTimer()
+    const snapshot = form
+    draftTimerRef.current = window.setTimeout(() => {
+      draftTimerRef.current = null
+      writeDraft(snapshot)
+        .then((savedAt) => {
+          setDraftSavedAt(savedAt)
+          setDraftStatus('saved')
+          setDraftMessage(null)
+        })
+        .catch((caught) => {
+          setDraftStatus('error')
+          setDraftMessage(
+            caught instanceof Error
+              ? `Gagal menyimpan draft: ${caught.message}`
+              : 'Gagal menyimpan draft. Penyimpanan perangkat mungkin penuh.'
+          )
+        })
+    }, 500)
+    return cancelDraftTimer
+  }, [form, touched, draftLoaded, saving, draftId, isNew, visit.id, visit.ownerId, writeDraft])
+
+  useEffect(() => {
+    const flush = () => {
+      if (!touched || saving || submittedRef.current || draftTimerRef.current === null) return
+      cancelDraftTimer()
+      writeDraft(formRef.current)
+        .then((savedAt) => {
+          setDraftSavedAt(savedAt)
+          setDraftStatus('saved')
+        })
+        .catch(() => setDraftStatus('error'))
+    }
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') flush()
+    }
+    window.addEventListener('pagehide', flush)
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      window.removeEventListener('pagehide', flush)
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
+  }, [touched, saving, draftId, isNew, visit.id, visit.ownerId, writeDraft])
+
+  async function discardDraft(resetValues: FormState) {
+    cancelDraftTimer()
+    try {
+      await deleteFormDraft(draftId)
+    } catch {
+      // Draft yang gagal dihapus tetap tidak menghentikan reset form.
+    }
+    if (isNew) draftVisitIdRef.current = null
+    duplicateConfirmedRef.current = false
+    setDuplicateMatches([])
+    formRef.current = resetValues
+    setForm(resetValues)
+    setFieldErrors({})
+    setFormError(null)
+    setTouched(false)
+    setDraftStatus('idle')
+    setDraftSavedAt(null)
+    setDraftMessage('Draft dihapus. Form dikembalikan ke data awal.')
+    if (!isNew) {
+      await recordAudit({
+        ownerId: visit.ownerId,
+        visitId: visit.id,
+        type: 'draft_discarded',
+        summary: 'Draft perubahan pada form pembelian dibuang.',
+      })
+    }
+  }
+
+  function applyFieldErrors(issues: ValidationIssue[]) {
+    const next: Record<string, string> = {}
+    for (const issue of issues) {
+      if (!next[issue.field]) next[issue.field] = issue.message
+    }
+    setFieldErrors(next)
+  }
+
   function update<K extends keyof FormState>(key: K, value: FormState[K]) {
+    setTouched(true)
+    setFormError(null)
+    setFieldErrors((current) => {
+      if (!current[key]) return current
+      const next = { ...current }
+      delete next[key]
+      return next
+    })
     setForm((current) => ({ ...current, [key]: value }))
   }
 
   function chooseBatch(batchId: string) {
+    setTouched(true)
+    setFormError(null)
     const batch = options.batch.find((row) => row.refId === batchId)
     setForm((current) => ({
       ...current,
@@ -156,6 +407,8 @@ export default function VisitForm({
   }
 
   function chooseSupplier(supplierId: string) {
+    setTouched(true)
+    setFormError(null)
     const supplier = options.supplier.find((row) => row.refId === supplierId)
     setForm((current) => ({
       ...current,
@@ -166,32 +419,70 @@ export default function VisitForm({
     }))
   }
 
-  async function submit() {
-    const errors: string[] = []
-    if (!form.name.trim()) errors.push('Judul pembelian wajib diisi.')
-    if (form.batchMode === 'existing' && !form.batchId) errors.push('Pilih batch.')
-    if (form.batchMode === 'new' && !form.batchNumber.trim()) errors.push('Isi nomor batch baru.')
-    if (form.purchaseType === 'import' && parseCountries(form.countries).length === 0) {
-      errors.push('Batch impor membutuhkan minimal satu kode negara 3 huruf.')
+  async function findHeaderDuplicates(current: FormState) {
+    const allLocalVisits = await listLocalVisits()
+    const existing = allLocalVisits.filter((row) => row.ownerId === visit.ownerId)
+    const others = existing.filter((row) => (isNew ? true : row.id !== visit.id))
+    const withItems = await Promise.all(
+      others.map(async (row) => ({
+        ...row,
+        items: await listItems(row.id),
+      }))
+    )
+    const candidateSupplier = options.supplier.find((row) => row.refId === current.supplierId)
+    const candidateBatch = options.batch.find((row) => row.refId === current.batchId)
+    const candidate = {
+      supplierId: current.supplierMode === 'existing' ? current.supplierId || null : null,
+      supplierName:
+        current.supplierMode === 'existing'
+          ? (candidateSupplier?.name ?? trimOrNull(current.supplierName))
+          : trimOrNull(current.supplierName),
+      supplierInvoiceNumber: trimOrNull(current.supplierInvoiceNumber),
+      invoiceDate: trimOrNull(current.invoiceDate),
+      purchaseBatchId: current.batchMode === 'existing' ? current.batchId || null : null,
+      batchNumber:
+        current.batchMode === 'existing'
+          ? (candidateBatch?.name ?? trimOrNull(current.batchNumber))
+          : trimOrNull(current.batchNumber),
+      items: [],
     }
-    if (form.supplierMode === 'existing' && !form.supplierId) errors.push('Pilih supplier.')
-    if (form.supplierMode === 'new' && !form.supplierName.trim()) {
-      errors.push('Isi nama supplier baru.')
-    }
-    if (options.warehouse.length > 0 && !form.warehouseId) {
-      errors.push('Pilih gudang tujuan default.')
-    }
-    if (options.division.length > 0 && !form.divisionId) {
-      errors.push('Pilih divisi tujuan default.')
-    }
+    return findDuplicateVisits(candidate, withItems, {
+      excludeId: isNew ? null : visit.id,
+      limit: 3,
+    })
+  }
 
-    if (errors.length > 0) {
-      setFormError(errors[0])
+  async function submit() {
+    const issues = validateVisitForm(
+      {
+        ...form,
+      },
+      {
+        hasWarehouseOptions: options.warehouse.length > 0,
+        hasDivisionOptions: options.division.length > 0,
+      }
+    )
+    if (issues.length > 0) {
+      applyFieldErrors(issues)
+      setFormError(issues[0].message)
       return
+    }
+    setFieldErrors({})
+    setFormError(null)
+
+    if (!duplicateConfirmedRef.current) {
+      try {
+        const duplicates = await findHeaderDuplicates(form)
+        if (duplicates.length > 0) {
+          setDuplicateMatches(duplicates)
+          return
+        }
+      } catch {
+        // Pemeriksaan duplikat bersifat peringatan; kegagalan membaca data lokal tidak memblokir simpan.
+      }
     }
 
     setSaving(true)
-    setFormError(null)
     setError(null)
 
     try {
@@ -203,9 +494,13 @@ export default function VisitForm({
         form.supplierMode === 'existing'
           ? (selectedSupplier?.name ?? trimOrNull(form.supplierName))
           : trimOrNull(form.supplierName)
+      const actor = await currentActor()
+      const now = Date.now()
+      const visitId = isNew ? (draftVisitIdRef.current ?? visit.id) : visit.id
 
       const next: LocalVisit = {
         ...visit,
+        id: visitId,
         name: form.name.trim(),
         supplierId: form.supplierMode === 'existing' ? form.supplierId || null : null,
         supplierName,
@@ -234,10 +529,27 @@ export default function VisitForm({
         version: isNew ? 1 : visit.version + 1,
         dirty: true,
         syncState: 'pending',
-        updatedAt: Date.now(),
+        createdAt: visit.createdAt ?? now,
+        createdBy: visit.createdBy ?? actor.name ?? actor.userId ?? null,
+        updatedBy: actor.name ?? actor.userId ?? null,
+        updatedAt: now,
       }
 
       await saveVisit(next)
+      await deleteFormDraft(draftId).catch(() => undefined)
+      cancelDraftTimer()
+      submittedRef.current = true
+      await recordAudit({
+        ownerId: visit.ownerId,
+        visitId: next.id,
+        entityId: next.id,
+        type: isNew ? 'visit_created' : 'visit_updated',
+        summary: isNew
+          ? `Pembelian "${next.name}" dibuat.`
+          : `Pembelian "${next.name}" diperbarui.`,
+      })
+      duplicateConfirmedRef.current = false
+      setDuplicateMatches([])
       onSaved(next)
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Gagal menyimpan pembelian.')
@@ -256,10 +568,84 @@ export default function VisitForm({
 
       <div className="field-step-banner">Langkah 1 dari 3 · Isi data pembelian</div>
 
+      {(draftStatus !== 'idle' || draftLoaded) && (
+        <div className="field-draft-bar" role="status" aria-live="polite">
+          <span className="field-draft-bar__status" data-draft-status={draftStatus}>
+            {draftStatus === 'saving'
+              ? 'Menyimpan draft…'
+              : draftStatus === 'error'
+                ? 'Gagal menyimpan draft di perangkat.'
+                : draftStatus === 'saved'
+                  ? `Tersimpan lokal${draftSavedAt ? ` · ${savedTimeLabel(draftSavedAt)}` : ''}`
+                  : 'Draft otomatis tersimpan di perangkat saat Anda mengetik.'}
+          </span>
+          {(touched || draftStatus === 'saved' || draftStatus === 'error') && (
+            <button
+              type="button"
+              className="field-link-button"
+              onClick={() => void discardDraft(initialForm(visit, options))}
+              disabled={saving}
+            >
+              Buang draft
+            </button>
+          )}
+        </div>
+      )}
+
+      {draftMessage && <InlineNotice tone="info">{draftMessage}</InlineNotice>}
+
+      {duplicateMatches.length > 0 && (
+        <section className="field-form__section field-duplicate-panel" aria-label="Pembelian mirip">
+          <h3>Pembelian mirip sudah ada</h3>
+          <p className="field-muted-copy">
+            Periksa dulu sebelum menyimpan. Pembelian yang mirip tidak memblokir Anda.
+          </p>
+          <ul className="field-duplicate-list">
+            {duplicateMatches.map((match) => (
+              <li key={match.visit.id}>
+                <div>
+                  <strong>{match.visit.name || 'Pembelian tanpa judul'}</strong>
+                  <span>{match.reasons.join(' ')}</span>
+                </div>
+                {onOpenVisit && (
+                  <button
+                    type="button"
+                    className="field-link-button"
+                    onClick={() => onOpenVisit(match.visit.id)}
+                  >
+                    Buka
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+          <div className="field-duplicate-actions">
+            <button
+              type="button"
+              className="field-button field-duplicate-cancel"
+              onClick={() => setDuplicateMatches([])}
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              className="field-button field-button--primary"
+              onClick={() => {
+                duplicateConfirmedRef.current = true
+                setDuplicateMatches([])
+                void submit()
+              }}
+            >
+              Tetap simpan
+            </button>
+          </div>
+        </section>
+      )}
+
       {formError && <InlineNotice tone="error">{formError}</InlineNotice>}
 
       <Section title="Data pembelian" hint="Judul singkat yang mudah dikenali di daftar.">
-        <Field label="Judul pembelian" required wide>
+        <Field label="Judul pembelian" required wide error={fieldErrors.name}>
           <input
             className="field-input"
             value={form.name}
@@ -291,7 +677,7 @@ export default function VisitForm({
         </Field>
 
         {form.batchMode === 'existing' ? (
-          <Field label="Batch" required wide>
+          <Field label="Batch" required wide error={fieldErrors.batchId}>
             <select
               className="field-input"
               value={form.batchId}
@@ -307,7 +693,7 @@ export default function VisitForm({
           </Field>
         ) : (
           <>
-            <Field label="Nomor batch" required>
+            <Field label="Nomor batch" required error={fieldErrors.batchNumber}>
               <input
                 className="field-input"
                 value={form.batchNumber}
@@ -327,7 +713,12 @@ export default function VisitForm({
                 <option value="import">Impor</option>
               </select>
             </Field>
-            <Field label="Negara" hint="Kode ISO 3 huruf, pisahkan koma. Wajib untuk impor." wide>
+            <Field
+              label="Negara"
+              hint="Kode ISO 3 huruf, pisahkan koma. Wajib untuk impor."
+              error={fieldErrors.countries}
+              wide
+            >
               <input
                 className="field-input"
                 value={form.countries}
@@ -335,7 +726,7 @@ export default function VisitForm({
                 placeholder="CN, VN, TH"
               />
             </Field>
-            <Field label="Tanggal keberangkatan">
+            <Field label="Tanggal keberangkatan" error={fieldErrors.departureDate}>
               <input
                 className="field-input"
                 type="date"
@@ -343,7 +734,7 @@ export default function VisitForm({
                 onChange={(event) => update('departureDate', event.target.value)}
               />
             </Field>
-            <Field label="Target CBM">
+            <Field label="Target CBM" error={fieldErrors.targetCbm}>
               <input
                 className="field-input"
                 type="number"
@@ -379,7 +770,7 @@ export default function VisitForm({
         </Field>
 
         {form.supplierMode === 'existing' ? (
-          <Field label="Supplier" required wide>
+          <Field label="Supplier" required wide error={fieldErrors.supplierId}>
             <select
               className="field-input"
               value={form.supplierId}
@@ -396,7 +787,7 @@ export default function VisitForm({
           </Field>
         ) : (
           <>
-            <Field label="Nama supplier / toko" required wide>
+            <Field label="Nama supplier / toko" required wide error={fieldErrors.supplierName}>
               <input
                 className="field-input"
                 value={form.supplierName}
@@ -454,7 +845,7 @@ export default function VisitForm({
         </summary>
         <div className="field-later__body">
           <Section title="Detail lainnya">
-            <Field label="Tanggal invoice">
+            <Field label="Tanggal invoice" error={fieldErrors.invoiceDate}>
               <input
                 className="field-input"
                 type="date"
@@ -462,7 +853,7 @@ export default function VisitForm({
                 onChange={(event) => update('invoiceDate', event.target.value)}
               />
             </Field>
-            <Field label="Mata uang">
+            <Field label="Mata uang" error={fieldErrors.currency}>
               <select
                 className="field-input"
                 value={form.currency}
@@ -475,7 +866,11 @@ export default function VisitForm({
                 ))}
               </select>
             </Field>
-            <Field label="Kurs" hint="Wajib diisi jika mata uang bukan IDR.">
+            <Field
+              label="Kurs"
+              hint="Wajib diisi jika mata uang bukan IDR."
+              error={fieldErrors.exchangeRate}
+            >
               <input
                 className="field-input"
                 type="number"
@@ -487,7 +882,7 @@ export default function VisitForm({
                 placeholder="Contoh: 2180"
               />
             </Field>
-            <Field label="Jatuh tempo">
+            <Field label="Jatuh tempo" error={fieldErrors.dueDate}>
               <input
                 className="field-input"
                 type="date"
@@ -516,7 +911,11 @@ export default function VisitForm({
             : 'Biasanya sudah terisi otomatis. Bisa diubah.'
         }
       >
-        <Field label="Gudang tujuan" required={options.warehouse.length > 0}>
+        <Field
+          label="Gudang tujuan"
+          required={options.warehouse.length > 0}
+          error={fieldErrors.warehouseId}
+        >
           <select
             className="field-input"
             value={form.warehouseId}
@@ -532,7 +931,11 @@ export default function VisitForm({
             ))}
           </select>
         </Field>
-        <Field label="Divisi tujuan" required={options.division.length > 0}>
+        <Field
+          label="Divisi tujuan"
+          required={options.division.length > 0}
+          error={fieldErrors.divisionId}
+        >
           <select
             className="field-input"
             value={form.divisionId}

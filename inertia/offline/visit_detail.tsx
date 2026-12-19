@@ -3,6 +3,10 @@ import { Camera, Check, Pencil, Plus, RefreshCw, ShieldCheck, Trash2 } from 'luc
 import { itemDisplayName } from '@shared/item_variant'
 import { formatCm } from '@shared/measure/units'
 import { shapeLabels } from '@shared/measure/shapes'
+import type { DuplicateMatch } from '@shared/purchase_duplicate'
+import AuditTimeline from './audit_timeline'
+import { syncStatusLabel } from './sync_queue'
+import type { SyncJobStatus } from './store'
 import {
   assessVisitCompleteness,
   issueSummary,
@@ -40,6 +44,14 @@ export default function VisitDetail({
   onBack,
   onSubmit,
   submitting,
+  syncStatus,
+  syncError,
+  onRetrySync,
+  retryingSync,
+  duplicateMatches = [],
+  onConfirmDuplicate,
+  onCancelDuplicate,
+  onOpenDuplicate,
   onDeleteVisit,
   setError,
   setNotice,
@@ -52,6 +64,14 @@ export default function VisitDetail({
   onBack: () => void
   onSubmit: () => void
   submitting: boolean
+  syncStatus: SyncJobStatus
+  syncError?: string | null
+  onRetrySync?: () => void
+  retryingSync?: boolean
+  duplicateMatches?: DuplicateMatch[]
+  onConfirmDuplicate?: () => void
+  onCancelDuplicate?: () => void
+  onOpenDuplicate?: (visitId: string) => void
   onDeleteVisit: () => void
   setError: (message: string | null) => void
   setNotice: (message: string | null) => void
@@ -303,6 +323,29 @@ export default function VisitDetail({
           </div>
         </dl>
         {visit.notes && <p className="field-summary-note">{visit.notes}</p>}
+        <div className="field-sync-inline">
+          <div>
+            <span className="field-eyebrow">Status sinkron</span>
+            <strong className={`field-sync-badge is-${syncStatus}`}>
+              {syncStatusLabel(syncStatus)}
+            </strong>
+          </div>
+          {syncStatus === 'failed' && onRetrySync && (
+            <button
+              type="button"
+              className="field-button"
+              onClick={onRetrySync}
+              disabled={retryingSync}
+            >
+              {retryingSync ? 'Mencoba…' : 'Coba lagi'}
+            </button>
+          )}
+        </div>
+        {syncStatus === 'failed' && syncError && (
+          <p className="field-inline-error" role="alert">
+            {syncError}
+          </p>
+        )}
       </div>
 
       <section className="field-card">
@@ -577,6 +620,57 @@ export default function VisitDetail({
         </div>
       </details>
 
+      {duplicateMatches.length > 0 && (
+        <section className="field-card field-duplicate-panel" aria-label="Pembelian mirip">
+          <div className="field-card__head">
+            <div>
+              <span className="field-eyebrow">Periksa dulu</span>
+              <h3>Pembelian mirip sudah ada</h3>
+            </div>
+          </div>
+          <p className="field-muted-copy">
+            Data ini kemungkinan sama dengan pembelian lain. Anda tetap bisa menyelesaikan bila
+            memang berbeda.
+          </p>
+          <ul className="field-duplicate-list">
+            {duplicateMatches.map((match) => (
+              <li key={match.visit.id}>
+                <div>
+                  <strong>{match.visit.name || 'Pembelian tanpa judul'}</strong>
+                  <span>{match.reasons.join(' ')}</span>
+                </div>
+                {onOpenDuplicate && (
+                  <button
+                    type="button"
+                    className="field-link-button"
+                    onClick={() => onOpenDuplicate(match.visit.id)}
+                  >
+                    Buka
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+          <div className="field-duplicate-actions">
+            <button
+              type="button"
+              className="field-button field-duplicate-cancel"
+              onClick={onCancelDuplicate}
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              className="field-button field-button--primary"
+              onClick={onConfirmDuplicate}
+              disabled={submitting}
+            >
+              Tetap selesaikan
+            </button>
+          </div>
+        </section>
+      )}
+
       {visit.submitStatus === 'finalized' && (
         <section className="field-submit-card field-submit-card--success">
           <Check size={20} />
@@ -669,6 +763,13 @@ export default function VisitDetail({
           </button>
         </section>
       )}
+
+      <AuditTimeline
+        visit={visit}
+        refreshKey={`${visit.updatedAt}:${syncStatus}:${items
+          .map((item) => `${item.id}:${item.updatedAt}`)
+          .join(',')}`}
+      />
 
       {!readOnly && (
         <div className="field-item-actions">

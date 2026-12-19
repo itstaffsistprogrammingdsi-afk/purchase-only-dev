@@ -9,12 +9,14 @@ import {
 import type { ShapeKind } from '@shared/measure/shapes'
 import { cmToMm, formatCm } from '@shared/measure/units'
 import { dimensionLabel, kindsForShape, type MeasureKind } from '@shared/measure/workflow'
+import { validateItemForm } from '@shared/purchase_validation'
 import MeasureScreen, { type MeasureApplyPatch } from './measure_screen'
 import { activeSetRows, getActiveTargetKey } from './measure_sets'
 import PhotoGrid from './photo_grid'
 import {
   deleteItemWithPhotos,
   listMeasurementsForItem,
+  recordAudit,
   saveItem,
   saveMeasurement,
   touchVisit,
@@ -185,28 +187,28 @@ function initialForm(item: LocalItem, visit: LocalVisit, options: MasterOptions)
   }
 }
 
-function validationError(current: FormState, options: MasterOptions): string | null {
-  if (current.productMode === 'existing' && !current.productId) {
-    return 'Pilih produk terdaftar atau ubah ke produk baru.'
-  }
-  if (current.productMode === 'new' && !current.name.trim()) {
-    return 'Isi nama produk baru.'
-  }
-  const qty = Number(current.qty.replace(',', '.'))
-  if (!current.qty.trim() || !Number.isFinite(qty) || !Number.isInteger(qty) || qty < 1) {
-    return 'Qty harus bilangan bulat minimal 1.'
-  }
-  const price = Number(current.pricePerUnit.replace(',', '.'))
-  if (!current.pricePerUnit.trim() || !Number.isFinite(price) || price < 0) {
-    return 'Harga satuan wajib diisi dan tidak boleh negatif.'
-  }
-  if (options.warehouse.length > 0 && !current.targetWarehouseId) {
-    return 'Pilih gudang tujuan barang di bagian Lengkapi nanti.'
-  }
-  if (options.division.length > 0 && !current.targetDivisionId) {
-    return 'Pilih divisi tujuan barang di bagian Lengkapi nanti.'
-  }
-  return null
+function itemValidationIssues(current: FormState, options: MasterOptions) {
+  return validateItemForm(
+    {
+      productMode: current.productMode,
+      productId: current.productId,
+      name: current.name,
+      variantName: current.variantName,
+      variantCode: current.variantCode,
+      qty: current.qty,
+      pricePerUnit: current.pricePerUnit,
+      targetWarehouseId: current.targetWarehouseId,
+      targetDivisionId: current.targetDivisionId,
+      lengthMm: current.lengthMm,
+      widthMm: current.widthMm,
+      heightMm: current.heightMm,
+      diameterMm: current.diameterMm,
+    },
+    {
+      hasWarehouseOptions: options.warehouse.length > 0,
+      hasDivisionOptions: options.division.length > 0,
+    }
+  )
 }
 
 export default function ItemEditor({
@@ -237,6 +239,7 @@ export default function ItemEditor({
   setNotice: (message: string | null) => void
 }) {
   const [form, setForm] = useState<FormState>(() => initialForm(item, visit, options))
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [formError, setFormError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [savingAction, setSavingAction] = useState<'back' | 'add' | null>(null)
@@ -393,6 +396,12 @@ export default function ItemEditor({
   }
 
   function update<K extends keyof FormState>(key: K, value: FormState[K]) {
+    setFieldErrors((current) => {
+      if (!current[key]) return current
+      const next = { ...current }
+      delete next[key]
+      return next
+    })
     setForm((current) => {
       const next = { ...current, [key]: value }
       formRef.current = next
@@ -705,6 +714,13 @@ export default function ItemEditor({
       }
       await saveItem(duplicate)
       await touchVisit(visit.id)
+      await recordAudit({
+        ownerId: visit.ownerId,
+        visitId: visit.id,
+        entityId: duplicate.id,
+        type: 'item_created',
+        summary: `${itemDisplayName(duplicate.name, duplicate.variantName)} dibuat sebagai duplikat varian.`,
+      })
       setNotice(
         `Duplikat ${itemDisplayName(duplicate.name, duplicate.variantName)} dibuat. Foto dikosongkan; ambil foto untuk varian ini.`
       )
@@ -728,12 +744,18 @@ export default function ItemEditor({
   async function saveAction(action: 'back' | 'add') {
     if (actionInFlightRef.current) return
     const current = formRef.current
-    const invalid = validationError(current, options)
-    if (invalid) {
-      setFormError(invalid)
-      if (invalid.includes('Lengkapi nanti')) setLaterOpen(true)
+    const issues = itemValidationIssues(current, options)
+    if (issues.length > 0) {
+      const next: Record<string, string> = {}
+      for (const issue of issues) {
+        if (!next[issue.field]) next[issue.field] = issue.message
+      }
+      setFieldErrors(next)
+      setFormError(issues[0].message)
+      if (issues[0].message.includes('Lengkapi nanti')) setLaterOpen(true)
       return
     }
+    setFieldErrors({})
 
     actionInFlightRef.current = true
     setSaving(true)
@@ -742,8 +764,20 @@ export default function ItemEditor({
     setError(null)
     skipCleanupRef.current = true
     cancelScheduledSave()
+    const createdBefore =
+      itemRef.current.version === 1 &&
+      !itemRef.current.name &&
+      !itemRef.current.pricePerUnit &&
+      itemRef.current.syncState !== 'synced'
     try {
       const next = await persist(current)
+      await recordAudit({
+        ownerId: visit.ownerId,
+        visitId: visit.id,
+        entityId: next.id,
+        type: createdBefore ? 'item_created' : 'item_updated',
+        summary: `${itemDisplayName(next.name, next.variantName)} disimpan.`,
+      })
       if (action === 'back') {
         setNotice('Barang tersimpan di perangkat.')
         onSaved(next)
@@ -783,6 +817,13 @@ export default function ItemEditor({
     try {
       await deleteItemWithPhotos(item.id)
       await touchVisit(visit.id)
+      await recordAudit({
+        ownerId: visit.ownerId,
+        visitId: visit.id,
+        entityId: item.id,
+        type: 'item_deleted',
+        summary: `${itemDisplayName(item.name, item.variantName)} dihapus.`,
+      })
       onDeleted()
     } catch {
       setError('Barang gagal dihapus.')
@@ -867,7 +908,7 @@ export default function ItemEditor({
         </Field>
 
         {form.productMode === 'existing' ? (
-          <Field label="Produk" required wide>
+          <Field label="Produk" required wide error={fieldErrors.productId}>
             <select
               className="field-input"
               value={form.productId}
@@ -883,7 +924,7 @@ export default function ItemEditor({
             </select>
           </Field>
         ) : (
-          <Field label="Nama produk" required wide>
+          <Field label="Nama produk" required wide error={fieldErrors.name}>
             <input
               className="field-input"
               value={form.name}
@@ -921,7 +962,7 @@ export default function ItemEditor({
         </Field>
         {customVariant && (
           <>
-            <Field label="Nama varian baru" required wide>
+            <Field label="Nama varian baru" required wide error={fieldErrors.variantName}>
               <input
                 className="field-input"
                 value={form.variantName}
@@ -942,7 +983,7 @@ export default function ItemEditor({
       </Section>
 
       <Section title="Jumlah" hint="Isi berapa banyak barang yang dibeli.">
-        <Field label="Jumlah barang" required wide>
+        <Field label="Jumlah barang" required wide error={fieldErrors.qty}>
           <input
             className="field-input"
             type="number"
@@ -959,7 +1000,12 @@ export default function ItemEditor({
         title="Harga"
         hint={`Satuan mata uang ${visit.currency || 'IDR'}. Tujuan & detail lain ada di “Lengkapi nanti”.`}
       >
-        <Field label={`Harga satuan (${visit.currency || 'IDR'})`} required wide>
+        <Field
+          label={`Harga satuan (${visit.currency || 'IDR'})`}
+          required
+          wide
+          error={fieldErrors.pricePerUnit}
+        >
           <input
             className="field-input"
             type="number"
@@ -1018,6 +1064,7 @@ export default function ItemEditor({
                 key={kind}
                 label={`${dimensionLabel(kind)} (cm)`}
                 labelExtra={dimensionBadge(kind)}
+                error={fieldErrors[`${kind}Mm`]}
               >
                 <input
                   className="field-input"
@@ -1059,7 +1106,11 @@ export default function ItemEditor({
             title="Tujuan barang"
             hint="Mengikuti tujuan pembelian; bisa diubah untuk barang ini."
           >
-            <Field label="Gudang tujuan" required={options.warehouse.length > 0}>
+            <Field
+              label="Gudang tujuan"
+              required={options.warehouse.length > 0}
+              error={fieldErrors.targetWarehouseId}
+            >
               <select
                 className="field-input"
                 value={form.targetWarehouseId}
@@ -1075,7 +1126,11 @@ export default function ItemEditor({
                 ))}
               </select>
             </Field>
-            <Field label="Divisi tujuan" required={options.division.length > 0}>
+            <Field
+              label="Divisi tujuan"
+              required={options.division.length > 0}
+              error={fieldErrors.targetDivisionId}
+            >
               <select
                 className="field-input"
                 value={form.targetDivisionId}
