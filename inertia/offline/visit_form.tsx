@@ -335,6 +335,14 @@ export default function VisitForm({
     }
   }, [touched, saving, draftId, isNew, visit.id, visit.ownerId, writeDraft])
 
+  async function handleCancel() {
+    if (touched && !saving && !submittedRef.current) {
+      cancelDraftTimer()
+      await writeDraft(formRef.current).catch(() => undefined)
+    }
+    onCancel()
+  }
+
   async function discardDraft(resetValues: FormState) {
     cancelDraftTimer()
     try {
@@ -563,7 +571,7 @@ export default function VisitForm({
       <ScreenHeader
         title={isNew ? 'Pembelian baru' : 'Ubah pembelian'}
         subtitle="Isi data utama dulu, sisanya bisa dilengkapi nanti."
-        onBack={onCancel}
+        onBack={() => void handleCancel()}
       />
 
       <div className="field-step-banner">Langkah 1 dari 3 · Isi data pembelian</div>
@@ -960,7 +968,12 @@ export default function VisitForm({
       </Section>
 
       <div className="field-sticky-actions">
-        <button type="button" className="field-button" onClick={onCancel} disabled={saving}>
+        <button
+          type="button"
+          className="field-button"
+          onClick={() => void handleCancel()}
+          disabled={saving}
+        >
           Batal
         </button>
         <button

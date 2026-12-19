@@ -1841,12 +1841,40 @@ async function main() {
   await page
     .locator('.field-form__field', { hasText: 'Judul pembelian' })
     .locator('input')
+    .fill('Draft balik cepat')
+  await page.locator('.field-screen-head .field-icon-button--back').click()
+  await page.waitForSelector('.field-new-draft')
+  const quickBackDraftText = await page.locator('.field-new-draft').innerText()
+  check(
+    'Draft tersimpan saat kembali cepat sebelum debounce selesai',
+    quickBackDraftText.includes('Draft balik cepat'),
+    quickBackDraftText.replace(/\n/g, ' | ').slice(0, 180)
+  )
+  await page.getByRole('button', { name: 'Lanjutkan draft' }).click()
+  await page.waitForSelector('.field-screen')
+  await page.waitForTimeout(400)
+  const continuedDraftName = await page
+    .locator('.field-form__field', { hasText: 'Judul pembelian' })
+    .locator('input')
+    .inputValue()
+  check(
+    'Tombol Lanjutkan draft memuat kembali isian draft',
+    continuedDraftName === 'Draft balik cepat',
+    continuedDraftName
+  )
+  await page
+    .locator('.field-form__field', { hasText: 'Judul pembelian' })
+    .locator('input')
     .fill('Draft pulih beranda')
   await page.waitForTimeout(850)
   await page.evaluate(() => {
     window.location.hash = '#/'
   })
-  await page.waitForSelector('.field-new-draft')
+  await page.waitForFunction(
+    () => document.querySelector('.field-new-draft')?.textContent?.includes('Draft pulih beranda'),
+    null,
+    { timeout: 3000 }
+  )
   const homeDraftText = await page.locator('.field-new-draft').innerText()
   check(
     'Beranda menawarkan lanjutkan dan hapus draft pembelian baru',

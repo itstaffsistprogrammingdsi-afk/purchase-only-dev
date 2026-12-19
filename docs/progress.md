@@ -363,7 +363,7 @@ Implementasi enam tahap tanpa approval workflow pembelian. Alur `pending_review`
 - `npm run lint`: 0 error (4 warning lama: 2 unused eslint-disable di native-bridge hasil build, 1 deps useMemo dan 1 unused eslint-disable di `item_editor.tsx`).
 - Unit `tests/unit/purchasing_reliability.spec.ts`: **14/14 lulus** (validasi, duplikat, backoff/klasifikasi error, pencarian/filter, format backup + base64).
 - `npm run build:native`: lulus.
-- E2E `tests/e2e/field_flow.cjs`: **100/101 lulus**; satu-satunya kegagalan tetap `404 /favicon.ico` yang sudah diketahui. Cakupan baru: autosave + reload/force-close + draft korup + kuota penuh, validasi per field, peringatan duplikat batal/lanjut, pencarian/filter offline + overflow 360px, ekspor/impor backup (tolak rusak, pratinjau, batal, konfirmasi, checksum/foto utuh, tanpa token/password), antrean status Belum dikirim/Mengirim/Gagal/Terkirim, retry idempoten payload sama, auto-retry terjadwal, timeline audit tanpa token.
+- E2E `tests/e2e/field_flow.cjs`: **102/103 lulus**; satu-satunya kegagalan tetap `404 /favicon.ico` yang sudah diketahui. Cakupan baru: autosave + reload/force-close + kembali cepat sebelum debounce + lanjutkan draft + draft korup + kuota penuh, validasi per field, peringatan duplikat batal/lanjut, pencarian/filter offline + overflow 360px, ekspor/impor backup (tolak rusak, pratinjau, batal, konfirmasi, checksum/foto utuh, tanpa token/password), antrean status Belum dikirim/Mengirim/Gagal/Terkirim, retry idempoten payload sama, auto-retry terjadwal, timeline audit tanpa token.
 
 ### Verifikasi perangkat Redmi (19 Des 2026)
 
