@@ -90,8 +90,15 @@ function summarizeMeasurements(rows: LocalMeasurement[]) {
 }
 
 function initialForm(item: LocalItem, visit: LocalVisit, options: MasterOptions): FormState {
+  const productMode: ProductMode = item.productId
+    ? 'existing'
+    : item.productRef
+      ? 'new'
+      : options.product.length > 0
+        ? 'existing'
+        : 'new'
   return {
-    productMode: item.productId || options.product.length > 0 ? 'existing' : 'new',
+    productMode,
     productId: item.productId ?? '',
     productRef: item.productRef ?? crypto.randomUUID(),
     name: item.name,

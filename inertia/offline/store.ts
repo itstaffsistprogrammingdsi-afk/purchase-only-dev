@@ -633,7 +633,7 @@ export function emptyItem(visit: LocalVisit, ownerId: string): LocalItem {
     name: '',
     code: null,
     productId: null,
-    productRef: crypto.randomUUID(),
+    productRef: null,
     categoryId: null,
     typeId: null,
     typeName: null,
