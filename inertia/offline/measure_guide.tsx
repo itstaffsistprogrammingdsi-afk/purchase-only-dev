@@ -19,8 +19,8 @@ const screens = [
   },
   {
     title: 'Cek estimasi, lalu pilih set',
-    text: 'Hasil garis berstatus estimasi. Pilih set yang dipakai untuk item; set target lain tetap tersimpan sebagai bukti.',
-    label: 'Animasi angka estimasi mengisi kolom item',
+    text: 'Hasil garis berstatus estimasi. Pilih ukuran yang dipakai untuk barang; set target lain tetap tersimpan sebagai bukti.',
+    label: 'Animasi angka estimasi mengisi kolom barang',
   },
 ]
 
@@ -62,7 +62,7 @@ function StaticSteps({ step }: { step: number }) {
               'Perbesar/zoom untuk menempatkan ujung garis presisi',
               'Tarik garis ujung ke ujung barang (hijau)',
             ]
-          : ['Hasil garis adalah estimasi', 'Edit angka bila perlu', 'Pilih set untuk item']
+          : ['Hasil garis adalah estimasi', 'Edit angka bila perlu', 'Pilih ukuran untuk barang']
 
   return (
     <ol className="measure-guide__steps">

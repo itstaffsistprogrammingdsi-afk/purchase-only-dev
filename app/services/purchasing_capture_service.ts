@@ -571,10 +571,10 @@ async function assertReference(table: string, id: string | null, label: string) 
 
 export default class PurchasingCaptureService {
   static async upsertVisit(actor: User, id: string, input: Record<string, unknown>) {
-    const visitId = uuid(id, 'ID kunjungan')
+    const visitId = uuid(id, 'ID pembelian')
     const version = positiveInteger(input.version, 'Versi', 1)
     const name = text(input.name, 200)
-    if (!name) throw new PurchasingCaptureError('Nama kunjungan wajib diisi.')
+    if (!name) throw new PurchasingCaptureError('Judul pembelian wajib diisi.')
 
     const supplierId = optionalUuid(input.supplierId, 'Supplier')
     const purchaseBatchId = optionalUuid(input.purchaseBatchId, 'Batch')
@@ -627,7 +627,7 @@ export default class PurchasingCaptureService {
         .first()
 
       if (current && current.user_id !== actor.id) {
-        throw new PurchasingCaptureError('Kunjungan tidak ditemukan.', 404)
+        throw new PurchasingCaptureError('Pembelian tidak ditemukan.', 404)
       }
 
       if (!current) {
@@ -647,7 +647,7 @@ export default class PurchasingCaptureService {
 
       if (version < Number(current.version)) {
         throw new PurchasingCaptureError(
-          'Kunjungan sudah diperbarui di perangkat lain.',
+          'Pembelian sudah diperbarui di perangkat lain.',
           409,
           mapVisit(current)
         )
@@ -667,10 +667,10 @@ export default class PurchasingCaptureService {
   }
 
   static async upsertItem(actor: User, id: string, input: Record<string, unknown>) {
-    const itemId = uuid(id, 'ID item')
-    const visitId = uuid(input.visitId, 'ID kunjungan')
+    const itemId = uuid(id, 'ID barang')
+    const visitId = uuid(input.visitId, 'ID pembelian')
     const version = positiveInteger(input.version, 'Versi', 1)
-    const name = text(input.name, 250) || 'Item baru'
+    const name = text(input.name, 250) || 'Barang baru'
     const qty = positiveInteger(input.qty, 'Qty', 1)
     const pricePerUnit = number(input.pricePerUnit, 0, 'Harga satuan')
     if (pricePerUnit < 0) throw new PurchasingCaptureError('Harga satuan tidak valid.')
@@ -680,7 +680,7 @@ export default class PurchasingCaptureService {
       .where('id', visitId)
       .where('user_id', actor.id)
       .first()
-    if (!visit) throw new PurchasingCaptureError('Kunjungan tidak ditemukan.', 404)
+    if (!visit) throw new PurchasingCaptureError('Pembelian tidak ditemukan.', 404)
 
     const productId = optionalUuid(input.productId, 'Produk')
     const productRef = optionalUuid(input.productRef, 'Referensi produk')
@@ -729,7 +729,7 @@ export default class PurchasingCaptureService {
         .first()
 
       if (current && current.visit_id !== visitId) {
-        throw new PurchasingCaptureError('Item sudah terhubung ke kunjungan lain.', 409)
+        throw new PurchasingCaptureError('Barang sudah terhubung ke pembelian lain.', 409)
       }
 
       if (!current) {
@@ -748,7 +748,7 @@ export default class PurchasingCaptureService {
 
       if (version < Number(current.version)) {
         throw new PurchasingCaptureError(
-          'Item sudah diperbarui di perangkat lain.',
+          'Barang sudah diperbarui di perangkat lain.',
           409,
           mapItem(current)
         )
@@ -774,7 +774,7 @@ export default class PurchasingCaptureService {
   static async upsertMeasurement(actor: User, id: string, input: Record<string, unknown>) {
     const measurementId = uuid(id, 'ID pengukuran')
     const version = positiveInteger(input.version, 'Versi', 1)
-    const itemId = uuid(input.itemId, 'Item')
+    const itemId = uuid(input.itemId, 'Barang')
     const photoId = optionalUuid(input.photoId, 'Foto')
 
     const kind = text(input.kind, 16)
@@ -821,7 +821,7 @@ export default class PurchasingCaptureService {
       .where('purchasing_capture_visits.user_id', actor.id)
       .select('purchasing_capture_items.id')
       .first()
-    if (!owned) throw new PurchasingCaptureError('Item tidak ditemukan.', 404)
+    if (!owned) throw new PurchasingCaptureError('Barang tidak ditemukan.', 404)
 
     if (photoId) {
       const photo = await db
@@ -854,7 +854,7 @@ export default class PurchasingCaptureService {
 
       if (current && String(current.item_id) !== itemId) {
         throw new PurchasingCaptureError(
-          'Pengukuran terhubung ke item lain.',
+          'Pengukuran terhubung ke barang lain.',
           409,
           mapMeasurement(current)
         )
@@ -914,7 +914,7 @@ export default class PurchasingCaptureService {
       .select('i.id')
       .first()
 
-    if (!ownedItem) throw new PurchasingCaptureError('Item tidak ditemukan.', 404)
+    if (!ownedItem) throw new PurchasingCaptureError('Barang tidak ditemukan.', 404)
     if (!SIDES.has(side)) throw new PurchasingCaptureError('Sisi foto tidak valid.')
 
     const id = uuid(photoId, 'ID foto')

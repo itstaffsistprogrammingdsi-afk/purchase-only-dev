@@ -43,7 +43,9 @@ async function startServer() {
         response.end('not found')
         return
       }
-      response.writeHead(200, { 'content-type': MIME[path.extname(file)] ?? 'application/octet-stream' })
+      response.writeHead(200, {
+        'content-type': MIME[path.extname(file)] ?? 'application/octet-stream',
+      })
       response.end(data)
     })
   })
@@ -57,7 +59,6 @@ function check(name, ok, detail = '') {
   results.push({ name, ok: Boolean(ok), detail })
   console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail ? ` — ${detail}` : ''}`)
 }
-
 
 async function pointer(page, type, nx, ny) {
   await page.evaluate(
@@ -236,7 +237,10 @@ async function seed(page) {
     const storeNames = ['meta', 'visits', 'items', 'photos', 'measurements']
     await new Promise((resolve, reject) => {
       const tx = db.transaction(storeNames, 'readwrite')
-      tx.objectStore('meta').put({ key: 'user', value: { id: ownerId, username: 'tester', fullName: 'Tester', role: 'procurement' } })
+      tx.objectStore('meta').put({
+        key: 'user',
+        value: { id: ownerId, username: 'tester', fullName: 'Tester', role: 'procurement' },
+      })
       tx.objectStore('meta').put({ key: 'measureGuideSeen', value: true })
       tx.objectStore('meta').put({ key: 'deviceId', value: 'device-test' })
       for (const visit of visits) tx.objectStore('visits').put(visit)
@@ -264,7 +268,8 @@ async function main() {
   page.on('console', (message) => {
     if (message.type() !== 'error') return
     const text = message.text()
-    if (text.includes('purchase-only.103-42-244-197.sslip.io') || text.includes('ERR_FAILED')) return
+    if (text.includes('purchase-only.103-42-244-197.sslip.io') || text.includes('ERR_FAILED'))
+      return
     errors.push(text)
   })
   await page.addInitScript(() => localStorage.setItem('purchase-field-api-token', 'test-token'))
@@ -276,7 +281,9 @@ async function main() {
   check('Seed lokal siap', seeded.itemCount === 4 && seeded.photoCount === 5)
 
   // Fast flow item baru
-  await page.evaluate(() => { window.location.hash = '#/visit/visit-1/item/item-fast' })
+  await page.evaluate(() => {
+    window.location.hash = '#/visit/visit-1/item/item-fast'
+  })
   await page.waitForSelector('.field-screen')
   await page.waitForTimeout(400)
   const sectionOrder = await page.evaluate(() =>
@@ -296,7 +303,10 @@ async function main() {
   )
   const laterOpen = await page.locator('details.field-later').evaluate((el) => el.open)
   check('Bagian Lengkapi nanti tertutup secara default', laterOpen === false)
-  const progressText = await page.locator('.item-progress').innerText().catch(() => '')
+  const progressText = await page
+    .locator('.item-progress')
+    .innerText()
+    .catch(() => '')
   check(
     'Checklist progres barang tampil jelas',
     progressText.includes('Produk') &&
@@ -310,7 +320,10 @@ async function main() {
     .getByRole('button', { name: 'Ukur dari foto' })
     .isDisabled()
     .catch(() => false)
-  const measureNote = await page.locator('.item-measure-cta .field-note').innerText().catch(() => '')
+  const measureNote = await page
+    .locator('.item-measure-cta .field-note')
+    .innerText()
+    .catch(() => '')
   check(
     'Tombol ukur menuntun ambil foto wajib dulu sebelum foto lengkap',
     measureDisabled && measureNote.includes('Ambil foto wajib dulu'),
@@ -319,7 +332,8 @@ async function main() {
   const photoTileText = await page.locator('.field-photo-tile__body').first().innerText()
   check(
     'Status foto PWA tidak mengklaim aman di HP',
-    photoTileText.includes('Draft perangkat (PWA)') && !photoTileText.includes('Foto aman di HP'),
+    photoTileText.includes('Tersimpan di perangkat (PWA)') &&
+      !photoTileText.includes('Foto aman di HP'),
     photoTileText.replace(/\n/g, ' ')
   )
 
@@ -327,22 +341,45 @@ async function main() {
   await page.getByRole('button', { name: 'Simpan & tambah barang' }).click()
   await page.waitForTimeout(200)
   const afterInvalid = await page.evaluate(async () => {
-    const db = await new Promise((resolve) => { const r = indexedDB.open('purchase-field-v1'); r.onsuccess = () => resolve(r.result) })
-    const count = await new Promise((resolve) => { const r = db.transaction('items').objectStore('items').count(); r.onsuccess = () => resolve(r.result) })
+    const db = await new Promise((resolve) => {
+      const r = indexedDB.open('purchase-field-v1')
+      r.onsuccess = () => resolve(r.result)
+    })
+    const count = await new Promise((resolve) => {
+      const r = db.transaction('items').objectStore('items').count()
+      r.onsuccess = () => resolve(r.result)
+    })
     db.close()
     return count
   })
-  check('Simpan gagal validasi tidak membuat item kosong', afterInvalid === seeded.itemCount, `${afterInvalid}`)
+  check(
+    'Simpan gagal validasi tidak membuat item kosong',
+    afterInvalid === seeded.itemCount,
+    `${afterInvalid}`
+  )
   await page.locator('input[placeholder="Contoh: Lampu LED 12V"]').fill('Produk cepat')
   await page.locator('.field-form__field', { hasText: 'Jumlah barang' }).locator('input').fill('3')
-  await page.locator('.field-form__field', { hasText: 'Harga satuan' }).locator('input').fill('15000')
+  await page
+    .locator('.field-form__field', { hasText: 'Harga satuan' })
+    .locator('input')
+    .fill('15000')
   await page.getByRole('button', { name: 'Simpan & tambah barang' }).click()
   await page.waitForTimeout(800)
   const afterSave = await page.evaluate(async () => {
-    const db = await new Promise((resolve) => { const r = indexedDB.open('purchase-field-v1'); r.onsuccess = () => resolve(r.result) })
-    const items = await new Promise((resolve) => { const r = db.transaction('items').objectStore('items').getAll(); r.onsuccess = () => resolve(r.result) })
+    const db = await new Promise((resolve) => {
+      const r = indexedDB.open('purchase-field-v1')
+      r.onsuccess = () => resolve(r.result)
+    })
+    const items = await new Promise((resolve) => {
+      const r = db.transaction('items').objectStore('items').getAll()
+      r.onsuccess = () => resolve(r.result)
+    })
     db.close()
-    return { count: items.length, saved: items.find((item) => item.id === 'item-fast'), hash: window.location.hash }
+    return {
+      count: items.length,
+      saved: items.find((item) => item.id === 'item-fast'),
+      hash: window.location.hash,
+    }
   })
   check(
     'Simpan & tambah barang menyimpan sekali lalu membuat satu item baru',
@@ -354,12 +391,40 @@ async function main() {
       !afterSave.hash.includes('item-fast'),
     `${afterSave.count} item, hash ${afterSave.hash}`
   )
-  const noticeText = await page.locator('.field-banner--success').innerText().catch(() => '')
-  check('Peringatan foto ukur minimum jelas saat simpan cepat', noticeText.includes('foto ukur minimum belum lengkap'), noticeText)
+  const noticeText = await page
+    .locator('.field-banner--success')
+    .innerText()
+    .catch(() => '')
+  check(
+    'Peringatan foto ukur minimum jelas saat simpan cepat',
+    noticeText.includes('foto ukur wajib belum lengkap'),
+    noticeText
+  )
+  const freshItemForm = await page.evaluate(() => {
+    const nameInput = document.querySelector('input[placeholder="Contoh: Lampu LED 12V"]')
+    const qtyInput = [...document.querySelectorAll('.field-form__field')]
+      .find((field) => field.textContent?.includes('Jumlah barang'))
+      ?.querySelector('input')
+    const priceInput = [...document.querySelectorAll('.field-form__field')]
+      .find((field) => field.textContent?.includes('Harga satuan'))
+      ?.querySelector('input')
+    return {
+      name: nameInput ? nameInput.value : null,
+      qty: qtyInput ? qtyInput.value : null,
+      price: priceInput ? priceInput.value : null,
+    }
+  })
+  check(
+    'Editor barang baru dimulai kosong setelah Simpan & tambah barang',
+    freshItemForm.name === '' && freshItemForm.qty === '1' && freshItemForm.price === '',
+    JSON.stringify(freshItemForm)
+  )
 
   // Offline interaction
   await context.setOffline(true)
-  await page.evaluate(() => { window.location.hash = '#/visit/visit-1' })
+  await page.evaluate(() => {
+    window.location.hash = '#/visit/visit-1'
+  })
   await page.waitForSelector('.field-issue-card', { timeout: 5000 }).catch(() => undefined)
   const offlineText = await page.locator('.field-app').innerText()
   check(
@@ -375,13 +440,17 @@ async function main() {
     issueText.includes('foto ukur') && issueText.includes('dimensi'),
     issueText.slice(0, 200).replace(/\n/g, ' | ')
   )
-  const submitDisabled = await page.getByRole('button', { name: 'Selesaikan Pembelian' }).isDisabled()
+  const submitDisabled = await page
+    .getByRole('button', { name: 'Selesaikan Pembelian' })
+    .isDisabled()
   check('Finalisasi lokal terkunci saat checklist belum siap', submitDisabled)
   const photoAction = page.locator('.field-issue-item.is-photos .field-button').first()
   await photoAction.click()
   await page.waitForTimeout(500)
   check('Aksi masalah foto menuju bagian foto item', page.url().includes('/photos'))
-  await page.evaluate(() => { window.location.hash = '#/visit/visit-1' })
+  await page.evaluate(() => {
+    window.location.hash = '#/visit/visit-1'
+  })
   await page.waitForSelector('.field-issue-card')
   const dimAction = page.locator('.field-issue-item.is-dimensions .field-button').first()
   await dimAction.click()
@@ -393,19 +462,29 @@ async function main() {
   )
 
   // Visit ready
-  await page.evaluate(() => { window.location.hash = '#/visit/visit-ready' })
+  await page.evaluate(() => {
+    window.location.hash = '#/visit/visit-ready'
+  })
   await page.waitForTimeout(2500)
   const readyText = await page.locator('.field-app').innerText()
-  const readySubmitDisabled = await page.getByRole('button', { name: 'Selesaikan Pembelian' }).isDisabled()
-  const readyIssues = await page.locator('.field-issue-card').innerText().catch(() => 'no-issue-card')
+  const readySubmitDisabled = await page
+    .getByRole('button', { name: 'Selesaikan Pembelian' })
+    .isDisabled()
+  const readyIssues = await page
+    .locator('.field-issue-card')
+    .innerText()
+    .catch(() => 'no-issue-card')
   check(
-    'Kunjungan lengkap (foto + dimensi bentuk) siap finalisasi',
-    !readySubmitDisabled && (await page.locator('.field-app').innerText()).toLowerCase().includes('siap dikirim'),
+    'Pembelian lengkap (foto + dimensi bentuk) siap dikirim',
+    !readySubmitDisabled &&
+      (await page.locator('.field-app').innerText()).toLowerCase().includes('siap dikirim'),
     `disabled=${readySubmitDisabled} text=${readyText.slice(0, 180).replace(/\n/g, ' | ')} issues=${readyIssues.slice(0, 300).replace(/\n/g, ' | ')}`
   )
 
   // Measure auto-detection in browser
-  await page.evaluate(() => { window.location.hash = '#/visit/visit-1/item/item-measure' })
+  await page.evaluate(() => {
+    window.location.hash = '#/visit/visit-1/item/item-measure'
+  })
   await page.waitForSelector('.field-screen')
   await page.waitForTimeout(400)
   await page.locator('details.field-later summary').click()
@@ -414,13 +493,24 @@ async function main() {
   await page.waitForSelector('.measure-screen')
   await page.waitForTimeout(1200)
   const detected = await page.locator('.measure-detection-note.is-found').count()
-  const detectText = detected ? await page.locator('.measure-detection-note.is-found').innerText() : await page.locator('.measure-detection-note').allTextContents()
-  check('Deteksi kartu offline berjalan di browser dan menampilkan sudut', detected > 0 && detectText.includes('Kartu terdeteksi otomatis'), JSON.stringify(detectText))
+  const detectText = detected
+    ? await page.locator('.measure-detection-note.is-found').innerText()
+    : await page.locator('.measure-detection-note').allTextContents()
+  check(
+    'Deteksi kartu offline berjalan di browser dan menampilkan sudut',
+    detected > 0 && detectText.includes('Kartu terdeteksi otomatis'),
+    JSON.stringify(detectText)
+  )
   const measureGuideLines = await page.locator('.measure-guide-line').count()
   check('Garis bantu grid tampil di viewport ukur', measureGuideLines === 4, `${measureGuideLines}`)
   const manualFallback = await page.getByRole('button', { name: 'Garis kartu manual' }).count()
   check('Fallback garis kartu manual tersedia', manualFallback > 0)
-  const placementText = (await page.locator('.measure-placement').innerText().catch(() => '')).toLowerCase()
+  const placementText = (
+    await page
+      .locator('.measure-placement')
+      .innerText()
+      .catch(() => '')
+  ).toLowerCase()
   const confirmBox = page.locator('.measure-confirm input[type="checkbox"]')
   check(
     'Panel cek posisi kartu & konfirmasi datar tersedia',
@@ -438,7 +528,10 @@ async function main() {
     .locator('.measure-screen .field-inline-notice')
     .innerText()
     .catch(() => '')
-  const stepAfterBlocked = await page.locator('.measure-result__meta').innerText().catch(() => '')
+  const stepAfterBlocked = await page
+    .locator('.measure-result__meta')
+    .innerText()
+    .catch(() => '')
   check(
     'Hasil terblokir sebelum konfirmasi posisi kartu',
     blockedNotice.includes('Centang konfirmasi') && stepAfterBlocked.includes('Langkah 2'),
@@ -448,31 +541,41 @@ async function main() {
   await page.getByRole('button', { name: 'Lihat hasil' }).click()
   await page.waitForTimeout(500)
   const measureFields = async () =>
-    page.locator('.measure-field').evaluateAll((fields) =>
-      Object.fromEntries(
-        fields.map((field) => [
-          field.querySelector('span')?.textContent?.trim() ?? '',
-          Number(field.querySelector('input')?.value),
-        ])
+    page
+      .locator('.measure-field')
+      .evaluateAll((fields) =>
+        Object.fromEntries(
+          fields.map((field) => [
+            field.querySelector('span')?.textContent?.trim() ?? '',
+            Number(field.querySelector('input')?.value),
+          ])
+        )
       )
-    )
   let fields = await measureFields()
   check(
-    'Kartu terdeteksi offline: satu garis menghitung Panjang saja (~20 cm)',
-    Math.abs(fields['Panjang (cm)'] - 20) <= 0.5,
+    'Kartu terdeteksi offline: satu garis menghitung Panjang saja (~20 cm, galat ≤4 mm)',
+    Math.abs(fields['Panjang (cm)'] - 20) <= 0.4,
     JSON.stringify(fields)
   )
   const rowsAfterFirst = await page.evaluate(async (itemId) => {
-    const db = await new Promise((r) => { const q = indexedDB.open('purchase-field-v1'); q.onsuccess = () => r(q.result) })
-    const rows = await new Promise((r) => { const q = db.transaction('measurements').objectStore('measurements').getAll(); q.onsuccess = () => r(q.result) })
+    const db = await new Promise((r) => {
+      const q = indexedDB.open('purchase-field-v1')
+      q.onsuccess = () => r(q.result)
+    })
+    const rows = await new Promise((r) => {
+      const q = db.transaction('measurements').objectStore('measurements').getAll()
+      q.onsuccess = () => r(q.result)
+    })
     db.close()
-    return rows.filter((row) => row.itemId === itemId).map((row) => ({
-      kind: row.kind,
-      mode: row.mode,
-      quality: row.quality,
-      corners: row.points?.corners?.length ?? 0,
-      photoSha256: row.photoSha256,
-    }))
+    return rows
+      .filter((row) => row.itemId === itemId)
+      .map((row) => ({
+        kind: row.kind,
+        mode: row.mode,
+        quality: row.quality,
+        corners: row.points?.corners?.length ?? 0,
+        photoSha256: row.photoSha256,
+      }))
   }, 'item-measure')
   check(
     'Measurement menyimpan geometri kartu (corners) + photoSha256 dan hanya dimensi aktif',
@@ -483,7 +586,10 @@ async function main() {
       Boolean(rowsAfterFirst[0].photoSha256),
     JSON.stringify(rowsAfterFirst)
   )
-  const firstNext = await page.locator('.measure-next-kind').innerText().catch(() => '')
+  const firstNext = await page
+    .locator('.measure-next-kind')
+    .innerText()
+    .catch(() => '')
   check(
     'Hasil ukur pertama menuntun ukuran berikutnya',
     firstNext.includes('Ukuran belum lengkap (1/3)') &&
@@ -498,21 +604,33 @@ async function main() {
   await page.waitForTimeout(500)
   fields = await measureFields()
   const rowsAfterSecond = await page.evaluate(async (itemId) => {
-    const db = await new Promise((r) => { const q = indexedDB.open('purchase-field-v1'); q.onsuccess = () => r(q.result) })
-    const rows = await new Promise((r) => { const q = db.transaction('measurements').objectStore('measurements').getAll(); q.onsuccess = () => r(q.result) })
+    const db = await new Promise((r) => {
+      const q = indexedDB.open('purchase-field-v1')
+      q.onsuccess = () => r(q.result)
+    })
+    const rows = await new Promise((r) => {
+      const q = db.transaction('measurements').objectStore('measurements').getAll()
+      q.onsuccess = () => r(q.result)
+    })
     db.close()
-    return rows.filter((row) => row.itemId === itemId).map((row) => row.kind).sort()
+    return rows
+      .filter((row) => row.itemId === itemId)
+      .map((row) => row.kind)
+      .sort()
   }, 'item-measure')
   check(
     'Tombol lanjut mengukur Lebar memakai ulang kartu terdeteksi tanpa mengarang Tinggi',
-    Math.abs(fields['Lebar (cm)'] - 5) <= 0.5 &&
+    Math.abs(fields['Lebar (cm)'] - 5) <= 0.4 &&
       rowsAfterSecond.length === 2 &&
       rowsAfterSecond.includes('length') &&
       rowsAfterSecond.includes('width') &&
       !rowsAfterSecond.includes('height'),
     `${JSON.stringify(fields)} rows=${JSON.stringify(rowsAfterSecond)}`
   )
-  const secondNext = await page.locator('.measure-next-kind').innerText().catch(() => '')
+  const secondNext = await page
+    .locator('.measure-next-kind')
+    .innerText()
+    .catch(() => '')
   const heightButtonLabel = await page
     .getByRole('button', { name: /^Ukur Tinggi/ })
     .innerText()
@@ -539,21 +657,39 @@ async function main() {
   await page.waitForTimeout(500)
   fields = await measureFields()
   const rowsAfterThird = await page.evaluate(async (itemId) => {
-    const db = await new Promise((r) => { const q = indexedDB.open('purchase-field-v1'); q.onsuccess = () => r(q.result) })
-    const rows = await new Promise((r) => { const q = db.transaction('measurements').objectStore('measurements').getAll(); q.onsuccess = () => r(q.result) })
+    const db = await new Promise((r) => {
+      const q = indexedDB.open('purchase-field-v1')
+      q.onsuccess = () => r(q.result)
+    })
+    const rows = await new Promise((r) => {
+      const q = db.transaction('measurements').objectStore('measurements').getAll()
+      q.onsuccess = () => r(q.result)
+    })
     db.close()
-    return rows.filter((row) => row.itemId === itemId).map((row) => row.kind).sort()
+    return rows
+      .filter((row) => row.itemId === itemId)
+      .map((row) => row.kind)
+      .sort()
   }, 'item-measure')
-  const completeNotice = await page.locator('.measure-next-kind.is-complete').innerText().catch(() => '')
+  const completeNotice = await page
+    .locator('.measure-next-kind.is-complete')
+    .innerText()
+    .catch(() => '')
   check(
     'Tinggi terukur dari foto Depan dan semua ukuran dinyatakan lengkap',
-    Math.abs(fields['Tinggi (cm)'] - 4.25) <= 0.5 &&
+    Math.abs(fields['Tinggi (cm)'] - 4.25) <= 0.4 &&
       rowsAfterThird.length === 3 &&
       rowsAfterThird.includes('height') &&
       completeNotice.includes('Semua ukuran sudah terisi (3/3)'),
     `${JSON.stringify(fields)} rows=${JSON.stringify(rowsAfterThird)} notice=${completeNotice.replace(/\n/g, ' | ')}`
   )
-  await page.getByRole('button', { name: 'Gunakan untuk item pembelian' }).click()
+  const applyButtons = await page.getByRole('button', { name: /^Terapkan ke barang/ }).count()
+  check(
+    'Tidak ada tombol terapkan ganda pada hasil ukur',
+    applyButtons === 1,
+    `${applyButtons} tombol`
+  )
+  await page.getByRole('button', { name: 'Terapkan ke barang' }).click()
   await page.waitForTimeout(700)
   const applied = await page.evaluate(() => ({
     measureOpen: Boolean(document.querySelector('.measure-screen')),
@@ -563,7 +699,7 @@ async function main() {
     ),
   }))
   check(
-    'Gunakan untuk item pembelian mengisi semua ukuran dan menutup layar ukur',
+    'Terapkan ke barang mengisi semua ukuran dan menutup layar ukur',
     !applied.measureOpen &&
       applied.progress.includes('Ukuran 3/3') &&
       applied.values.length === 3 &&
@@ -578,15 +714,23 @@ async function main() {
   await page.getByRole('button', { name: 'Garis kartu manual' }).click()
   await page.waitForTimeout(250)
   const fallbackManual = await page.locator('.measure-hint').innerText()
-  check('Fallback manual kembali ke langkah kartu', fallbackManual.includes('Tarik garis pada sisi kartu'))
+  check(
+    'Fallback manual kembali ke langkah kartu',
+    fallbackManual.includes('Tarik garis pada sisi kartu')
+  )
   await page.locator('.measure-screen .field-back').click()
   await page.waitForTimeout(300)
 
   // Camera fallback in headless
-  await page.evaluate(() => { window.location.hash = '#/visit/visit-1/item/item-fast' })
+  await page.evaluate(() => {
+    window.location.hash = '#/visit/visit-1/item/item-fast'
+  })
   await page.waitForSelector('.field-screen')
   await page.waitForTimeout(500)
-  const captureButton = page.locator('.field-photo-tile').first().getByRole('button', { name: /Ambil|Tambah/ })
+  const captureButton = page
+    .locator('.field-photo-tile')
+    .first()
+    .getByRole('button', { name: /Ambil|Tambah/ })
   await captureButton.click()
   await page.waitForSelector('.camera-modal')
   await page.waitForTimeout(1200)
@@ -634,10 +778,8 @@ async function main() {
     const dialog = document.querySelector('.camera-modal')?.getBoundingClientRect()
     if (!preview || !shutter || !dialog) return null
     return {
-      previewCoversScreen:
-        preview.width >= dialog.width - 2 && preview.height >= dialog.height - 2,
-      shutterInsidePreview:
-        shutter.top >= preview.top - 1 && shutter.bottom <= preview.bottom + 1,
+      previewCoversScreen: preview.width >= dialog.width - 2 && preview.height >= dialog.height - 2,
+      shutterInsidePreview: shutter.top >= preview.top - 1 && shutter.bottom <= preview.bottom + 1,
       shutterFromBottom: Math.round(dialog.bottom - shutter.bottom),
     }
   })
@@ -645,9 +787,9 @@ async function main() {
     'Tampilan kamera penuh (seperti kamera bawaan) dengan tombol ambil dekat jempol',
     Boolean(
       controlDistance &&
-        controlDistance.previewCoversScreen &&
-        controlDistance.shutterInsidePreview &&
-        controlDistance.shutterFromBottom <= 230
+      controlDistance.previewCoversScreen &&
+      controlDistance.shutterInsidePreview &&
+      controlDistance.shutterFromBottom <= 230
     ),
     JSON.stringify(controlDistance)
   )
@@ -678,8 +820,7 @@ async function main() {
         stage.top >= preview.top - 1 &&
         stage.bottom <= preview.bottom + 1,
       fillsOneAxis:
-        Math.abs(stage.width - preview.width) <= 2 ||
-        Math.abs(stage.height - preview.height) <= 2,
+        Math.abs(stage.width - preview.width) <= 2 || Math.abs(stage.height - preview.height) <= 2,
       stageSize: [Math.round(stage.width), Math.round(stage.height)],
     }
   })
@@ -687,10 +828,10 @@ async function main() {
     'Pratinjau kamera menampilkan seluruh bingkai (tanpa zoom/crop) dan sejajar dengan panduan',
     Boolean(
       framing &&
-        framing.noCrop &&
-        framing.stageInsidePreview &&
-        framing.fillsOneAxis &&
-        guideState?.guideInStage
+      framing.noCrop &&
+      framing.stageInsidePreview &&
+      framing.fillsOneAxis &&
+      guideState?.guideInStage
     ),
     JSON.stringify(framing)
   )
@@ -698,15 +839,15 @@ async function main() {
     'Panduan kamera hanya area barang + pengingat kartu sebidang, tanpa bingkai/orientasi kartu',
     Boolean(
       guideState &&
-        guideState.hasObjectArea &&
-        guideState.objectInside &&
-        guideState.hintInside &&
-        guideState.guideInStage &&
-        !guideState.hasCardGuide &&
-        guideState.orientationButtons === 0 &&
-        guideState.cameraGridLines === 4 &&
-        guideState.hintText.includes('sebidang') &&
-        guideState.hintText.includes('dideteksi otomatis')
+      guideState.hasObjectArea &&
+      guideState.objectInside &&
+      guideState.hintInside &&
+      guideState.guideInStage &&
+      !guideState.hasCardGuide &&
+      guideState.orientationButtons === 0 &&
+      guideState.cameraGridLines === 4 &&
+      guideState.hintText.includes('sebidang') &&
+      guideState.hintText.includes('dideteksi otomatis')
     ),
     JSON.stringify(guideState)
   )
@@ -737,7 +878,14 @@ async function main() {
         const el = document.querySelector(selector)
         if (!el) return null
         const r = el.getBoundingClientRect()
-        return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height }
+        return {
+          left: r.left,
+          top: r.top,
+          right: r.right,
+          bottom: r.bottom,
+          width: r.width,
+          height: r.height,
+        }
       }
       const preview = rect('.camera-preview')
       const stage = rect('.camera-stage')
@@ -749,7 +897,17 @@ async function main() {
       const head = rect('.camera-modal__head')
       const controls = rect('.camera-controls')
       const video = document.querySelector('.camera-preview__video')
-      if (!preview || !stage || !guide || !object || !live || !hint || !shutter || !head || !controls) {
+      if (
+        !preview ||
+        !stage ||
+        !guide ||
+        !object ||
+        !live ||
+        !hint ||
+        !shutter ||
+        !head ||
+        !controls
+      ) {
         return { ok: false, reason: 'missing' }
       }
       const eps = 1.5
@@ -759,7 +917,10 @@ async function main() {
         a.top >= b.top - eps &&
         a.bottom <= b.bottom + eps
       const overlap = (a, b) =>
-        a.left < b.right - eps && a.right > b.left + eps && a.top < b.bottom - eps && a.bottom > b.top + eps
+        a.left < b.right - eps &&
+        a.right > b.left + eps &&
+        a.top < b.bottom - eps &&
+        a.bottom > b.top + eps
       const vw = video?.videoWidth ?? 0
       const vh = video?.videoHeight ?? 0
       const videoAspect = vw > 0 && vh > 0 ? vw / vh : 0
@@ -767,7 +928,9 @@ async function main() {
         videoAspect > 0 &&
         Math.abs(stage.width / stage.height - videoAspect) < 0.02 &&
         Math.abs(stage.width - Math.min(preview.width, preview.height * videoAspect)) < 2 &&
-        Math.abs(stage.height - Math.min(preview.width, preview.height * videoAspect) / videoAspect) < 2
+        Math.abs(
+          stage.height - Math.min(preview.width, preview.height * videoAspect) / videoAspect
+        ) < 2
       const noCardGuide =
         !document.querySelector('.camera-guide__card') &&
         !document.querySelector('.camera-orientation__button')
@@ -797,8 +960,7 @@ async function main() {
         stage: [Math.round(stage.width), Math.round(stage.height)],
         objectHeight: Math.round(object.height),
         stageMaximized,
-        captionsClear:
-          live.top >= head.bottom - 0.5 && hint.bottom <= controls.top + 0.5,
+        captionsClear: live.top >= head.bottom - 0.5 && hint.bottom <= controls.top + 0.5,
         viewportOk,
       }
     })
@@ -807,6 +969,65 @@ async function main() {
     await page.waitForTimeout(150)
   }
   await page.setViewportSize({ width: 390, height: 844 })
+
+  // Ambil foto nyata dengan kamera palsu: satu kali encode + simpan lokal.
+  const beforeCaptureCount = await page.evaluate(async (itemId) => {
+    const db = await new Promise((r) => {
+      const q = indexedDB.open('purchase-field-v1')
+      q.onsuccess = () => r(q.result)
+    })
+    const rows = await new Promise((r) => {
+      const q = db.transaction('photos').objectStore('photos').index('itemId').getAll(itemId)
+      q.onsuccess = () => r(q.result)
+    })
+    db.close()
+    return rows.length
+  }, 'item-fast')
+  await page
+    .locator('.field-photo-tile')
+    .first()
+    .getByRole('button', { name: /Ambil|Tambah/ })
+    .click()
+  await page.waitForSelector('.camera-modal')
+  await page
+    .getByRole('button', { name: 'Ambil foto' })
+    .waitFor({ state: 'visible', timeout: 5000 })
+  let captureStarted = Date.now()
+  await page.getByRole('button', { name: 'Ambil foto' }).click()
+  await page.waitForTimeout(400)
+  const useAnyway = page.getByRole('button', { name: 'Tetap pakai foto ini' })
+  if (await useAnyway.isVisible().catch(() => false)) {
+    captureStarted = Date.now()
+    await useAnyway.click()
+  }
+  await page.waitForSelector('.camera-modal', { state: 'detached', timeout: 5000 })
+  await page.waitForFunction(() => !document.querySelector('.field-photo-tile__busy'), null, {
+    timeout: 8000,
+  })
+  const captureElapsedMs = Date.now() - captureStarted
+  const afterCaptureCount = await page.evaluate(async (itemId) => {
+    const db = await new Promise((r) => {
+      const q = indexedDB.open('purchase-field-v1')
+      q.onsuccess = () => r(q.result)
+    })
+    const rows = await new Promise((r) => {
+      const q = db.transaction('photos').objectStore('photos').index('itemId').getAll(itemId)
+      q.onsuccess = () => r(q.result)
+    })
+    db.close()
+    return rows.length
+  }, 'item-fast')
+  const captureNotice = await page
+    .locator('.field-banner--success')
+    .innerText()
+    .catch(() => '')
+  check(
+    'Ambil foto menyimpan tepat satu foto dan selesai cepat',
+    afterCaptureCount === beforeCaptureCount + 1 &&
+      captureNotice.includes('tersimpan') &&
+      captureElapsedMs <= 3000,
+    `count ${beforeCaptureCount}->${afterCaptureCount}, ${captureElapsedMs}ms`
+  )
 
   // Responsive matrix
   const viewports = [
@@ -829,7 +1050,9 @@ async function main() {
     let overflow = false
     let detail = ''
     for (const hash of routes) {
-      await page.evaluate((value) => { window.location.hash = value }, hash)
+      await page.evaluate((value) => {
+        window.location.hash = value
+      }, hash)
       await page.waitForTimeout(250)
       if (hash.includes('item-measure')) {
         const details = page.locator('details.field-later')

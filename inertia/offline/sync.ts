@@ -226,7 +226,7 @@ export async function syncLocalDrafts(
       else result.failed += 1
       await markFailed('visits', visit.id, error)
     } finally {
-      progress(`Kunjungan ${visit.name || 'tanpa nama'}`)
+      progress(`Pembelian ${visit.name || 'tanpa judul'}`)
     }
   }
 
@@ -258,7 +258,7 @@ export async function syncLocalDrafts(
       else result.failed += 1
       await markFailed('items', item.id, error)
     } finally {
-      progress(`Item ${item.name || 'baru'}`)
+      progress(`Barang ${item.name || 'baru'}`)
     }
   }
 

@@ -170,7 +170,15 @@ Plan acuan: `docs/superpowers/plans/2026-12-16-fast-field-purchasing.md`. Baseli
 - `camera_capture.tsx`: pratinjau `getUserMedia` kamera belakang, garis bantu grid 3x3 pada pratinjau, panduan visual hanya area putus-putus “Area barang yang diukur” dan pengingat teks agar kartu acuan terlihat sebidang — sama jauh dari kamera (tanpa bingkai posisi/orientasi kartu karena kartu dideteksi otomatis dari foto; orientasi mendatar/potret ditangani deteksi), tombol ambil setelah pengguna menekan; seluruh kontrol (tutup, ambil foto, fallback) dikelompokkan di panel bawah dekat jempol dengan tombol utama lebar penuh, pemeriksaan kualitas gelap/datar/buram sebelum dipakai, opsi tetap pakai/ambil ulang, fallback kamera sistem/pilih foto, dan penghentian track saat keluar. Mode PWA tetap memakai file input.
 - `shared/measure/card_detection.ts`: deteksi segi empat kartu offline dari piksel foto (Sobel + Hough dengan penghalusan akumulator lintas sudut + validasi rasio/perspektif/edge support + tolak kandidat ganda/ambigu + penghalusan garis/subpiksel); menolak foto gelap/datar/buram (kualitas gambar) dan kartu <15% lebar foto; overlay tidak menjadi geometri acuan. `MeasureScreen` menganalisis foto hingga sisi terpanjang 1000 px agar akurasi memenuhi toleransi 0,5 cm; viewport ukur menampilkan garis bantu grid 3x3 saat menggambar; kartu kustom tidak dideteksi otomatis dan diarahkan ke penandaan manual. `MeasureScreen` menjalankan deteksi pada foto sebenarnya, menampilkan sudut kartu yang dapat digeser, menyimpan `points.corners` + `photoSha256`, memakai homografi per dimensi (satu garis satu dimensi), dan menyediakan fallback garis kartu manual + mode presisi. `shared/measure/quality.ts` mendapat `assessImageQuality`.
 
-### Verifikasi
+### Optimasi kecepatan ambil foto (18 Des 2026)
+
+- Kamera dalam aplikasi sekarang menggambar frame video langsung ke canvas maksimal 1600 px dan meng-encode JPEG **sekali** (kualitas simpan grid), bukan encode penuh lalu decode/encode ulang di `PhotoGrid`; aliran kamera dihentikan sebelum encoding.
+- Pemeriksaan kualitas gambar berjalan bersamaan dengan encoding JPEG.
+- Jalur APK `fresh` menulis ke MediaStore sekali, membaca ulang file + decode di plugin native, lalu membaca ulang record IndexedDB; tidak ada verifikasi ganda sebelum/sesudah tulis dan base64 memakai byte database yang sudah terbaca.
+- Setelah foto baru disimpan, `PhotoGrid` memakai status cadangan yang baru diverifikasi (tidak memverifikasi ulang semua foto item); verifikasi penuh tetap berjalan saat item dibuka dan saat kembali dari Galeri.
+- E2E lokal mengukur ambil foto dengan kamera palsu: **84 ms** dari konfirmasi sampai foto tersimpan (browser uji), 34/34 check lulus.
+
+## Verifikasi
 
 - `npm run typecheck` lulus.
 - `npm run lint` lulus tanpa error (2 warning pada aset build Android yang ter-generate dan tidak di-commit).
@@ -201,3 +209,61 @@ Plan acuan: `docs/superpowers/plans/2026-12-16-fast-field-purchasing.md`. Baseli
     - Verifikasi: `typecheck` & lint 0 error; 110 unit test lulus; `field_flow.cjs` **47/48** (hanya 404 `/favicon.ico`) termasuk uji urutan bagian, checklist, tombol ukur menuntun foto, alur **Ukur Lebar → Ukur Tinggi dari foto Depan**, status lengkap 3/3, dan penerapan ke item; `live_camera_e2e` 2/2; precision E2E 10/10; fast-flow E2E browser (browser tanpa kamera + upload foto sintetis): pembelian baru → otomatis editor barang → 2 foto → layar ukur terbuka otomatis tanpa panduan menghalangi → 3 dimensi via tombol lanjut → terapkan → **Simpan barang** → item tersimpan lengkap, **25 aksi pengguna, ±8,5 dtk skrip**. Manual book `.md/.html/.pdf` + screenshot `item.png`/`measure.png` diperbarui.
     - Branch & deploy (18 Des 2026): branch `feat/offline-field-flow` dibuat dari `main`, seluruh perubahan di-commit (`9abe954`) dan di-push ke `origin`. Deploy ke instance debug Sumopod (`https://purchase-only.103-42-244-197.sslip.io`) memakai arsip `git archive HEAD` → extract ke `/var/www/purchase-only` → `npm ci` → `node ace codegen` → `npm run build` → restart `purchase-only.service`; service **active**, HTTPS `/login` **200**, dan aset build baru memuat teks alur baru. APK debug terpasang di Redmi sebelum perangkat dibawa pergi.
 - Belum diverifikasi fisik: deteksi kartu live kamera terhadap kartu fisik di perangkat (diuji dengan video sintetis; izin kamera, pratinjau penuh layar, dan loop status sudah berjalan di Redmi), uji beban 10/100/1.000 foto di emulator, ruang penyimpanan penuh, force-kill tepat saat penulisan MediaStore, serta perbandingan akurasi 0,5 cm terhadap ukur manual di lapangan. Jangan memakai alur volume besar sebagai produksi sebelum gerbang tersebut lolos.
+
+## Sinkronisasi pull terbaru, optimasi foto, dan penerapan ke Infinix (18 Des 2026)
+
+### Perubahan yang ditarik dan digabung
+
+- `git pull --ff-only origin main` memajukan `main` dari `4f2e9a6` ke `3df8995` (PR #3 `feat/offline-field-flow`: `9abe954` alur lapangan cepat + `3cb3451` dokumentasi deploy). Perubahan lokal yang belum di-commit (optimasi ambil foto 18 Des) disimpan lewat stash, lalu digabung ulang secara manual pada `camera_capture.tsx`, `photo_grid.tsx`, `tests/e2e/field_flow.cjs`, `shared/photo_backup.ts`, `inertia/offline/photo_backup.ts`, dan `tests/unit/photo_backup.spec.ts` agar jalur `fresh` (satu kali encode/tulis + verifikasi baca ulang) tetap ada di atas kode terbaru.
+- Target pengguna 18 Des 2026: **toleransi ukuran 1–4 mm**, persiapan keberangkatan **±1 menit**, satu produk **2–3 menit**, alur sederhana, tanpa bug/duplikasi fungsi UI, dan dokumentasi. Target 4 mm menggantikan batas lama 5 mm pada pengujian baru; riwayat 5 mm di atas dibiarkan sebagai catatan baseline.
+- Perbaikan bug dan UX yang ditemukan saat penggabungan:
+  - `app.tsx`: `ItemEditor` dan `VisitForm` diberi `key` per id. Sebelumnya **Simpan & tambah barang** bisa mempertahankan state form lama pada item baru (nama/harga item sebelumnya terbawa); sekarang editor barang baru dimulai kosong.
+  - `item_editor.tsx`: harga item baru tidak lagi terisi `0` otomatis; kosong sampai pengguna mengisi, sehingga checklist **Harga** tidak salah dianggap selesai.
+  - `store.ts`: hapus item/kunjungan kini juga menghapus baris `measurements` agar tidak ada data yatim di IndexedDB.
+  - Duplikasi UI dihapus: tombol CTA ganda di beranda (cukup **Buat pembelian offline** di kartu atas), tombol terapkan ganda di layar hasil ukur (`Set ukur tersimpan` tidak lagi menampilkan tombol untuk set aktif saat panel hasil sudah punya **Gunakan untuk item pembelian**), isu backup ganda di daftar **Yang masih perlu dilengkapi** (ditangani kartu **Foto tersimpan**), serta penggabungan beberapa isu data pembelian/dimensi menjadi satu aksi per item.
+- Pengujian akurasi diperketat: unit sintetis `measure_card_detection.spec.ts` kini menuntut galat **≤0,4 cm (4 mm)** dan E2E `field_flow.cjs` memakai batas ≤0,4 cm untuk Panjang/Lebar/Tinggi.
+- Versi APK debug dinaikkan ke **2.0 / versionCode 11** dan dibangun dengan JDK 21 (`/tmp/opencode/jdk21`) + Android SDK (`/home/wafiq/Android/Sdk`).
+- Manual book `docs/manual-pembelian-offline-mobile.md`, `.html`, dan `.pdf` diperbarui: target persiapan ±1 menit, target barang 2–3 menit, target akurasi 1–4 mm, daftar isu tanpa duplikasi Cadangkan, dan tombol kirim draft **Kirim sekarang** saja.
+
+### Verifikasi
+
+- `npm run typecheck` lulus; `npm run lint` 0 error (2 warning lama pada aset Android ter-generate yang tidak di-commit).
+- `npm test` (unit + integration + functional) **242 test lulus**.
+- `npm run build:native` lulus (523,03 KB JS; peringatan ukuran chunk >500 KB tetap ada, bukan error).
+- E2E lokal `node tests/e2e/field_flow.cjs`: **51/51 check lulus**; termasuk editor barang baru kosong setelah **Simpan & tambah barang**, hanya satu tombol terapkan pada hasil ukur, tidak ada overflow 320×640–1024×768/landscape, tanpa error console. Akurasi fixture: Panjang **19,91 cm** vs target ±20 cm (galat ±1,1 mm), Lebar **4,95 cm** vs ±5 cm (±0,5 mm), Tinggi **3,96 cm** vs target uji ±4,25 cm (±2,9 mm); unit sintetis **2,72 mm** — semuanya di bawah 4 mm. Ambil foto kamera palsu **±515 ms** dari konfirmasi sampai tersimpan (satu foto, PWA).
+- Benchmark alur browser lokal (skrip `/tmp/opencode/fast_flow_bench.cjs`, build `dist-native`, tanpa kamera fisik): pembelian baru → editor barang pertama **378 ms waktu skrip** (6 aksi input utama); item baru lengkap dengan 2 foto + 3 dimensi + simpan **3,96 dtk waktu skrip** (foto kedua **118 ms**, tanpa error runtime), dimensi tersimpan `[203,3; 49,5; 39,6] mm`. Angka ini adalah waktu otomatis skrip, bukan waktu manusia; alur dirancang agar pengguna mencapai target ±1 menit / 2–3 menit.
+- APK debug 2.0/11 (`sha256 d07bc4e4…a1015a`) terpasang dengan `adb install -r` pada **Infinix X6532 (Infinix SMART 9, Android 14, 720×1600)** yang terhubung USB. Verifikasi langsung via `adb` + WebView DevTools:
+  - `dumpsys package`: `versionName=2.0`, `versionCode=11`, data lama tetap ada (draft `Cbcbcb` dengan 2 foto; status **2 foto aman di HP / 0 perlu cadangan**).
+  - UI beranda hanya menampilkan satu tombol **Buat pembelian offline**; detail kunjungan menampilkan isu dimensi tergabung satu aksi; layar ukur dan form pembelian baru tanpa overflow horizontal (`scrollWidth=360` pada viewport CSS 360×800); tidak ada error console/runtime.
+  - Kamera dalam aplikasi terbuka di perangkat: stream **1200×1600**, `readyState=4`, stage 360×480 di tengah pratinjau penuh 360×800, tombol ambil 70 px dari bawah, tanpa overflow. Pengambilan foto fisik dengan kartu nyata di Infinix belum dilakukan pada sesi ini (uji kamera hanya membuka pratinjau lalu menutup tanpa menyimpan foto).
+- File hasil build dan perubahan kode dokumentasi ini masih merupakan perubahan lokal di working tree (belum di-commit/di-push) sesuai permintaan untuk menarik perubahan terbaru dan menerapkannya ke perangkat.
+
+### Sisa gerbang fisik
+
+- Kalibrasi akurasi 1–4 mm terhadap pembanding ukur manual nyata di lapangan tetap perlu dicatat per sampel (kartu KTP/ATM atau kertas A4 datar sebidang, variasi jarak/miring/cahaya); fixture sintetis dan E2E sudah ≤4 mm.
+- Uji beban 10/100/1.000 foto, ruang penyimpanan penuh, force-kill saat penulisan MediaStore, dan uji kamera fisik dengan kartu nyata di Infinix tetap menjadi gerbang sebelum pilot volume besar.
+
+## Penyesuaian penamaan UI (19 Des 2026)
+
+Permintaan pengguna: menyesuaikan penamaan di layar agar lebih cocok dan konsisten, seperti **Nama pembelian** dan istilah lain. Perubahan hanya pada teks/penamaan UI, pesan validasi, dokumentasi, dan tes; nama tabel/kolom API serta skema database tidak berubah.
+
+### Pemetaan istilah
+
+- **Kunjungan** → **Pembelian** (semua pesan/error/progres; termasuk pesan server di `purchasing_capture_service.ts` dan `purchasing_capture_submit_service.ts`).
+- **Nama pembelian** → **Judul pembelian**; bagian form **Pembelian** → **Data pembelian**.
+- **Item** → **Barang**: `Tujuan item` → `Tujuan barang`, `Catatan item` → `Catatan barang`, `Hapus item` → `Hapus barang`, `Item tersimpan/gagal` → `Barang tersimpan/gagal`, dan tombol **Gunakan untuk item pembelian** → **Terapkan ke barang** (set tersimpan lain: **Pakai ukuran ini**).
+- **Produk existing** → **Produk terdaftar**; label pilihan **Sumber batch/supplier/produk** → **Pilih atau buat batch/supplier/produk**.
+- **Master data** → **Data master**; **Sinkronkan master** → **Perbarui data master**; **Siap sync / Tersinkron** → **Siap kirim / Terkirim**; **Tidak ada pengukuran stale** → **Tidak ada pengukuran kedaluwarsa**.
+- **Menunggu review produk** → **Menunggu persetujuan produk**; **Pembelian final dibuat** → **Pembelian selesai**; pesan finalisasi → **penyelesaian pembelian**.
+- **Cadangkan / Cadangan** → **Salin ke Galeri / Salinan Galeri** (tombol tile `Salin`, tombol detail `Salin ke Galeri`, `Periksa ulang salinan`, status `Tersimpan di perangkat (PWA)`); pesan server `Cadangkan ulang` → `Salin ulang ke Galeri`.
+- **Nomor invoice dari supplier** → **Nomor invoice supplier**; bagian **Invoice** → **Invoice / Nota**.
+- Login: eyebrow `Purchase / Offline` → **Mode lapangan**; `Hubungkan akun Anda` → **Masuk ke akun Anda**; `Username / Password` → **Nama pengguna / Kata sandi**.
+- Label lain: tombol utama **Buat pembelian offline** → **Buat pembelian baru**; daftar **Pembelian offline** → **Daftar pembelian**; step barang menjadi **Langkah 2 dari 3 · Isi barang yang perlu**; `Terakhir sinkron` → `Terakhir diperbarui`; `Produk existing` → `Produk terdaftar`; `Draft perangkat (PWA)` → `Tersimpan di perangkat (PWA)`.
+
+### File dan verifikasi
+
+- Diperbarui: `inertia/offline/{app,visit_form,item_editor,visit_detail,completeness,photo_grid,measure_screen,measure_guide,login,sync,api}.tsx|ts`, `shared/photo_backup.ts`, `app/services/purchasing_capture_{service,submit_service}.ts`, `tests/e2e/{field_flow,measure}.cjs`, `tests/e2e/README.md`, dan manual book `.md/.html/.pdf` (termasuk bagian istilah dan target waktu).
+- `npm run typecheck` lulus; `npm run lint` 0 error (2 warning lama aset Android ter-generate).
+- `npm test` **242 test lulus**; `npm run build:native` lulus (523,25 KB JS); E2E `field_flow.cjs` **51/51 check lulus** (tangkap foto kamera palsu 495 ms, akurasi fixture tetap ≤4 mm, tanpa error console/overflow).
+- APK debug **2.2 / versionCode 13** (`sha256 24751457…0c87aed`) terpasang dengan `adb install -r` pada Infinix X6532 (Android 14); data lama tetap ada (draft `Cbcbcb`, 2 foto aman di HP / 0 belum tersalin).
+- Verifikasi via WebView DevTools pada perangkat: beranda menampilkan **Buat pembelian baru** dan judul **Daftar pembelian**; form menampilkan **Judul pembelian**, **Pilih atau buat batch/supplier**, **Invoice / Nota**, **Nomor invoice supplier**; detail menampilkan **Salinan Galeri** dan `status barang tetap`; tidak ada istilah lama yang terdeteksi, tidak ada overflow horizontal (`360 px`), dan tidak ada error console/runtime.

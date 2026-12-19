@@ -168,7 +168,7 @@ export default function VisitForm({
 
   async function submit() {
     const errors: string[] = []
-    if (!form.name.trim()) errors.push('Nama kunjungan wajib diisi.')
+    if (!form.name.trim()) errors.push('Judul pembelian wajib diisi.')
     if (form.batchMode === 'existing' && !form.batchId) errors.push('Pilih batch.')
     if (form.batchMode === 'new' && !form.batchNumber.trim()) errors.push('Isi nomor batch baru.')
     if (form.purchaseType === 'import' && parseCountries(form.countries).length === 0) {
@@ -240,7 +240,7 @@ export default function VisitForm({
       await saveVisit(next)
       onSaved(next)
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Gagal menyimpan kunjungan.')
+      setError(caught instanceof Error ? caught.message : 'Gagal menyimpan pembelian.')
     } finally {
       setSaving(false)
     }
@@ -258,20 +258,20 @@ export default function VisitForm({
 
       {formError && <InlineNotice tone="error">{formError}</InlineNotice>}
 
-      <Section title="Pembelian" hint="Nama yang mudah dikenali.">
-        <Field label="Nama pembelian" required wide>
+      <Section title="Data pembelian" hint="Judul singkat yang mudah dikenali di daftar.">
+        <Field label="Judul pembelian" required wide>
           <input
             className="field-input"
             value={form.name}
             onChange={(event) => update('name', event.target.value)}
-            placeholder="Contoh: Beli barang di Toko A"
+            placeholder="Contoh: Beli lampu di Toko A"
             autoFocus
           />
         </Field>
       </Section>
 
       <Section title="Batch" hint="Pilih batch yang sudah ada atau buat batch baru.">
-        <Field label="Sumber batch" wide as="div">
+        <Field label="Pilih atau buat batch" wide as="div">
           <div className="field-choice-row">
             <button
               type="button"
@@ -358,8 +358,8 @@ export default function VisitForm({
         )}
       </Section>
 
-      <Section title="Supplier" hint="Supplier baru akan menjadi master saat sync.">
-        <Field label="Sumber supplier" wide as="div">
+      <Section title="Supplier" hint="Supplier baru otomatis tersimpan saat sinkronisasi.">
+        <Field label="Pilih atau buat supplier" wide as="div">
           <div className="field-choice-row">
             <button
               type="button"
@@ -430,8 +430,11 @@ export default function VisitForm({
         )}
       </Section>
 
-      <Section title="Invoice" hint="Nomor invoice wajib ada untuk menyelesaikan pembelian.">
-        <Field label="Nomor invoice dari supplier" required wide>
+      <Section
+        title="Invoice / Nota"
+        hint="Nomor invoice wajib ada agar pembelian bisa diselesaikan."
+      >
+        <Field label="Nomor invoice supplier" required wide>
           <input
             className="field-input"
             value={form.supplierInvoiceNumber}
@@ -509,7 +512,7 @@ export default function VisitForm({
         title="Tujuan barang"
         hint={
           options.warehouse.length === 0 || options.division.length === 0
-            ? 'Belum ada master. Tujuan bisa dipilih nanti saat online.'
+            ? 'Data gudang/divisi belum tersedia. Tujuan bisa dipilih nanti saat online.'
             : 'Biasanya sudah terisi otomatis. Bisa diubah.'
         }
       >
@@ -520,7 +523,7 @@ export default function VisitForm({
             onChange={(event) => update('warehouseId', event.target.value)}
           >
             <option value="">
-              {options.warehouse.length > 0 ? 'Pilih gudang…' : 'Belum ada master — pilih nanti'}
+              {options.warehouse.length > 0 ? 'Pilih gudang…' : 'Belum tersedia — pilih nanti'}
             </option>
             {options.warehouse.map((row) => (
               <option key={row.id} value={row.refId}>
@@ -536,7 +539,7 @@ export default function VisitForm({
             onChange={(event) => update('divisionId', event.target.value)}
           >
             <option value="">
-              {options.division.length > 0 ? 'Pilih divisi…' : 'Belum ada master — pilih nanti'}
+              {options.division.length > 0 ? 'Pilih divisi…' : 'Belum tersedia — pilih nanti'}
             </option>
             {options.division.map((row) => (
               <option key={row.id} value={row.refId}>
@@ -547,7 +550,8 @@ export default function VisitForm({
         </Field>
         {(options.warehouse.length === 0 || options.division.length === 0) && (
           <InlineNotice tone="info">
-            Tanpa master data, tujuan boleh dikosongkan. Lengkapi saat online sebelum finalisasi.
+            Jika data gudang/divisi belum tersedia, tujuan boleh dikosongkan dan dilengkapi saat
+            online sebelum pembelian dikirim.
           </InlineNotice>
         )}
       </Section>

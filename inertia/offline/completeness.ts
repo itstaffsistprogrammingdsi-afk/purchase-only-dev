@@ -136,43 +136,17 @@ export async function assessVisitCompleteness(
   const nativeBackup = isNativePhotoBackupAvailable()
   const issues: CompletenessIssue[] = []
 
-  if (!visit.batchNumber) {
+  const missingVisitFields: string[] = []
+  if (!visit.batchNumber) missingVisitFields.push('nomor batch')
+  if (!visit.supplierName) missingVisitFields.push('nama supplier')
+  if (!visit.supplierInvoiceNumber) missingVisitFields.push('nomor invoice')
+  if (visit.currency !== 'IDR' && !visit.exchangeRate) missingVisitFields.push('kurs')
+  if (!visit.warehouseId || !visit.divisionId) missingVisitFields.push('tujuan default')
+  if (missingVisitFields.length > 0) {
     issues.push({
-      id: 'visit:batch',
+      id: 'visit:data',
       kind: 'visit',
-      label: 'Nomor batch belum diisi',
-      action: { type: 'editVisit' },
-    })
-  }
-  if (!visit.supplierName) {
-    issues.push({
-      id: 'visit:supplier',
-      kind: 'visit',
-      label: 'Nama supplier belum diisi',
-      action: { type: 'editVisit' },
-    })
-  }
-  if (!visit.supplierInvoiceNumber) {
-    issues.push({
-      id: 'visit:invoice',
-      kind: 'visit',
-      label: 'Nomor invoice supplier belum diisi',
-      action: { type: 'editVisit' },
-    })
-  }
-  if (visit.currency !== 'IDR' && !visit.exchangeRate) {
-    issues.push({
-      id: 'visit:exchange',
-      kind: 'visit',
-      label: 'Kurs wajib diisi untuk mata uang non-IDR',
-      action: { type: 'editVisit' },
-    })
-  }
-  if (!visit.warehouseId || !visit.divisionId) {
-    issues.push({
-      id: 'visit:destination',
-      kind: 'visit',
-      label: 'Tujuan default (gudang & divisi) belum lengkap',
+      label: `Data pembelian belum lengkap: ${missingVisitFields.join(', ')}`,
       action: { type: 'editVisit' },
     })
   }
@@ -180,7 +154,7 @@ export async function assessVisitCompleteness(
     issues.push({
       id: 'visit:items',
       kind: 'visit',
-      label: 'Belum ada item pada kunjungan',
+      label: 'Belum ada barang pada pembelian ini',
       action: { type: 'addItem' },
     })
   }
@@ -221,7 +195,7 @@ export async function assessVisitCompleteness(
       staleCount,
       photos: itemPhotos,
     }
-    const itemName = item.name || 'Item baru'
+    const itemName = item.name || 'Barang baru'
 
     if (!item.targetWarehouseId || !item.targetDivisionId) {
       issues.push({
@@ -256,14 +230,18 @@ export async function assessVisitCompleteness(
         action: { type: 'item', itemId: item.id, focus: 'photos' },
       })
     }
-    for (const kind of completeness.missingDimensions) {
+    if (completeness.missingDimensions.length > 0) {
       issues.push({
-        id: `item:${item.id}:dimension:${kind}`,
+        id: `item:${item.id}:dimensions`,
         kind: 'dimensions',
         itemId: item.id,
         focus: 'dimensions',
-        label: `${itemName}: dimensi ${dimensionLabel(kind)} belum diisi`,
-        detail: missingDimensionDetail(shape, kind, itemPhotos),
+        label: `${itemName}: dimensi ${completeness.missingDimensions
+          .map(dimensionLabel)
+          .join(', ')} belum diisi`,
+        detail: completeness.missingDimensions
+          .map((kind) => missingDimensionDetail(shape, kind, itemPhotos))
+          .join(' '),
         action: { type: 'item', itemId: item.id, focus: 'dimensions' },
       })
     }
@@ -289,7 +267,7 @@ export async function assessVisitCompleteness(
         itemId: item?.id,
         photoId: status.photoId,
         focus: 'photos',
-        label: `Cadangan foto belum lengkap: ${item?.name || 'Item'} · ${sideLabel(photo?.side ?? '')}`,
+        label: `Salinan Galeri belum lengkap: ${item?.name || 'Barang'} · ${sideLabel(photo?.side ?? '')}`,
         detail: status.reason,
         action: { type: 'backup', photoIds: [status.photoId] },
       })
@@ -298,7 +276,7 @@ export async function assessVisitCompleteness(
       issues.push({
         id: 'photo-backup:all',
         kind: 'backup',
-        label: `${backupSummary.needsBackup} foto perlu cadangan`,
+        label: `${backupSummary.needsBackup} foto belum tersalin ke Galeri`,
         action: {
           type: 'backup',
           photoIds: photoStatuses.filter((s) => s.needsBackup).map((s) => s.photoId),
@@ -312,7 +290,7 @@ export async function assessVisitCompleteness(
     { id: 'visit:supplier', label: 'Supplier terisi', ready: Boolean(visit.supplierName) },
     {
       id: 'visit:invoice',
-      label: 'Invoice supplier terisi',
+      label: 'Nomor invoice supplier terisi',
       ready: Boolean(visit.supplierInvoiceNumber),
     },
     {
@@ -322,35 +300,35 @@ export async function assessVisitCompleteness(
     },
     {
       id: 'visit:destination',
-      label: 'Tujuan default terisi',
+      label: 'Tujuan barang terisi',
       ready: Boolean(visit.warehouseId && visit.divisionId),
     },
-    { id: 'visit:items', label: 'Minimal satu item', ready: items.length > 0 },
+    { id: 'visit:items', label: 'Minimal satu barang', ready: items.length > 0 },
     {
       id: 'item:dimensions',
-      label: 'Dimensi item lengkap sesuai bentuk',
+      label: 'Dimensi barang lengkap sesuai bentuk',
       ready: dimensionsReady && items.length > 0,
     },
     {
       id: 'item:photos',
-      label: 'Foto ukur minimum lengkap',
+      label: 'Foto ukur wajib lengkap',
       ready: photosReady && items.length > 0,
     },
     {
       id: 'item:stale',
-      label: 'Tidak ada pengukuran stale',
+      label: 'Tidak ada pengukuran kedaluwarsa',
       ready: staleReady,
     },
     {
       id: 'item:destination',
-      label: 'Gudang & divisi item lengkap',
+      label: 'Gudang & divisi barang lengkap',
       ready: itemWarehouseReady,
     },
     ...(nativeBackup
       ? [
           {
             id: 'photo:backup',
-            label: 'Cadangan foto terverifikasi di HP',
+            label: 'Salinan foto aman di HP',
             ready: backupReady,
           },
         ]

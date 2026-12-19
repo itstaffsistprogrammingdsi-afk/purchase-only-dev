@@ -36,7 +36,7 @@ import {
   verifyPhotoCopies,
   type PhotoBackupStatus,
 } from './photo_backup'
-import CameraCapture from './camera_capture'
+import CameraCapture, { type CapturedImage } from './camera_capture'
 
 const SHAPES: ShapeKind[] = ['box', 'cylinder', 'sphere', 'irregular']
 const requirementLabels: Record<PhotoSideRequirement, string> = {
@@ -71,10 +71,10 @@ function useObjectUrl(blob?: Blob) {
 }
 
 export function backupStatusLabel(status?: PhotoBackupStatus) {
-  if (!status) return 'Memeriksa cadangan…'
+  if (!status) return 'Memeriksa salinan…'
   if (status.status === 'verified') return 'Foto aman di HP'
-  if (status.status === 'local-only') return 'Draft perangkat (PWA)'
-  return 'Cadangan belum lengkap'
+  if (status.status === 'local-only') return 'Tersimpan di perangkat (PWA)'
+  return 'Belum tersalin ke Galeri'
 }
 
 function PhotoTile({
@@ -150,10 +150,10 @@ function PhotoTile({
             className="field-photo-action field-photo-action--warning"
             onClick={onRetry}
             disabled={busy || retrying || !needsBackup}
-            title="Tulis ulang dan verifikasi salinan di Galeri"
+            title="Salin ulang dan verifikasi foto di Galeri"
           >
             <RefreshCw size={14} className={retrying ? 'is-spinning' : undefined} />
-            {retrying ? 'Proses' : 'Cadangkan'}
+            {retrying ? 'Menyalin' : 'Salin'}
           </button>
         )}
         {photo && (
@@ -215,17 +215,30 @@ export default function PhotoGrid({
     setBackupStatuses(Object.fromEntries(statuses.map((status) => [status.photoId, status])))
   }, [])
 
-  const refresh = useCallback(async () => {
-    const rows = await listPhotos(itemId)
-    const ready = photoRequirementSatisfied(
-      shape,
-      rows.filter((photo) => photoTarget(photo).key === currentKey).map((photo) => photo.side)
-    )
-    setPhotos(rows)
-    onPhotosChanged?.(rows.length, ready, shape)
-    void refreshBackupStatuses(rows).catch(() => undefined)
-    return ready
-  }, [currentKey, itemId, onPhotosChanged, refreshBackupStatuses, shape])
+  const refresh = useCallback(
+    async (knownStatus?: PhotoBackupStatus, removedPhotoId?: string) => {
+      const rows = await listPhotos(itemId)
+      const ready = photoRequirementSatisfied(
+        shape,
+        rows.filter((photo) => photoTarget(photo).key === currentKey).map((photo) => photo.side)
+      )
+      setPhotos(rows)
+      onPhotosChanged?.(rows.length, ready, shape)
+      if (knownStatus) {
+        setBackupStatuses((current) => ({ ...current, [knownStatus.photoId]: knownStatus }))
+      } else if (removedPhotoId) {
+        setBackupStatuses((current) => {
+          const next = { ...current }
+          delete next[removedPhotoId]
+          return next
+        })
+      } else {
+        void refreshBackupStatuses(rows).catch(() => undefined)
+      }
+      return ready
+    },
+    [currentKey, itemId, onPhotosChanged, refreshBackupStatuses, shape]
+  )
 
   useEffect(() => {
     const onVisible = () => {
@@ -357,17 +370,14 @@ export default function PhotoGrid({
     setCameraSide(side)
   }
 
-  async function handleFile(file: File | undefined, explicitSide?: PhotoSide) {
-    if (!file) return
-    const side = explicitSide ?? pendingSide.current
+  async function saveCompressedPhoto(
+    side: PhotoSide,
+    compressed: { blob: Blob; width: number; height: number; size: number },
+    clearInput: boolean
+  ) {
     setBusySide(side)
     setError(null)
-
     try {
-      if (file.size > 25 * 1024 * 1024) {
-        throw new Error('Foto terlalu besar. Maksimal file asli 25 MB.')
-      }
-      const compressed = await compressImage(file)
       const digest = await sha256Hex(compressed.blob)
       const photo: LocalPhoto = {
         id: crypto.randomUUID(),
@@ -391,13 +401,13 @@ export default function PhotoGrid({
 
       // Blob lokal selalu ditulis lebih dulu agar kegagalan salinan eksternal
       // tidak menghilangkan foto dari draft.
-      await savePhoto(photo)
-      await touchVisit(visitId)
+      await Promise.all([savePhoto(photo), touchVisit(visitId)])
 
-      if (isNativePhotoBackupAvailable()) {
-        let status: PhotoBackupStatus
+      const nativeBackup = isNativePhotoBackupAvailable()
+      let status: PhotoBackupStatus
+      if (nativeBackup) {
         try {
-          status = await ensurePhotoCopy(photo.id)
+          status = await ensurePhotoCopy(photo.id, { fresh: true })
         } catch (caught) {
           status = {
             photoId: photo.id,
@@ -418,27 +428,50 @@ export default function PhotoGrid({
           )
         } else {
           setNotice(
-            `Foto ${sideLabel(side).toLowerCase()} (${activeLabel}) tersimpan di draft lokal.`
+            `Foto ${sideLabel(side).toLowerCase()} (${activeLabel}) tersimpan di perangkat.`
           )
           setError(
-            `Cadangan foto belum lengkap: ${status.reason ?? 'salinan Galeri gagal dibuat.'} Tekan Cadangkan untuk mencoba lagi.`
+            `Salinan Galeri belum lengkap: ${status.reason ?? 'salinan Galeri gagal dibuat.'} Tekan Salin untuk mencoba lagi.`
           )
         }
       } else {
         await attemptWebDownloadCopy(photo).catch(() => undefined)
+        status = await ensurePhotoCopy(photo.id)
         setNotice(
-          `Foto ${sideLabel(side).toLowerCase()} (${activeLabel}) tersimpan di draft perangkat. Di PWA, file unduhan ada di folder Download dan tidak dapat diverifikasi otomatis.`
+          `Foto ${sideLabel(side).toLowerCase()} (${activeLabel}) tersimpan di perangkat. Di PWA, file unduhan ada di folder Download dan tidak dapat diverifikasi otomatis.`
         )
       }
 
-      const ready = await refresh()
+      const ready = await refresh(status)
       onPhotoCaptured?.(ready)
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Foto gagal disimpan.')
     } finally {
       setBusySide(null)
+      if (clearInput && inputRef.current) inputRef.current.value = ''
+    }
+  }
+
+  async function handleFile(file: File | undefined, explicitSide?: PhotoSide) {
+    if (!file) return
+    const side = explicitSide ?? pendingSide.current
+    setBusySide(side)
+    setError(null)
+    try {
+      if (file.size > 25 * 1024 * 1024) {
+        throw new Error('Foto terlalu besar. Maksimal file asli 25 MB.')
+      }
+      const compressed = await compressImage(file)
+      await saveCompressedPhoto(side, compressed, true)
+    } catch (caught) {
+      setBusySide(null)
+      setError(caught instanceof Error ? caught.message : 'Foto gagal disimpan.')
       if (inputRef.current) inputRef.current.value = ''
     }
+  }
+
+  async function handleCaptured(side: PhotoSide, image: CapturedImage) {
+    await saveCompressedPhoto(side, image, false)
   }
 
   async function retryBackup(photo: LocalPhoto) {
@@ -450,10 +483,10 @@ export default function PhotoGrid({
       if (status.status === 'verified') {
         setNotice('Salinan Galeri terverifikasi.')
       } else {
-        setError(`Cadangan foto belum lengkap: ${status.reason ?? 'salinan Galeri gagal dibuat.'}`)
+        setError(`Salinan Galeri belum lengkap: ${status.reason ?? 'salinan Galeri gagal dibuat.'}`)
       }
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Cadangan foto belum lengkap.')
+      setError(caught instanceof Error ? caught.message : 'Salinan Galeri belum lengkap.')
     } finally {
       setRetryingPhotoId(null)
     }
@@ -473,13 +506,8 @@ export default function PhotoGrid({
     try {
       await deletePhoto(photo.id)
       await touchVisit(visitId)
-      setBackupStatuses((current) => {
-        const next = { ...current }
-        delete next[photo.id]
-        return next
-      })
-      await refresh()
-      setNotice('Foto dihapus dari draft perangkat. Salinan di Galeri tidak dihapus otomatis.')
+      await refresh(undefined, photo.id)
+      setNotice('Foto dihapus dari perangkat. Salinan di Galeri tidak dihapus otomatis.')
     } catch {
       setError('Foto gagal dihapus.')
     } finally {
@@ -508,14 +536,14 @@ export default function PhotoGrid({
         >
           <span>
             {backupsLoading
-              ? 'Memeriksa cadangan foto…'
+              ? 'Memeriksa salinan foto…'
               : isNativePhotoBackupAvailable()
-                ? `${backupSummary.verified} foto aman di HP / ${backupSummary.needsBackup} perlu cadangan`
-                : `${backupSummary.localOnly} foto tersimpan di draft perangkat (PWA)`}
+                ? `${backupSummary.verified} foto aman di HP / ${backupSummary.needsBackup} belum tersalin`
+                : `${backupSummary.localOnly} foto tersimpan di perangkat (PWA)`}
           </span>
           {isNativePhotoBackupAvailable() && backupSummary.needsBackup > 0 && (
             <span className="field-photo-backup-summary__hint">
-              Salinan Galeri belum lengkap. Ketuk Cadangkan pada foto yang bermasalah.
+              Salinan Galeri belum lengkap. Ketuk Salin pada foto yang bermasalah.
             </span>
           )}
         </div>
@@ -629,7 +657,7 @@ export default function PhotoGrid({
                           onClick={() => void retryBackup(photo)}
                           disabled={retryingPhotoId === photo.id}
                         >
-                          <RefreshCw size={14} /> Cadangkan
+                          <RefreshCw size={14} /> Salin
                         </button>
                       )}
                       <button
@@ -655,10 +683,10 @@ export default function PhotoGrid({
       {cameraSide && (
         <CameraCapture
           sideLabel={sideLabel(cameraSide)}
-          onCapture={(file) => {
+          onCapture={(image) => {
             const side = cameraSide
             setCameraSide(null)
-            void handleFile(file, side)
+            if (side) void handleCaptured(side, image)
           }}
           onFallback={() => {
             const side = cameraSide

@@ -153,14 +153,17 @@ export function photoBackupMetaKey(photoId: string) {
   return `photoBackup:${photoId}`
 }
 
-export async function blobToBase64(blob: Blob): Promise<string> {
-  const bytes = new Uint8Array(await blob.arrayBuffer())
+export function bytesToBase64(bytes: Uint8Array): string {
   let binary = ''
   const chunk = 0x8000
   for (let index = 0; index < bytes.length; index += chunk) {
     binary += String.fromCharCode(...bytes.subarray(index, index + chunk))
   }
   return btoa(binary)
+}
+
+export async function blobToBase64(blob: Blob): Promise<string> {
+  return bytesToBase64(new Uint8Array(await blob.arrayBuffer()))
 }
 
 export type DatabasePhotoRead =
@@ -355,7 +358,7 @@ export async function verifyPhotoBackup(
   const reason = meta?.error
     ? `Salinan galeri tidak valid: ${meta.error}`
     : meta?.uri
-      ? 'File salinan di Galeri hilang atau rusak. Cadangkan ulang.'
+      ? 'File salinan di Galeri hilang atau rusak. Salin ulang ke Galeri.'
       : 'Salinan galeri belum dibuat.'
   if (meta) {
     await deps.setMeta(key, {
@@ -372,29 +375,35 @@ export async function verifyPhotoBackup(
 
 export async function ensurePhotoBackup(
   photoId: string,
-  deps: PhotoBackupDeps
+  deps: PhotoBackupDeps,
+  options?: { fresh?: boolean }
 ): Promise<PhotoBackupStatus> {
+  if (!deps.adapter.isNative) {
+    return verifyPhotoBackup(photoId, deps)
+  }
   const db = await readDatabasePhoto(photoId, deps)
   if (!db.ok) {
     return incompleteStatus(photoId, false, db.error, {
       needsBackup: false,
-      platform: deps.adapter.isNative ? 'android' : 'web',
+      platform: 'android',
     })
-  }
-  if (!deps.adapter.isNative) {
-    return verifyPhotoBackup(photoId, deps)
   }
 
   const key = photoBackupMetaKey(photoId)
-  const existing = await verifyPhotoBackup(photoId, deps)
-  if (existing.status === 'verified') return existing
+  if (!options?.fresh) {
+    const existing = await verifyPhotoBackup(photoId, deps)
+    if (existing.status === 'verified') return existing
+  }
 
   const previous = await deps.getMeta<PhotoBackupMeta>(key)
   try {
+    // Plugin native menulis, membaca ulang byte, mencocokkan SHA-256/ukuran,
+    // dan mendekode gambar sebelum mengembalikan hasil. Base64 memakai byte
+    // yang sudah dibaca dari database (tanpa membaca Blob dua kali).
     const result = await deps.adapter.savePhoto({
       fileName: db.fileName,
       mimeType: db.mimeType,
-      base64: await blobToBase64(db.blob),
+      base64: bytesToBase64(db.bytes),
       expectedSha256: db.sha256,
     })
     if (
@@ -405,24 +414,29 @@ export async function ensurePhotoBackup(
     ) {
       throw new Error('Verifikasi file media setelah ditulis tidak cocok dengan sumber.')
     }
-    await deps.setMeta(key, {
+    const stored: PhotoBackupMeta = {
       platform: 'android',
       state: 'verified',
       uri: result.uri,
       displayName: result.displayName,
       collection: result.collection,
-      sha256: result.sha256,
+      sha256: result.sha256.toLowerCase(),
       size: result.size,
       verifiedAt: nowOf(deps),
-    })
-    const verified = await verifyPhotoBackup(photoId, deps)
-    if (verified.status === 'verified') return verified
-    return {
-      ...verified,
-      status: 'incomplete',
-      needsBackup: true,
-      reason: verified.reason ?? 'Pembacaan ulang salinan galeri gagal.',
     }
+    await deps.setMeta(key, stored)
+    // Baca ulang record database setelah penulisan untuk memastikan kedua
+    // salinan masih cocok dengan sumber; file eksternal sudah diverifikasi
+    // oleh pembacaan ulang di plugin native.
+    const reread = await readDatabasePhoto(photoId, deps)
+    if (!reread.ok || reread.sha256 !== stored.sha256 || reread.size !== stored.size) {
+      const reason = reread.ok
+        ? 'Record database berubah setelah salinan Galeri dibuat.'
+        : reread.error
+      await deps.setMeta(key, { ...stored, state: 'failed', error: reason })
+      return incompleteStatus(photoId, reread.ok, reason, { needsBackup: true })
+    }
+    return verifiedStatus(photoId, reread, stored)
   } catch (caught) {
     const reason =
       caught instanceof Error && caught.message

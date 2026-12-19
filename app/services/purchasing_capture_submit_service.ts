@@ -111,7 +111,7 @@ function responseFromLink(link: RawRow): CaptureSubmitResponse {
 
 export default class PurchasingCaptureSubmitService {
   static async submitVisit(actor: User, visitIdInput: string, input: CaptureSubmitInput) {
-    const visitId = uuid(visitIdInput, 'ID kunjungan')
+    const visitId = uuid(visitIdInput, 'ID pembelian')
     const clientMutationId = uuid(input.clientMutationId, 'Client mutation')
     const deviceId = optionalUuid(input.deviceId)
     const requestedAt = fieldDate(input.fieldFinalizedAt)
@@ -135,7 +135,8 @@ export default class PurchasingCaptureSubmitService {
         .forUpdate()
         .first()
 
-      if (!link) throw new CaptureSubmitError('Link finalisasi tidak dapat dibuat.', 500)
+      if (!link)
+        throw new CaptureSubmitError('Tautan penyelesaian pembelian tidak dapat dibuat.', 500)
 
       if (link.status === 'finalized') return responseFromLink(link)
       if (link.status === 'pending_review' && !input.resume) return responseFromLink(link)
@@ -145,11 +146,11 @@ export default class PurchasingCaptureSubmitService {
         .where('id', visitId)
         .where('user_id', actor.id)
         .first()
-      if (!visit) throw new CaptureSubmitError('Kunjungan tidak ditemukan.', 404)
+      if (!visit) throw new CaptureSubmitError('Pembelian tidak ditemukan.', 404)
 
       if (input.version && Number(input.version) !== Number(visit.version)) {
         throw new CaptureSubmitError(
-          'Kunjungan berubah sebelum finalisasi. Sinkronkan ulang lalu coba lagi.',
+          'Pembelian berubah sebelum diselesaikan. Kirim ulang lalu coba lagi.',
           409,
           visit
         )
@@ -179,7 +180,7 @@ export default class PurchasingCaptureSubmitService {
       const blockers: CaptureBlocker[] = []
       const resolvedProducts = new Map<string, string>()
 
-      if (!visit.name) blockers.push({ type: 'header', message: 'Nama kunjungan wajib diisi.' })
+      if (!visit.name) blockers.push({ type: 'header', message: 'Judul pembelian wajib diisi.' })
       if (!visit.purchase_batch_id && !visit.batch_number) {
         blockers.push({ type: 'header', message: 'Batch wajib diisi.' })
       }
@@ -193,7 +194,7 @@ export default class PurchasingCaptureSubmitService {
         blockers.push({ type: 'header', message: 'Kurs wajib diisi untuk mata uang non-IDR.' })
       }
       if (items.length === 0) {
-        blockers.push({ type: 'item', message: 'Minimal satu item diperlukan.' })
+        blockers.push({ type: 'item', message: 'Minimal satu barang diperlukan.' })
       }
 
       for (const item of items) {
@@ -201,13 +202,17 @@ export default class PurchasingCaptureSubmitService {
         const qty = number(item.qty)
         const price = number(item.price_per_unit)
         if (!item.name) {
-          blockers.push({ type: 'item', itemId, message: 'Nama item wajib diisi.' })
+          blockers.push({ type: 'item', itemId, message: 'Nama barang wajib diisi.' })
         }
         if (!Number.isInteger(qty) || qty < 1) {
-          blockers.push({ type: 'item', itemId, message: 'Qty item harus bilangan bulat > 0.' })
+          blockers.push({
+            type: 'item',
+            itemId,
+            message: 'Jumlah barang harus bilangan bulat > 0.',
+          })
         }
         if (price < 0) {
-          blockers.push({ type: 'item', itemId, message: 'Harga item tidak valid.' })
+          blockers.push({ type: 'item', itemId, message: 'Harga barang tidak valid.' })
         }
 
         const targetWarehouse = item.target_warehouse_id || visit.warehouse_id
@@ -216,7 +221,7 @@ export default class PurchasingCaptureSubmitService {
           blockers.push({
             type: 'destination',
             itemId,
-            message: 'Gudang dan divisi tujuan item wajib diisi.',
+            message: 'Gudang dan divisi tujuan barang wajib diisi.',
           })
         }
 
@@ -257,7 +262,7 @@ export default class PurchasingCaptureSubmitService {
           blockers.push({
             type: 'product',
             itemId,
-            message: 'Pilih produk existing atau kandidat produk baru.',
+            message: 'Pilih produk terdaftar atau kandidat produk baru.',
           })
           continue
         }
@@ -268,7 +273,7 @@ export default class PurchasingCaptureSubmitService {
             type: 'product_rejected',
             itemId,
             requestId: String(request.id),
-            message: `Produk "${item.name}" ditolak saat review.`,
+            message: `Produk "${item.name}" ditolak saat persetujuan.`,
           })
           continue
         }
@@ -278,7 +283,7 @@ export default class PurchasingCaptureSubmitService {
             type: 'product_review',
             itemId,
             requestId: String(request.id),
-            message: `Produk "${item.name}" menunggu review master data.`,
+            message: `Produk "${item.name}" menunggu persetujuan data master.`,
           })
           continue
         }
@@ -289,7 +294,7 @@ export default class PurchasingCaptureSubmitService {
             type: 'product',
             itemId,
             requestId: String(request.id),
-            message: 'Produk hasil review tidak ditemukan.',
+            message: 'Produk hasil persetujuan tidak ditemukan.',
           })
           continue
         }
@@ -313,8 +318,8 @@ export default class PurchasingCaptureSubmitService {
           fieldFinalizedAt: finalizedAt.toISO(),
           message:
             status === 'pending_review'
-              ? 'Menunggu review produk sebelum finalisasi.'
-              : 'Finalisasi ditahan karena data belum lengkap.',
+              ? 'Menunggu persetujuan produk sebelum pembelian dapat diselesaikan.'
+              : 'Penyelesaian pembelian ditahan karena data belum lengkap.',
         }
 
         await trx.from('purchase_capture_links').where('id', link.id).update({
@@ -370,7 +375,7 @@ export default class PurchasingCaptureSubmitService {
         supplierId: supplier.id,
         details,
         fieldFinalizedAt: finalizedAt.toISO(),
-        message: 'Pembelian offline berhasil difinalisasi.',
+        message: 'Pembelian offline berhasil diselesaikan.',
       }
 
       await trx.from('purchase_capture_links').where('id', link.id).update({

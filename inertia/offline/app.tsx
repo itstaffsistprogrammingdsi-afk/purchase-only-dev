@@ -176,7 +176,7 @@ function VisitCard({ visit, onClick }: { visit: VisitDraftSummary; onClick: () =
           }`}
         >
           {visit.syncState === 'synced'
-            ? 'Tersinkron'
+            ? 'Terkirim'
             : visit.syncState === 'conflict'
               ? 'Konflik'
               : visit.syncState === 'failed'
@@ -184,7 +184,7 @@ function VisitCard({ visit, onClick }: { visit: VisitDraftSummary; onClick: () =
                 : visit.syncState === 'syncing'
                   ? 'Mengirim'
                   : visit.status === 'ready'
-                    ? 'Siap sync'
+                    ? 'Siap kirim'
                     : 'Draft'}
         </span>
         <ChevronRight size={17} />
@@ -254,9 +254,9 @@ export default function OfflineApp() {
 
       if (!navigator.onLine) {
         if (quiet) {
-          setNotice('Master data belum bisa diunduh tanpa koneksi. Draft tetap bisa dibuat.')
+          setNotice('Data master belum bisa diunduh tanpa koneksi. Draft tetap bisa dibuat.')
         } else {
-          setError('Perangkat sedang offline. Sambungkan ke internet untuk menyiapkan master data.')
+          setError('Perangkat sedang offline. Sambungkan ke internet untuk menyiapkan data master.')
         }
         return
       }
@@ -288,7 +288,7 @@ export default function OfflineApp() {
         setSummary(nextSummary)
         await refreshHome()
         setNotice(
-          `Master data siap. ${payload.counts.products.toLocaleString('id-ID')} produk, ${payload.counts.suppliers.toLocaleString('id-ID')} supplier, ${payload.counts.batches.toLocaleString('id-ID')} batch tersimpan di perangkat.`
+          `Data master siap. ${payload.counts.products.toLocaleString('id-ID')} produk, ${payload.counts.suppliers.toLocaleString('id-ID')} supplier, ${payload.counts.batches.toLocaleString('id-ID')} batch tersimpan di perangkat.`
         )
       } catch (caught) {
         if (caught instanceof AuthExpiredError && NATIVE_APP) {
@@ -304,7 +304,7 @@ export default function OfflineApp() {
               : 'Gagal menyiapkan mode offline.'
 
         if (quiet) {
-          setNotice(`Master data belum bisa diunduh. ${message} Draft tetap bisa dibuat.`)
+          setNotice(`Data master belum bisa diunduh. ${message} Draft tetap bisa dibuat.`)
         } else {
           setError(message)
         }
@@ -431,7 +431,7 @@ export default function OfflineApp() {
       const nextVisit = await getVisit(route.visitId)
       if (!nextVisit) {
         if (!active) return
-        setError('Kunjungan tidak ditemukan.')
+        setError('Pembelian tidak ditemukan.')
         navigate('/')
         return
       }
@@ -451,7 +451,7 @@ export default function OfflineApp() {
       if (route.name === 'item') {
         const nextItem = await getItem(route.itemId)
         if (!nextItem) {
-          setError('Item tidak ditemukan.')
+          setError('Barang tidak ditemukan.')
           navigate(`/visit/${nextVisit.id}`)
           return
         }
@@ -462,7 +462,7 @@ export default function OfflineApp() {
     }
 
     loadRoute().catch(() => {
-      if (active) setError('Data kunjungan tidak dapat dibaca.')
+      if (active) setError('Data pembelian tidak dapat dibaca.')
     })
 
     return () => {
@@ -518,11 +518,11 @@ export default function OfflineApp() {
     try {
       const result = await syncLocalDrafts(user.id, (progress) => setSyncProgress(progress))
       await refreshHome()
-      const syncMessage = `${result.visits} kunjungan, ${result.items} item, ${result.photos} foto, ${result.measurements} ukuran tersinkron.`
+      const syncMessage = `${result.visits} pembelian, ${result.items} barang, ${result.photos} foto, ${result.measurements} ukuran terkirim.`
       if (result.conflicts > 0 || result.failed > 0 || result.skipped > 0) {
         setNotice(syncMessage)
         setError(
-          `${result.conflicts} konflik, ${result.failed} gagal, ${result.skipped} berubah saat sync. Buka draft berstatus konflik/gagal atau sinkronkan lagi.`
+          `${result.conflicts} konflik, ${result.failed} gagal, ${result.skipped} berubah saat pengiriman. Buka draft berstatus konflik/gagal atau kirim ulang.`
         )
       } else {
         setNotice(syncMessage)
@@ -538,7 +538,7 @@ export default function OfflineApp() {
   async function submitVisit(currentVisit: LocalVisit) {
     if (!user) return
     if (!online) {
-      setError('Perangkat sedang offline. Sambungkan ke internet untuk finalisasi.')
+      setError('Perangkat sedang offline. Sambungkan ke internet untuk menyelesaikan pembelian.')
       return
     }
 
@@ -546,7 +546,9 @@ export default function OfflineApp() {
       const currentItems = await listItems(currentVisit.id)
       const assessment = await assessVisitCompleteness(currentVisit, currentItems)
       if (!assessment.ready) {
-        setError(`Finalisasi belum bisa dimulai. Lengkapi dulu: ${issueSummary(assessment.issues)}`)
+        setError(
+          `Pembelian belum bisa diselesaikan. Lengkapi dulu: ${issueSummary(assessment.issues)}`
+        )
         return
       }
     }
@@ -559,12 +561,14 @@ export default function OfflineApp() {
     try {
       const sync = await syncLocalDrafts(user.id, (progress) => setSyncProgress(progress))
       if (sync.conflicts > 0 || sync.failed > 0 || sync.skipped > 0) {
-        setError('Sinkronisasi belum bersih. Perbaiki konflik/gagal lalu coba finalisasi lagi.')
+        setError(
+          'Sinkronisasi belum bersih. Perbaiki data yang bermasalah lalu coba selesaikan lagi.'
+        )
         return
       }
 
       const latest = await getVisit(currentVisit.id)
-      if (!latest) throw new Error('Kunjungan tidak ditemukan.')
+      if (!latest) throw new Error('Pembelian tidak ditemukan.')
 
       const clientMutationId = latest.submitMutationId ?? crypto.randomUUID()
       const fieldFinalizedAt = latest.fieldFinalizedAt ?? new Date().toISOString()
@@ -594,14 +598,14 @@ export default function OfflineApp() {
       await refreshHome()
 
       if (result.status === 'finalized') {
-        setNotice('Pembelian final dibuat. Buka tab Online untuk melihat detailnya.')
+        setNotice('Pembelian selesai. Buka tab Online untuk melihat detailnya.')
       } else if (result.status === 'pending_review') {
-        setNotice('Menunggu review produk. Tekan Cek status setelah reviewer menyelesaikan.')
+        setNotice('Menunggu persetujuan produk. Tekan Periksa status setelah admin menyetujui.')
       } else {
-        setError(result.message ?? 'Finalisasi belum dapat diselesaikan.')
+        setError(result.message ?? 'Pembelian belum dapat diselesaikan.')
       }
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Finalisasi gagal.')
+      setError(caught instanceof Error ? caught.message : 'Pembelian gagal diselesaikan.')
     } finally {
       setSubmitting(false)
       setSyncProgress(null)
@@ -621,7 +625,7 @@ export default function OfflineApp() {
       navigate(`/visit/${currentVisit.id}/item/${item.id}`)
       return true
     } catch {
-      setError('Item baru gagal dibuat.')
+      setError('Barang baru gagal dibuat.')
       return false
     } finally {
       addingItemRef.current = false
@@ -665,7 +669,7 @@ export default function OfflineApp() {
               onClick={() => navigate('/new')}
             >
               <Plus size={16} />
-              Buat pembelian offline
+              Buat pembelian baru
             </button>
           ) : (
             <button
@@ -740,7 +744,7 @@ export default function OfflineApp() {
         <div className="field-card__head">
           <div>
             <span className="field-eyebrow">Tersimpan di HP</span>
-            <h3 id="visits-title">Pembelian offline</h3>
+            <h3 id="visits-title">Daftar pembelian</h3>
           </div>
           <span className="field-count">{myDrafts.length}</span>
         </div>
@@ -750,15 +754,7 @@ export default function OfflineApp() {
             <ShieldCheck size={26} />
             <strong>Belum ada pembelian tersimpan</strong>
             <span>Tekan tombol di atas untuk mulai mencatat pembelian.</span>
-            {canCapture ? (
-              <button
-                type="button"
-                className="field-button field-button--primary"
-                onClick={() => navigate('/new')}
-              >
-                Mulai pembelian
-              </button>
-            ) : (
+            {!canCapture && (
               <span className="field-empty__hint">Siapkan mode offline terlebih dahulu.</span>
             )}
           </div>
@@ -771,19 +767,13 @@ export default function OfflineApp() {
             ))}
           </ul>
         )}
-
-        {myDrafts.length > 0 && canCapture && (
-          <button type="button" className="field-add-button" onClick={() => navigate('/new')}>
-            <Plus size={16} /> Buat pembelian baru
-          </button>
-        )}
       </section>
 
       <details className="field-card field-details">
         <summary className="field-details__summary">
           <span>
             <strong>Pengaturan &amp; status perangkat</strong>
-            <small>Master data, penyimpanan, sesi</small>
+            <small>Data master, penyimpanan, sesi</small>
           </span>
           <span className={`field-state${ready ? ' is-ready' : ''}`}>
             {ready ? 'Siap' : 'Belum siap'}
@@ -798,7 +788,7 @@ export default function OfflineApp() {
               disabled={!online || busy}
             >
               <RefreshCw size={16} className={busy ? 'is-spinning' : undefined} />
-              Sinkronkan master
+              Perbarui data master
             </button>
           )}
 
@@ -829,11 +819,11 @@ export default function OfflineApp() {
               />
               <ReadinessRow
                 ready={masterReady}
-                title="Master data"
+                title="Data master"
                 description={
                   summary
                     ? `${masterTotal.toLocaleString('id-ID')} data · ${formatDateTime(lastSync)}`
-                    : 'Belum diunduh. Bisa dicatat manual tanpa master.'
+                    : 'Belum diunduh. Pembelian tetap bisa dicatat manual.'
                 }
               />
               <ReadinessRow
@@ -901,7 +891,7 @@ export default function OfflineApp() {
             </div>
             <dl className="field-meta">
               <div>
-                <dt>Terakhir sinkron</dt>
+                <dt>Terakhir diperbarui</dt>
                 <dd>{formatDateTime(lastSync)}</dd>
               </div>
               <div>
@@ -958,7 +948,7 @@ export default function OfflineApp() {
         <div className="field-banner field-banner--offline" role="status">
           <CloudOff size={17} />
           <span>
-            Mode offline. Data tetap tersimpan di perangkat ini. Sinkronkan master saat koneksi
+            Mode offline. Data tetap tersimpan di perangkat ini. Perbarui data master saat koneksi
             kembali.
           </span>
         </div>
@@ -989,6 +979,7 @@ export default function OfflineApp() {
 
         {route.name === 'new' && draftVisit && (
           <VisitForm
+            key={draftVisit.id}
             visit={draftVisit}
             options={options}
             isNew
@@ -1007,12 +998,13 @@ export default function OfflineApp() {
 
         {route.name === 'editVisit' && visit && (
           <VisitForm
+            key={visit.id}
             visit={visit}
             options={options}
             isNew={false}
             onSaved={(next) => {
               setVisit(next)
-              setNotice('Kunjungan diperbarui.')
+              setNotice('Pembelian diperbarui.')
               navigate(`/visit/${next.id}`)
             }}
             onCancel={() => navigate(`/visit/${visit.id}`)}
@@ -1037,10 +1029,10 @@ export default function OfflineApp() {
                 await deleteVisitWithChildren(visit.id)
                 setVisit(null)
                 await refreshHome()
-                setNotice('Kunjungan dihapus dari perangkat.')
+                setNotice('Pembelian dihapus dari perangkat.')
                 navigate('/')
               } catch {
-                setError('Kunjungan gagal dihapus.')
+                setError('Pembelian gagal dihapus.')
               }
             }}
             setError={setError}
@@ -1050,13 +1042,14 @@ export default function OfflineApp() {
 
         {route.name === 'item' && visit && currentItem && (
           <ItemEditor
+            key={currentItem.id}
             visit={visit}
             item={currentItem}
             options={options}
             focus={route.focus}
             onSaved={(next) => {
               setCurrentItem(next)
-              setNotice('Item tersimpan di perangkat.')
+              setNotice('Barang tersimpan di perangkat.')
               navigate(`/visit/${visit.id}`)
             }}
             onAddAnother={() => addItemToVisit(visit)}
@@ -1084,7 +1077,7 @@ export default function OfflineApp() {
                 <strong>{online ? 'Perangkat belum terdaftar' : 'Butuh internet sekali'}</strong>
                 <span>
                   {online
-                    ? 'Muat sesi akun Anda sekarang. Setelah itu pembelian bisa dibuat tanpa jaringan, tanpa perlu master data.'
+                    ? 'Muat sesi akun Anda sekarang. Setelah itu pembelian bisa dibuat tanpa jaringan, tanpa perlu data master.'
                     : 'Buka halaman ini sekali saat online dengan akun Anda. Setelah itu pembelian bisa dibuat tanpa jaringan sama sekali.'}
                 </span>
                 <button

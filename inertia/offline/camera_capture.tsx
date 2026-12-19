@@ -10,8 +10,16 @@ import { AlertTriangle, Camera, CheckCircle2, Image as ImageIcon, RefreshCw, X }
 import { detectCardQuad } from '@shared/measure/card_detection'
 import { assessCardQuadPlacement, type PlacementCheck } from '@shared/measure/placement'
 import { assessImageQuality, type ImageQuality } from '@shared/measure/quality'
+import { MAX_PHOTO_DIMENSION, PHOTO_JPEG_QUALITY } from './photos'
 
 type CameraStatus = 'starting' | 'ready' | 'review' | 'error'
+
+export type CapturedImage = {
+  blob: Blob
+  width: number
+  height: number
+  size: number
+}
 
 type LiveCardCheck = {
   state: 'searching' | 'pass' | 'warn' | 'fail'
@@ -99,7 +107,7 @@ async function openCameraStream() {
 }
 
 type CapturedPhoto = {
-  file: File
+  image: CapturedImage
   previewUrl: string
   quality: ImageQuality
 }
@@ -127,7 +135,7 @@ export default function CameraCapture({
   onClose,
 }: {
   sideLabel: string
-  onCapture: (file: File, quality: ImageQuality) => void
+  onCapture: (image: CapturedImage) => void
   onFallback: () => void
   onClose: () => void
 }) {
@@ -418,29 +426,37 @@ export default function CameraCapture({
     setCapturing(true)
     setError(null)
     try {
+      // Encode langsung ke ukuran simpan maksimal (1600 px) satu kali saja.
+      // Sebelumnya frame penuh di-encode dua kali (kamera lalu kompresi grid).
+      const sourceWidth = video.videoWidth
+      const sourceHeight = video.videoHeight
+      const scale = Math.min(1, MAX_PHOTO_DIMENSION / Math.max(sourceWidth, sourceHeight))
+      const width = Math.max(1, Math.round(sourceWidth * scale))
+      const height = Math.max(1, Math.round(sourceHeight * scale))
+
       const canvas = document.createElement('canvas')
-      canvas.width = video.videoWidth
-      canvas.height = video.videoHeight
+      canvas.width = width
+      canvas.height = height
       const context = canvas.getContext('2d')
       if (!context) throw new Error('Kamera tidak dapat menyiapkan gambar di perangkat ini.')
-      context.drawImage(video, 0, 0, canvas.width, canvas.height)
+      context.fillStyle = '#ffffff'
+      context.fillRect(0, 0, width, height)
+      context.drawImage(video, 0, 0, width, height)
+      // Frame sudah tersalin ke canvas; lepaskan kamera sebelum encoding JPEG.
+      stopStream()
 
-      const blob = await new Promise<Blob>((resolve, reject) => {
+      const blobPromise = new Promise<Blob>((resolve, reject) => {
         canvas.toBlob(
           (result) => (result ? resolve(result) : reject(new Error('Foto gagal diproses.'))),
           'image/jpeg',
-          0.9
+          PHOTO_JPEG_QUALITY
         )
-      })
-      const file = new File([blob], `kamera-${Date.now()}.jpg`, {
-        type: 'image/jpeg',
-        lastModified: Date.now(),
       })
 
       const qualityCanvas = document.createElement('canvas')
-      const scale = Math.min(1, 256 / Math.max(canvas.width, canvas.height))
-      qualityCanvas.width = Math.max(1, Math.round(canvas.width * scale))
-      qualityCanvas.height = Math.max(1, Math.round(canvas.height * scale))
+      const qualityScale = Math.min(1, 256 / Math.max(width, height))
+      qualityCanvas.width = Math.max(1, Math.round(width * qualityScale))
+      qualityCanvas.height = Math.max(1, Math.round(height * qualityScale))
       const qualityContext = qualityCanvas.getContext('2d')
       let quality: ImageQuality = {
         quality: 'fair',
@@ -460,16 +476,16 @@ export default function CameraCapture({
         })
       }
 
+      const blob = await blobPromise
+      const image: CapturedImage = { blob, width, height, size: blob.size }
       if (quality.quality === 'rejected') {
-        stopStream()
         releasePreview()
         const previewUrl = URL.createObjectURL(blob)
         previewUrlRef.current = previewUrl
-        setCaptured({ file, previewUrl, quality })
+        setCaptured({ image, previewUrl, quality })
         setStatus('review')
       } else {
-        stopStream()
-        onCapture(file, quality)
+        onCapture(image)
       }
     } catch (caught) {
       const name = caught instanceof Error ? caught.name : ''
@@ -490,7 +506,7 @@ export default function CameraCapture({
     const current = captured
     setCaptured(null)
     releasePreview()
-    onCapture(current.file, current.quality)
+    onCapture(current.image)
   }
 
   const stageStyle: CameraStageStyle = {

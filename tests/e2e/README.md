@@ -26,7 +26,7 @@ Jika Playwright hanya punya Chromium penuh (bukan headless shell), arahkan
 ## Perilaku
 
 - Login memakai kredensial dari environment; tidak ada secret di repo.
-- Data kunjungan/item/foto dibuat **hanya di IndexedDB** context browser uji.
+- Data pembelian/barang/foto dibuat **hanya di IndexedDB** context browser uji.
 - Semua request mutasi `/api/purchasing/capture/*` dicegat dan dijawab stub,
   sehingga database server tidak berubah.
 - Screenshot empat layar panduan ditulis ke `tmp/measure-guide-*.png`
@@ -57,6 +57,6 @@ node tests/e2e/field_flow.cjs
 
 Skrip menyajikan `dist-native` lokal, mengisi IndexedDB browser uji, dan
 memverifikasi alur cepat pembelian, antrean "Perlu dilengkapi", status foto
-PWA, deteksi kartu + rata-rata selisih (target 0,5 cm), fallback manual/kamera,
-layout kamera 320×640/360×800/844×390, serta matriks viewport tanpa overflow.
+PWA, deteksi kartu + selisih ukur (target 1–4 mm / ≤0,4 cm), fallback manual/kamera,
+layout kamera 320×568–1024×768 dan landscape, serta matriks viewport tanpa overflow.
 Tidak memerlukan kredensial atau mengubah database.

@@ -20,7 +20,7 @@ export default function LoginScreen({ onLoggedIn }: { onLoggedIn: (user: Bootstr
     event.preventDefault()
 
     if (!username.trim() || !password) {
-      setError('Username dan password wajib diisi.')
+      setError('Nama pengguna dan kata sandi wajib diisi.')
       return
     }
 
@@ -50,7 +50,7 @@ export default function LoginScreen({ onLoggedIn }: { onLoggedIn: (user: Bootstr
             <Smartphone size={19} />
           </span>
           <div>
-            <span className="field-brand__eyebrow">Purchase / Offline</span>
+            <span className="field-brand__eyebrow">Mode lapangan</span>
             <h1>Pembelian Offline</h1>
           </div>
         </div>
@@ -63,14 +63,14 @@ export default function LoginScreen({ onLoggedIn }: { onLoggedIn: (user: Bootstr
       <main className="field-main">
         <section className="field-card">
           <span className="field-eyebrow">Masuk perangkat</span>
-          <h2>Hubungkan akun Anda</h2>
+          <h2>Masuk ke akun Anda</h2>
           <p className="field-note">
             Masuk sekali saat perangkat online. Setelah itu semua pembelian bisa dibuat tanpa
             jaringan selama perjalanan.
           </p>
 
           <form onSubmit={submit}>
-            <Field label="Username" required>
+            <Field label="Nama pengguna" required>
               <input
                 className="field-input"
                 value={username}
@@ -80,7 +80,7 @@ export default function LoginScreen({ onLoggedIn }: { onLoggedIn: (user: Bootstr
                 spellCheck={false}
               />
             </Field>
-            <Field label="Password" required>
+            <Field label="Kata sandi" required>
               <input
                 className="field-input"
                 type="password"

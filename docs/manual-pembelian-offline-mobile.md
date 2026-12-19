@@ -12,35 +12,37 @@ Tidak perlu internet saat mencatat pembelian. Internet hanya dibutuhkan saat men
 
 1. Buka aplikasi **Pembelian Offline**.
 2. Pastikan HP terhubung internet saat pertama kali membuka aplikasi (untuk login dan menyiapkan data).
-3. Di halaman utama, bagian **Pengaturan & status perangkat** bisa dibuka untuk memastikan **Master data** sudah siap. Jika belum, tekan **Sinkronkan master**.
+3. Di halaman utama, bagian **Pengaturan & status perangkat** bisa dibuka untuk memastikan **Data master** sudah siap. Jika belum, tekan **Perbarui data master**.
 4. Kalau sudah pernah login, aplikasi tetap bisa dipakai walau nanti tidak ada sinyal.
 
 ![Halaman utama Pembelian Offline](./manual-mobile/home.png)
 
-> **Tips:** tombol utama ada di kartu paling atas: **Buat pembelian offline**.
+> **Tips:** tombol utama ada di kartu paling atas: **Buat pembelian baru**.
 
 ---
 
 ## 2. Langkah 1 — Isi data pembelian
 
-Tekan **Buat pembelian offline**, lalu isi:
+Tekan **Buat pembelian baru**, lalu isi:
 
 | Bagian | Yang perlu dilakukan |
 |---|---|
-| **Nama pembelian** | Isi nama yang mudah dikenali, misalnya `Beli barang di Toko A`. |
+| **Judul pembelian** | Isi nama yang mudah dikenali, misalnya `Beli lampu di Toko A`. |
 | **Batch** | Pilih batch yang sudah ada, atau tekan **Batch baru** untuk membuat nomor batch baru. |
 | **Supplier** | Pilih supplier yang sudah ada, atau tekan **Supplier baru** untuk mengetik nama toko/supplier baru. |
-| **Nomor invoice dari supplier** | Wajib diisi. Contoh: `INV-2026-001`. |
+| **Nomor invoice supplier** | Wajib diisi. Contoh: `INV-2026-001`. |
 | **Tujuan barang** | Biasanya sudah terisi otomatis (gudang & divisi). Ubah jika perlu. |
 | **Opsional** | Tekan bagian **Opsional** bila perlu mengisi tanggal invoice, mata uang, kurs, jatuh tempo, atau catatan. Bisa juga dilewati dulu. |
 
 Setelah selesai, tekan **Simpan & lanjut ke barang**. Aplikasi langsung membuat barang pertama dan membuka formulir **Barang baru**.
 
-> **Penting:** jangan lupa **Nomor invoice dari supplier** — tanpa itu pembelian belum bisa diselesaikan.
+> **Target waktu persiapan ±1 menit:** cukup isi data utama (nama, batch, supplier, invoice); tujuan sudah terisi otomatis bila master tunggal dan bagian **Opsional** bisa dilewati.
+
+> **Penting:** jangan lupa **Nomor invoice supplier** — tanpa itu pembelian belum bisa diselesaikan.
 
 ---
 
-## 3. Langkah 2 — Tambah barang (target < 3 menit per barang)
+## 3. Langkah 2 — Tambah barang (target 2–3 menit per barang)
 
 Checklist di bawah judul formulir menunjukkan yang sudah selesai: **Produk, Harga, Foto, Ukuran**.
 
@@ -96,12 +98,12 @@ Ukuran wajib lengkap sebelum pembelian bisa diselesaikan. Layar ukur terbuka oto
    - Tekan tombol ukuran berikutnya; aplikasi otomatis memilih foto yang sesuai bila perlu.
    - Jika berpindah foto, centang lagi **“Kartu sudah datar sebidang”**.
    - Tarik garis dan tekan **Lihat hasil** sampai muncul **Semua ukuran sudah terisi (3/3)**.
-5. Periksa angkanya, lalu tekan **Gunakan untuk item pembelian**. Kolom **Ukuran (cm)** terisi otomatis dan checklist berubah **Ukuran 3/3**.
+5. Periksa angkanya, lalu tekan **Terapkan ke barang**. Kolom **Ukuran (cm)** terisi otomatis dan checklist berubah **Ukuran 3/3**.
 6. Tekan **Simpan barang** untuk menyimpan lalu kembali ke halaman pembelian, atau **Simpan & tambah barang** untuk barang berikutnya.
 
 ![Layar ukur dari foto](./manual-mobile/measure.png)
 
-> **Penting agar ukuran akurat (±0,5 cm):**
+> **Penting agar ukuran akurat (target selisih 1–4 mm / ≤0,4 cm):**
 > - **Letakkan kartu DATAR sebidang dengan sisi barang yang diukur** (misalnya di atas permukaan barang atau menempel di sampingnya). **Jangan berdiri atau dipegang tegak** — kartu yang berdiri bisa membuat hasil meleset beberapa sentimeter.
 > - Untuk barang panjang (lebih dari ±25 cm), gunakan **Kertas A4** sebagai acuan atau pastikan KTP benar-benar datar sejajar sisi barang.
 > - **Perbesar foto** dengan tombol zoom (sampai 4×) atau cubit dua jari. Saat zoom, gunakan tombol **Geser foto** atau geser dua jari untuk memindahkan tampilan. Saat menarik ujung garis atau sudut kartu, **loupe** (kaca pembesar) muncul untuk membantu menempatkan titik dengan tepat.
@@ -113,7 +115,7 @@ Ukuran wajib lengkap sebelum pembelian bisa diselesaikan. Layar ukur terbuka oto
 1. Di bagian **Ukuran (cm)**, ketik langsung **Panjang**, **Lebar**, **Tinggi** (atau **Diameter** sesuai bentuk barang).
 2. Tekan **Simpan barang**.
 
-> **Lengkapi nanti** sekarang hanya berisi opsional: **Tujuan item**, **Detail produk** (untuk produk baru), dan **Catatan**. Dimensi dan tombol ukur selalu ada di bagian **Ukuran (cm)**.
+> **Lengkapi nanti** sekarang hanya berisi opsional: **Tujuan barang**, **Detail produk** (untuk produk baru), dan **Catatan**. Dimensi dan tombol ukur selalu ada di bagian **Ukuran (cm)**.
 
 > Jika kartu tidak terdeteksi otomatis, aplikasi akan menampilkan pilihan **Garis kartu manual** atau Anda bisa mengisi ukuran secara manual. Deteksi otomatis sengaja menolak kandidat yang meragukan di latar belakang ramai. Untuk hasil terbaik: foto lebih terang, tidak buram, kartu terlihat utuh, dan kartu diletakkan datar sebidang.
 
@@ -126,33 +128,34 @@ Setelah barang disimpan, Anda kembali ke halaman pembelian:
 ![Halaman pembelian](./manual-mobile/visit.png)
 
 1. Lihat daftar **Barang yang dibeli**. Tekan barang bila ingin mengubahnya.
-2. Jika ada yang kurang, kartu **Yang masih perlu dilengkapi** akan menampilkan tombol perbaikan:
+2. Jika ada yang kurang, kartu **Yang masih perlu dilengkapi** akan menampilkan satu tombol perbaikan per masalah:
    - **Tambah barang** — jika belum ada barang
    - **Buka foto** — ambil foto yang kurang
-   - **Isi ukuran** — lengkapi dimensi
+   - **Isi ukuran** — lengkapi semua dimensi barang yang kurang sekaligus
    - **Ubah pembelian** — lengkapi data pembelian
-   - **Cadangkan** — bila salinan foto di Galeri belum lengkap (khusus APK Android)
+   Salinan foto di Galeri (khusus APK Android) ditangani di kartu **Foto tersimpan** lewat tombol **Salin ke Galeri**.
 3. Bagian **Kelengkapan pembelian** bisa dibuka untuk melihat daftar syarat yang sudah terpenuhi.
 4. Saat semua sudah lengkap, tombol **Selesaikan Pembelian** akan aktif. Tekan tombol tersebut.
-5. Tunggu sampai muncul pesan **“Pembelian final dibuat”**. Pembelian sudah masuk ke sistem.
+5. Tunggu sampai muncul pesan **“Pembelian selesai”**. Pembelian sudah masuk ke sistem.
 
 > **Penting:** tombol **Selesaikan Pembelian** membutuhkan internet. Jika sedang offline, data tetap aman di HP; sambungkan internet lalu tekan lagi.
 
 ### Jika produk baru
 
-Jika Anda menambahkan **Produk baru**, status pembelian bisa menjadi **Menunggu review produk**. Setelah admin menyetujui produk di Master Data, buka kembali halaman ini dan tekan **Periksa status**.
+Jika Anda menambahkan **Produk baru**, status pembelian bisa menjadi **Menunggu persetujuan produk**. Setelah admin menyetujui produk di Master Data, buka kembali halaman ini dan tekan **Periksa status**.
 
 ---
 
 ## 5. Kirim draft lebih awal (opsional)
 
-Di halaman utama, jika ada perubahan yang belum terkirim, akan muncul kartu **Sinkronisasi** dengan tombol **Kirim sekarang** (atau **Sinkronkan draft** di beberapa tampilan). Ini mengirim data sementara ke server. Ini **bukan** finalisasi; pembelian tetap harus diselesaikan lewat tombol **Selesaikan Pembelian**.
+Di halaman utama, jika ada perubahan yang belum terkirim, akan muncul kartu **Sinkronisasi** dengan tombol **Kirim sekarang**. Ini mengirim data sementara ke server. Ini **bukan** penyelesaian pembelian; pembelian tetap harus diselesaikan lewat tombol **Selesaikan Pembelian**.
 
 ---
 
 ## 6. Tips agar cepat dan akurat
 
-- **Alur 1 barang < 3 menit:** isi produk, jumlah, harga → ambil foto wajib (mis. Atas + Depan) → layar ukur terbuka otomatis → ikuti tombol **Ukur ...** sampai **3/3** → **Gunakan untuk item pembelian** → **Simpan barang**.
+- **Persiapan pembelian ±1 menit:** tekan **Buat pembelian baru**, isi nama, pilih batch & supplier, isi nomor invoice, lalu **Simpan & lanjut ke barang**. Bagian **Opsional** tidak perlu dibuka.
+- **Alur 1 barang 2–3 menit:** isi produk, jumlah, harga → ambil foto wajib (mis. Atas + Depan) → layar ukur terbuka otomatis → ikuti tombol **Ukur ...** sampai **3/3** → **Terapkan ke barang** → **Simpan barang**.
 - **Ukur tidak ada di “Lengkapi nanti”:** tombol **Ukur dari foto** dan kolom ukuran selalu tampil di bagian **Ukuran (cm)**.
 - **Foto:** pegang HP tegak lurus, letakkan kartu **datar sebidang** dengan sisi barang (jangan berdiri/dipegang tegak), pastikan kartu dan barang sama jauh dari kamera, hindari pantulan cahaya.
 - **Ukur:** tarik garis tepat dari ujung ke ujung barang mengikuti garis bantu. Perbesar (zoom) dan gunakan loupe untuk menempatkan ujung garis; pilih sisi kartu panjang/pendek dengan benar saat memakai garis manual.
@@ -167,7 +170,7 @@ Di halaman utama, jika ada perubahan yang belum terkirim, akan muncul kartu **Si
 
 | Masalah | Solusi |
 |---|---|
-| Tombol **Selesaikan Pembelian** tidak aktif | Buka kartu **Yang masih perlu dilengkapi** dan **Kelengkapan pembelian**. Lengkapi item yang ditandai (biasanya nomor invoice, foto, atau ukuran). |
+| Tombol **Selesaikan Pembelian** tidak aktif | Buka kartu **Yang masih perlu dilengkapi** dan **Kelengkapan pembelian**. Lengkapi barang yang ditandai (biasanya nomor invoice, foto, atau ukuran). |
 | Pesan **“Foto belum bisa dideteksi otomatis: gambar buram…”** | Foto terlalu buram. Pilih foto lain yang lebih tajam, ambil foto ulang, atau isi ukuran manual. |
 | Pesan **“Kartu tidak terdeteksi otomatis…”** | Kartu kurang jelas/terpotong atau latar belakang terlalu ramai sehingga aplikasi menolak menebak. Coba foto ulang dengan kartu terlihat utuh, atau gunakan **Garis kartu manual** (bisa di-zoom dan digeser) / isi ukuran manual. |
 | Kartu terdeteksi di objek yang salah | Tekan **Garis kartu manual**, lalu zoom dan geser sudut/garis kartu dengan loupe; atau gunakan **Mode presisi** dengan menandai 4 sudut kartu. |
@@ -175,10 +178,10 @@ Di halaman utama, jika ada perubahan yang belum terkirim, akan muncul kartu **Si
 | Ujung garis sulit ditempatkan tepat | Perbesar foto (hingga 4×), aktifkan **Geser foto** atau geser dua jari untuk memindahkan tampilan, lalu tarik ujung garis perlahan sambil melihat loupe. Di mode presisi, sudut kartu juga bisa digeser dengan loupe. |
 | Panel **Cek posisi kartu** bertanda merah / tombol **Lanjut** atau **Lihat hasil** tidak jalan | Perbaiki dulu tanda merah (biasanya sudut kartu meleset, kartu terpotong, atau bentuk terlalu miring), lalu centang **“Kartu sudah datar sebidang”**. Jika memakai garis manual, beralih ke **Mode presisi** untuk menandai 4 sudut kartu agar dicek otomatis. |
 | Panel **Cek posisi kartu** kuning (siap dengan catatan) | Boleh lanjut setelah centang konfirmasi, tetapi periksa kembali: kartu agak miring/jauh dari garis ukur. Lebih teliti jika foto ulang lebih tegak lurus atau pakai kertas A4. |
-| Ukuran belum lengkap / tombol lanjut ukur | Di layar hasil, tekan tombol **Ukur Lebar / Ukur Tinggi** yang muncul sampai **Semua ukuran sudah terisi (3/3)**, lalu **Gunakan untuk item pembelian**. Bila berpindah foto, centang lagi konfirmasi kartu datar. |
+| Ukuran belum lengkap / tombol lanjut ukur | Di layar hasil, tekan tombol **Ukur Lebar / Ukur Tinggi** yang muncul sampai **Semua ukuran sudah terisi (3/3)**, lalu **Terapkan ke barang**. Bila berpindah foto, centang lagi konfirmasi kartu datar. |
 | Kamera menulis **“Mencari kartu acuan…”** terus | Kartu terlalu kecil/jauh, gelap, terpotong, atau pantulan cahaya. Dekatkan kartu ke kamera, pastikan terlihat utuh dan terang, atau gunakan **Kamera sistem / pilih foto** lalu ukur manual. |
 | Kamera menandai kartu kuning/merah | Perbaiki posisi kartu sesuai petunjuk di bawah pratinjau (dekatkan, tegakkan kamera, pastikan tidak terpotong). Jika kartu gelap/mengkilap sulit dibaca otomatis, tetap bisa memotret lalu gunakan **Garis kartu manual** di layar ukur. |
-| Foto belum **“Foto aman di HP”** | Tekan **Cadangkan** pada foto bermasalah atau **Periksa ulang cadangan**. Pastikan ruang penyimpanan cukup. |
+| Foto belum **“Foto aman di HP”** | Tekan **Salin ke Galeri** pada foto bermasalah atau **Periksa ulang salinan**. Pastikan ruang penyimpanan cukup. |
 | Pembelian gagal diselesaikan | Pastikan HP online, lalu tekan **Selesaikan Pembelian** lagi. Jika muncul pesan konflik/data perlu diperbaiki, ikuti petunjuk di halaman pembelian. |
 | Produk baru belum bisa dipakai | Tunggu persetujuan admin di **Master Data**, lalu tekan **Periksa status**. |
 | Lupa login | Login sekali saat online. Setelah itu aplikasi tetap bisa dipakai offline. |
@@ -187,9 +190,14 @@ Di halaman utama, jika ada perubahan yang belum terkirim, akan muncul kartu **Si
 
 ## 8. Istilah sederhana
 
+- **Pembelian** — satu catatan pembelian berisi data toko, invoice, dan barang yang dibeli.
+- **Judul pembelian** — nama singkat pembelian yang tampil di daftar, misalnya `Beli lampu di Toko A`.
+- **Barang** — satu produk yang dibeli di dalam pembelian (istilah “item” tidak dipakai di layar).
 - **Batch** — kelompok pengiriman/pembelian.
 - **Supplier** — toko atau pemasok tempat barang dibeli.
-- **Invoice** — nomor nota dari supplier.
+- **Invoice / Nota** — nomor nota dari supplier.
+- **Data master** — data acuan dari server (produk, supplier, batch, gudang, divisi).
+- **Salinan Galeri** — salinan foto di Galeri HP yang diperiksa aplikasi; tombol **Salin ke Galeri** membuat ulang salinan bila belum lengkap.
 - **Foto ukur** — foto barang yang memperlihatkan kartu acuan untuk mengukur ukuran barang.
 - **Kartu acuan** — kartu fisik (KTP/kartu ATM) atau kertas A4 yang ukurannya dipakai sebagai pembanding dan harus diletakkan datar sebidang dengan sisi barang.
 - **Sisi panjang / sisi pendek** — tepi terpanjang (8,6 cm pada KTP) dan tepi terpendek (5,4 cm pada KTP) kartu acuan yang digambar saat memakai garis kartu manual.

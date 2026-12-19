@@ -33,8 +33,8 @@ export function verifyPhotoCopy(photoId: string) {
   return verifyPhotoBackup(photoId, photoBackupDeps())
 }
 
-export function ensurePhotoCopy(photoId: string) {
-  return ensurePhotoBackup(photoId, photoBackupDeps())
+export function ensurePhotoCopy(photoId: string, options?: { fresh?: boolean }) {
+  return ensurePhotoBackup(photoId, photoBackupDeps(), options)
 }
 
 export function verifyPhotoCopies(photoIds: string[], concurrency = 4) {

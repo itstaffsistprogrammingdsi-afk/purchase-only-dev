@@ -103,7 +103,7 @@ function initialForm(item: LocalItem, visit: LocalVisit, options: MasterOptions)
     typeName: item.typeName ?? '',
     unit: options.unit.find((row) => row.name === item.unit)?.refId ?? '',
     qty: String(item.qty || 1),
-    pricePerUnit: numberText(item.pricePerUnit),
+    pricePerUnit: item.pricePerUnit > 0 ? numberText(item.pricePerUnit) : '',
     targetWarehouseId: item.targetWarehouseId ?? visit.warehouseId ?? '',
     targetDivisionId: item.targetDivisionId ?? visit.divisionId ?? '',
     lengthMm: cmTextFromMm(item.lengthMm),
@@ -116,7 +116,7 @@ function initialForm(item: LocalItem, visit: LocalVisit, options: MasterOptions)
 
 function validationError(current: FormState, options: MasterOptions): string | null {
   if (current.productMode === 'existing' && !current.productId) {
-    return 'Pilih produk existing atau ubah ke produk baru.'
+    return 'Pilih produk terdaftar atau ubah ke produk baru.'
   }
   if (current.productMode === 'new' && !current.name.trim()) {
     return 'Isi nama produk baru.'
@@ -130,10 +130,10 @@ function validationError(current: FormState, options: MasterOptions): string | n
     return 'Harga satuan wajib diisi dan tidak boleh negatif.'
   }
   if (options.warehouse.length > 0 && !current.targetWarehouseId) {
-    return 'Pilih gudang tujuan item di bagian Lengkapi nanti.'
+    return 'Pilih gudang tujuan barang di bagian Lengkapi nanti.'
   }
   if (options.division.length > 0 && !current.targetDivisionId) {
-    return 'Pilih divisi tujuan item di bagian Lengkapi nanti.'
+    return 'Pilih divisi tujuan barang di bagian Lengkapi nanti.'
   }
   return null
 }
@@ -215,7 +215,7 @@ export default function ItemEditor({
     const name =
       current.name.trim() ||
       product?.name ||
-      (current.productMode === 'new' ? 'Produk baru' : 'Item baru')
+      (current.productMode === 'new' ? 'Produk baru' : 'Barang baru')
     const type = options.type.find((row) => row.refId === current.typeId)
     const unit = options.unit.find((row) => row.refId === current.unit)
 
@@ -269,7 +269,7 @@ export default function ItemEditor({
     cancelScheduledSave()
     timerRef.current = window.setTimeout(() => {
       timerRef.current = null
-      persist(current).catch(() => setError('Perubahan item gagal disimpan.'))
+      persist(current).catch(() => setError('Perubahan barang gagal disimpan.'))
     }, 600)
   }
 
@@ -485,15 +485,15 @@ export default function ItemEditor({
     try {
       const next = await persist(current)
       if (action === 'back') {
-        setNotice('Item tersimpan di perangkat.')
+        setNotice('Barang tersimpan di perangkat.')
         onSaved(next)
         return
       }
       const photosComplete = photoReady !== false
       setNotice(
         photosComplete
-          ? 'Item tersimpan. Siap menambah barang berikutnya.'
-          : 'Item tersimpan, tetapi foto ukur minimum belum lengkap. Lengkapi sebelum meninggalkan pemasok.'
+          ? 'Barang tersimpan. Siap menambah barang berikutnya.'
+          : 'Barang tersimpan, tetapi foto ukur wajib belum lengkap. Lengkapi sebelum meninggalkan pemasok.'
       )
       const added = await onAddAnother()
       if (added === false) {
@@ -503,7 +503,7 @@ export default function ItemEditor({
     } catch (caught) {
       actionInFlightRef.current = false
       skipCleanupRef.current = false
-      setError(caught instanceof Error ? caught.message : 'Item gagal disimpan.')
+      setError(caught instanceof Error ? caught.message : 'Barang gagal disimpan.')
     } finally {
       setSaving(false)
       setSavingAction(null)
@@ -513,7 +513,7 @@ export default function ItemEditor({
   async function remove() {
     if (
       !window.confirm(
-        'Hapus item ini beserta fotonya dari draft? Salinan foto di Galeri tetap disimpan sebagai arsip.'
+        'Hapus barang ini beserta fotonya dari draft? Salinan foto di Galeri tetap disimpan sebagai arsip.'
       )
     ) {
       return
@@ -525,11 +525,11 @@ export default function ItemEditor({
       await touchVisit(visit.id)
       onDeleted()
     } catch {
-      setError('Item gagal dihapus.')
+      setError('Barang gagal dihapus.')
     }
   }
 
-  const photoCountLabel = form.productMode === 'new' ? 'Produk baru' : 'Produk existing'
+  const photoCountLabel = form.productMode === 'new' ? 'Produk baru' : 'Produk terdaftar'
   const selectedWarehouse = options.warehouse.find((row) => row.refId === form.targetWarehouseId)
   const selectedDivision = options.division.find((row) => row.refId === form.targetDivisionId)
   const destinationSummary = [selectedWarehouse?.name, selectedDivision?.name].filter(Boolean)
@@ -567,7 +567,7 @@ export default function ItemEditor({
         onBack={flushAndBack}
       />
 
-      <div className="field-step-banner">Tambah barang · isi yang perlu saja</div>
+      <div className="field-step-banner">Langkah 2 dari 3 · Isi barang yang perlu</div>
 
       <ol className="item-progress" aria-label="Progres barang">
         <li className={productDone ? 'is-done' : undefined}>Produk</li>
@@ -582,7 +582,7 @@ export default function ItemEditor({
       {formError && <InlineNotice tone="error">{formError}</InlineNotice>}
 
       <Section title="Produk" hint="Pilih produk yang sudah ada atau ketik produk baru.">
-        <Field label="Sumber produk" wide as="div">
+        <Field label="Pilih atau buat produk" wide as="div">
           <div className="field-choice-row">
             <button
               type="button"
@@ -748,7 +748,10 @@ export default function ItemEditor({
         </summary>
 
         <div className="field-later__body">
-          <Section title="Tujuan item" hint="Default dari kunjungan; tetap bisa diubah per item.">
+          <Section
+            title="Tujuan barang"
+            hint="Mengikuti tujuan pembelian; bisa diubah untuk barang ini."
+          >
             <Field label="Gudang tujuan" required={options.warehouse.length > 0}>
               <select
                 className="field-input"
@@ -756,9 +759,7 @@ export default function ItemEditor({
                 onChange={(event) => update('targetWarehouseId', event.target.value)}
               >
                 <option value="">
-                  {options.warehouse.length > 0
-                    ? 'Pilih gudang…'
-                    : 'Belum ada master — pilih nanti'}
+                  {options.warehouse.length > 0 ? 'Pilih gudang…' : 'Belum tersedia — pilih nanti'}
                 </option>
                 {options.warehouse.map((row) => (
                   <option key={row.id} value={row.refId}>
@@ -774,7 +775,7 @@ export default function ItemEditor({
                 onChange={(event) => update('targetDivisionId', event.target.value)}
               >
                 <option value="">
-                  {options.division.length > 0 ? 'Pilih divisi…' : 'Belum ada master — pilih nanti'}
+                  {options.division.length > 0 ? 'Pilih divisi…' : 'Belum tersedia — pilih nanti'}
                 </option>
                 {options.division.map((row) => (
                   <option key={row.id} value={row.refId}>
@@ -785,7 +786,7 @@ export default function ItemEditor({
             </Field>
             {(options.warehouse.length === 0 || options.division.length === 0) && (
               <InlineNotice tone="info">
-                Tujuan item bisa dipilih nanti saat online, sebelum finalisasi.
+                Tujuan barang bisa dipilih nanti saat online, sebelum pembelian dikirim.
               </InlineNotice>
             )}
           </Section>
@@ -868,7 +869,7 @@ export default function ItemEditor({
             </Section>
           )}
 
-          <Section title="Catatan item">
+          <Section title="Catatan barang">
             <Field label="Catatan" wide>
               <textarea
                 className="field-input field-textarea"
@@ -884,7 +885,7 @@ export default function ItemEditor({
 
       <div className="field-item-actions">
         <button type="button" className="field-danger-link" onClick={remove}>
-          <Trash2 size={15} /> Hapus item
+          <Trash2 size={15} /> Hapus barang
         </button>
       </div>
 

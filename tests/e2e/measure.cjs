@@ -543,7 +543,7 @@ async function main() {
     (await page.locator('.measure-result__meta').innerText()).includes('Estimasi')
   )
 
-  await page.getByRole('button', { name: 'Gunakan untuk item pembelian' }).click()
+  await page.getByRole('button', { name: 'Terapkan ke barang' }).click()
   await page.waitForTimeout(700)
   const quickBadges = await page.locator('.measure-badge').allTextContents()
   check(
@@ -665,7 +665,7 @@ async function main() {
       cylinderFields.some((text) => text.includes('Tinggi')),
     cylinderFields.join(' | ')
   )
-  await page.getByRole('button', { name: 'Gunakan untuk item pembelian' }).click()
+  await page.getByRole('button', { name: 'Terapkan ke barang' }).click()
   await page.waitForTimeout(600)
 
   // Bola: hanya diameter
@@ -693,7 +693,7 @@ async function main() {
     sphereFields.length === 1 && sphereFields[0].includes('Diameter'),
     sphereFields.join(' | ')
   )
-  await page.getByRole('button', { name: 'Gunakan untuk item pembelian' }).click()
+  await page.getByRole('button', { name: 'Terapkan ke barang' }).click()
   await page.waitForTimeout(600)
   // Sync berulang dengan network dicegat
   await page.evaluate(() => {

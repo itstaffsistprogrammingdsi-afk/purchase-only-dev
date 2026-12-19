@@ -77,7 +77,7 @@ export default function VisitDetail({
       setAssessmentState({ key, value: next })
     } catch {
       if (requestRef.current === requestId) {
-        setError('Kelengkapan kunjungan atau cadangan foto tidak dapat diperiksa.')
+        setError('Kelengkapan pembelian atau salinan foto tidak dapat diperiksa.')
       }
     } finally {
       if (requestRef.current === requestId) setCheckingBackups(false)
@@ -123,6 +123,13 @@ export default function VisitDetail({
   const nativeBackup = Boolean(assessment?.nativeBackup)
   const readOnly = visit.submitStatus === 'finalized' || visit.submitStatus === 'pending_review'
   const ready = Boolean(assessment?.ready)
+  const displayedIssues = useMemo(
+    () =>
+      (assessment?.issues ?? []).filter(
+        (issue) => issue.kind !== 'backup' && !(items.length === 0 && issue.id === 'visit:items')
+      ),
+    [assessment, items.length]
+  )
 
   const photoById = useMemo(() => new Map(photos.map((photo) => [photo.id, photo])), [photos])
   const itemById = useMemo(() => new Map(items.map((item) => [item.id, item])), [items])
@@ -138,11 +145,11 @@ export default function VisitDetail({
       if (status.status === 'verified') {
         setNotice('Salinan Galeri terverifikasi.')
       } else {
-        setError(`Cadangan foto belum lengkap: ${status.reason ?? 'salinan Galeri gagal.'}`)
+        setError(`Salinan Galeri belum lengkap: ${status.reason ?? 'salinan Galeri gagal.'}`)
       }
       await refreshAssessment()
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Cadangan foto belum lengkap.')
+      setError(caught instanceof Error ? caught.message : 'Salinan Galeri belum lengkap.')
     } finally {
       setBusyPhotoId(null)
     }
@@ -160,14 +167,14 @@ export default function VisitDetail({
       const summary = summarizePhotoCopyStatuses(results)
       if (summary.needsBackup > 0) {
         setError(
-          `${summary.verified} foto aman di HP, ${summary.needsBackup} masih perlu cadangan.`
+          `${summary.verified} foto aman di HP, ${summary.needsBackup} belum tersalin ke Galeri.`
         )
       } else {
-        setNotice(`${summary.verified} foto sudah punya dua salinan terverifikasi.`)
+        setNotice(`${summary.verified} foto sudah tersalin dan terverifikasi.`)
       }
       await refreshAssessment()
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Backfill cadangan foto gagal.')
+      setError(caught instanceof Error ? caught.message : 'Penyalinan foto ke Galeri gagal.')
     } finally {
       setBackfilling(false)
       setBackfillProgress(null)
@@ -177,11 +184,11 @@ export default function VisitDetail({
   async function markContinueWithoutPhoto(issue: CompletenessIssue) {
     if (!issue.itemId || !issue.group) return
     const confirmed = window.confirm(
-      'Lanjut tanpa foto untuk kelompok ini? Status item tetap “Perlu foto”; Anda tetap harus mengisi dimensi secara manual.'
+      'Lanjut tanpa foto untuk sisi ini? Status barang tetap “Perlu foto”; dimensi tetap harus diisi manual.'
     )
     if (!confirmed) return
     await setPhotoGroupException(issue.itemId, issue.group, true)
-    setNotice('Ditandai lanjut tanpa foto. Status item tetap “Perlu foto”.')
+    setNotice('Ditandai lanjut tanpa foto. Status barang tetap “Perlu foto”.')
     await refreshAssessment()
   }
 
@@ -204,7 +211,7 @@ export default function VisitDetail({
   function issueActionLabel(issue: CompletenessIssue) {
     if (issue.action.type === 'editVisit') return 'Ubah pembelian'
     if (issue.action.type === 'addItem') return 'Tambah barang'
-    if (issue.action.type === 'backup') return 'Cadangkan'
+    if (issue.action.type === 'backup') return 'Salin ke Galeri'
     if (issue.kind === 'photos') return 'Buka foto'
     if (issue.kind === 'stale') return 'Ukur ulang / perbaiki'
     if (issue.kind === 'dimensions') return 'Isi ukuran'
@@ -214,7 +221,7 @@ export default function VisitDetail({
   async function removeVisit() {
     if (
       !window.confirm(
-        `Hapus kunjungan "${visit.name}" beserta ${items.length} item dan ${photos.length} foto dari draft? Salinan foto di Galeri tidak dihapus otomatis.`
+        `Hapus pembelian "${visit.name}" beserta ${items.length} barang dan ${photos.length} foto dari draft? Salinan foto di Galeri tidak dihapus otomatis.`
       )
     ) {
       return
@@ -316,7 +323,7 @@ export default function VisitDetail({
                   ? 'Perlu ukur ulang'
                   : status === 'needs_photo'
                     ? result?.completeness.photoStatus === 'excepted'
-                      ? 'Perlu foto (tanpa foto)'
+                      ? 'Perlu foto (dilewati)'
                       : 'Perlu foto'
                     : status === 'needs_dimensions'
                       ? 'Dimensi kurang'
@@ -385,7 +392,7 @@ export default function VisitDetail({
               <span className="field-eyebrow">Foto tersimpan</span>
               <h3>
                 {nativeBackup
-                  ? `${backupSummary.verified} foto aman di HP / ${backupSummary.needsBackup} perlu cadangan`
+                  ? `${backupSummary.verified} foto aman di HP / ${backupSummary.needsBackup} belum tersalin`
                   : `${backupSummary.localOnly} foto tersimpan di perangkat`}
               </h3>
             </div>
@@ -418,9 +425,9 @@ export default function VisitDetail({
                     <div key={status.photoId} className="field-photo-backup-problem">
                       <div>
                         <strong>
-                          {item?.name || 'Item'} · {sideLabel(photo?.side ?? '')}
+                          {item?.name || 'Barang'} · {sideLabel(photo?.side ?? '')}
                         </strong>
-                        <span>{status.reason ?? 'Salinan galeri belum lengkap.'}</span>
+                        <span>{status.reason ?? 'Salinan Galeri belum lengkap.'}</span>
                       </div>
                       <button
                         type="button"
@@ -428,7 +435,7 @@ export default function VisitDetail({
                         onClick={() => void retryPhotoBackup(status.photoId)}
                         disabled={backfilling || busyPhotoId === status.photoId}
                       >
-                        <RefreshCw size={14} /> Cadangkan
+                        <RefreshCw size={14} /> Salin ke Galeri
                       </button>
                     </div>
                   )
@@ -442,14 +449,14 @@ export default function VisitDetail({
               >
                 <ShieldCheck size={15} />
                 {backfilling
-                  ? (backfillProgress ?? 'Mencadangkan…')
-                  : `Cadangkan ${backupSummary.needsBackup} foto bermasalah`}
+                  ? (backfillProgress ?? 'Menyalin…')
+                  : `Salin ${backupSummary.needsBackup} foto ke Galeri`}
               </button>
             </>
           )}
           {nativeBackup && backupSummary.needsBackup === 0 && (
             <div className="field-photo-backup-ok" role="status">
-              <ShieldCheck size={16} /> Semua foto punya dua salinan terverifikasi di HP ini.
+              <ShieldCheck size={16} /> Semua foto aman di HP dan sudah tersalin ke Galeri.
             </div>
           )}
           <button
@@ -459,22 +466,22 @@ export default function VisitDetail({
             disabled={checkingBackups || backfilling}
           >
             <RefreshCw size={14} className={checkingBackups ? 'is-spinning' : undefined} /> Periksa
-            ulang cadangan
+            ulang salinan
           </button>
         </section>
       )}
 
-      {!readOnly && assessment && assessment.issues.length > 0 && (
+      {!readOnly && assessment && displayedIssues.length > 0 && (
         <section className="field-card field-issue-card" aria-labelledby="issues-title">
           <div className="field-card__head">
             <div>
               <span className="field-eyebrow">Perlu dilengkapi</span>
               <h3 id="issues-title">Yang masih perlu dilengkapi</h3>
             </div>
-            <span className="field-count">{assessment.issues.length}</span>
+            <span className="field-count">{displayedIssues.length}</span>
           </div>
           <ul className="field-issue-list">
-            {assessment.issues.map((issue) => (
+            {displayedIssues.map((issue) => (
               <li key={issue.id} className={`field-issue-item is-${issue.kind}`}>
                 <div className="field-issue-item__copy">
                   <strong>{issue.label}</strong>
@@ -504,8 +511,8 @@ export default function VisitDetail({
           </ul>
           <p className="field-photo-hint">
             Foto yang hilang adalah pekerjaan lapangan: setelah meninggalkan pemasok sisi itu
-            mungkin tidak bisa difoto lagi. Jika memilih lanjut tanpa foto, status item tetap “Perlu
-            foto” dan dimensi harus diisi manual.
+            mungkin tidak bisa difoto lagi. Jika memilih lanjut tanpa foto, status barang tetap
+            “Perlu foto” dan dimensi harus diisi manual.
           </p>
         </section>
       )}
@@ -544,8 +551,8 @@ export default function VisitDetail({
         <section className="field-submit-card field-submit-card--success">
           <Check size={20} />
           <div>
-            <strong>Pembelian final dibuat</strong>
-            <span>{visit.submitMessage ?? 'Data offline sudah masuk ke pembelian.'}</span>
+            <strong>Pembelian selesai</strong>
+            <span>{visit.submitMessage ?? 'Data offline sudah masuk ke sistem.'}</span>
           </div>
           {visit.supplierPurchaseId && navigator.onLine && (
             <button
@@ -564,10 +571,10 @@ export default function VisitDetail({
       {visit.submitStatus === 'pending_review' && (
         <section className="field-submit-card field-submit-card--warning">
           <div>
-            <strong>Menunggu review produk</strong>
+            <strong>Menunggu persetujuan produk</strong>
             <span>
               {visit.submitMessage ??
-                'Produk baru sedang ditinjau. Finalisasi berlanjut otomatis setelah disetujui.'}
+                'Produk baru sedang ditinjau. Pembelian diselesaikan otomatis setelah produk disetujui.'}
             </span>
             {visit.submitBlockers && visit.submitBlockers.length > 0 && (
               <ul>
@@ -590,7 +597,7 @@ export default function VisitDetail({
       {(visit.submitStatus === 'conflict' || visit.submitStatus === 'failed') && (
         <section className="field-submit-card field-submit-card--error">
           <div>
-            <strong>Finalisasi belum selesai</strong>
+            <strong>Pembelian belum selesai</strong>
             <span>{visit.submitMessage ?? 'Ada data yang perlu diperbaiki.'}</span>
             {visit.submitBlockers && visit.submitBlockers.length > 0 && (
               <ul>

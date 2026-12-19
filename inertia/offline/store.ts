@@ -535,22 +535,31 @@ export async function deletePhoto(id: string) {
 }
 
 export async function deleteItemWithPhotos(itemId: string) {
-  await fieldDb.transaction('rw', fieldDb.items, fieldDb.photos, async () => {
+  await fieldDb.transaction('rw', fieldDb.items, fieldDb.photos, fieldDb.measurements, async () => {
+    await fieldDb.measurements.where('itemId').equals(itemId).delete()
     await fieldDb.photos.where('itemId').equals(itemId).delete()
     await fieldDb.items.delete(itemId)
   })
 }
 
 export async function deleteVisitWithChildren(visitId: string) {
-  await fieldDb.transaction('rw', fieldDb.visits, fieldDb.items, fieldDb.photos, async () => {
-    const items = await fieldDb.items.where('visitId').equals(visitId).toArray()
-    const itemIds = items.map((item) => item.id)
-    if (itemIds.length > 0) {
-      await fieldDb.photos.where('itemId').anyOf(itemIds).delete()
+  await fieldDb.transaction(
+    'rw',
+    fieldDb.visits,
+    fieldDb.items,
+    fieldDb.photos,
+    fieldDb.measurements,
+    async () => {
+      const items = await fieldDb.items.where('visitId').equals(visitId).toArray()
+      const itemIds = items.map((item) => item.id)
+      if (itemIds.length > 0) {
+        await fieldDb.measurements.where('itemId').anyOf(itemIds).delete()
+        await fieldDb.photos.where('itemId').anyOf(itemIds).delete()
+      }
+      await fieldDb.items.where('visitId').equals(visitId).delete()
+      await fieldDb.visits.delete(visitId)
     }
-    await fieldDb.items.where('visitId').equals(visitId).delete()
-    await fieldDb.visits.delete(visitId)
-  })
+  )
 }
 
 export async function touchVisit(visitId: string) {

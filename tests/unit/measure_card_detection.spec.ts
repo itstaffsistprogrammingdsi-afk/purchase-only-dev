@@ -193,7 +193,7 @@ test.group('Offline card detection', () => {
     assert.isNull(detectCardQuad({ data, width, height, channels: 4 }))
   })
 
-  test('keeps synthetic measurement error under the 0.5 cm field tolerance', ({ assert }) => {
+  test('keeps synthetic measurement error within the 1–4 mm field tolerance', ({ assert }) => {
     const width = 1600
     const height = 1200
     const card = { x0: 100, y0: 100, x1: 400, y1: 289 }
@@ -221,7 +221,7 @@ test.group('Offline card detection', () => {
     const measuredMm = distanceMm(homography!, { x: 100, y: 1050 }, { x: 1300, y: 1050 })
     const expectedMm = objectWidth * (85.6 / 300)
     const errorCm = Math.abs(measuredMm - expectedMm) / 10
-    assert.isAtMost(errorCm, 0.5, `selisih ${errorCm.toFixed(3)} cm`)
+    assert.isAtMost(errorCm, 0.4, `selisih ${(errorCm * 10).toFixed(2)} mm`)
   })
 
   test('detects a bright card in a cluttered desk scene instead of background rectangles', ({

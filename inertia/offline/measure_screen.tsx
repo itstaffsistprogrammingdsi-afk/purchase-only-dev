@@ -497,7 +497,7 @@ export default function MeasureScreen({
         setMeasurementRows(measurementList)
         if (savedShape && SHAPES.includes(savedShape)) setShape(savedShape)
       })
-      .catch(() => setMessage('Foto atau hasil ukur item tidak dapat dibaca.'))
+      .catch(() => setMessage('Foto atau hasil ukur barang tidak dapat dibaca.'))
     return () => {
       active = false
     }
@@ -1508,7 +1508,7 @@ export default function MeasureScreen({
     try {
       await setActiveTargetKey(item.id, set.key)
       await onApply(patch)
-      setNotice(`Ukuran ${set.target.label} dipakai untuk item pembelian.`)
+      setNotice(`Ukuran ${set.target.label} diterapkan ke barang.`)
       onClose()
     } catch {
       setMessage('Ukuran gagal disimpan. Coba lagi.')
@@ -1679,6 +1679,7 @@ export default function MeasureScreen({
         ? 'Siap dengan catatan'
         : 'Siap'
       : 'Belum dikonfirmasi'
+  const visibleSavedSets = step === 'result' ? sets.filter((set) => set.key !== currentKey) : sets
   const filledKinds = relevantKinds.filter((kind) => inputValue(kind).trim() !== '')
   const missingKinds = relevantKinds.filter((kind) => inputValue(kind).trim() === '')
   const allDimensionsFilled = missingKinds.length === 0
@@ -1691,7 +1692,7 @@ export default function MeasureScreen({
         </button>
         <div>
           <span className="field-eyebrow">Ukur dari foto</span>
-          <h2>{item.name || 'Item baru'}</h2>
+          <h2>{item.name || 'Barang baru'}</h2>
         </div>
         <button
           type="button"
@@ -1735,11 +1736,11 @@ export default function MeasureScreen({
         <div className="field-empty">
           <strong>Belum ada foto {currentLabel.toLowerCase()}</strong>
           <span>
-            Kembali ke item, tambahkan foto untuk target {currentLabel.toLowerCase()} beserta kartu
-            acuan, lalu ukur lagi.
+            Kembali ke barang, tambahkan foto untuk target {currentLabel.toLowerCase()} beserta
+            kartu acuan, lalu ukur lagi.
           </span>
           <button type="button" className="field-button field-button--primary" onClick={onClose}>
-            Kembali ke item dan ambil foto
+            Kembali ke barang dan ambil foto
           </button>
         </div>
       ) : (
@@ -2282,10 +2283,10 @@ export default function MeasureScreen({
             </button>
           </div>
 
-          {sets.length > 0 && (
+          {visibleSavedSets.length > 0 && (
             <section className="field-card measure-saved-sets">
               <h3>Set ukur tersimpan</h3>
-              {sets.map((set) => {
+              {visibleSavedSets.map((set) => {
                 const values = setValues(set)
                 const parts = (Object.keys(values) as Kind[]).map(
                   (kind) => `${dimensionLabel(kind)} ${formatCm(values[kind]!)} cm`
@@ -2305,7 +2306,7 @@ export default function MeasureScreen({
                       disabled={saving}
                       onClick={() => void applySavedSet(set)}
                     >
-                      Gunakan untuk item
+                      {set.key === currentKey ? 'Terapkan ke barang' : 'Pakai ukuran ini'}
                     </button>
                   </div>
                 )
@@ -2381,7 +2382,7 @@ export default function MeasureScreen({
                       <strong>
                         Semua ukuran sudah terisi ({filledKinds.length}/{relevantKinds.length})
                       </strong>
-                      <span>Periksa angka di bawah, lalu terapkan ke item.</span>
+                      <span>Periksa angka di bawah, lalu terapkan ke barang.</span>
                     </>
                   ) : (
                     <>
@@ -2456,7 +2457,7 @@ export default function MeasureScreen({
                 <p className="field-note">
                   Perkiraan CBM:{' '}
                   {cbmPreview === null ? 'lengkapi angka' : `${cbmPreview.toFixed(6)} m3`} — Bukan
-                  angka final untuk master produk.
+                  angka final untuk data produk.
                 </p>
                 {mode === 'line' && (
                   <p className="field-note">
@@ -2500,7 +2501,7 @@ export default function MeasureScreen({
                     onClick={() => void applyCurrentSet()}
                   >
                     <Check size={16} />
-                    {saving ? 'Menyimpan...' : 'Gunakan untuk item pembelian'}
+                    {saving ? 'Menyimpan...' : 'Terapkan ke barang'}
                   </button>
                 </div>
               </>

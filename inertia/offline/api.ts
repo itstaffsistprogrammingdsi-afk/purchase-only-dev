@@ -67,7 +67,7 @@ export async function fetchBootstrap(): Promise<BootstrapPayload> {
   if (!response.ok) {
     const payload = await response.json().catch(() => ({}))
     throw new BootstrapError(
-      payload.error ?? `Gagal memuat master data (status ${response.status})`,
+      payload.error ?? `Gagal memuat data master (status ${response.status})`,
       response.status
     )
   }

@@ -140,6 +140,19 @@ test.group('Photo backup core', () => {
     assert.equal([...harness.files.keys()][0], externalPhotoFileName(photo.id, 'jpeg'))
   })
 
+  test('fresh capture path writes once and verifies database reread', async ({ assert }) => {
+    const harness = createHarness()
+    const photo = await harness.makePhoto('photo-fresh')
+
+    const status = await ensurePhotoBackup(photo.id, harness.deps, { fresh: true })
+    assert.equal(status.status, 'verified')
+    assert.isTrue(status.dbOk)
+    assert.isTrue(status.externalOk)
+    assert.equal(harness.saveCalls, 1)
+    assert.equal(harness.files.size, 1)
+    assert.isDefined(harness.photos.get(photo.id)?.blob)
+  })
+
   test('keeps local blob and reports incomplete when writing external copy fails', async ({
     assert,
   }) => {
