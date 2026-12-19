@@ -826,6 +826,23 @@ export class ProductSchema extends BaseModel {
   declare widthCm: string | null
 }
 
+export class ProductVariantSchema extends BaseModel {
+  static $columns = ['code', 'createdAt', 'id', 'name', 'productId', 'updatedAt'] as const
+  $columns = ProductVariantSchema.$columns
+  @column()
+  declare code: string | null
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime | null
+  @column({ isPrimary: true })
+  declare id: string
+  @column()
+  declare name: string
+  @column()
+  declare productId: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+}
+
 export class PurchaseAuditEventSchema extends BaseModel {
   static $columns = ['action', 'actorUserId', 'createdAt', 'id', 'ipAddress', 'newValues', 'oldValues', 'requestId', 'resourceId', 'resourceType'] as const
   $columns = PurchaseAuditEventSchema.$columns
@@ -1294,7 +1311,7 @@ export class PurchaseSchema extends BaseModel {
 }
 
 export class PurchasingCaptureItemSchema extends BaseModel {
-  static $columns = ['categoryId', 'code', 'createdAt', 'currency', 'description', 'designLink', 'diameterMm', 'discount', 'forwarder', 'heightMm', 'id', 'lengthMm', 'masterDataRequestId', 'mouldPrice', 'mouldQty', 'name', 'notes', 'pricePerUnit', 'productId', 'productRef', 'purchaseDetailId', 'qty', 'reorderCode', 'shippingCost', 'supplierPurchaseId', 'targetDivisionId', 'targetWarehouseId', 'tradeName', 'typeId', 'typeName', 'unit', 'updatedAt', 'variantCode', 'variantGroup', 'variantLabel', 'verificationStatus', 'version', 'visitId', 'widthMm'] as const
+  static $columns = ['categoryId', 'code', 'createdAt', 'currency', 'description', 'designLink', 'diameterMm', 'discount', 'forwarder', 'heightMm', 'id', 'lengthMm', 'masterDataRequestId', 'mouldPrice', 'mouldQty', 'name', 'notes', 'pricePerUnit', 'productId', 'productRef', 'purchaseDetailId', 'qty', 'reorderCode', 'shippingCost', 'supplierPurchaseId', 'targetDivisionId', 'targetWarehouseId', 'tradeName', 'typeId', 'typeName', 'unit', 'updatedAt', 'variantCode', 'variantGroup', 'variantId', 'variantLabel', 'verificationStatus', 'version', 'visitId', 'widthMm'] as const
   $columns = PurchasingCaptureItemSchema.$columns
   @column()
   declare categoryId: string | null
@@ -1364,6 +1381,8 @@ export class PurchasingCaptureItemSchema extends BaseModel {
   declare variantCode: string | null
   @column()
   declare variantGroup: string | null
+  @column()
+  declare variantId: string | null
   @column()
   declare variantLabel: string | null
   @column()

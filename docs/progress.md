@@ -297,11 +297,11 @@ Permintaan pengguna: menyesuaikan penamaan di layar agar lebih cocok dan konsist
 
 Uji pada Redmi `25062RN2DY` (Android 16) memakai item uji terpisah `lt-item-1` pada pembelian `lt-visit-1`; seluruh data uji dihapus setelah selesai. Foto sintetis JPEG 1080×1440 ukuran 247.427 byte per foto (+8 byte unik per record) disisipkan langsung ke store `photos` IndexedDB `purchase-field-v1`.
 
-| Tahap | Total foto item | Insert | Storage IndexedDB | Render halaman item | Verifikasi salinan |
-|---|---|---|---|---|---|
-| 10 | 10 | 37 ms (3,7 ms/foto) | 3,36 → 5,74 MB | 82 ms | 394 ms |
-| 100 | 100 | +90: 254 ms (2,8 ms/foto) | 5,74 → 27,15 MB | 176 ms | 3.836 ms |
-| 1000 | 1000 | +900: 2.467 ms (2,7 ms/foto) | 27,15 → 241,31 MB (kuota 10,2 GB) | 544 ms | 44.109 ms |
+| Tahap | Total foto item | Insert                       | Storage IndexedDB                 | Render halaman item | Verifikasi salinan |
+| ----- | --------------- | ---------------------------- | --------------------------------- | ------------------- | ------------------ |
+| 10    | 10              | 37 ms (3,7 ms/foto)          | 3,36 → 5,74 MB                    | 82 ms               | 394 ms             |
+| 100   | 100             | +90: 254 ms (2,8 ms/foto)    | 5,74 → 27,15 MB                   | 176 ms              | 3.836 ms           |
+| 1000  | 1000            | +900: 2.467 ms (2,7 ms/foto) | 27,15 → 241,31 MB (kuota 10,2 GB) | 544 ms              | 44.109 ms          |
 
 - Memori (TOTAL PSS): app 143,8 MB (baseline) → 175,2 MB (100 foto) → 209,2 MB (1000 foto); proses WebView renderer 104,1 MB → 188,6 MB. Tidak ada crash/ANR, overflow horizontal 0, error console hanya `404 /favicon.ico`.
 - Temuan performa: `PhotoGrid` memverifikasi salinan semua foto item saat mount (`verifyPhotoCopies`, concurrency 4) secara O(N) ≈ 44 ms/foto; untuk 1000 foto dalam satu item status "Memeriksa salinan…" berlangsung ~44 detik meski UI sudah tampil dalam 544 ms. Untuk jumlah foto normal per item (≤10) biayanya <0,5 detik; perlu batas/optimasi bila satu item bisa memuat ratusan foto.
@@ -309,3 +309,11 @@ Uji pada Redmi `25062RN2DY` (Android 16) memakai item uji terpisah `lt-item-1` p
 - Force-kill saat penulisan MediaStore: 20 panggilan `savePhoto` dijalankan beruntun lalu app di-`force-stop` ~450 ms kemudian. 3 file selesai (`is_pending=0`), tidak ada baris pending yatim yang terlihat; setelah app dibuka ulang DB utuh (1013 foto = 1000 uji + 13 nyata) dan pemulihan 20/20 berhasil (3 file lama dipakai ulang dengan URI sama, sisanya ditulis; total tetap 20 baris tanpa duplikat). File uji `ltk` dihapus, koleksi kembali 16 file.
 - Pembersihan: 1000 record uji dihapus; setelah restart app estimasi storage kembali 3,79 MB dan jumlah data kembali (5 pembelian, 9 item, 13 foto, 23 pengukuran).
 - Belum diuji: kondisi ruang penyimpanan benar-benar penuh/`QuotaExceededError` tidak dijalankan di HP fisik karena sisa ruang 77 GB; perlu emulator/partisi terbatas. Uji beban ini memakai injeksi IndexedDB (bukan 1000 kali ambil kamera fisik).
+
+## Varian barang & duplikasi cepat (19 Des 2026)
+
+- Varian memakai kolom capture yang sudah ada (`variant_group`, `variant_label`, `variant_code`) ditambah `variant_id` dan master `product_variants` (migrasi aditif `1796948600004_add_product_variants.ts`). Snapshot nama/kode tetap tersimpan di item agar histori tidak berubah saat master diedit.
+- `LocalItem` mendapat field `variantId`, `variantName`, `variantCode`, `variantGroup`; IndexedDB naik ke versi 3 dengan migrasi item lama bernilai `null`.
+- Item editor menampilkan pilihan varian per produk + opsi `Tanpa varian` dan `Tambah varian baru…`, serta aksi `Duplikat sebagai varian lain`. Duplikasi menyalin produk, kategori, tipe, satuan, deskripsi, catatan, qty, harga, tujuan, dan dimensi; tidak menyalin foto, ID, maupun metadata sinkronisasi. Item baru menjadi draft dirty/pending dengan foto kosong.
+- Varian baru yang diketik saat pembelian otomatis dipelajari menjadi master varian saat sinkronisasi (untuk produk terdaftar maupun setelah produk baru disetujui). Ringkasan pembelian mengelompokkan item per produk induk tanpa menggabungkan data/foto item.
+- Test: `tests/unit/item_variant.spec.ts` 3 lulus; functional capture 4 lulus, sync 7 lulus, finalize 3 lulus; typecheck & lint lulus; `build:native` lulus; E2E `field_flow.cjs` **58/59** lulus (satu-satunya kegagalan tetap `404 /favicon.ico`). Toleransi pengukuran 4 mm tetap lulus di E2E.

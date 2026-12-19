@@ -481,6 +481,216 @@ async function main() {
     `disabled=${readySubmitDisabled} text=${readyText.slice(0, 180).replace(/\n/g, ' | ')} issues=${readyIssues.slice(0, 300).replace(/\n/g, ' | ')}`
   )
 
+  // Varian barang + duplikasi cepat
+  await page.evaluate(() => {
+    window.location.hash = '#/visit/visit-ready/item/item-ready'
+  })
+  await page.waitForSelector('.field-screen')
+  await page.waitForTimeout(400)
+  const variantControl = await page
+    .locator('.field-form__field', { hasText: 'Varian barang' })
+    .locator('select')
+    .count()
+  const variantSelectOptions = variantControl
+    ? await page
+        .locator('.field-form__field', { hasText: 'Varian barang' })
+        .locator('select option')
+        .allTextContents()
+    : []
+  check(
+    'Pilihan varian tersedia dengan opsi Tanpa varian dan Tambah varian baru',
+    variantControl === 1 &&
+      variantSelectOptions.some((label) => label.includes('Tanpa varian')) &&
+      variantSelectOptions.some((label) => label.includes('Tambah varian baru')),
+    variantSelectOptions.join(' | ')
+  )
+
+  await page.getByRole('button', { name: 'Duplikat sebagai varian lain' }).click()
+  await page.waitForSelector('.field-duplicate-panel')
+  await page
+    .locator('.field-duplicate-panel .field-form__field', { hasText: 'Varian tujuan' })
+    .locator('select')
+    .selectOption('__new__')
+  await page
+    .locator('.field-duplicate-panel .field-form__field', { hasText: 'Nama varian baru' })
+    .locator('input')
+    .fill('Merah')
+  await page
+    .locator('.field-duplicate-panel .field-form__field', { hasText: 'Kode varian' })
+    .locator('input')
+    .fill('MERAH-1')
+  await page.getByRole('button', { name: 'Buat duplikat varian' }).click()
+  await page.waitForFunction(
+    () => location.hash.includes('/item/') && !location.hash.includes('item-ready'),
+    null,
+    { timeout: 6000 }
+  )
+  await page.waitForTimeout(500)
+  const variantDuplicateId = await page.evaluate(
+    () => location.hash.split('/item/')[1].split('/')[0]
+  )
+  const duplicateSnapshot = await page.evaluate(async (newId) => {
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open('purchase-field-v1')
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    const read = (store) =>
+      new Promise((resolve, reject) => {
+        const request = db.transaction(store).objectStore(store).getAll()
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })
+    const [items, photos] = await Promise.all([read('items'), read('photos')])
+    db.close()
+    const source = items.find((row) => row.id === 'item-ready')
+    const duplicate = items.find((row) => row.id === newId)
+    return {
+      source,
+      duplicate,
+      sourcePhotoCount: photos.filter((row) => row.itemId === 'item-ready').length,
+      duplicatePhotoCount: photos.filter((row) => row.itemId === newId).length,
+      title: document.querySelector('.field-screen-head h2')?.textContent ?? '',
+      itemCount: items.length,
+    }
+  }, variantDuplicateId)
+  check(
+    'Duplikat varian membuat item baru dengan data umum, ukuran, dan harga tersalin',
+    Boolean(
+      duplicateSnapshot.duplicate &&
+      variantDuplicateId !== 'item-ready' &&
+      duplicateSnapshot.duplicate.name === 'Barang siap' &&
+      duplicateSnapshot.duplicate.variantName === 'Merah' &&
+      duplicateSnapshot.duplicate.variantCode === 'MERAH-1' &&
+      duplicateSnapshot.duplicate.productId === duplicateSnapshot.source.productId &&
+      duplicateSnapshot.duplicate.productRef === duplicateSnapshot.source.productRef &&
+      duplicateSnapshot.duplicate.qty === duplicateSnapshot.source.qty &&
+      duplicateSnapshot.duplicate.pricePerUnit === duplicateSnapshot.source.pricePerUnit &&
+      duplicateSnapshot.duplicate.currency === duplicateSnapshot.source.currency &&
+      duplicateSnapshot.duplicate.lengthMm === 200 &&
+      duplicateSnapshot.duplicate.widthMm === 100 &&
+      duplicateSnapshot.duplicate.heightMm === 120 &&
+      duplicateSnapshot.duplicate.targetWarehouseId ===
+        duplicateSnapshot.source.targetWarehouseId &&
+      duplicateSnapshot.duplicate.targetDivisionId === duplicateSnapshot.source.targetDivisionId
+    ),
+    JSON.stringify({
+      hashId: variantDuplicateId,
+      duplicate: duplicateSnapshot.duplicate,
+    })
+  )
+  check(
+    'Duplikat varian berstatus draft dirty dan tidak menyalin foto',
+    Boolean(
+      duplicateSnapshot.duplicate &&
+      duplicateSnapshot.duplicate.version === 1 &&
+      duplicateSnapshot.duplicate.dirty === true &&
+      duplicateSnapshot.duplicate.syncState === 'pending' &&
+      duplicateSnapshot.duplicate.syncError === null &&
+      duplicateSnapshot.sourcePhotoCount === 2 &&
+      duplicateSnapshot.duplicatePhotoCount === 0
+    ),
+    `photos ${duplicateSnapshot.sourcePhotoCount}/${duplicateSnapshot.duplicatePhotoCount}, sync=${duplicateSnapshot.duplicate?.syncState}`
+  )
+  check(
+    'Judul item menampilkan produk dan varian',
+    duplicateSnapshot.title.includes('Barang siap — Merah'),
+    duplicateSnapshot.title
+  )
+
+  await context.setOffline(false)
+  await page.reload()
+  await context.setOffline(true)
+  await page.waitForSelector('.field-screen')
+  await page.waitForTimeout(400)
+  const reloadedVariant = await page.evaluate(async (newId) => {
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open('purchase-field-v1')
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    const item = await new Promise((resolve, reject) => {
+      const request = db.transaction('items').objectStore('items').get(newId)
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    db.close()
+    return {
+      variantName: item?.variantName ?? null,
+      variantCode: item?.variantCode ?? null,
+      selected: document.querySelector('.field-form__field select option:checked')?.textContent,
+      title: document.querySelector('.field-screen-head h2')?.textContent ?? '',
+    }
+  }, variantDuplicateId)
+  check(
+    'Reload tidak menghilangkan varian barang',
+    reloadedVariant.variantName === 'Merah' &&
+      reloadedVariant.variantCode === 'MERAH-1' &&
+      reloadedVariant.title.includes('Barang siap — Merah'),
+    JSON.stringify(reloadedVariant)
+  )
+
+  await page
+    .locator('.field-photo-tile')
+    .first()
+    .getByRole('button', { name: /Ambil|Tambah/ })
+    .click()
+  await page.waitForSelector('.camera-modal')
+  await page
+    .getByRole('button', { name: 'Ambil foto' })
+    .waitFor({ state: 'visible', timeout: 5000 })
+  await page.getByRole('button', { name: 'Ambil foto' }).click()
+  await page.waitForTimeout(400)
+  const useVariantPhoto = page.getByRole('button', { name: 'Tetap pakai foto ini' })
+  if (await useVariantPhoto.isVisible().catch(() => false)) {
+    await useVariantPhoto.click()
+  }
+  await page.waitForSelector('.camera-modal', { state: 'detached', timeout: 5000 })
+  await page.waitForFunction(() => !document.querySelector('.field-photo-tile__busy'), null, {
+    timeout: 8000,
+  })
+  const independentPhoto = await page.evaluate(async (newId) => {
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open('purchase-field-v1')
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    const photos = await new Promise((resolve, reject) => {
+      const request = db.transaction('photos').objectStore('photos').getAll()
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    db.close()
+    return {
+      duplicatePhotos: photos.filter((row) => row.itemId === newId).length,
+      duplicateIds: photos.filter((row) => row.itemId === newId).map((row) => row.id),
+      sourcePhotos: photos.filter((row) => row.itemId === 'item-ready').length,
+    }
+  }, variantDuplicateId)
+  check(
+    'Foto varian duplikat tersimpan terpisah dari foto item asal',
+    independentPhoto.duplicatePhotos === 1 && independentPhoto.sourcePhotos === 2,
+    JSON.stringify(independentPhoto)
+  )
+
+  await page.evaluate(() => {
+    window.location.hash = '#/visit/visit-ready/item/item-ready'
+  })
+  await page.waitForSelector('.field-screen')
+  await page.waitForTimeout(300)
+  await page.getByRole('button', { name: 'Duplikat sebagai varian lain' }).click()
+  await page.waitForSelector('.field-duplicate-panel')
+  const siblingVariantOptions = await page
+    .locator('.field-duplicate-panel .field-form__field', { hasText: 'Varian tujuan' })
+    .locator('select option')
+    .allTextContents()
+  check(
+    'Varian yang sudah dibuat muncul sebagai pilihan duplikat',
+    siblingVariantOptions.some((label) => label.includes('Merah')),
+    siblingVariantOptions.join(' | ')
+  )
+  await page.locator('.field-duplicate-panel').getByRole('button', { name: 'Batal' }).click()
+
   // Measure auto-detection in browser
   await page.evaluate(() => {
     window.location.hash = '#/visit/visit-1/item/item-measure'
@@ -747,7 +957,10 @@ async function main() {
   )
   await page.waitForTimeout(400)
   const reopenedShape = await page.evaluate(() => ({
-    active: document.querySelector('.measure-dimension-row .field-choice.is-active')?.textContent?.trim() ?? '',
+    active:
+      document
+        .querySelector('.measure-dimension-row .field-choice.is-active')
+        ?.textContent?.trim() ?? '',
     hint: document.querySelector('.measure-hint')?.textContent?.trim() ?? '',
     dims: [...document.querySelectorAll('.measure-dimension-row .field-choice')].map((button) =>
       button.textContent.trim()

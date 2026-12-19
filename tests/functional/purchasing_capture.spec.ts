@@ -67,6 +67,7 @@ test.group('Field purchasing bootstrap', (group) => {
     assert.isTrue(body.captureTablesReady)
     assert.isArray(body.masters.suppliers)
     assert.isArray(body.masters.products)
+    assert.isArray(body.masters.variants)
     assert.isArray(body.masters.batches)
     assert.isArray(body.masters.warehouses)
     assert.isArray(body.masters.divisions)
@@ -83,6 +84,7 @@ test.group('Field purchasing bootstrap', (group) => {
       visitId
     )
     assert.equal(body.counts.visits, 0)
+    assert.equal(body.counts.variants, body.masters.variants.length)
   })
 
   test('superadmin receives their own capture rows', async ({ client, assert }) => {

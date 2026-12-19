@@ -4320,3 +4320,30 @@ CREATE INDEX auth_access_tokens_hash_index ON public.auth_access_tokens USING bt
 --
 
 CREATE INDEX auth_access_tokens_tokenable_index ON public.auth_access_tokens USING btree (tokenable_id, type);
+
+--
+-- Name: product_variants; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.product_variants (
+    id uuid DEFAULT public.uuid_generate_v4() NOT NULL,
+    product_id uuid NOT NULL,
+    name character varying(120) NOT NULL,
+    code character varying(120),
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP,
+    updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT product_variants_pkey PRIMARY KEY (id),
+    CONSTRAINT product_variants_product_id_name_unique UNIQUE (product_id, name)
+);
+
+ALTER TABLE ONLY public.product_variants
+    ADD CONSTRAINT product_variants_product_id_foreign FOREIGN KEY (product_id) REFERENCES public.products(id) ON DELETE CASCADE;
+
+CREATE INDEX product_variants_product_id_index ON public.product_variants USING btree (product_id);
+
+ALTER TABLE public.purchasing_capture_items ADD COLUMN variant_id uuid;
+
+ALTER TABLE ONLY public.purchasing_capture_items
+    ADD CONSTRAINT purchasing_capture_items_variant_id_foreign FOREIGN KEY (variant_id) REFERENCES public.product_variants(id) ON DELETE SET NULL;
+
+CREATE INDEX purchasing_capture_items_variant_id_index ON public.purchasing_capture_items USING btree (variant_id);

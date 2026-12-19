@@ -24,6 +24,7 @@ import {
   type Point,
   type ReferenceSide,
 } from '@shared/measure/geometry'
+import { itemDisplayName } from '@shared/item_variant'
 import { detectCardQuad } from '@shared/measure/card_detection'
 import { assessCardQuadPlacement, type PlacementCheck } from '@shared/measure/placement'
 import { assessImageQuality, assessLineView, assessView } from '@shared/measure/quality'
@@ -1696,7 +1697,7 @@ export default function MeasureScreen({
         </button>
         <div>
           <span className="field-eyebrow">Ukur dari foto</span>
-          <h2>{item.name || 'Barang baru'}</h2>
+          <h2>{itemDisplayName(item.name, item.variantName)}</h2>
         </div>
         <button
           type="button"

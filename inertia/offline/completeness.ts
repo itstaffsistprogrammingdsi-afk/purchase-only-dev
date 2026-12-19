@@ -1,4 +1,5 @@
 import { shapeLabels, type ShapeKind } from '@shared/measure/shapes'
+import { itemDisplayName } from '@shared/item_variant'
 import {
   assessItemCompleteness,
   dimensionKindsForPhotoSide,
@@ -195,7 +196,7 @@ export async function assessVisitCompleteness(
       staleCount,
       photos: itemPhotos,
     }
-    const itemName = item.name || 'Barang baru'
+    const itemName = itemDisplayName(item.name, item.variantName)
 
     if (!item.targetWarehouseId || !item.targetDivisionId) {
       issues.push({
@@ -267,7 +268,9 @@ export async function assessVisitCompleteness(
         itemId: item?.id,
         photoId: status.photoId,
         focus: 'photos',
-        label: `Salinan Galeri belum lengkap: ${item?.name || 'Barang'} · ${sideLabel(photo?.side ?? '')}`,
+        label: `Salinan Galeri belum lengkap: ${
+          item ? itemDisplayName(item.name, item.variantName) : 'Barang'
+        } · ${sideLabel(photo?.side ?? '')}`,
         detail: status.reason,
         action: { type: 'backup', photoIds: [status.photoId] },
       })

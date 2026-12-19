@@ -23,6 +23,7 @@ test.group('Field capture sync', (group) => {
   let photoPath: string
   let proofPath: string
   const suffix = crypto.randomUUID().slice(0, 8)
+  const createdVariantIds: string[] = []
 
   group.setup(async () => {
     procurement = await User.create({
@@ -66,6 +67,9 @@ test.group('Field capture sync', (group) => {
     }
     if (visitId) {
       await db.from('purchasing_capture_visits').where('id', visitId).delete()
+    }
+    if (createdVariantIds.length > 0) {
+      await db.from('product_variants').whereIn('id', createdVariantIds).delete()
     }
     await unlink(proofPath).catch(() => undefined)
     await db.from('users').whereIn('id', [procurement.id, staff.id, supervisor.id]).delete()
@@ -155,6 +159,110 @@ test.group('Field capture sync', (group) => {
       .withCsrfToken()
       .json({ ...base, visitId: crypto.randomUUID() })
     invalidVisit.assertStatus(404)
+  })
+
+  test('stores variant snapshots, learns product variants, and rejects unknown variants', async ({
+    client,
+    assert,
+  }) => {
+    const variantItemId = crypto.randomUUID()
+    const variantName = `Merah-${suffix}`
+    const variantCode = `TMB-M-${suffix}`
+    const base = {
+      visitId,
+      productId,
+      name: `Tumbler ${suffix}`,
+      qty: 2,
+      pricePerUnit: 45000,
+      currency: 'IDR',
+      variantName,
+      variantCode,
+      variantGroup: `Tumbler ${suffix}`,
+      targetWarehouseId: warehouseId,
+      targetDivisionId: divisionId,
+      diameterMm: 70,
+      heightMm: 180,
+      version: 1,
+    }
+
+    const created = await client
+      .put(`/api/purchasing/capture/items/${variantItemId}`)
+      .loginAs(procurement)
+      .withCsrfToken()
+      .json(base)
+    created.assertStatus(200)
+    const variantId = created.body().variantId
+    assert.isString(variantId)
+    createdVariantIds.push(variantId)
+    assert.equal(created.body().variantName, variantName)
+    assert.equal(created.body().variantCode, variantCode)
+    assert.equal(created.body().variantGroup, base.variantGroup)
+
+    const master = await db.from('product_variants').where('id', variantId).firstOrFail()
+    assert.equal(master.product_id, productId)
+    assert.equal(master.name, variantName)
+    assert.equal(master.code, variantCode)
+
+    const retry = await client
+      .put(`/api/purchasing/capture/items/${variantItemId}`)
+      .loginAs(procurement)
+      .withCsrfToken()
+      .json(base)
+    retry.assertStatus(200)
+    assert.equal(retry.body().variantId, variantId)
+
+    const rows = await db
+      .from('product_variants')
+      .where('product_id', productId)
+      .where('name', variantName)
+    assert.lengthOf(rows, 1)
+
+    const selected = await client
+      .put(`/api/purchasing/capture/items/${crypto.randomUUID()}`)
+      .loginAs(procurement)
+      .withCsrfToken()
+      .json({
+        ...base,
+        name: `Tumbler pilihan ${suffix}`,
+        variantId,
+        variantName: 'Nama lama diabaikan',
+        variantCode: 'Kode lama diabaikan',
+      })
+    selected.assertStatus(200)
+    assert.equal(selected.body().variantId, variantId)
+    assert.equal(selected.body().variantName, variantName)
+    assert.equal(selected.body().variantCode, variantCode)
+
+    const secondName = `Kuning-${suffix}`
+    const updated = await client
+      .put(`/api/purchasing/capture/items/${variantItemId}`)
+      .loginAs(procurement)
+      .withCsrfToken()
+      .json({
+        ...base,
+        variantName: secondName,
+        variantCode: `TMB-K-${suffix}`,
+        version: 2,
+      })
+    updated.assertStatus(200)
+    const secondVariantId = updated.body().variantId
+    assert.isString(secondVariantId)
+    assert.notEqual(secondVariantId, variantId)
+    createdVariantIds.push(secondVariantId)
+    assert.equal(updated.body().variantName, secondName)
+
+    const unknownVariant = await client
+      .put(`/api/purchasing/capture/items/${crypto.randomUUID()}`)
+      .loginAs(procurement)
+      .withCsrfToken()
+      .json({ ...base, variantId: crypto.randomUUID() })
+    unknownVariant.assertStatus(422)
+
+    const bootstrap = await client.get('/api/purchasing/capture/bootstrap').loginAs(procurement)
+    bootstrap.assertStatus(200)
+    const variantIds = bootstrap.body().masters.variants.map((row: { id: string }) => row.id)
+    assert.include(variantIds, variantId)
+    assert.include(variantIds, secondVariantId)
   })
 
   test('uploads and serves photos idempotently with authorization', async ({ client, assert }) => {

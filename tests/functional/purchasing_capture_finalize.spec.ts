@@ -21,6 +21,7 @@ test.group('Field capture finalization', (group) => {
   const supplierIds: string[] = []
   const requestIds: string[] = []
   const productIds: string[] = []
+  const variantIds: string[] = []
   const suffix = crypto.randomUUID().slice(0, 8)
 
   group.setup(async () => {
@@ -70,6 +71,9 @@ test.group('Field capture finalization', (group) => {
     }
     if (requestIds.length > 0) {
       await db.from('purchase_master_data_requests').whereIn('id', requestIds).delete()
+    }
+    if (variantIds.length > 0) {
+      await db.from('product_variants').whereIn('id', variantIds).delete()
     }
     if (productIds.length > 0) {
       await db.from('products').whereIn('id', productIds).delete()
@@ -256,5 +260,118 @@ test.group('Field capture finalization', (group) => {
       .where('supplier_purchase_id', link.supplier_purchase_id)
     assert.lengthOf(details, 1)
     assert.include(details[0].code, `REV-${suffix}`)
+  })
+
+  test('finalizes two variants of one product as separate detail lines', async ({
+    client,
+    assert,
+  }) => {
+    const variantVisitId = crypto.randomUUID()
+    visitIds.push(variantVisitId)
+    const batchNumber = `VAR-TEST-${suffix}`
+
+    const visit = await client
+      .put(`/api/purchasing/capture/visits/${variantVisitId}`)
+      .loginAs(procurement)
+      .withCsrfToken()
+      .json({
+        name: `Varian Test ${suffix}`,
+        batchNumber,
+        purchaseType: 'local',
+        countries: [],
+        supplierName: `Toko Varian ${suffix}`,
+        supplierInvoiceNumber: `INV-VAR-${suffix}`,
+        currency: 'IDR',
+        warehouseId,
+        divisionId,
+        version: 1,
+      })
+    visit.assertStatus(200)
+
+    const merahId = crypto.randomUUID()
+    const kuningId = crypto.randomUUID()
+    const base = {
+      visitId: variantVisitId,
+      productId,
+      name: `Tumbler ${suffix}`,
+      targetWarehouseId: warehouseId,
+      targetDivisionId: divisionId,
+      diameterMm: 70,
+      heightMm: 180,
+      version: 1,
+    }
+
+    const merah = await client
+      .put(`/api/purchasing/capture/items/${merahId}`)
+      .loginAs(procurement)
+      .withCsrfToken()
+      .json({
+        ...base,
+        qty: 2,
+        pricePerUnit: 1000,
+        variantName: `Merah-${suffix}`,
+        variantCode: `MERAH-${suffix}`,
+      })
+    merah.assertStatus(200)
+    const merahVariantId = merah.body().variantId
+    assert.isString(merahVariantId)
+    variantIds.push(merahVariantId)
+
+    const kuning = await client
+      .put(`/api/purchasing/capture/items/${kuningId}`)
+      .loginAs(procurement)
+      .withCsrfToken()
+      .json({
+        ...base,
+        qty: 3,
+        pricePerUnit: 1500,
+        variantName: `Kuning-${suffix}`,
+        variantCode: `KUNING-${suffix}`,
+      })
+    kuning.assertStatus(200)
+    const kuningVariantId = kuning.body().variantId
+    assert.isString(kuningVariantId)
+    variantIds.push(kuningVariantId)
+
+    const submitted = await client
+      .post(`/api/purchasing/capture/visits/${variantVisitId}/submit`)
+      .loginAs(procurement)
+      .withCsrfToken()
+      .json({
+        clientMutationId: crypto.randomUUID(),
+        fieldFinalizedAt: '2026-12-14T10:00:00+07:00',
+        version: 1,
+      })
+    submitted.assertStatus(200)
+    assert.equal(submitted.body().status, 'finalized')
+    const variantPurchaseId = submitted.body().supplierPurchaseId
+    purchaseIds.push(variantPurchaseId)
+    batchIds.push(submitted.body().purchaseBatchId)
+    supplierIds.push(submitted.body().supplierId)
+
+    const details = await db
+      .from('purchase_details')
+      .where('supplier_purchase_id', variantPurchaseId)
+    assert.lengthOf(details, 2)
+
+    const items = await db
+      .from('supplier_purchase_items')
+      .where('supplier_purchase_id', variantPurchaseId)
+      .orderBy('qty', 'asc')
+    assert.lengthOf(items, 2)
+    assert.equal(items[0].product_id, productId)
+    assert.equal(items[1].product_id, productId)
+    assert.equal(Number(items[0].qty), 2)
+    assert.equal(Number(items[1].qty), 3)
+    assert.equal(Number(items[0].price_per_unit), 1000)
+    assert.equal(Number(items[1].price_per_unit), 1500)
+
+    const captureItems = await db.from('purchasing_capture_items').where('visit_id', variantVisitId)
+    assert.lengthOf(captureItems, 2)
+    const byId = new Map(captureItems.map((row) => [String(row.id), row]))
+    assert.equal(byId.get(merahId)?.variant_label, `Merah-${suffix}`)
+    assert.equal(byId.get(kuningId)?.variant_label, `Kuning-${suffix}`)
+    assert.equal(byId.get(merahId)?.variant_id, merahVariantId)
+    assert.equal(byId.get(kuningId)?.variant_id, kuningVariantId)
   })
 })

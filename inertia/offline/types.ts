@@ -76,6 +76,14 @@ export type MasterUnit = {
   updatedAt: string | null
 }
 
+export type MasterVariant = {
+  id: string
+  productId: string
+  name: string
+  code: string | null
+  updatedAt: string | null
+}
+
 export type CaptureVisit = {
   id: string
   name: string
@@ -102,6 +110,10 @@ export type CaptureItem = {
   name: string
   code: string | null
   productId: string | null
+  variantId?: string | null
+  variantName?: string | null
+  variantCode?: string | null
+  variantGroup?: string | null
   categoryId: string | null
   typeId: string | null
   typeName: string | null
@@ -173,6 +185,7 @@ export type BootstrapPayload = {
     categories: MasterCategory[]
     types: MasterType[]
     units: MasterUnit[]
+    variants: MasterVariant[]
   }
   capture: {
     visits: CaptureVisit[]
@@ -184,6 +197,7 @@ export type BootstrapPayload = {
   counts: {
     suppliers: number
     products: number
+    variants: number
     batches: number
     visits: number
     items: number

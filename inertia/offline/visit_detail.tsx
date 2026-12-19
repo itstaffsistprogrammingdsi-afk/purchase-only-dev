@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Camera, Check, Pencil, Plus, RefreshCw, ShieldCheck, Trash2 } from 'lucide-react'
+import { itemDisplayName } from '@shared/item_variant'
 import { formatCm } from '@shared/measure/units'
 import { shapeLabels } from '@shared/measure/shapes'
 import {
@@ -133,6 +134,20 @@ export default function VisitDetail({
 
   const photoById = useMemo(() => new Map(photos.map((photo) => [photo.id, photo])), [photos])
   const itemById = useMemo(() => new Map(items.map((item) => [item.id, item])), [items])
+  const itemGroups = useMemo(() => {
+    const groups = new Map<string, LocalItem[]>()
+    for (const item of items) {
+      const key = item.productId
+        ? `product:${item.productId}`
+        : item.productRef
+          ? `ref:${item.productRef}`
+          : `name:${item.name.trim().toLowerCase() || item.id}`
+      const rows = groups.get(key)
+      if (rows) rows.push(item)
+      else groups.set(key, [item])
+    }
+    return [...groups.entries()].map(([key, rows]) => ({ key, items: rows }))
+  }, [items])
   const problemPhotos = useMemo(
     () => photoStatuses.filter((status) => status.status === 'incomplete'),
     [photoStatuses]
@@ -314,62 +329,76 @@ export default function VisitDetail({
           </div>
         ) : (
           <ul className="field-item-list">
-            {items.map((item) => {
-              const result = assessment?.items[item.id]
-              const photoCount = result?.photos.length ?? 0
-              const status = result?.completeness.status
-              const badge =
-                status === 'needs_remeasure'
-                  ? 'Perlu ukur ulang'
-                  : status === 'needs_photo'
-                    ? result?.completeness.photoStatus === 'excepted'
-                      ? 'Perlu foto (dilewati)'
-                      : 'Perlu foto'
-                    : status === 'needs_dimensions'
-                      ? 'Dimensi kurang'
-                      : status === 'complete'
-                        ? 'Siap'
-                        : dimensionsComplete(item)
-                          ? 'Dimensi ok'
-                          : 'Dimensi kurang'
-              const badgeReady = status === 'complete'
-              return (
-                <li key={item.id}>
-                  <button
-                    type="button"
-                    className="field-item-card"
-                    onClick={() => onEditItem(item.id)}
-                    disabled={readOnly}
-                  >
-                    <span className="field-item-card__main">
-                      <strong>{item.name || 'Barang baru'}</strong>
-                      <span>
-                        {item.qty} × {formatMoney(item.pricePerUnit, item.currency)} ·{' '}
-                        {dimensionsLabel(item)}
-                      </span>
-                      <span className="field-item-card__meta">
-                        <Camera size={13} />
-                        {photoCount} foto
-                        {result && (
-                          <>
-                            {' '}
-                            · {shapeLabels[result.shape]}
-                            {result.completeness.missingPhotoGroups.length > 0 &&
-                              ` · perlu ${result.completeness.missingPhotoGroups
-                                .map((group) => group.map((side) => sideLabel(side)).join('/'))
-                                .join(', ')}`}
-                          </>
-                        )}
-                      </span>
-                    </span>
-                    <span className="field-item-card__side">
-                      <span className={badgeReady ? 'field-ok' : 'field-warn'}>{badge}</span>
-                      {!readOnly && <Pencil size={16} />}
-                    </span>
-                  </button>
-                </li>
-              )
-            })}
+            {itemGroups.map((group) => (
+              <li key={group.key} className="field-item-group">
+                {group.items.length > 1 && (
+                  <div className="field-item-group__head">
+                    <strong>{group.items[0].name || 'Barang baru'}</strong>
+                    <span>{group.items.length} varian</span>
+                  </div>
+                )}
+                <ul className="field-item-group__items">
+                  {group.items.map((item) => {
+                    const result = assessment?.items[item.id]
+                    const photoCount = result?.photos.length ?? 0
+                    const status = result?.completeness.status
+                    const badge =
+                      status === 'needs_remeasure'
+                        ? 'Perlu ukur ulang'
+                        : status === 'needs_photo'
+                          ? result?.completeness.photoStatus === 'excepted'
+                            ? 'Perlu foto (dilewati)'
+                            : 'Perlu foto'
+                          : status === 'needs_dimensions'
+                            ? 'Dimensi kurang'
+                            : status === 'complete'
+                              ? 'Siap'
+                              : dimensionsComplete(item)
+                                ? 'Dimensi ok'
+                                : 'Dimensi kurang'
+                    const badgeReady = status === 'complete'
+                    return (
+                      <li key={item.id}>
+                        <button
+                          type="button"
+                          className="field-item-card"
+                          onClick={() => onEditItem(item.id)}
+                          disabled={readOnly}
+                        >
+                          <span className="field-item-card__main">
+                            <strong>{itemDisplayName(item.name, item.variantName)}</strong>
+                            <span>
+                              {item.qty} × {formatMoney(item.pricePerUnit, item.currency)} ·{' '}
+                              {dimensionsLabel(item)}
+                            </span>
+                            <span className="field-item-card__meta">
+                              <Camera size={13} />
+                              {photoCount} foto
+                              {result && (
+                                <>
+                                  {' '}
+                                  · {shapeLabels[result.shape]}
+                                  {result.completeness.missingPhotoGroups.length > 0 &&
+                                    ` · perlu ${result.completeness.missingPhotoGroups
+                                      .map((sides) =>
+                                        sides.map((side) => sideLabel(side)).join('/')
+                                      )
+                                      .join(', ')}`}
+                                </>
+                              )}
+                            </span>
+                          </span>
+                          <span className="field-item-card__side">
+                            <span className={badgeReady ? 'field-ok' : 'field-warn'}>{badge}</span>
+                            {!readOnly && <Pencil size={16} />}
+                          </span>
+                        </button>
+                      </li>
+                    )
+                  })}
+                </ul>
+              </li>
+            ))}
           </ul>
         )}
 
@@ -425,7 +454,8 @@ export default function VisitDetail({
                     <div key={status.photoId} className="field-photo-backup-problem">
                       <div>
                         <strong>
-                          {item?.name || 'Barang'} · {sideLabel(photo?.side ?? '')}
+                          {item ? itemDisplayName(item.name, item.variantName) : 'Barang'} ·{' '}
+                          {sideLabel(photo?.side ?? '')}
                         </strong>
                         <span>{status.reason ?? 'Salinan Galeri belum lengkap.'}</span>
                       </div>

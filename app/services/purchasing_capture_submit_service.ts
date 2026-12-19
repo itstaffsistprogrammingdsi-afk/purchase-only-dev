@@ -300,10 +300,11 @@ export default class PurchasingCaptureSubmitService {
         }
 
         resolvedProducts.set(itemId, String(product.id))
+        const variantId = await this.ensureVariantSnapshot(trx, String(product.id), item)
         await trx
           .from('purchasing_capture_items')
           .where('id', itemId)
-          .update({ product_id: product.id, updated_at: new Date() })
+          .update({ product_id: product.id, variant_id: variantId, updated_at: new Date() })
         this.assertProductComplete(product, blockers, itemId, String(product.id))
       }
 
@@ -468,6 +469,9 @@ export default class PurchasingCaptureSubmitService {
         widthMm: item.width_mm,
         heightMm: item.height_mm,
         diameterMm: item.diameter_mm,
+        variantName: item.variant_label,
+        variantCode: item.variant_code,
+        variantGroup: item.variant_group,
         visitId: visit.id,
         captureItemId: item.id,
         supplierName: visit.supplier_name,
@@ -496,6 +500,48 @@ export default class PurchasingCaptureSubmitService {
       .update({ master_data_request_id: request.id, updated_at: new Date() })
 
     return request
+  }
+
+  /**
+   * Produk baru yang disetujui mewarisi snapshot varian dari item lapangan
+   * agar varian tersebut tersedia sebagai master untuk pembelian berikutnya.
+   */
+  private static async ensureVariantSnapshot(
+    trx: QueryClientContract,
+    productId: string,
+    item: RawRow
+  ) {
+    const name = item.variant_label ? String(item.variant_label).trim().slice(0, 120) : ''
+    if (!name) return null
+
+    let variant = await trx
+      .from('product_variants')
+      .where('product_id', productId)
+      .where('name', name)
+      .first()
+    if (!variant) {
+      const [inserted] = await trx
+        .table('product_variants')
+        .insert({
+          id: crypto.randomUUID(),
+          product_id: productId,
+          name,
+          code: item.variant_code ? String(item.variant_code).slice(0, 120) : null,
+          created_at: new Date(),
+          updated_at: new Date(),
+        })
+        .onConflict(['product_id', 'name'])
+        .ignore()
+        .returning('*')
+      variant =
+        inserted ??
+        (await trx
+          .from('product_variants')
+          .where('product_id', productId)
+          .where('name', name)
+          .first())
+    }
+    return variant ? String(variant.id) : null
   }
 
   private static async productForFinalization(trx: QueryClientContract, productId: string) {

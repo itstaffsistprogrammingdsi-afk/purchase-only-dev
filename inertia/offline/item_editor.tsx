@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Ruler, Trash2 } from 'lucide-react'
+import { Copy, Ruler, Trash2 } from 'lucide-react'
+import {
+  duplicateVariantSeed,
+  itemDisplayName,
+  variantNameKey,
+  type VariantSnapshot,
+} from '@shared/item_variant'
 import type { ShapeKind } from '@shared/measure/shapes'
 import { cmToMm, formatCm } from '@shared/measure/units'
 import { dimensionLabel, kindsForShape, type MeasureKind } from '@shared/measure/workflow'
@@ -23,10 +29,21 @@ type ProductMode = 'existing' | 'new'
 type DimensionKind = MeasureKind
 type DimensionBadge = 'photo' | 'corrected'
 
+type VariantOption = {
+  key: string
+  variantId: string | null
+  name: string
+  code: string | null
+  group: string | null
+}
+
 type FormState = {
   productMode: ProductMode
   productId: string
   productRef: string
+  variantId: string
+  variantName: string
+  variantCode: string
   name: string
   code: string
   tradeName: string
@@ -68,6 +85,50 @@ function cmToMmOrNull(value: string) {
   return cm === null ? null : cmToMm(cm)
 }
 
+function variantOptionsFor(
+  form: Pick<FormState, 'productMode' | 'productId' | 'productRef'>,
+  items: LocalItem[],
+  options: MasterOptions
+): VariantOption[] {
+  const byName = new Map<string, VariantOption>()
+
+  function add(option: Omit<VariantOption, 'key'>) {
+    const key = variantNameKey(option.name)
+    if (!key) return
+    const current = byName.get(key)
+    if (current && (current.variantId || !option.variantId)) return
+    byName.set(key, {
+      ...option,
+      key: option.variantId ? `id:${option.variantId}` : `name:${option.name}`,
+    })
+  }
+
+  if (form.productMode === 'existing' && form.productId) {
+    for (const row of options.variant ?? []) {
+      if (text(row.data.productId) !== form.productId) continue
+      add({ variantId: row.refId, name: row.name, code: row.code, group: null })
+    }
+  }
+
+  for (const row of items) {
+    const name = (row.variantName ?? '').trim()
+    if (!name) continue
+    const matches =
+      form.productMode === 'existing'
+        ? row.productId === form.productId
+        : row.productRef === form.productRef
+    if (!matches) continue
+    add({
+      variantId: row.variantId ?? null,
+      name,
+      code: row.variantCode ?? null,
+      group: row.variantGroup ?? null,
+    })
+  }
+
+  return [...byName.values()].sort((left, right) => left.name.localeCompare(right.name))
+}
+
 function latestMeasurements(rows: LocalMeasurement[]) {
   const latest = new Map<DimensionKind, LocalMeasurement>()
   for (const row of rows) {
@@ -101,6 +162,9 @@ function initialForm(item: LocalItem, visit: LocalVisit, options: MasterOptions)
     productMode,
     productId: item.productId ?? '',
     productRef: item.productRef ?? crypto.randomUUID(),
+    variantId: item.variantId ?? '',
+    variantName: item.variantName ?? '',
+    variantCode: item.variantCode ?? '',
     name: item.name,
     code: item.code ?? '',
     tradeName: item.tradeName ?? '',
@@ -148,10 +212,12 @@ function validationError(current: FormState, options: MasterOptions): string | n
 export default function ItemEditor({
   visit,
   item,
+  items,
   options,
   focus,
   onSaved,
   onAddAnother,
+  onDuplicated,
   onDeleted,
   onBack,
   setError,
@@ -159,10 +225,12 @@ export default function ItemEditor({
 }: {
   visit: LocalVisit
   item: LocalItem
+  items: LocalItem[]
   options: MasterOptions
   focus?: 'photos' | 'dimensions' | 'details'
   onSaved: (item: LocalItem) => void
   onAddAnother: () => Promise<boolean> | boolean | void
+  onDuplicated: (item: LocalItem) => void
   onDeleted: () => void
   onBack: () => void
   setError: (message: string | null) => void
@@ -180,6 +248,13 @@ export default function ItemEditor({
   const [measurementBadges, setMeasurementBadges] = useState<
     Partial<Record<DimensionKind, DimensionBadge>>
   >({})
+  const [customVariant, setCustomVariant] = useState(false)
+  const [duplicateOpen, setDuplicateOpen] = useState(false)
+  const [duplicateChoice, setDuplicateChoice] = useState('')
+  const [duplicateNewName, setDuplicateNewName] = useState('')
+  const [duplicateNewCode, setDuplicateNewCode] = useState('')
+  const [duplicateError, setDuplicateError] = useState<string | null>(null)
+  const [duplicating, setDuplicating] = useState(false)
   const formRef = useRef(form)
   const timerRef = useRef<number | null>(null)
   const skipCleanupRef = useRef(false)
@@ -190,6 +265,35 @@ export default function ItemEditor({
   const measureSectionRef = useRef<HTMLElement>(null)
   const laterSectionRef = useRef<HTMLDetailsElement>(null)
   const relevantKinds = useMemo(() => kindsForShape(shape), [shape])
+  const variantOptions = useMemo(
+    () => variantOptionsFor(form, items, options),
+    [form.productMode, form.productId, form.productRef, items, options]
+  )
+  const selectedVariantOption = useMemo(
+    () =>
+      variantOptions.find(
+        (option) =>
+          (form.variantId && option.variantId === form.variantId) ||
+          (!form.variantId && variantNameKey(option.name) === variantNameKey(form.variantName))
+      ),
+    [form.variantId, form.variantName, variantOptions]
+  )
+  const variantSelectValue = customVariant
+    ? '__new__'
+    : form.variantName.trim()
+      ? (selectedVariantOption?.key ?? `name:${form.variantName}`)
+      : ''
+  const duplicateOptions = useMemo(
+    () =>
+      variantOptions.filter((option) => {
+        if (form.variantId && option.variantId === form.variantId) return false
+        if (form.variantName && variantNameKey(option.name) === variantNameKey(form.variantName)) {
+          return false
+        }
+        return true
+      }),
+    [form.variantId, form.variantName, variantOptions]
+  )
 
   useEffect(() => {
     itemRef.current = item
@@ -225,6 +329,10 @@ export default function ItemEditor({
       (current.productMode === 'new' ? 'Produk baru' : 'Barang baru')
     const type = options.type.find((row) => row.refId === current.typeId)
     const unit = options.unit.find((row) => row.refId === current.unit)
+    const variantName = current.variantName.trim() || null
+    const variantGroup = variantName
+      ? product?.name || (current.productMode === 'new' ? current.name.trim() : '') || null
+      : null
 
     return {
       ...base,
@@ -232,6 +340,10 @@ export default function ItemEditor({
       code: current.code.trim() || product?.code || null,
       productId: current.productMode === 'existing' ? current.productId || null : null,
       productRef: current.productMode === 'new' ? current.productRef : null,
+      variantId: variantName ? current.variantId.trim() || null : null,
+      variantName,
+      variantCode: variantName ? current.variantCode.trim() || null : null,
+      variantGroup,
       categoryId: current.categoryId || null,
       typeId: current.typeId || null,
       typeName: type?.name ?? null,
@@ -428,40 +540,181 @@ export default function ItemEditor({
 
   function chooseProduct(productId: string) {
     const product = options.product.find((row) => row.refId === productId)
-    const categoryId = text(product?.data.categoryId)
-    const typeId = text(product?.data.typeId)
-    const unitId = text(product?.data.unitId)
-    update('productId', productId)
-    if (product) {
-      setForm((current) => {
-        const next: FormState = {
-          ...current,
-          productId,
-          name: product.name,
-          code: product.code ?? '',
-          categoryId: categoryId || current.categoryId,
-          typeId: typeId || current.typeId,
-          unit: unitId || current.unit,
-          tradeName: text(product.data.tradeName) || current.tradeName,
-        }
-        formRef.current = next
-        schedule(next)
-        return next
-      })
+    const current = formRef.current
+    const productChanged = current.productId !== productId
+    const next: FormState = {
+      ...current,
+      productId,
+      ...(product
+        ? {
+            name: product.name,
+            code: product.code ?? '',
+            categoryId: text(product.data.categoryId) || current.categoryId,
+            typeId: text(product.data.typeId) || current.typeId,
+            unit: text(product.data.unitId) || current.unit,
+            tradeName: text(product.data.tradeName) || current.tradeName,
+          }
+        : {}),
+      variantId: productChanged ? '' : current.variantId,
+      variantName: productChanged ? '' : current.variantName,
+      variantCode: productChanged ? '' : current.variantCode,
     }
+    formRef.current = next
+    setForm(next)
+    if (productChanged) {
+      setCustomVariant(false)
+      setDuplicateOpen(false)
+      setDuplicateError(null)
+    }
+    schedule(next)
   }
 
   function switchMode(mode: ProductMode) {
-    setForm((current) => {
-      const next: FormState = {
-        ...current,
-        productMode: mode,
-        productRef: mode === 'new' ? current.productRef || crypto.randomUUID() : current.productRef,
-      }
+    const current = formRef.current
+    const modeChanged = current.productMode !== mode
+    const next: FormState = {
+      ...current,
+      productMode: mode,
+      productRef: mode === 'new' ? current.productRef || crypto.randomUUID() : current.productRef,
+      variantId: modeChanged ? '' : current.variantId,
+      variantName: modeChanged ? '' : current.variantName,
+      variantCode: modeChanged ? '' : current.variantCode,
+    }
+    formRef.current = next
+    setForm(next)
+    if (modeChanged) {
+      setCustomVariant(false)
+      setDuplicateOpen(false)
+      setDuplicateError(null)
+    }
+    schedule(next)
+  }
+
+  function chooseVariant(value: string) {
+    const current = formRef.current
+    if (value === '__new__') {
+      const next: FormState = { ...current, variantId: '', variantName: '', variantCode: '' }
       formRef.current = next
+      setForm(next)
+      setCustomVariant(true)
+      setDuplicateOpen(false)
       schedule(next)
-      return next
-    })
+      return
+    }
+    const option = variantOptions.find((row) => row.key === value)
+    const next: FormState = {
+      ...current,
+      variantId: option?.variantId ?? '',
+      variantName: option?.name ?? '',
+      variantCode: option?.code ?? '',
+    }
+    formRef.current = next
+    setForm(next)
+    setCustomVariant(false)
+    setDuplicateOpen(false)
+    schedule(next)
+  }
+
+  function openDuplicate() {
+    if (saving || duplicating || actionInFlightRef.current) return
+    setDuplicateError(null)
+    setDuplicateChoice('')
+    setDuplicateNewName('')
+    setDuplicateNewCode('')
+    setDuplicateOpen(true)
+  }
+
+  async function duplicateVariant() {
+    if (saving || duplicating || actionInFlightRef.current) return
+    const current = formRef.current
+    if (current.productMode === 'existing' && !current.productId) {
+      setDuplicateError('Pilih produk terdaftar terlebih dahulu.')
+      return
+    }
+    if (current.productMode === 'new' && !current.name.trim()) {
+      setDuplicateError('Isi nama produk baru terlebih dahulu.')
+      return
+    }
+
+    const productName =
+      current.productMode === 'new'
+        ? current.name.trim() || null
+        : (options.product.find((row) => row.refId === current.productId)?.name ?? null)
+    let target: VariantSnapshot
+    if (duplicateChoice === '__new__') {
+      const name = duplicateNewName.trim()
+      if (!name) {
+        setDuplicateError('Isi nama varian baru.')
+        return
+      }
+      if (variantNameKey(name) === variantNameKey(current.variantName)) {
+        setDuplicateError('Nama varian baru harus berbeda dari varian barang ini.')
+        return
+      }
+      target = {
+        variantId: null,
+        variantName: name,
+        variantCode: duplicateNewCode.trim() || null,
+        variantGroup: productName,
+      }
+    } else {
+      const option = duplicateOptions.find((row) => row.key === duplicateChoice)
+      if (!option) {
+        setDuplicateError('Pilih varian tujuan atau tambah varian baru.')
+        return
+      }
+      if (
+        (current.variantId && option.variantId === current.variantId) ||
+        variantNameKey(option.name) === variantNameKey(current.variantName)
+      ) {
+        setDuplicateError('Pilih varian yang berbeda dari varian barang ini.')
+        return
+      }
+      target = {
+        variantId: option.variantId,
+        variantName: option.name,
+        variantCode: option.code,
+        variantGroup: option.group ?? productName,
+      }
+    }
+
+    actionInFlightRef.current = true
+    setDuplicating(true)
+    setDuplicateError(null)
+    setError(null)
+    cancelScheduledSave()
+    skipCleanupRef.current = true
+    try {
+      const source = await persist(current)
+      const seed = duplicateVariantSeed(source, {
+        variantId: target.variantId,
+        variantName: target.variantName,
+        variantCode: target.variantCode,
+        variantGroup: target.variantGroup ?? source.variantGroup ?? source.name,
+      })
+      const duplicate: LocalItem = {
+        id: crypto.randomUUID(),
+        ...seed,
+        version: 1,
+        dirty: true,
+        syncState: 'pending',
+        syncError: null,
+        conflictServer: null,
+        // eslint-disable-next-line react-hooks/purity -- timestamp dibuat saat aksi duplikasi
+        updatedAt: Date.now(),
+      }
+      await saveItem(duplicate)
+      await touchVisit(visit.id)
+      setNotice(
+        `Duplikat ${itemDisplayName(duplicate.name, duplicate.variantName)} dibuat. Foto dikosongkan; ambil foto untuk varian ini.`
+      )
+      onDuplicated(duplicate)
+    } catch (caught) {
+      actionInFlightRef.current = false
+      skipCleanupRef.current = false
+      setDuplicating(false)
+      setError(caught instanceof Error ? caught.message : 'Varian gagal diduplikasi.')
+    }
   }
 
   async function flushAndBack() {
@@ -565,11 +818,16 @@ export default function ItemEditor({
   const priceDone =
     form.pricePerUnit.trim() !== '' && Number.isFinite(priceNumber) && priceNumber >= 0
   const dimensionList = relevantKinds.map(dimensionLabel).join(', ')
+  const productTitle =
+    form.name.trim() ||
+    options.product.find((row) => row.refId === form.productId)?.name ||
+    'Barang baru'
+  const headerTitle = itemDisplayName(productTitle, form.variantName)
 
   return (
     <div className="field-screen">
       <ScreenHeader
-        title={item.name || 'Barang baru'}
+        title={headerTitle}
         subtitle={`${visit.name} · ${photoCountLabel}`}
         onBack={flushAndBack}
       />
@@ -638,6 +896,48 @@ export default function ItemEditor({
           <p className="field-note">
             Cukup nama produk. Kode, kategori, tipe, satuan, dan deskripsi ada di “Lengkapi nanti”.
           </p>
+        )}
+
+        <Field
+          label="Varian barang"
+          hint="Opsional. Pilih varian yang dikenal atau tambah varian baru tanpa keluar dari alur."
+          wide
+        >
+          <select
+            className="field-input"
+            value={variantSelectValue}
+            onChange={(event) => chooseVariant(event.target.value)}
+            disabled={form.productMode === 'existing' && !form.productId}
+          >
+            <option value="">Tanpa varian</option>
+            {variantOptions.map((option) => (
+              <option key={option.key} value={option.key}>
+                {option.name}
+                {option.code ? ` (${option.code})` : ''}
+              </option>
+            ))}
+            <option value="__new__">+ Tambah varian baru…</option>
+          </select>
+        </Field>
+        {customVariant && (
+          <>
+            <Field label="Nama varian baru" required wide>
+              <input
+                className="field-input"
+                value={form.variantName}
+                onChange={(event) => update('variantName', event.target.value)}
+                placeholder="Contoh: Merah"
+              />
+            </Field>
+            <Field label="Kode varian" wide>
+              <input
+                className="field-input"
+                value={form.variantCode}
+                onChange={(event) => update('variantCode', event.target.value)}
+                placeholder="Opsional"
+              />
+            </Field>
+          </>
         )}
       </Section>
 
@@ -890,7 +1190,94 @@ export default function ItemEditor({
         </div>
       </details>
 
-      <div className="field-item-actions">
+      {duplicateOpen && (
+        <section className="field-form__section field-duplicate-panel" aria-label="Duplikat varian">
+          <div className="field-form__section-head">
+            <h3>Duplikat sebagai varian lain</h3>
+            <p>
+              Produk, harga, qty, catatan, dan ukuran disalin sebagai nilai awal. Foto dan bukti
+              ukur varian lama tidak disalin.
+            </p>
+          </div>
+          <div className="field-form__grid">
+            <Field label="Varian tujuan" required wide>
+              <select
+                className="field-input"
+                value={duplicateChoice}
+                onChange={(event) => {
+                  setDuplicateChoice(event.target.value)
+                  setDuplicateError(null)
+                }}
+              >
+                <option value="">Pilih varian…</option>
+                {duplicateOptions.map((option) => (
+                  <option key={option.key} value={option.key}>
+                    {option.name}
+                    {option.code ? ` (${option.code})` : ''}
+                  </option>
+                ))}
+                <option value="__new__">+ Tambah varian baru…</option>
+              </select>
+            </Field>
+            {duplicateChoice === '__new__' && (
+              <>
+                <Field label="Nama varian baru" required wide>
+                  <input
+                    className="field-input"
+                    value={duplicateNewName}
+                    onChange={(event) => {
+                      setDuplicateNewName(event.target.value)
+                      setDuplicateError(null)
+                    }}
+                    placeholder="Contoh: Kuning"
+                  />
+                </Field>
+                <Field label="Kode varian" wide>
+                  <input
+                    className="field-input"
+                    value={duplicateNewCode}
+                    onChange={(event) => setDuplicateNewCode(event.target.value)}
+                    placeholder="Opsional"
+                  />
+                </Field>
+              </>
+            )}
+            {duplicateError && <InlineNotice tone="error">{duplicateError}</InlineNotice>}
+            <div className="field-duplicate-actions">
+              <button
+                type="button"
+                className="field-button"
+                onClick={() => {
+                  if (duplicating) return
+                  setDuplicateOpen(false)
+                  setDuplicateError(null)
+                }}
+                disabled={duplicating}
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                className="field-button field-button--primary"
+                onClick={() => void duplicateVariant()}
+                disabled={saving || duplicating}
+              >
+                {duplicating ? 'Menduplikasi…' : 'Buat duplikat varian'}
+              </button>
+            </div>
+          </div>
+        </section>
+      )}
+
+      <div className="field-item-actions field-item-actions--item">
+        <button
+          type="button"
+          className="field-button field-duplicate-button"
+          onClick={openDuplicate}
+          disabled={saving || duplicating}
+        >
+          <Copy size={15} /> Duplikat sebagai varian lain
+        </button>
         <button type="button" className="field-danger-link" onClick={remove}>
           <Trash2 size={15} /> Hapus barang
         </button>

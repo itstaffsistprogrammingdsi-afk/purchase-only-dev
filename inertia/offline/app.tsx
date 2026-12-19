@@ -85,6 +85,7 @@ function injectedUser(): BootstrapUser | null {
 const emptyCounts: Counts = {
   supplier: 0,
   product: 0,
+  variant: 0,
   batch: 0,
   warehouse: 0,
   division: 0,
@@ -96,6 +97,7 @@ const emptyCounts: Counts = {
 const emptyOptions: MasterOptions = {
   supplier: [],
   product: [],
+  variant: [],
   batch: [],
   warehouse: [],
   division: [],
@@ -1045,6 +1047,7 @@ export default function OfflineApp() {
             key={currentItem.id}
             visit={visit}
             item={currentItem}
+            items={items}
             options={options}
             focus={route.focus}
             onSaved={(next) => {
@@ -1053,6 +1056,10 @@ export default function OfflineApp() {
               navigate(`/visit/${visit.id}`)
             }}
             onAddAnother={() => addItemToVisit(visit)}
+            onDuplicated={(next) => {
+              setCurrentItem(next)
+              navigate(`/visit/${visit.id}/item/${next.id}`)
+            }}
             onDeleted={() => navigate(`/visit/${visit.id}`)}
             onBack={() => navigate(`/visit/${visit.id}`)}
             setError={setError}

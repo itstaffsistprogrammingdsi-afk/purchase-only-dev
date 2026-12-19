@@ -9,7 +9,15 @@ export type MetaRecord = {
 }
 
 export type MasterKind =
-  'supplier' | 'product' | 'batch' | 'warehouse' | 'division' | 'category' | 'type' | 'unit'
+  | 'supplier'
+  | 'product'
+  | 'variant'
+  | 'batch'
+  | 'warehouse'
+  | 'division'
+  | 'category'
+  | 'type'
+  | 'unit'
 
 export type MasterRecord = {
   id: string
@@ -78,6 +86,10 @@ export type LocalItem = {
   code: string | null
   productId: string | null
   productRef: string | null
+  variantId: string | null
+  variantName: string | null
+  variantCode: string | null
+  variantGroup: string | null
   categoryId: string | null
   typeId: string | null
   typeName: string | null
@@ -243,6 +255,32 @@ class FieldPurchasingDatabase extends Dexie {
             row.objectBox = row.objectBox ?? null
           })
       })
+
+    /**
+     * Varian disimpan sebagai snapshot pada item. Item lama tetap valid
+     * dengan seluruh field varian bernilai null.
+     */
+    this.version(3)
+      .stores({
+        meta: 'key',
+        masters: 'id, kind, name, code, updatedAt',
+        visits: 'id, updatedAt, syncState',
+        items: 'id, visitId, updatedAt, syncState',
+        photos: 'id, itemId, side, syncState',
+        measurements: 'id, itemId, syncState',
+        outbox: '++id, status, nextAttemptAt, entityType',
+      })
+      .upgrade(async (transaction) => {
+        await transaction
+          .table('items')
+          .toCollection()
+          .modify((row: Record<string, unknown>) => {
+            row.variantId = row.variantId ?? null
+            row.variantName = row.variantName ?? null
+            row.variantCode = row.variantCode ?? null
+            row.variantGroup = row.variantGroup ?? null
+          })
+      })
   }
 }
 
@@ -308,6 +346,18 @@ export async function replaceMasters(masters: BootstrapPayload['masters']) {
         widthCm: row.widthCm,
         heightCm: row.heightCm,
       },
+    })
+  }
+
+  for (const row of masters.variants ?? []) {
+    rows.push({
+      id: `variant:${row.id}`,
+      kind: 'variant',
+      refId: row.id,
+      name: row.name,
+      code: row.code,
+      updatedAt: row.updatedAt,
+      data: { productId: row.productId },
     })
   }
 
@@ -401,6 +451,7 @@ export async function masterCounts(): Promise<Record<MasterKind, number>> {
   const kinds: MasterKind[] = [
     'supplier',
     'product',
+    'variant',
     'batch',
     'warehouse',
     'division',
@@ -436,6 +487,7 @@ export async function loadMasterOptions(): Promise<MasterOptions> {
   const options: MasterOptions = {
     supplier: [],
     product: [],
+    variant: [],
     batch: [],
     warehouse: [],
     division: [],
@@ -634,6 +686,10 @@ export function emptyItem(visit: LocalVisit, ownerId: string): LocalItem {
     code: null,
     productId: null,
     productRef: null,
+    variantId: null,
+    variantName: null,
+    variantCode: null,
+    variantGroup: null,
     categoryId: null,
     typeId: null,
     typeName: null,

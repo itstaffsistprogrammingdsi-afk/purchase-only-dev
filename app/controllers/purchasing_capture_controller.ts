@@ -13,6 +13,7 @@ type RawRow = Record<string, unknown>
 
 const SUPPLIER_LIMIT = 2000
 const PRODUCT_LIMIT = 5000
+const VARIANT_LIMIT = 20000
 const BATCH_LIMIT = 200
 
 function text(value: unknown) {
@@ -50,6 +51,7 @@ export default class PurchasingCaptureController {
     const [
       supplierRows,
       productRows,
+      variantRows,
       batchRows,
       warehouseRows,
       divisionRows,
@@ -80,6 +82,11 @@ export default class PurchasingCaptureController {
         )
         .orderBy('name', 'asc')
         .limit(PRODUCT_LIMIT) as Promise<RawRow[]>,
+      db
+        .from('product_variants')
+        .select('id', 'product_id', 'name', 'code', 'updated_at')
+        .orderBy('name', 'asc')
+        .limit(VARIANT_LIMIT) as Promise<RawRow[]>,
       db
         .from('purchase_batches')
         .select(
@@ -140,6 +147,13 @@ export default class PurchasingCaptureController {
         lengthCm: numeric(row.length_cm),
         widthCm: numeric(row.width_cm),
         heightCm: numeric(row.height_cm),
+        updatedAt: iso(row.updated_at),
+      })),
+      variants: variantRows.map((row) => ({
+        id: requiredText(row.id),
+        productId: requiredText(row.product_id),
+        name: requiredText(row.name),
+        code: text(row.code),
         updatedAt: iso(row.updated_at),
       })),
       batches: batchRows.map((row) => ({
@@ -209,6 +223,7 @@ export default class PurchasingCaptureController {
       counts: {
         suppliers: masters.suppliers.length,
         products: masters.products.length,
+        variants: masters.variants.length,
         batches: masters.batches.length,
         visits: capture.visits.length,
         items: capture.items.length,
@@ -375,6 +390,10 @@ export default class PurchasingCaptureController {
         name: requiredText(row.name),
         code: text(row.code),
         productId: text(row.product_id),
+        variantId: text(row.variant_id),
+        variantName: text(row.variant_label),
+        variantCode: text(row.variant_code),
+        variantGroup: text(row.variant_group),
         categoryId: text(row.category_id),
         typeId: text(row.type_id),
         typeName: text(row.type_name),

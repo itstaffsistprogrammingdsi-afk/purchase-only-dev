@@ -146,6 +146,10 @@ function mapItem(row: RawRow) {
     code: row.code ? String(row.code) : null,
     productId: row.product_id ? String(row.product_id) : null,
     productRef: row.product_ref ? String(row.product_ref) : null,
+    variantId: row.variant_id ? String(row.variant_id) : null,
+    variantName: row.variant_label ? String(row.variant_label) : null,
+    variantCode: row.variant_code ? String(row.variant_code) : null,
+    variantGroup: row.variant_group ? String(row.variant_group) : null,
     categoryId: row.category_id ? String(row.category_id) : null,
     typeId: row.type_id ? String(row.type_id) : null,
     typeName: row.type_name ? String(row.type_name) : null,
@@ -684,6 +688,10 @@ export default class PurchasingCaptureService {
 
     const productId = optionalUuid(input.productId, 'Produk')
     const productRef = optionalUuid(input.productRef, 'Referensi produk')
+    const variantIdInput = optionalUuid(input.variantId, 'Varian')
+    const variantNameInput = optionalText(input.variantName, 120)
+    const variantCodeInput = optionalText(input.variantCode, 120)
+    const variantGroupInput = optionalText(input.variantGroup, 250)
     const categoryId = optionalUuid(input.categoryId, 'Kategori')
     const typeId = optionalUuid(input.typeId, 'Tipe produk')
     const targetWarehouseId = optionalUuid(input.targetWarehouseId, 'Gudang tujuan')
@@ -697,7 +705,7 @@ export default class PurchasingCaptureService {
       assertReference('divisions', targetDivisionId, 'Divisi tujuan'),
     ])
 
-    const payload = {
+    const basePayload = {
       visit_id: visitId,
       name,
       code: optionalText(input.code, 120),
@@ -732,6 +740,89 @@ export default class PurchasingCaptureService {
         throw new PurchasingCaptureError('Barang sudah terhubung ke pembelian lain.', 409)
       }
 
+      if (current && version < Number(current.version)) {
+        throw new PurchasingCaptureError(
+          'Barang sudah diperbarui di perangkat lain.',
+          409,
+          mapItem(current)
+        )
+      }
+
+      if (current && version === Number(current.version)) {
+        return mapItem(current)
+      }
+
+      let resolvedProductId = productId
+      let resolvedVariant: {
+        id: string | null
+        name: string | null
+        code: string | null
+      } = {
+        id: variantIdInput,
+        name: variantNameInput,
+        code: variantCodeInput,
+      }
+
+      if (variantIdInput) {
+        const variant = await trx.from('product_variants').where('id', variantIdInput).first()
+        if (!variant) throw new PurchasingCaptureError('Varian barang tidak ditemukan.')
+        if (productId && String(variant.product_id) !== productId) {
+          throw new PurchasingCaptureError('Varian tidak sesuai dengan produk yang dipilih.')
+        }
+        resolvedProductId = String(variant.product_id)
+        resolvedVariant = {
+          id: String(variant.id),
+          name: String(variant.name),
+          code: variant.code ? String(variant.code) : null,
+        }
+      } else if (variantNameInput && productId) {
+        // Varian baru yang diketik saat pembelian dipelajari ke master agar
+        // tersedia di dropdown perangkat lain setelah sinkronisasi.
+        let variant = await trx
+          .from('product_variants')
+          .where('product_id', productId)
+          .where('name', variantNameInput)
+          .first()
+        if (!variant) {
+          const [inserted] = await trx
+            .table('product_variants')
+            .insert({
+              id: crypto.randomUUID(),
+              product_id: productId,
+              name: variantNameInput,
+              code: variantCodeInput,
+              created_at: new Date(),
+              updated_at: new Date(),
+            })
+            .onConflict(['product_id', 'name'])
+            .ignore()
+            .returning('*')
+          variant =
+            inserted ??
+            (await trx
+              .from('product_variants')
+              .where('product_id', productId)
+              .where('name', variantNameInput)
+              .first())
+        }
+        if (variant) {
+          resolvedVariant = {
+            id: String(variant.id),
+            name: variantNameInput,
+            code: variantCodeInput ?? (variant.code ? String(variant.code) : null),
+          }
+        }
+      }
+
+      const payload = {
+        ...basePayload,
+        product_id: resolvedProductId,
+        variant_id: resolvedVariant.id,
+        variant_group: variantGroupInput ?? (resolvedVariant.name ? name : null),
+        variant_label: resolvedVariant.name,
+        variant_code: resolvedVariant.code,
+      }
+
       if (!current) {
         const [inserted] = await trx
           .table('purchasing_capture_items')
@@ -744,18 +835,6 @@ export default class PurchasingCaptureService {
           })
           .returning('*')
         return mapItem(inserted)
-      }
-
-      if (version < Number(current.version)) {
-        throw new PurchasingCaptureError(
-          'Barang sudah diperbarui di perangkat lain.',
-          409,
-          mapItem(current)
-        )
-      }
-
-      if (version === Number(current.version)) {
-        return mapItem(current)
       }
 
       const [updated] = await trx

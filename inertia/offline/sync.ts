@@ -1,3 +1,4 @@
+import { itemDisplayName } from '@shared/item_variant'
 import { fieldDb, getMeta, type LocalItem, type LocalMeasurement, type LocalVisit } from './store'
 import { AuthExpiredError, CaptureApiError, putJson, uploadPhoto } from './api'
 
@@ -18,7 +19,7 @@ export type SyncProgress = {
 }
 
 type ServerVisit = { version: number }
-type ServerItem = { version: number }
+type ServerItem = { version: number; variantId?: string | null }
 type ServerPhoto = { path: string; sha256: string }
 type ServerMeasurement = { version: number }
 
@@ -79,6 +80,10 @@ function itemPayload(item: LocalItem) {
     code: item.code,
     productId: item.productId,
     productRef: item.productRef,
+    variantId: item.variantId,
+    variantName: item.variantName,
+    variantCode: item.variantCode,
+    variantGroup: item.variantGroup,
     categoryId: item.categoryId,
     typeId: item.typeId,
     typeName: item.typeName,
@@ -241,6 +246,7 @@ export async function syncLocalDrafts(
       if (latest && latest.updatedAt === item.updatedAt) {
         await fieldDb.items.put({
           ...latest,
+          variantId: response.variantId ?? latest.variantId,
           version: response.version,
           dirty: false,
           syncState: 'synced',
@@ -258,7 +264,9 @@ export async function syncLocalDrafts(
       else result.failed += 1
       await markFailed('items', item.id, error)
     } finally {
-      progress(`Barang ${item.name || 'baru'}`)
+      progress(
+        `Barang ${item.variantName ? itemDisplayName(item.name, item.variantName) : item.name || 'baru'}`
+      )
     }
   }
 
