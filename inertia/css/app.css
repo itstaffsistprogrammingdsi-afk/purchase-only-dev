@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Purchase App — ledger paper, ink, and one teal stamp
+   Purchase App — ledger paper, ink, and one ink-blue stamp
    ========================================================================== */
 
 :root {
@@ -8,64 +8,96 @@
   --serif: ui-serif, Georgia, Cambria, 'Times New Roman', serif;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
 
-  --paper: #f4f4ef;
-  --paper-2: #efefe9;
-  --card: #ffffff;
-  --ink: #1b211f;
-  --ink-2: #3f4842;
-  --muted: #66706a;
-  --subtle: #6e7771;
-  --line: #e5e7e1;
-  --line-2: #d8dcd5;
-  --surface-2: #f1f2ed;
-  --sidebar: #12221d;
-  --sidebar-2: #0d1a16;
-  --accent: #176b5b;
-  --accent-strong: #12584b;
-  --accent-soft: #e8f2ee;
-  --focus: rgba(23, 107, 91, 0.35);
+  --paper: #f4f1e9;
+  --paper-2: #efebe0;
+  --card: #fffdf9;
+  --ink: #211b18;
+  --ink-2: #463d36;
+  --muted: #6b625a;
+  --subtle: #6f665d;
+  --line: #e5ded3;
+  --line-2: #d7cfc2;
+  --surface-2: #f0ece3;
+  --sidebar: #141c27;
+  --sidebar-2: #0e141d;
+  --accent: #2f4a6d;
+  --accent-strong: #223a59;
+  --accent-soft: #e6edf5;
+  --accent-brass: #7a4e12;
+  --accent-brass-decorative: #b7791f;
+  --accent-brass-soft: #f7eedf;
+  --on-accent: #fffdf9;
+  --on-danger: #fffdf9;
+  --focus: rgba(47, 74, 109, 0.35);
 
-  --tone-neutral-bg: #f1f2ed;
-  --tone-neutral-fg: #59635c;
-  --tone-info-bg: #e8f0f5;
-  --tone-info-fg: #2d5b70;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-base: 14px;
+  --text-md: 16px;
+  --text-lg: 20px;
+  --text-xl: 24px;
+  --text-2xl: 30px;
+
+  --duration-fast: 150ms;
+  --duration-base: 200ms;
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+
+  --tone-neutral-bg: #f0ece3;
+  --tone-neutral-fg: #5e554d;
+  --tone-info-bg: #e3eef2;
+  --tone-info-fg: #245b6e;
   --tone-success-bg: #e6f2ea;
   --tone-success-fg: #1c6b44;
   --tone-warning-bg: #fbf0dc;
   --tone-warning-fg: #8a4b05;
   --tone-danger-bg: #fbe9e6;
   --tone-danger-fg: #9b2c22;
-  --tone-accent-bg: #e6f2ee;
-  --tone-accent-fg: #176b5b;
+  --tone-accent-bg: #e6edf5;
+  --tone-accent-fg: #2f4a6d;
 
   --radius: 10px;
   --radius-lg: 16px;
-  --shadow: 0 1px 2px rgba(20, 30, 25, 0.04), 0 16px 40px -28px rgba(20, 30, 25, 0.28);
-  --shadow-soft: 0 8px 24px -20px rgba(20, 30, 25, 0.25);
+  --shadow: 0 1px 2px rgba(33, 27, 24, 0.04), 0 16px 40px -28px rgba(33, 27, 24, 0.28);
+  --shadow-soft: 0 8px 24px -20px rgba(33, 27, 24, 0.25);
   color-scheme: light;
 }
 
 :root[data-theme='dark'] {
-  --paper: #0e1412;
-  --paper-2: #101815;
-  --card: #151c19;
-  --ink: #e8ede8;
-  --ink-2: #c6d0c9;
-  --muted: #a0aba4;
-  --subtle: #8d998f;
-  --line: #232d28;
-  --line-2: #2e3a34;
-  --surface-2: #1b2420;
-  --sidebar: #080d0b;
-  --sidebar-2: #060a08;
-  --accent: #5bc0a8;
-  --accent-strong: #78d2bc;
-  --accent-soft: #163029;
-  --focus: rgba(91, 192, 168, 0.4);
+  --paper: #14110f;
+  --paper-2: #181512;
+  --card: #1d1916;
+  --ink: #ece6df;
+  --ink-2: #cfc6bc;
+  --muted: #a89f96;
+  --subtle: #948a81;
+  --line: #302a25;
+  --line-2: #3b332d;
+  --surface-2: #25201c;
+  --sidebar: #0b1119;
+  --sidebar-2: #080d13;
+  --accent: #a7c0e0;
+  --accent-strong: #c2d6ef;
+  --accent-soft: #1c2a3a;
+  --accent-brass: #d8a04a;
+  --accent-brass-decorative: #d8a04a;
+  --accent-brass-soft: #2b2113;
+  --on-accent: #101823;
+  --on-danger: #2b0b08;
+  --focus: rgba(167, 192, 224, 0.4);
 
-  --tone-neutral-bg: #1d2622;
-  --tone-neutral-fg: #a8b2ab;
-  --tone-info-bg: #17252b;
+  --tone-neutral-bg: #26211d;
+  --tone-neutral-fg: #b8afa5;
+  --tone-info-bg: #16252b;
   --tone-info-fg: #8fc4dc;
   --tone-success-bg: #14271e;
   --tone-success-fg: #8bd3aa;
@@ -73,8 +105,8 @@
   --tone-warning-fg: #e5b773;
   --tone-danger-bg: #2b1715;
   --tone-danger-fg: #f0a198;
-  --tone-accent-bg: #142a24;
-  --tone-accent-fg: #7ad2bd;
+  --tone-accent-bg: #1c2a3a;
+  --tone-accent-fg: #a7c0e0;
 
   --shadow: 0 1px 0 rgba(255, 255, 255, 0.02), 0 16px 40px -28px rgba(0, 0, 0, 0.9);
   --shadow-soft: 0 10px 30px -24px rgba(0, 0, 0, 0.9);
@@ -108,7 +140,7 @@ button {
 }
 ::selection {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 h1,
 h2,
@@ -1101,7 +1133,7 @@ p {
   color: #fff;
 }
 .stat-card--accent .stat-card__link {
-  color: #9ee3d2;
+  color: #c2d6ef;
 }
 .dashboard-grid {
   display: grid;
@@ -2124,6 +2156,14 @@ p {
   }
   .data-card__row {
     gap: 10px;
+  }
+}
+
+@media (pointer: coarse) {
+  .theme-toggle,
+  .theme-toggle--compact {
+    min-width: 44px;
+    min-height: 44px;
   }
 }
 

@@ -7,11 +7,13 @@ import {
   CloudOff,
   CloudUpload,
   House,
+  Moon,
   Plus,
   RefreshCw,
   Search,
   ShieldCheck,
   Smartphone,
+  Sun,
   Wifi,
   WifiOff,
 } from 'lucide-react'
@@ -23,7 +25,7 @@ import {
   type VisitSyncFilter,
 } from '@shared/visit_search'
 import LoginScreen from './login'
-import { NATIVE_APP, readToken, writeToken } from './runtime'
+import { NATIVE_APP, readToken, webUrl, writeToken } from './runtime'
 import { roleLabels, type AppRole } from '~/lib/navigation'
 import {
   deleteFormDraft,
@@ -79,6 +81,7 @@ import {
 } from './sync_queue'
 import { assessVisitCompleteness, issueSummary } from './completeness'
 import { formatDateTime } from './ui'
+import { applyTheme, resolveInitialTheme, storeTheme, type AppTheme } from './theme'
 import type { BootstrapUser } from './types'
 
 type ItemFocus = 'photos' | 'dimensions' | 'details'
@@ -212,7 +215,7 @@ function BottomNav({ active, pendingSync }: { active: PrimaryTab; pendingSync: n
                 href={tab.href}
                 className={`field-bottom-nav__tab${active === tab.id ? ' is-active' : ''}`}
                 aria-current={active === tab.id ? 'page' : undefined}
-                aria-label={badge ? `${tab.label}, ${badge} belum dikirim` : tab.label}
+                aria-label={badge ? `${tab.label}, ${badge} transaksi belum dikirim` : tab.label}
               >
                 <span className="field-bottom-nav__icon" aria-hidden="true">
                   <Icon size={19} strokeWidth={2} />
@@ -293,6 +296,7 @@ export default function OfflineApp() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [theme, setTheme] = useState<AppTheme>(() => resolveInitialTheme())
   const [authenticated, setAuthenticated] = useState(() => !NATIVE_APP || Boolean(readToken()))
   const [searchQuery, setSearchQuery] = useState('')
   const [syncFilter, setSyncFilter] = useState<VisitSyncFilter>('all')
@@ -364,6 +368,35 @@ export default function OfflineApp() {
     window.addEventListener('hashchange', onHashChange)
     return () => window.removeEventListener('hashchange', onHashChange)
   }, [])
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0 })
+  }, [route])
+
+  useEffect(() => {
+    applyTheme(theme)
+  }, [theme])
+
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return
+    const media = window.matchMedia('(prefers-color-scheme: dark)')
+    const onChange = (event: MediaQueryListEvent) => {
+      try {
+        if (window.localStorage.getItem('dsi-purchase-theme')) return
+      } catch {
+        // Abaikan storage yang tidak tersedia.
+      }
+      setTheme(event.matches ? 'dark' : 'light')
+    }
+    media.addEventListener?.('change', onChange)
+    return () => media.removeEventListener?.('change', onChange)
+  }, [])
+
+  useEffect(() => {
+    if (!notice) return
+    const timer = window.setTimeout(() => setNotice(null), 4500)
+    return () => window.clearTimeout(timer)
+  }, [notice])
 
   const refreshHome = useCallback(async () => {
     const cachedUser = await getMeta<BootstrapUser>('user')
@@ -917,6 +950,7 @@ export default function OfflineApp() {
           deviceId,
           fieldFinalizedAt,
           version: latest.version,
+          resume: latest.submitStatus === 'pending_review',
         })
       } catch (caught) {
         await recordAudit({
@@ -1106,7 +1140,7 @@ export default function OfflineApp() {
 
   const home = (
     <>
-      <section className="field-hero">
+      <section className={`field-hero${myDrafts.length > 0 ? ' field-hero--compact' : ''}`}>
         <div>
           <span className="field-hero__eyebrow">Mode lapangan</span>
           <h2>{canCapture ? 'Catat pembelian di lokasi' : 'Siapkan dulu sebelum ke lokasi'}</h2>
@@ -1170,37 +1204,44 @@ export default function OfflineApp() {
         </section>
       )}
 
-      <section className="field-card field-howto" aria-labelledby="howto-title">
-        <div className="field-card__head">
-          <div>
+      <details
+        className="field-card field-details field-howto"
+        aria-labelledby="howto-title"
+        open={myDrafts.length === 0}
+      >
+        <summary className="field-details__summary">
+          <span>
             <span className="field-eyebrow">Panduan singkat</span>
-            <h3 id="howto-title">3 langkah mudah</h3>
-          </div>
+            <strong id="howto-title">3 langkah mudah</strong>
+          </span>
+          <ChevronRight size={16} aria-hidden="true" />
+        </summary>
+        <div className="field-details__body">
+          <ol className="field-howto__list">
+            <li>
+              <span className="field-howto__num">1</span>
+              <div>
+                <strong>Isi data pembelian</strong>
+                <span>Pilih batch &amp; supplier, lalu isi nomor invoice.</span>
+              </div>
+            </li>
+            <li>
+              <span className="field-howto__num">2</span>
+              <div>
+                <strong>Tambah barang &amp; foto</strong>
+                <span>Isi jumlah, harga, foto barang, dan ukurannya.</span>
+              </div>
+            </li>
+            <li>
+              <span className="field-howto__num">3</span>
+              <div>
+                <strong>Selesaikan saat online</strong>
+                <span>Tekan Selesaikan Pembelian agar masuk ke sistem.</span>
+              </div>
+            </li>
+          </ol>
         </div>
-        <ol className="field-howto__list">
-          <li>
-            <span className="field-howto__num">1</span>
-            <div>
-              <strong>Isi data pembelian</strong>
-              <span>Pilih batch &amp; supplier, lalu isi nomor invoice.</span>
-            </div>
-          </li>
-          <li>
-            <span className="field-howto__num">2</span>
-            <div>
-              <strong>Tambah barang &amp; foto</strong>
-              <span>Isi jumlah, harga, foto barang, dan ukurannya.</span>
-            </div>
-          </li>
-          <li>
-            <span className="field-howto__num">3</span>
-            <div>
-              <strong>Selesaikan saat online</strong>
-              <span>Tekan Selesaikan Pembelian agar masuk ke sistem.</span>
-            </div>
-          </li>
-        </ol>
-      </section>
+      </details>
 
       <section className="field-card" aria-labelledby="visits-title">
         <div className="field-card__head">
@@ -1247,24 +1288,30 @@ export default function OfflineApp() {
                 </button>
               ))}
             </div>
-            <div className="field-filter-dates">
-              <label>
-                <span>Dari</span>
-                <input
-                  type="date"
-                  value={dateFrom}
-                  onChange={(event) => setDateFrom(event.target.value)}
-                />
-              </label>
-              <label>
-                <span>Sampai</span>
-                <input
-                  type="date"
-                  value={dateTo}
-                  onChange={(event) => setDateTo(event.target.value)}
-                />
-              </label>
-            </div>
+            <details
+              className="field-filter-dates-more"
+              open={dateFrom || dateTo ? true : undefined}
+            >
+              <summary>Rentang tanggal</summary>
+              <div className="field-filter-dates">
+                <label>
+                  <span>Dari</span>
+                  <input
+                    type="date"
+                    value={dateFrom}
+                    onChange={(event) => setDateFrom(event.target.value)}
+                  />
+                </label>
+                <label>
+                  <span>Sampai</span>
+                  <input
+                    type="date"
+                    value={dateTo}
+                    onChange={(event) => setDateTo(event.target.value)}
+                  />
+                </label>
+              </div>
+            </details>
           </div>
         )}
 
@@ -1676,7 +1723,7 @@ export default function OfflineApp() {
 
       <footer className="field-footer">
         {online ? (
-          <a href="/supplier-purchases?mode=lapangan" className="field-back">
+          <a href={webUrl('/supplier-purchases?mode=lapangan')} className="field-back">
             <ArrowLeft size={15} /> Kembali ke Pembelian
           </a>
         ) : (
@@ -1704,9 +1751,24 @@ export default function OfflineApp() {
           </span>
           <h1>DSI Purchase</h1>
         </div>
-        <div className={`field-network${online ? ' is-online' : ''}`}>
-          {online ? <Wifi size={14} /> : <WifiOff size={14} />}
-          {online ? 'Online' : 'Offline'}
+        <div className="field-header__actions">
+          <button
+            type="button"
+            className="field-theme-toggle"
+            onClick={() => {
+              const next: AppTheme = theme === 'dark' ? 'light' : 'dark'
+              storeTheme(next)
+              setTheme(next)
+            }}
+            aria-label={theme === 'dark' ? 'Aktifkan tema terang' : 'Aktifkan tema gelap'}
+            title={theme === 'dark' ? 'Tema terang' : 'Tema gelap'}
+          >
+            {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
+          </button>
+          <div className={`field-network${online ? ' is-online' : ''}`}>
+            {online ? <Wifi size={14} /> : <WifiOff size={14} />}
+            {online ? 'Online' : 'Offline'}
+          </div>
         </div>
       </header>
 
@@ -1903,7 +1965,7 @@ export default function OfflineApp() {
           )}
       </main>
 
-      {showBottomNav && <BottomNav active={route.name} pendingSync={pendingSync} />}
+      {showBottomNav && <BottomNav active={route.name} pendingSync={filterCounts.unsent} />}
     </div>
   )
 }

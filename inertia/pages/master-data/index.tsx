@@ -37,7 +37,7 @@ function ProductImage({ path, label }: { path: unknown; label: string }) {
 
   if (typeof path !== 'string' || !path || failed) {
     return (
-      <span className="product-thumb" aria-label={`${label} belum ada`}>
+      <span className="product-thumb" role="img" aria-label={`${label} belum ada`}>
         <ImageIcon size={15} strokeWidth={1.6} />
       </span>
     )

@@ -1,5 +1,5 @@
 import { Button } from 'antd'
-import { Link } from '@adonisjs/inertia/react'
+import { router } from '@inertiajs/react'
 import Logo from '~/components/logo'
 
 export default function NotFound() {
@@ -13,9 +13,9 @@ export default function NotFound() {
         <p className="error-page__code">404</p>
         <h1>Halaman tidak ditemukan</h1>
         <p>Alamat yang dibuka tidak tersedia atau sudah dipindahkan.</p>
-        <Link href="/dashboard">
-          <Button type="primary">Kembali ke dashboard</Button>
-        </Link>
+        <Button type="primary" onClick={() => router.visit('/dashboard')}>
+          Kembali ke dashboard
+        </Button>
       </div>
     </div>
   )

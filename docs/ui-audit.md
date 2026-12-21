@@ -157,7 +157,7 @@ Semua temuan Tinggi dan Sedang sudah ditangani. Temuan Rendah yang tersisa hanya
 
 | Area | Perubahan |
 |---|---|
-| Tema | Token Ant Design terpusat di `inertia/lib/theme.ts`; warna teal, neutral hangat, radius 10/14, shadow tipis, kontrol 40 px (44 px pada layar sentuh), dan locale `id_ID`. Dark mode memakai `darkAlgorithm` + CSS variables yang sama. |
+| Tema | Token Ant Design terpusat di `inertia/lib/theme.ts`; warna ink blue di atas kertas hangat, radius 10/14, shadow tipis, kontrol 40 px (44 px pada layar sentuh), dan locale `id_ID`. Dark mode memakai `darkAlgorithm` + CSS variables yang sama. |
 | Shell | Sidebar 248 px dengan grup menu Operasional/Data, state aktif, collapse 76 px, dan Drawer 288 px di bawah 1280 px. Header berisi breadcrumb, theme toggle, dan menu user. |
 | Komponen | `PageHeader`, `DataTable`, `FilterBar`, `EmptyState`, `ErrorState`, `ConfirmAction`, `FormSection`, `StatCard`, `StatusTag`, `RowActions`, `WorkflowSteps`. |
 | Tabel | Desktop memakai tabel dengan header sticky; di bawah 1024 px baris berubah menjadi kartu (2 kolom pada tablet, 1 kolom pada HP). Pagination, skeleton, error, dan empty state konsisten. |

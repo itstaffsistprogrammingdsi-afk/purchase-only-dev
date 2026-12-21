@@ -1,5 +1,6 @@
-﻿import { useEffect, useState } from 'react'
+﻿import { useEffect, useRef, useState } from 'react'
 import { Pause, Play, X } from 'lucide-react'
+import { useDialogFocus } from './dialog_focus'
 
 const screens = [
   {
@@ -8,9 +9,9 @@ const screens = [
     label: 'Diagram target barang, kemasan, kartu potret, dan kartu mendatar',
   },
   {
-    title: 'Letakkan kartu datar sebidang',
-    text: 'Letakkan kartu datar menempel pada bidang yang sama dengan sisi barang yang diukur (misalnya di atas permukaan barang atau di sampingnya). Jangan berdiri atau dipegang tegak. Kartu dan barang harus sama jauh dari kamera; arahkan kamera tegak lurus.',
-    label: 'Animasi HP ditegakkan dengan garis level dan kartu datar sebidang',
+    title: 'Letakkan kartu sejajar & sejauh barang',
+    text: 'Letakkan kartu pada bidang yang sama dengan sisi barang yang diukur: sejajar dengan sisi itu dan sama jauh dari kamera. Kartu boleh mendatar atau dipegang tegak selama sejajar dengan sisi yang diukur—jangan diletakkan di depan atau di belakang barang. Arahkan kamera tegak lurus.',
+    label: 'Animasi HP ditegakkan dengan garis level dan kartu sejajar dengan sisi barang',
   },
   {
     title: 'Tarik garis acuan lalu garis barang',
@@ -50,9 +51,9 @@ function StaticSteps({ step }: { step: number }) {
         ]
       : step === 1
         ? [
-            'Kartu diletakkan datar sebidang dengan sisi barang',
-            'Jangan berdiri atau dipegang tegak',
-            'Kartu dan barang sama jauh dari kamera',
+            'Kartu sejajar dengan sisi barang',
+            'Sama jauh dari kamera (bukan di depan/belakang barang)',
+            'Kartu boleh mendatar atau tegak asal sejajar',
             'Pegang HP tegak lurus',
           ]
         : step === 2
@@ -120,19 +121,19 @@ function ScreenArt({ step }: { step: number }) {
       <svg
         viewBox="0 0 320 160"
         role="img"
-        aria-label="Contoh kartu datar sebidang yang benar dan kartu berdiri yang salah"
+        aria-label="Contoh kartu sejajar dengan sisi barang yang benar dan kartu beda bidang yang salah"
       >
         <rect x="18" y="30" width="132" height="94" rx="10" className="guide-box" />
         <rect x="52" y="54" width="92" height="50" rx="6" className="guide-card guide-card--good" />
         <path d="M100 87 l9 9 l17 -19" className="guide-check" />
         <text x="28" y="140" className="guide-caption">
-          BENAR: kartu datar sebidang
+          BENAR: sejajar &amp; sama jauh
         </text>
         <rect x="180" y="58" width="122" height="66" rx="10" className="guide-box" />
         <rect x="156" y="26" width="20" height="70" rx="4" className="guide-card guide-card--bad" />
         <path d="M246 82 l22 22 M268 82 l-22 22" className="guide-cross" />
         <text x="164" y="146" className="guide-caption">
-          SALAH: berdiri / beda bidang
+          SALAH: beda bidang / jarak
         </text>
       </svg>
     )
@@ -184,13 +185,17 @@ export default function MeasureGuide({
   const [paused, setPaused] = useState(false)
   const reduced = useReducedMotion()
   const last = screen === screens.length - 1
+  const modalRef = useRef<HTMLDivElement>(null)
+  useDialogFocus(modalRef, () => onClose(true))
 
   return (
     <div
+      ref={modalRef}
       className={`measure-guide${paused ? ' is-paused' : ''}${reduced ? ' is-static' : ''}`}
       role="dialog"
       aria-modal="true"
       aria-label="Panduan mengukur dari foto"
+      tabIndex={-1}
     >
       <header className="measure-guide__head">
         <div>

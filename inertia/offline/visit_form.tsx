@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { countryName, countryOptions } from '@shared/countries'
 import { currencyOptions } from '@shared/currencies'
 import { findDuplicateVisits, type DuplicateMatch } from '@shared/purchase_duplicate'
 import {
@@ -137,6 +138,10 @@ function trimOrNull(value: string) {
 function parseCountries(value: string) {
   return parseCountryCodes(value)
 }
+
+const countrySelectOptions = countryOptions
+  .map((option) => ({ value: option.value, name: countryName(option.value) }))
+  .sort((left, right) => left.name.localeCompare(right.name, 'id'))
 
 function initialForm(visit: LocalVisit, options: MasterOptions): FormState {
   const batchMode =
@@ -389,6 +394,22 @@ export default function VisitForm({
       return next
     })
     setForm((current) => ({ ...current, [key]: value }))
+  }
+
+  function addCountry(code: string) {
+    if (!code) return
+    const selected = parseCountries(form.countries)
+    if (selected.includes(code)) return
+    update('countries', [...selected, code].join(', '))
+  }
+
+  function removeCountry(code: string) {
+    update(
+      'countries',
+      parseCountries(form.countries)
+        .filter((item) => item !== code)
+        .join(', ')
+    )
   }
 
   function chooseBatch(batchId: string) {
@@ -659,7 +680,6 @@ export default function VisitForm({
             value={form.name}
             onChange={(event) => update('name', event.target.value)}
             placeholder="Contoh: Beli lampu di Toko A"
-            autoFocus
           />
         </Field>
       </Section>
@@ -722,17 +742,47 @@ export default function VisitForm({
               </select>
             </Field>
             <Field
-              label="Negara"
-              hint="Kode ISO 3 huruf, pisahkan koma. Wajib untuk impor."
+              label="Negara asal"
+              hint="Pilih negara asal barang. Wajib untuk impor; bisa lebih dari satu."
               error={fieldErrors.countries}
               wide
+              as="div"
             >
-              <input
-                className="field-input"
-                value={form.countries}
-                onChange={(event) => update('countries', event.target.value)}
-                placeholder="CN, VN, TH"
-              />
+              <div className="field-country-picker">
+                <select
+                  className="field-input"
+                  aria-label="Tambah negara"
+                  value=""
+                  onChange={(event) => {
+                    addCountry(event.target.value)
+                    event.target.value = ''
+                  }}
+                >
+                  <option value="">Pilih negara…</option>
+                  {countrySelectOptions.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.name}
+                    </option>
+                  ))}
+                </select>
+                {parseCountries(form.countries).length > 0 ? (
+                  <div className="field-country-chips" role="list" aria-label="Negara dipilih">
+                    {parseCountries(form.countries).map((code) => (
+                      <button
+                        key={code}
+                        type="button"
+                        className="field-chip is-active field-country-chip"
+                        onClick={() => removeCountry(code)}
+                        aria-label={`Hapus negara ${countryName(code)}`}
+                      >
+                        {countryName(code)} <span aria-hidden="true">×</span>
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <span className="field-form__hint">Belum ada negara dipilih.</span>
+                )}
+              </div>
             </Field>
             <Field label="Tanggal keberangkatan" error={fieldErrors.departureDate}>
               <input

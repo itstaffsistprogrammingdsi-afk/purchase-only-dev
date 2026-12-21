@@ -262,6 +262,115 @@ test.group('Field capture finalization', (group) => {
     assert.include(details[0].code, `REV-${suffix}`)
   })
 
+  test('resumes a pending review only when resume is requested', async ({ client, assert }) => {
+    const resumeVisitId = crypto.randomUUID()
+    visitIds.push(resumeVisitId)
+    const productRef = crypto.randomUUID()
+    const productName = `Produk Resume ${suffix}`
+    const batchNumber = `RESUME-TEST-${suffix}`
+
+    const visit = await client
+      .put(`/api/purchasing/capture/visits/${resumeVisitId}`)
+      .loginAs(procurement)
+      .withCsrfToken()
+      .json({
+        name: `Resume Test ${suffix}`,
+        batchNumber,
+        purchaseType: 'local',
+        countries: [],
+        supplierName: `Toko Resume ${suffix}`,
+        supplierInvoiceNumber: `INV-RES-${suffix}`,
+        currency: 'IDR',
+        warehouseId,
+        divisionId,
+        version: 1,
+      })
+    visit.assertStatus(200)
+
+    const itemId = crypto.randomUUID()
+    const item = await client
+      .put(`/api/purchasing/capture/items/${itemId}`)
+      .loginAs(procurement)
+      .withCsrfToken()
+      .json({
+        visitId: resumeVisitId,
+        productRef,
+        name: productName,
+        categoryId,
+        unit: 'Pcs',
+        qty: 1,
+        pricePerUnit: 4000,
+        targetWarehouseId: warehouseId,
+        targetDivisionId: divisionId,
+        diameterMm: 25,
+        version: 1,
+      })
+    item.assertStatus(200)
+
+    const clientMutationId = crypto.randomUUID()
+    const submitBody = {
+      clientMutationId,
+      fieldFinalizedAt: '2026-12-14T10:00:00+07:00',
+      version: 1,
+    }
+
+    const submitted = await client
+      .post(`/api/purchasing/capture/visits/${resumeVisitId}/submit`)
+      .loginAs(procurement)
+      .withCsrfToken()
+      .json(submitBody)
+    submitted.assertStatus(200)
+    assert.equal(submitted.body().status, 'pending_review')
+    const requestId = submitted.body().blockers[0].requestId
+    requestIds.push(requestId)
+    assert.isString(requestId)
+
+    // Simulasikan request sudah dipenuhi tanpa auto-resume dari controller.
+    await db
+      .from('purchase_master_data_requests')
+      .where('id', requestId)
+      .update({ status: 'fulfilled', resolved_master_id: productId })
+
+    const withoutResume = await client
+      .post(`/api/purchasing/capture/visits/${resumeVisitId}/submit`)
+      .loginAs(procurement)
+      .withCsrfToken()
+      .json(submitBody)
+    withoutResume.assertStatus(200)
+    assert.equal(withoutResume.body().status, 'pending_review')
+
+    const linkBefore = await db
+      .from('purchase_capture_links')
+      .where('visit_id', resumeVisitId)
+      .firstOrFail()
+    assert.equal(linkBefore.status, 'pending_review')
+
+    const resumed = await client
+      .post(`/api/purchasing/capture/visits/${resumeVisitId}/submit`)
+      .loginAs(procurement)
+      .withCsrfToken()
+      .json({ ...submitBody, resume: true })
+    resumed.assertStatus(200)
+    assert.equal(resumed.body().status, 'finalized')
+    purchaseIds.push(resumed.body().supplierPurchaseId)
+    batchIds.push(resumed.body().purchaseBatchId)
+    supplierIds.push(resumed.body().supplierId)
+
+    const linkAfter = await db
+      .from('purchase_capture_links')
+      .where('visit_id', resumeVisitId)
+      .firstOrFail()
+    assert.equal(linkAfter.status, 'finalized')
+
+    const details = await db
+      .from('purchase_details')
+      .where('supplier_purchase_id', resumed.body().supplierPurchaseId)
+    assert.lengthOf(details, 1)
+
+    const captureItem = await db.from('purchasing_capture_items').where('id', itemId).firstOrFail()
+    assert.equal(captureItem.purchase_detail_id, details[0].id)
+  })
+
   test('finalizes two variants of one product as separate detail lines', async ({
     client,
     assert,

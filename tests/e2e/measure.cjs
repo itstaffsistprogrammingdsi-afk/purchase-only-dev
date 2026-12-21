@@ -113,6 +113,7 @@ async function viewportLayout(page) {
 
 async function useManualCard(page) {
   const manual = page.getByRole('button', { name: 'Garis kartu manual' })
+  await manual.waitFor({ state: 'visible', timeout: 4000 }).catch(() => undefined)
   if (await manual.count()) {
     await manual.click()
     await page.waitForTimeout(250)
@@ -508,10 +509,9 @@ async function main() {
       `${noteText} | ${hintText}`
     )
   }
-  await useManualCard(page)
-
   // Mode garis manual: garis kartu harus diberi tahu sisi panjang/pendek
   await selectPhoto('Atas')
+  await useManualCard(page)
   const expectedLengthMm = Math.round(((0.542857 - 0.2) / CARD.height) * 53.98 * 10) / 10
   const expectedLengthCm = expectedLengthMm / 10
   await drawLine(
@@ -525,8 +525,12 @@ async function main() {
   await page.getByRole('button', { name: /Sisi pendek/ }).click()
   await page.waitForTimeout(150)
   await confirmPlacement(page)
-  await page.getByRole('button', { name: 'Lanjut ke barang' }).click()
   await page.waitForTimeout(300)
+  check(
+    'Garis kartu selesai otomatis lanjut ke garis barang',
+    (await page.locator('.measure-hint').innerText()).includes('Tarik garis dari ujung ke ujung') &&
+      (await page.getByRole('button', { name: 'Lihat hasil' }).count()) === 1
+  )
   await drawLine({ x: 0.4, y: 0.2 }, { x: 0.4, y: 0.542857 })
   await confirmPlacement(page)
   await page.getByRole('button', { name: 'Lihat hasil' }).click()
@@ -582,33 +586,10 @@ async function main() {
     JSON.stringify(corrected)
   )
 
-  // Hapus foto acuan -> measurement yang memakai foto itu stale
-  await page
-    .locator('.field-photo-tile', { hasText: 'Atas' })
-    .getByRole('button', { name: 'Hapus foto Atas' })
-    .click()
-  await page.waitForTimeout(1000)
-
-  const staleCount = await page.evaluate(async (itemId) => {
-    const db = await new Promise((resolve, reject) => {
-      const request = indexedDB.open('purchase-field-v1')
-      request.onsuccess = () => resolve(request.result)
-      request.onerror = () => reject(request.error)
-    })
-    const rows = await new Promise((resolve, reject) => {
-      const tx = db.transaction('measurements', 'readonly')
-      const request = tx.objectStore('measurements').getAll()
-      request.onsuccess = () => resolve(request.result)
-      request.onerror = () => reject(request.error)
-    })
-    db.close()
-    return rows.filter((row) => row.itemId === itemId && row.stale).length
-  }, seeded.items.box)
-  check('Hapus foto menandai measurement stale', staleCount > 0, String(staleCount))
-
   // Precise mode (tanpa apply)
   await openMeasure(page)
   await closeGuide(page)
+  await selectPhoto('Depan')
   await page.getByRole('button', { name: 'Foto miring? Pakai mode presisi' }).click()
   await page.waitForTimeout(300)
 
@@ -641,6 +622,31 @@ async function main() {
   await page.locator('.measure-screen .field-back').click()
   await page.waitForTimeout(400)
 
+  // Hapus foto acuan -> measurement yang memakai foto itu stale
+  await page
+    .locator('.field-photo-tile', { hasText: 'Atas' })
+    .getByRole('button', { name: 'Hapus foto Atas' })
+    .click()
+  await page.locator('.field-confirm-dialog .field-button--danger').click()
+  await page.waitForTimeout(1000)
+
+  const staleCount = await page.evaluate(async (itemId) => {
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open('purchase-field-v1')
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    const rows = await new Promise((resolve, reject) => {
+      const tx = db.transaction('measurements', 'readonly')
+      const request = tx.objectStore('measurements').getAll()
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    db.close()
+    return rows.filter((row) => row.itemId === itemId && row.stale).length
+  }, seeded.items.box)
+  check('Hapus foto menandai measurement stale', staleCount > 0, String(staleCount))
+
   // Tabung: hanya diameter + tinggi
   await openItem(seeded.items.cylinder)
   await openMeasure(page)
@@ -651,8 +657,7 @@ async function main() {
   await drawLine({ x: CARD.x, y: CARD.y + 0.022 }, { x: CARD.x + CARD.width, y: CARD.y + 0.022 })
   await page.getByRole('button', { name: /Sisi pendek/ }).click()
   await confirmPlacement(page)
-  await page.getByRole('button', { name: 'Lanjut ke barang' }).click()
-  await page.waitForTimeout(300)
+  await page.waitForTimeout(200)
   await drawLine({ x: 0.26, y: 0.25 }, { x: 0.66, y: 0.25 })
   await confirmPlacement(page)
   await page.getByRole('button', { name: 'Lihat hasil' }).click()
@@ -670,6 +675,8 @@ async function main() {
 
   // Bola: hanya diameter
   await openItem(seeded.items.sphere)
+  await page.locator('.photo-shape-row select').selectOption('sphere')
+  await page.waitForTimeout(300)
   await openMeasure(page)
   await closeGuide(page)
   await page.getByRole('button', { name: 'Bola' }).click()
@@ -678,8 +685,7 @@ async function main() {
   await drawLine({ x: CARD.x, y: CARD.y + 0.022 }, { x: CARD.x + CARD.width, y: CARD.y + 0.022 })
   await page.getByRole('button', { name: /Sisi pendek/ }).click()
   await confirmPlacement(page)
-  await page.getByRole('button', { name: 'Lanjut ke barang' }).click()
-  await page.waitForTimeout(300)
+  await page.waitForTimeout(200)
   await drawLine(
     { x: SQUARE.x, y: SQUARE.y + 0.04 },
     { x: SQUARE.x + SQUARE.width, y: SQUARE.y + 0.04 }
@@ -697,11 +703,11 @@ async function main() {
   await page.waitForTimeout(600)
   // Sync berulang dengan network dicegat
   await page.evaluate(() => {
-    window.location.hash = '#/'
+    window.location.hash = '#/sync'
   })
   await page.waitForTimeout(800)
-  const syncButton = page.getByRole('button', { name: 'Sinkronkan draft' })
-  if (await syncButton.count()) {
+  const syncButton = page.getByRole('button', { name: 'Kirim sekarang' })
+  if ((await syncButton.count()) > 0 && !(await syncButton.isDisabled())) {
     await syncButton.click()
     await page.waitForTimeout(3500)
   }
@@ -714,8 +720,16 @@ async function main() {
   )
   check('Ada measurement yang disinkronkan', firstCalls >= 2, String(firstCalls))
 
-  const secondSync = page.getByRole('button', { name: 'Sinkronkan draft' })
-  if (await secondSync.count()) {
+  await page.evaluate(() => {
+    window.location.hash = '#/'
+  })
+  await page.waitForTimeout(400)
+  await page.evaluate(() => {
+    window.location.hash = '#/sync'
+  })
+  await page.waitForTimeout(600)
+  const secondSync = page.getByRole('button', { name: 'Kirim sekarang' })
+  if ((await secondSync.count()) > 0 && !(await secondSync.isDisabled())) {
     await secondSync.click()
     await page.waitForTimeout(2000)
   }
@@ -734,7 +748,7 @@ async function main() {
   if (offlineEnabled) {
     await page.evaluate((hash) => {
       window.location.hash = hash
-    }, `#/visit/${visitId}/item/${seeded.items.box}`)
+    }, `#/visit/${visitId}/item/${seeded.items.cylinder}`)
     await page.waitForTimeout(600)
     await context.setOffline(true)
     await page.reload()

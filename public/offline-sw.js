@@ -1,5 +1,5 @@
 /* Field purchasing app shell. API responses are never cached here. */
-const CACHE = 'purchase-field-shell-v1'
+const CACHE = 'purchase-field-shell-v2'
 const SHELL = '/purchasing/offline'
 const ASSET_PREFIXES = ['/assets/', '/offline-icon-', '/favicon.svg', '/offline.webmanifest']
 

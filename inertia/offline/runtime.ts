@@ -14,6 +14,15 @@ export function apiUrl(path: string) {
   return `${API_BASE}${path}`
 }
 
+/**
+ * URL halaman web aplikasi utama. Di web/PWA cukup relatif ke origin yang
+ * sama; di APK aset dibundel dari origin lokal sehingga link harus memakai
+ * base server absolut agar tidak jatuh kembali ke shell offline lokal.
+ */
+export function webUrl(path: string) {
+  return API_BASE ? `${API_BASE}${path}` : path
+}
+
 export function readToken(): string {
   try {
     return localStorage.getItem(TOKEN_KEY) ?? ''

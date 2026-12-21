@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   HelpCircle,
   Move,
+  Pencil,
   RotateCcw,
   XCircle,
   ZoomIn,
@@ -19,6 +20,7 @@ import {
   referenceCorners,
   referenceCornersForQuad,
   referenceSideForLine,
+  referenceSideForQuad,
   segmentLengthPx,
   type LineSegment,
   type Point,
@@ -221,6 +223,7 @@ export default function MeasureScreen({
   const [drag, setDrag] = useState<DragState | null>(null)
   const [zoom, setZoom] = useState(1)
   const [panMode, setPanMode] = useState(false)
+  const [scrollMode, setScrollMode] = useState(false)
   const [editedFields, setEditedFields] = useState<Partial<Record<Kind, string>>>({})
   const [bitmapState, setBitmapState] = useState<{
     url: string
@@ -246,6 +249,7 @@ export default function MeasureScreen({
 
   const viewportRef = useRef<HTMLDivElement>(null)
   const resultRef = useRef<HTMLElement>(null)
+  const initialScrollRef = useRef(false)
   const previousStep = useRef<Step>(step)
   const loupeRef = useRef<HTMLCanvasElement>(null)
   const dragRef = useRef<DragState | null>(null)
@@ -358,6 +362,15 @@ export default function MeasureScreen({
   }, [photoUrl])
 
   useEffect(() => {
+    if (initialScrollRef.current || !bitmap) return
+    initialScrollRef.current = true
+    const frame = window.requestAnimationFrame(() => {
+      viewportRef.current?.scrollIntoView({ block: 'start' })
+    })
+    return () => window.cancelAnimationFrame(frame)
+  }, [bitmap])
+
+  useEffect(() => {
     if (!bitmap?.naturalWidth || !bitmap?.naturalHeight) return
     let cancelled = false
     const startTimer = window.setTimeout(() => {
@@ -458,6 +471,7 @@ export default function MeasureScreen({
             setCardLine(null)
             setObjectLine(null)
             setReferenceSide('auto')
+            setScrollMode(false)
             setStep('object')
             setDetectionStatus('found')
             setDetectionMessage(
@@ -560,20 +574,12 @@ export default function MeasureScreen({
 
   const detectedReferenceSideAuto = useMemo<ReferenceSide | null>(() => {
     if (!detectedCard || detectedCard.length !== 4) return null
-    const quadPx = detectedCard.map((point) => pixelPoint(point, viewBoxHeight))
-    const horizontal =
-      (segmentLengthPx({ start: quadPx[0], end: quadPx[1] }) +
-        segmentLengthPx({ start: quadPx[3], end: quadPx[2] })) /
-      2
-    const vertical =
-      (segmentLengthPx({ start: quadPx[0], end: quadPx[3] }) +
-        segmentLengthPx({ start: quadPx[1], end: quadPx[2] })) /
-      2
-    return horizontal >= vertical ? 'long' : 'short'
+    return referenceSideForQuad(detectedCard.map((point) => pixelPoint(point, viewBoxHeight)))
   }, [detectedCard, viewBoxHeight])
 
-  const effectiveDetectedSide: ReferenceSide | null =
-    referenceSide !== 'auto' ? referenceSide : detectedReferenceSideAuto
+  // Untuk kartu terdeteksi, sisi acuan selalu dihitung otomatis dari geometri
+  // quad. Pilihan manual hanya berlaku untuk garis kartu manual.
+  const effectiveDetectedSide: ReferenceSide | null = detectedReferenceSideAuto
 
   const detectedQuadPx = useMemo(
     () =>
@@ -683,18 +689,19 @@ export default function MeasureScreen({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editedFields, shape, currentSet, item.lengthMm, item.widthMm, item.heightMm, item.diameterMm])
 
+  const scrollLocked = scrollMode || step === 'result'
   const hint =
-    mode === 'precise'
-      ? step === 'card'
-        ? 'Tandai 4 sudut kartu: kiri-atas, lalu searah jarum jam'
-        : step === 'object'
-          ? 'Gambar kotak mengelilingi bagian barang yang diukur'
-          : 'Periksa hasil, edit bila perlu, lalu terapkan'
-      : step === 'card'
-        ? 'Tarik garis pada sisi kartu, lalu pilih sisi panjang atau pendek di bawah'
-        : step === 'object'
-          ? `Tarik garis dari ujung ke ujung ${dimensionLabel(activeKind)} pada ${currentLabel.toLowerCase()} (foto ${sideLabels[selectedSide] ?? selectedSide})`
-          : 'Periksa hasil, edit bila perlu, lalu terapkan'
+    step === 'result'
+      ? 'Periksa hasil, edit bila perlu, lalu terapkan'
+      : scrollMode
+        ? 'Mode gulir: geser layar tanpa menarik garis. Tekan Gambar untuk menggambar lagi.'
+        : mode === 'precise'
+          ? step === 'card'
+            ? 'Tandai 4 sudut kartu: kiri-atas, lalu searah jarum jam'
+            : 'Gambar kotak mengelilingi bagian barang yang diukur'
+          : step === 'card'
+            ? 'Tarik garis pada sisi kartu, lalu pilih sisi panjang atau pendek di bawah'
+            : `Tarik garis dari ujung ke ujung ${dimensionLabel(activeKind)} pada ${currentLabel.toLowerCase()} (foto ${sideLabels[selectedSide] ?? selectedSide})`
 
   function rememberHand() {
     if (handTimer.current) return
@@ -796,6 +803,7 @@ export default function MeasureScreen({
   }
 
   function onPointerDown(event: React.PointerEvent<HTMLDivElement>) {
+    if (scrollMode || step === 'result') return
     const point = normalizedPoint(event)
     if (!point) return
 
@@ -853,6 +861,32 @@ export default function MeasureScreen({
     if (mode === 'line') {
       const target = step === 'card' ? 'card' : step === 'object' ? 'object' : null
       if (!target) return
+      if (target === 'object' && cardLine) {
+        if (distanceUnits(cardLine.start, point) <= HANDLE_HIT) {
+          changeDrag({
+            kind: 'line',
+            target: 'card',
+            mode: 'move-start',
+            anchor: cardLine.end,
+            start: cardLine.start,
+            current: point,
+          })
+          rememberHand()
+          return
+        }
+        if (distanceUnits(cardLine.end, point) <= HANDLE_HIT) {
+          changeDrag({
+            kind: 'line',
+            target: 'card',
+            mode: 'move-end',
+            anchor: cardLine.start,
+            start: cardLine.start,
+            current: point,
+          })
+          rememberHand()
+          return
+        }
+      }
       const current = target === 'card' ? cardLine : objectLine
       if (current) {
         if (distanceUnits(current.start, point) <= HANDLE_HIT) {
@@ -1010,8 +1044,27 @@ export default function MeasureScreen({
             ? { start: current.current, end: current.anchor }
             : { start: current.anchor, end: current.current }
       if (distanceUnits(segment.start, segment.end) >= MIN_LINE_UNITS) {
-        if (current.target === 'card') setCardLine(segment)
-        else setObjectLine(segment)
+        if (current.target === 'card') {
+          setCardLine(segment)
+          if (mode === 'line' && step === 'card') {
+            const longEnough =
+              segmentLengthPx(pixelLine(segment, viewBoxHeight)) / VIEW_BOX_WIDTH >= 0.08
+            if (longEnough) {
+              // Garis kartu selesai: langsung lanjut ke garis barang tanpa klik.
+              setStep('object')
+              setMessage(null)
+            } else {
+              setMessage('Garis kartu terlalu pendek. Tarik sepanjang sisi kartu.')
+            }
+          }
+        } else {
+          setObjectLine(segment)
+          if (mode === 'line' && step === 'object') {
+            // Setelah garis barang selesai, aktifkan mode gulir agar pengguna
+            // bisa menggeser layar tanpa tidak sengaja menarik garis baru.
+            setScrollMode(true)
+          }
+        }
       }
     } else if (current?.kind === 'draw') {
       const box = boxFromPoints(current.start, current.current)
@@ -1060,7 +1113,7 @@ export default function MeasureScreen({
     const sourceX = center.x * bitmap.naturalWidth - sourceWidth / 2
     const sourceY = center.y * bitmap.naturalHeight - sourceHeight / 2
 
-    context.fillStyle = '#0d1916'
+    context.fillStyle = '#14110f'
     context.fillRect(0, 0, size, size)
     context.drawImage(bitmap, sourceX, sourceY, sourceWidth, sourceHeight, 0, 0, size, size)
     context.strokeStyle = '#4cc38a'
@@ -1086,6 +1139,7 @@ export default function MeasureScreen({
     setReferenceSide('auto')
     setEditedFields({})
     setPlacementConfirmed(false)
+    setScrollMode(false)
     setZoom(1)
     setPanMode(false)
     panRef.current = null
@@ -1108,6 +1162,7 @@ export default function MeasureScreen({
     setStep('card')
     setPlacementConfirmed(false)
     setReferenceSide('auto')
+    setScrollMode(false)
     setDetectionStatus('idle')
     setDetectionMessage(
       'Mode garis kartu manual. Tarik garis pada sisi kartu (bisa di-zoom), pilih sisi panjang atau pendek, lalu garis pada barang.'
@@ -1147,6 +1202,7 @@ export default function MeasureScreen({
 
   function startMeasureKind(kind: Kind) {
     setActiveKind(kind)
+    setScrollMode(false)
     setMessage(null)
     const supportedPhoto = orderedTargetPhotos.find((photo) => photoSupportsKind(photo, kind))
     const currentSupports = selectedPhoto ? photoSupportsKind(selectedPhoto, kind) : false
@@ -1199,6 +1255,7 @@ export default function MeasureScreen({
   }
 
   function retakeDimension() {
+    setScrollMode(false)
     if (mode === 'line' && detectedCard) {
       setObjectLine(null)
       setStep('object')
@@ -1228,9 +1285,19 @@ export default function MeasureScreen({
       return `${blocking.label}: ${blocking.detail ?? 'Perbaiki posisi kartu terlebih dahulu.'}`
     }
     if (!placementConfirmed) {
-      return 'Centang konfirmasi "Kartu sudah datar sebidang" terlebih dahulu.'
+      return 'Centang konfirmasi "Kartu sejajar & sama jauh dari kamera" terlebih dahulu.'
     }
     return null
+  }
+
+  function toggleScrollMode() {
+    pointers.current.clear()
+    pointerScreen.current.clear()
+    pinch.current = null
+    panRef.current = null
+    changeDrag(null)
+    setPanMode(false)
+    setScrollMode((current) => !current)
   }
 
   async function nextStep() {
@@ -1526,6 +1593,9 @@ export default function MeasureScreen({
     setGuideOpen(false)
     setMeta('measureGuideSeen', true).catch(() => undefined)
     if (skipped) setNotice('Panduan dilewati. Buka lagi lewat tombol ? kapan saja.')
+    window.requestAnimationFrame(() => {
+      viewportRef.current?.scrollIntoView({ block: 'start' })
+    })
   }
 
   function lineDraft(): LineSegment | null {
@@ -1570,7 +1640,7 @@ export default function MeasureScreen({
           status: 'warn',
           label: 'Garis ukur dekat dengan kartu',
           detail:
-            'Garis barang jauh lebih panjang daripada kartu. Pastikan kartu datar sebidang atau pakai kertas A4.',
+            'Garis barang jauh lebih panjang daripada kartu. Pastikan kartu sejajar dengan sisi barang atau pakai kertas A4.',
         })
       } else {
         placementChecks.push({
@@ -1616,7 +1686,7 @@ export default function MeasureScreen({
           status: 'warn',
           label: 'Kotak ukur dekat dengan kartu',
           detail:
-            'Kotak barang jauh lebih besar daripada kartu. Pastikan kartu datar sebidang atau pakai kertas A4.',
+            'Kotak barang jauh lebih besar daripada kartu. Pastikan kartu sejajar dengan sisi barang atau pakai kertas A4.',
         })
       } else {
         placementChecks.push({
@@ -1656,7 +1726,7 @@ export default function MeasureScreen({
             status: 'warn',
             label: 'Garis ukur dekat dengan garis kartu',
             detail:
-              'Garis barang jauh lebih panjang daripada garis kartu. Pastikan kartu datar sebidang atau pakai kertas A4.',
+              'Garis barang jauh lebih panjang daripada garis kartu. Pastikan kartu sejajar dengan sisi barang atau pakai kertas A4.',
           })
         } else {
           placementChecks.push({
@@ -1930,7 +2000,9 @@ export default function MeasureScreen({
           <div className="measure-viewport-frame" style={{ aspectRatio: imageAspect }}>
             <div
               ref={viewportRef}
-              className={`measure-viewport${panMode && zoom > 1 ? ' is-pan' : ''}`}
+              className={`measure-viewport${panMode && zoom > 1 ? ' is-pan' : ''}${
+                scrollLocked ? ' is-scroll' : ''
+              }`}
               onPointerDown={onPointerDown}
               onPointerMove={onPointerMove}
               onPointerUp={onPointerUp}
@@ -2044,7 +2116,7 @@ export default function MeasureScreen({
                       line={cardLine}
                       viewBoxHeight={viewBoxHeight}
                       variant="card"
-                      handles={step === 'card' && !draftLine}
+                      handles={step !== 'result' && !draftLine && !scrollMode}
                     />
                   )}
 
@@ -2053,7 +2125,7 @@ export default function MeasureScreen({
                       line={objectLine}
                       viewBoxHeight={viewBoxHeight}
                       variant="object"
-                      handles={step === 'object' && !draftLine}
+                      handles={step === 'object' && !draftLine && !scrollMode}
                     />
                   )}
 
@@ -2094,6 +2166,25 @@ export default function MeasureScreen({
                   <canvas ref={loupeRef} className="measure-loupe" aria-hidden="true" />
                 )}
             </div>
+            {step !== 'result' && (
+              <button
+                type="button"
+                className={`measure-input-toggle${scrollMode ? ' is-scroll' : ''}`}
+                aria-pressed={scrollMode}
+                aria-label={
+                  scrollMode
+                    ? 'Aktifkan gambar garis'
+                    : 'Aktifkan gulir halaman tanpa menarik garis'
+                }
+                title={
+                  scrollMode ? 'Kembali ke mode gambar garis' : 'Geser layar tanpa menarik garis'
+                }
+                onClick={toggleScrollMode}
+              >
+                {scrollMode ? <Pencil size={14} /> : <Move size={14} />}
+                {scrollMode ? 'Gambar' : 'Gulir'}
+              </button>
+            )}
           </div>
 
           {zoom > 1 && (
@@ -2105,51 +2196,60 @@ export default function MeasureScreen({
 
           {mode === 'line' && (
             <div className="measure-plane-warning" role="note">
-              <strong>Penting:</strong> letakkan kartu <strong>datar</strong> menempel di bidang
-              yang sama dengan sisi barang yang diukur — jangan berdiri atau dipegang tegak. Kartu
-              dan barang harus <strong>sama jauh dari kamera</strong> (sebidang). Untuk barang
-              panjang, pakai kertas A4 atau pastikan kartu benar-benar datar.
+              <strong>Penting:</strong> letakkan kartu <strong>sejajar dan sebidang</strong> dengan
+              sisi barang yang diukur, serta <strong>sama jauh dari kamera</strong>. Kartu boleh
+              mendatar atau dipegang tegak selama sejajar dengan sisi yang diukur — jangan
+              menaruhnya di depan atau di belakang barang. Untuk barang panjang, pakai kertas A4.
             </div>
           )}
 
-          {mode === 'line' &&
-            (cardLine || (detectedCard && corners.length === 4)) &&
-            step !== 'result' && (
-              <div className="measure-ref-side" role="group" aria-label="Sisi kartu yang digambar">
-                <span className="field-label">
-                  {usingDetectedCard
-                    ? 'Sisi atas kartu yang terdeteksi adalah'
-                    : 'Sisi kartu yang Anda gambar adalah'}
-                </span>
-                <div className="measure-ref-side__buttons">
-                  <button
-                    type="button"
-                    className={`field-choice${shownReferenceSide === 'long' ? ' is-active' : ''}`}
-                    onClick={() => {
-                      setReferenceSide('long')
-                      setMessage(null)
-                    }}
-                  >
-                    Sisi panjang ({cardCmLabel(longCardMm)} cm)
-                  </button>
-                  <button
-                    type="button"
-                    className={`field-choice${shownReferenceSide === 'short' ? ' is-active' : ''}`}
-                    onClick={() => {
-                      setReferenceSide('short')
-                      setMessage(null)
-                    }}
-                  >
-                    Sisi pendek ({cardCmLabel(shortCardMm)} cm)
-                  </button>
-                </div>
-                <span className="field-note">
-                  {usingDetectedCard
-                    ? 'Dipilih dari bentuk kartu terdeteksi; koreksi bila orientasi kartu berbeda.'
-                    : 'Pilih sesuai sisi kartu yang benar-benar Anda tarik. Sisi panjang adalah tepi terpanjang kartu; salah pilih sisi membuat hasil meleset jauh.'}
-                </span>
+          {mode === 'line' && usingDetectedCard && step !== 'result' && (
+            <div className="measure-ref-side measure-ref-side--auto" role="status">
+              <span className="field-label">Acuan kartu terdeteksi otomatis</span>
+              <strong>
+                Sisi atas kartu ={' '}
+                {shownReferenceSide === 'long'
+                  ? `sisi panjang (${cardCmLabel(longCardMm)} cm)`
+                  : `sisi pendek (${cardCmLabel(shortCardMm)} cm)`}
+              </strong>
+              <span className="field-note">
+                Dihitung dari bentuk kartu terdeteksi. Jika kartu tampak miring atau hasil terasa
+                aneh, geser sudut kartu atau gunakan mode presisi.
+              </span>
+            </div>
+          )}
+
+          {mode === 'line' && !usingDetectedCard && cardLine && step !== 'result' && (
+            <div className="measure-ref-side" role="group" aria-label="Sisi kartu yang digambar">
+              <span className="field-label">Sisi kartu yang Anda gambar adalah</span>
+              <div className="measure-ref-side__buttons">
+                <button
+                  type="button"
+                  className={`field-choice${shownReferenceSide === 'long' ? ' is-active' : ''}`}
+                  onClick={() => {
+                    setReferenceSide('long')
+                    setMessage(null)
+                  }}
+                >
+                  Sisi panjang ({cardCmLabel(longCardMm)} cm)
+                </button>
+                <button
+                  type="button"
+                  className={`field-choice${shownReferenceSide === 'short' ? ' is-active' : ''}`}
+                  onClick={() => {
+                    setReferenceSide('short')
+                    setMessage(null)
+                  }}
+                >
+                  Sisi pendek ({cardCmLabel(shortCardMm)} cm)
+                </button>
               </div>
-            )}
+              <span className="field-note">
+                Pilih sesuai sisi kartu yang benar-benar Anda tarik. Sisi panjang adalah tepi
+                terpanjang kartu; salah pilih sisi membuat hasil meleset jauh.
+              </span>
+            </div>
+          )}
 
           {step !== 'result' && placementChecks.length > 0 && (
             <section
@@ -2159,7 +2259,7 @@ export default function MeasureScreen({
               <div className="measure-placement__head">
                 <div>
                   <span className="field-eyebrow">Cek posisi kartu</span>
-                  <h3>Pastikan kartu datar &amp; lurus</h3>
+                  <h3>Pastikan kartu sejajar &amp; lurus</h3>
                 </div>
                 <span className={`measure-placement__badge is-${placementStatus}`}>
                   {placementStatusLabel}
@@ -2191,8 +2291,9 @@ export default function MeasureScreen({
                   onChange={(event) => setPlacementConfirmed(event.target.checked)}
                 />
                 <span>
-                  <strong>Kartu sudah datar sebidang.</strong> Kartu menempel rata di bidang yang
-                  sama dengan sisi barang yang diukur — bukan berdiri atau dipegang tegak.
+                  <strong>Kartu sejajar dengan sisi barang &amp; sama jauh dari kamera.</strong>{' '}
+                  Kartu dan sisi barang berada di bidang yang sama; kartu boleh mendatar atau tegak
+                  selama sejajar, bukan di depan atau di belakang barang.
                 </span>
               </label>
               <div className="measure-placement__foot">
@@ -2273,6 +2374,7 @@ export default function MeasureScreen({
                 onClick={() => {
                   panRef.current = null
                   changeDrag(null)
+                  setScrollMode(false)
                   setPanMode((current) => !current)
                 }}
               >
@@ -2466,9 +2568,10 @@ export default function MeasureScreen({
                 </p>
                 {mode === 'line' && (
                   <p className="field-note">
-                    Estimasi garis menganggap kartu dan barang sejajar di bidang yang sama. Letakkan
-                    kartu <strong>datar</strong> (bukan berdiri atau dipegang tegak); jika kartu
-                    atau barang lebih dekat ke kamera, hasil bisa meleset.
+                    Estimasi garis menganggap kartu dan barang sejajar di bidang yang sama. Pastikan
+                    kartu <strong>sejajar dan sama jauh dari kamera</strong> dengan sisi barang
+                    (boleh mendatar atau tegak); jika kartu atau barang lebih dekat ke kamera, hasil
+                    bisa meleset.
                     {usingDetectedCard &&
                       ' Geometri kartu dideteksi offline dari piksel foto; geser sudut atau perbesar foto bila posisinya meleset.'}
                   </p>

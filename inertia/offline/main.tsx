@@ -4,6 +4,9 @@ import './offline.css'
 import './capture.css'
 import OfflineApp from './app'
 import { NATIVE_APP } from './runtime'
+import { applyTheme, resolveInitialTheme } from './theme'
+
+applyTheme(resolveInitialTheme())
 
 function assetUrls() {
   const urls = new Set<string>(['/offline.webmanifest', '/favicon.svg'])

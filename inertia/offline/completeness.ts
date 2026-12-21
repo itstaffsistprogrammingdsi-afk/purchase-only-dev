@@ -6,6 +6,7 @@ import {
   dimensionLabel,
   photoGroupKey,
   photoRequirementGroups,
+  staleMeasurementKindCount,
   targetKey,
   type ItemCompleteness,
   type MeasureKind,
@@ -17,7 +18,6 @@ import {
   type PhotoBackupStatus,
   type PhotoBackupSummary,
 } from './photo_backup'
-import { measurementTarget } from './measure_sets'
 import {
   getMeta,
   listMeasurementsForItem,
@@ -177,9 +177,7 @@ export async function assessVisitCompleteness(
       if (await getMeta<boolean>(exceptionKey(item.id, group))) excepted.push(group)
     }
     const measurementRows: LocalMeasurement[] = await listMeasurementsForItem(item.id)
-    const staleCount = measurementRows.filter(
-      (row) => row.stale && (!activeTargetKey || measurementTarget(row).key === activeTargetKey)
-    ).length
+    const staleCount = staleMeasurementKindCount(measurementRows, shape, activeTargetKey)
     const completeness = assessItemCompleteness({
       shape,
       dimensions: item,
@@ -227,7 +225,7 @@ export async function assessVisitCompleteness(
         group,
         label: `${itemName}: foto ukur ${groupLabel(group)} belum ada`,
         detail:
-          'Kerja lapangan berisiko tidak bisa diselesaikan setelah meninggalkan pemasok. Ambil foto dengan kartu acuan sebidang, atau isi dimensi manual lalu tandai lanjut tanpa foto.',
+          'Kerja lapangan berisiko tidak bisa diselesaikan setelah meninggalkan pemasok. Ambil foto dengan kartu acuan sejajar/sebidang, atau isi dimensi manual lalu tandai lanjut tanpa foto.',
         action: { type: 'item', itemId: item.id, focus: 'photos' },
       })
     }

@@ -26,8 +26,9 @@ export default function FilterBar({
     onReset?.()
   }
 
-  const searchField = (
+  const searchField = (id: string) => (
     <Input
+      id={id}
       allowClear
       value={search}
       onChange={(event) => onSearchChange(event.target.value)}
@@ -40,7 +41,7 @@ export default function FilterBar({
   return (
     <>
       <div className="filter-bar filter-bar--desktop">
-        <div className="filter-bar__search">{searchField}</div>
+        <div className="filter-bar__search">{searchField('filter-search-desktop')}</div>
         {filters && <div className="filter-bar__filters">{filters}</div>}
         {activeCount > 0 && onReset && (
           <Button type="link" className="filter-bar__reset" onClick={reset}>
@@ -82,7 +83,7 @@ export default function FilterBar({
           <label className="field-label" htmlFor="mobile-filter-search">
             Pencarian
           </label>
-          <div id="mobile-filter-search">{searchField}</div>
+          {searchField('mobile-filter-search')}
           {filters && (
             <div className="filter-drawer__filters">
               <span className="field-label">Filter</span>

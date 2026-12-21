@@ -102,7 +102,7 @@ export function validateVisitForm(
   if (input.purchaseType === 'import' && parseCountryCodes(input.countries).length === 0) {
     issues.push({
       field: 'countries',
-      message: 'Batch impor membutuhkan minimal satu kode negara 3 huruf.',
+      message: 'Batch impor membutuhkan minimal satu negara asal.',
     })
   }
   if (input.supplierMode === 'existing' && !input.supplierId.trim()) {

@@ -320,11 +320,13 @@ export function referenceSideMm(card: CardSize, side: ReferenceSide): number {
 }
 
 /**
- * Memetakan empat sudut kartu ke bidang mm dengan sisi panjang kartu mengikuti
- * sumbu yang lebih panjang di foto. Kartu potret maupun mendatar sama-sama
- * menghasilkan skala yang benar.
+ * Menentukan sisi acuan dari quad kartu yang sudah terurut: jika rata-rata
+ * sisi mendatar lebih panjang, sisi atas adalah sisi panjang; sebaliknya sisi
+ * atas adalah sisi pendek. Dipakai bersama oleh deteksi kartu dan mode presisi
+ * agar orientasi kartu potret/mendatar selalu konsisten.
  */
-export function referenceCornersForQuad(quad: Point[], card: CardSize): Corners {
+export function referenceSideForQuad(quad: Point[]): ReferenceSide {
+  if (quad.length !== 4) return 'long'
   const horizontal =
     (segmentLengthPx({ start: quad[0], end: quad[1] }) +
       segmentLengthPx({ start: quad[3], end: quad[2] })) /
@@ -333,9 +335,18 @@ export function referenceCornersForQuad(quad: Point[], card: CardSize): Corners 
     (segmentLengthPx({ start: quad[0], end: quad[3] }) +
       segmentLengthPx({ start: quad[1], end: quad[2] })) /
     2
+  return horizontal >= vertical ? 'long' : 'short'
+}
+
+/**
+ * Memetakan empat sudut kartu ke bidang mm dengan sisi panjang kartu mengikuti
+ * sumbu yang lebih panjang di foto. Kartu potret maupun mendatar sama-sama
+ * menghasilkan skala yang benar.
+ */
+export function referenceCornersForQuad(quad: Point[], card: CardSize): Corners {
   const longSide = Math.max(card.widthMm, card.heightMm)
   const shortSide = Math.min(card.widthMm, card.heightMm)
-  return horizontal >= vertical
+  return referenceSideForQuad(quad) === 'long'
     ? referenceCorners(longSide, shortSide)
     : referenceCorners(shortSide, longSide)
 }

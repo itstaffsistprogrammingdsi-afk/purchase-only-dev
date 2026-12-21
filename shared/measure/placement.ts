@@ -292,7 +292,7 @@ export function assessCardQuadPlacement(input: {
       averageCoverage < 0.72 ||
       minCoverage < 0.55 ||
       averagePolarity < 0.68 ||
-      maxResidual > 1.2
+      maxResidual > 1.8
     ) {
       checks.push({
         id: 'edges',

@@ -121,7 +121,7 @@ public class PhotoBackupPlugin extends Plugin {
             Uri matched = null;
             VerifiedFile matchedCheck = null;
             for (Uri uri : existing) {
-                VerifiedFile check = verifyUri(uri);
+                VerifiedFile check = verifyUri(uri, true);
                 if (matched == null && check.valid && check.sha256.equalsIgnoreCase(sha256) && check.size == bytes.length) {
                     matched = uri;
                     matchedCheck = check;
@@ -135,7 +135,7 @@ public class PhotoBackupPlugin extends Plugin {
             }
 
             Uri written = writeToMediaStore(fileName, mimeType, bytes);
-            VerifiedFile check = verifyUri(written);
+            VerifiedFile check = verifyUri(written, true);
             if (!check.valid || !check.canDecode || check.size != bytes.length || !check.sha256.equalsIgnoreCase(sha256)) {
                 deleteOwnedUri(written);
                 call.reject("File galeri gagal diverifikasi setelah ditulis.", "VERIFY_FAILED");
@@ -270,7 +270,9 @@ public class PhotoBackupPlugin extends Plugin {
         }
         try {
             Uri uri = Uri.parse(rawUri);
-            VerifiedFile check = verifyUri(uri);
+            // Verifikasi rutin cukup membaca header gambar; keutuhan byte sudah
+            // dibuktikan oleh SHA-256 + ukuran yang dicocokkan dengan blob DB.
+            VerifiedFile check = verifyUri(uri, false);
             JSObject result = new JSObject();
             result.put("exists", check.valid);
             result.put("canDecode", check.canDecode);
@@ -296,7 +298,7 @@ public class PhotoBackupPlugin extends Plugin {
         }
         JSObject fallback = null;
         for (Uri uri : findUrisByFileName(fileName)) {
-            VerifiedFile check = verifyUri(uri);
+            VerifiedFile check = verifyUri(uri, false);
             if (!check.valid) continue;
             JSObject result = new JSObject();
             result.put("exists", true);
@@ -321,7 +323,7 @@ public class PhotoBackupPlugin extends Plugin {
         return result;
     }
 
-    private VerifiedFile verifyUri(Uri uri) {
+    private VerifiedFile verifyUri(Uri uri, boolean requireFullDecode) {
         VerifiedFile result = new VerifiedFile();
         ContentResolver resolver = getContext().getContentResolver();
         byte[] bytes;
@@ -342,9 +344,16 @@ public class PhotoBackupPlugin extends Plugin {
         result.valid = true;
         result.size = bytes.length;
         result.sha256 = sha256Hex(bytes);
-        result.canDecode = canDecodeImage(bytes);
+        result.canDecode = requireFullDecode ? canDecodeImage(bytes) : canDecodeImageHeader(bytes);
         if (!result.canDecode) result.error = "File galeri bukan gambar yang dapat dibuka.";
         return result;
+    }
+
+    private boolean canDecodeImageHeader(byte[] bytes) {
+        BitmapFactory.Options bounds = new BitmapFactory.Options();
+        bounds.inJustDecodeBounds = true;
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.length, bounds);
+        return bounds.outWidth > 0 && bounds.outHeight > 0;
     }
 
     private boolean canDecodeImage(byte[] bytes) {

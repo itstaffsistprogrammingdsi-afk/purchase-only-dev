@@ -956,6 +956,40 @@ async function main() {
 
   // Satu garis barang hanya berlaku untuk dimensi aktif
   await dragLine(page, { x: 0.32, y: 0.3714 }, { x: 0.72, y: 0.3714 })
+  const scrollAfterLine = await page.evaluate(() => {
+    const viewport = document.querySelector('.measure-viewport')
+    const style = viewport ? getComputedStyle(viewport) : null
+    return {
+      locked: Boolean(viewport?.classList.contains('is-scroll')),
+      pointerEvents: style?.pointerEvents ?? '',
+      toggle: document.querySelector('.measure-input-toggle')?.textContent?.trim() ?? '',
+      hint: document.querySelector('.measure-hint')?.textContent?.trim() ?? '',
+    }
+  })
+  check(
+    'Setelah garis selesai mode gulir aktif agar geser layar tidak menarik garis',
+    scrollAfterLine.locked &&
+      scrollAfterLine.pointerEvents === 'none' &&
+      scrollAfterLine.toggle === 'Gambar' &&
+      scrollAfterLine.hint.includes('Mode gulir'),
+    JSON.stringify(scrollAfterLine)
+  )
+  await page.locator('.measure-input-toggle').click()
+  await page.waitForTimeout(150)
+  const afterToggleDraw = await page.evaluate(() => ({
+    locked: document.querySelector('.measure-viewport')?.classList.contains('is-scroll'),
+    toggle: document.querySelector('.measure-input-toggle')?.textContent?.trim() ?? '',
+    hint: document.querySelector('.measure-hint')?.textContent?.trim() ?? '',
+  }))
+  check(
+    'Tombol Gambar mengembalikan mode tarik garis',
+    afterToggleDraw.locked === false &&
+      afterToggleDraw.toggle === 'Gulir' &&
+      afterToggleDraw.hint.includes('Tarik garis dari ujung ke ujung'),
+    JSON.stringify(afterToggleDraw)
+  )
+  await page.locator('.measure-input-toggle').click()
+  await page.waitForTimeout(150)
   await page.getByRole('button', { name: 'Lihat hasil' }).click()
   await page.waitForTimeout(400)
   const blockedNotice = await page
@@ -1587,10 +1621,12 @@ async function main() {
       viewportHeight: window.innerHeight,
       tabs: [...nav.querySelectorAll('a')].map((link) => ({
         label: link.innerText.trim().replace(/\n+/g, ' '),
+        ariaLabel: link.getAttribute('aria-label') ?? '',
         active: link.getAttribute('aria-current') === 'page',
         href: link.getAttribute('href'),
         minHeight: Math.round(link.getBoundingClientRect().height),
       })),
+      howtoOpen: document.querySelector('.field-howto')?.hasAttribute('open') ?? null,
       overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
       brand: document.querySelector('.field-brand h1')?.textContent ?? '',
       brandEyebrow: Boolean(document.querySelector('.field-brand__eyebrow')),
@@ -1618,18 +1654,23 @@ async function main() {
       bottomNavHome.tabs.length === 3 &&
       bottomNavHome.tabs[0].label.includes('Beranda') &&
       bottomNavHome.tabs[1].label.includes('Sinkron') &&
+      bottomNavHome.tabs[1].ariaLabel.includes('transaksi belum dikirim') &&
       bottomNavHome.tabs[2].label.includes('Perangkat') &&
       bottomNavHome.tabs.every((tab) => tab.minHeight >= 44) &&
       bottomNavHome.tabs[0].active &&
+      bottomNavHome.howtoOpen === false &&
       bottomNavHome.overflow === 0
     ),
     JSON.stringify(bottomNavHome)
   )
 
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+  await page.waitForTimeout(100)
   await page.locator('.field-bottom-nav__tab', { hasText: 'Sinkron' }).click()
   await page.waitForTimeout(450)
   const syncTab = await page.evaluate(() => ({
     hash: window.location.hash,
+    scrollY: Math.round(window.scrollY),
     heading: document.querySelector('.field-tab-head h2')?.textContent ?? '',
     active: document
       .querySelector('.field-bottom-nav__tab.is-active')
@@ -1639,8 +1680,9 @@ async function main() {
     overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
   }))
   check(
-    'Tab Sinkron membuka halaman sinkronisasi yang nyata',
+    'Tab Sinkron membuka halaman sinkronisasi yang nyata dari posisi atas',
     syncTab.hash === '#/sync' &&
+      syncTab.scrollY === 0 &&
       syncTab.heading === 'Kirim data lapangan' &&
       syncTab.active.includes('Sinkron') &&
       syncTab.hasNav &&
@@ -1652,6 +1694,7 @@ async function main() {
   await page.waitForTimeout(450)
   const deviceTab = await page.evaluate(() => ({
     hash: window.location.hash,
+    scrollY: Math.round(window.scrollY),
     heading: document.querySelector('.field-tab-head h2')?.textContent ?? '',
     active: document
       .querySelector('.field-bottom-nav__tab.is-active')
@@ -1666,6 +1709,7 @@ async function main() {
   check(
     'Tab Perangkat membuka kesiapan offline dan aksi data master',
     deviceTab.hash === '#/device' &&
+      deviceTab.scrollY === 0 &&
       deviceTab.heading === 'Data master & sesi' &&
       deviceTab.active.includes('Perangkat') &&
       deviceTab.readiness &&
@@ -1745,13 +1789,25 @@ async function main() {
     panelBack === true && !panelClosed.panel && panelClosed.hash.includes('/item/item-ready'),
     `handled=${panelBack} panel=${panelClosed.panel} hash=${panelClosed.hash}`
   )
+  const itemBeforeBack = (await idbReadAll(page, 'items')).find((row) => row.id === 'item-ready')
   const itemBack = await page.evaluate(() => window.__purchaseHandleBack?.() ?? null)
   await page.waitForTimeout(300)
   const itemBackHash = await page.evaluate(() => window.location.hash)
+  const itemAfterBack = (await idbReadAll(page, 'items')).find((row) => row.id === 'item-ready')
   check(
     'Back Android dari editor item kembali ke detail pembelian',
     itemBack === true && itemBackHash === '#/visit/visit-ready',
     `handled=${itemBack} hash=${itemBackHash}`
+  )
+  check(
+    'Kembali tanpa perubahan tidak menandai barang tersimpan ulang',
+    Boolean(itemBeforeBack) &&
+      itemAfterBack?.version === itemBeforeBack?.version &&
+      itemAfterBack?.updatedAt === itemBeforeBack?.updatedAt,
+    JSON.stringify({
+      before: [itemBeforeBack?.version, itemBeforeBack?.updatedAt],
+      after: [itemAfterBack?.version, itemAfterBack?.updatedAt],
+    })
   )
 
   await page.evaluate(() => {
@@ -1926,6 +1982,49 @@ async function main() {
   await page.getByRole('button', { name: 'Buang draft' }).click()
   await page.waitForTimeout(250)
 
+  // Negara dipilih lewat nama, bukan kode ISO manual
+  await page.getByRole('button', { name: 'Batch baru' }).click()
+  await page
+    .locator('.field-form__field', { hasText: 'Tipe pembelian' })
+    .locator('select')
+    .selectOption('import')
+  await page.waitForTimeout(150)
+  const countrySelect = page.getByLabel('Tambah negara')
+  const countryOptionLabels = await countrySelect.locator('option').allTextContents()
+  check(
+    'Pilihan negara memakai nama negara, bukan kode ISO',
+    countryOptionLabels.includes('China') &&
+      countryOptionLabels.includes('Indonesia') &&
+      !countryOptionLabels.some((label) => label.startsWith('CN ')),
+    countryOptionLabels.slice(0, 5).join(' | ')
+  )
+  await countrySelect.selectOption('CHN')
+  await page.waitForTimeout(250)
+  const countryChips = await page.locator('.field-country-chips').innerText()
+  check(
+    'Negara terpilih tampil sebagai chip nama dan bisa dihapus',
+    countryChips.includes('China') &&
+      (await page.getByRole('button', { name: 'Hapus negara China' }).count()) === 1,
+    countryChips.replace(/\n/g, ' | ')
+  )
+  await page.waitForTimeout(650)
+  const countryDraft = (await idbReadAll(page, 'formDrafts')).find(
+    (draft) => draft.id === 'new:owner-1'
+  )
+  check(
+    'Kode ISO negara tersimpan otomatis di draft',
+    countryDraft?.values?.countries === 'CHN',
+    JSON.stringify(countryDraft?.values?.countries)
+  )
+  await page.getByRole('button', { name: 'Hapus negara China' }).click()
+  await page.waitForTimeout(150)
+  check(
+    'Menghapus chip mengosongkan pilihan negara',
+    (await page.locator('.field-country-chips').count()) === 0
+  )
+  await page.getByRole('button', { name: 'Buang draft' }).click()
+  await page.waitForTimeout(250)
+
   // ===== Tahap 2: Validasi per field dan peringatan duplikat =====
   await page.evaluate(() => {
     window.location.hash = '#/visit/visit-1/item/item-fast'
@@ -2088,6 +2187,7 @@ async function main() {
     `cards=${searchCardTexts.length}`
   )
   await page.locator('.field-chip', { hasText: 'Semua' }).click()
+  await page.locator('.field-filter-dates-more > summary').click()
   const dateInputs = page.locator('.field-filter-dates input')
   await dateInputs.nth(0).fill('2026-12-16')
   await dateInputs.nth(1).fill('2026-12-16')

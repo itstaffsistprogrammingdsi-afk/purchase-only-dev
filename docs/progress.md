@@ -373,3 +373,173 @@ Implementasi enam tahap tanpa approval workflow pembelian. Alur `pending_review`
 - Backup native: tombol `Ekspor backup` memanggil `BackupFilePlugin` dan menulis `dsi-purchase-backup-20261219-1904.json` ukuran 3.807.195 byte (notifikasi 3,6 MB) di `Download/DSI Purchase`; file uji dihapus dan audit uji dibersihkan setelah verifikasi. File picker native memakai `BridgeWebChromeClient.onShowFileChooser` milik Capacitor (ada di dependency).
 - Tab Sinkron menampilkan antrean 3 transaksi nyata berstatus `Belum dikirim` dari data lama; sinkronisasi nyata tidak dijalankan di perangkat agar tidak mengirim data pengguna saat verifikasi.
 - Error console perangkat hanya `404 /favicon.ico` yang sudah diketahui; judul `DSI Purchase`, bottom nav tampil, hash kembali ke beranda.
+
+## Verifikasi mobile setelah pull terbaru (20 Des 2026)
+
+- `git pull --ff-only origin main` majukan `main` dari `4877fe2` ke `6009224` (14 commit: varian & duplikasi, bottom nav, Back Android, draft autosave, retry sinkronisasi, audit, pencarian/filter, backup, versi Android 2.3 / versionCode 14).
+- Build APK debug dari kode terbaru memakai JDK 21 (`bash android/gradlew assembleDebug`, `npm run cap:sync`), lalu `adb install -r` pada Redmi `25062RN2DY` (Android 16, portrait 384×832) tanpa menghapus data. Versi terpasang `2.3 / 14`; data pengguna tetap **5 pembelian, 10 item, 13 foto, 23 pengukuran, 13 master**, IndexedDB v40 dengan store `formDrafts`, `syncJobs`, `auditLog`.
+- Verifikasi perangkat **56/56 check lulus** via WebView DevTools: judul/brand `DSI Purchase`, bottom nav 3 tab + badge `30`, pencarian offline (`lkmmbb` → 1 hasil), filter `Belum terkirim (3)` / `Semua (5)` / `Gagal` / `Terkirim (2)` + `Hapus filter`, tab Sinkron (ringkasan `30 perubahan belum dikirim`, 3 transaksi antrean, tombol `Kirim sekarang` tanpa diklik), tab Perangkat (backup/pemulihan, kesiapan offline, ringkasan data), detail `hjb` (header `Kembali`, timeline `Jejak perubahan` menampilkan audit), editor barang (varian/dropdown + aksi `Duplikat sebagai varian lain`), draft autosave `Tersimpan lokal` + simpan cepat lewat tombol Kembali/handler Back + pemulihan `Lanjutkan draft` + `Hapus draft`, ekspor backup native `dsi-purchase-backup-*.json` (3.807.195 byte) di `Download/DSI Purchase` lalu file/audit uji dibersihkan, tanpa overflow horizontal di semua layar, tanpa error console/runtime dan tanpa request mutasi API.
+- Handler Back Android (`window.__purchaseHandleBack`) diverifikasi untuk tab Perangkat → Beranda, editor barang → detail, detail → Beranda, draft form cepat, dan `false` di Beranda. Injeksi tombol fisik via `adb shell input keyevent` ditolak kebijakan keamanan perangkat (perlu izin `INJECT_EVENTS`), sehingga dispatch native `MainActivity` tidak diulang; kode native tidak berubah dari build sebelumnya.
+- Temuan & perbaikan: posisi scroll halaman sebelumnya terbawa saat berpindah tab bottom nav (judul tab Sinkron/Perangkat tertutup di atas). Ditambahkan reset `window.scrollTo({ top: 0, left: 0 })` saat `route` berubah di `inertia/offline/app.tsx`; asersi `scrollY === 0` ditambahkan pada pemeriksaan tab di `tests/e2e/field_flow.cjs`. APK dibangun ulang, dipasang ulang, dan 56/56 check perangkat diulang lulus.
+- Verifikasi akhir: `npm run typecheck` lulus; `npm run lint` 0 error (4 warning lama); `npm test` **261 test lulus**; `npm run build:native` lulus; E2E `field_flow.cjs` **103/103 check lulus**. Data pengguna dikembalikan ke baseline (tanpa draft/audit/backup uji), rotasi layar perangkat dipulihkan ke setelan awal.
+
+## Optimasi APK (20 Des 2026)
+
+### Perubahan
+
+- **Beranda lebih ringkas:** panduan `3 langkah mudah` menjadi `<details>` yang otomatis terbuka hanya saat belum ada pembelian dan terlipat saat daftar pembelian sudah ada. Tinggi dokumen beranda di 384×832 turun dari 1383 px menjadi 1179 px; kartu pembelian pertama mulai di 651 px (terlihat dalam viewport 832 px).
+- **Badge Sinkron konsisten:** badge bottom nav kini memakai jumlah transaksi belum dikirim (sama dengan filter `Belum terkirim (3)`), bukan jumlah baris perubahan (30). Tab Sinkron tetap menampilkan `30 perubahan belum dikirim`; aria-label menjadi `Sinkron, 3 transaksi belum dikirim`.
+- **Query IndexedDB lebih hemat:** `localDraftSummaries()` tidak lagi memanggil `photos.toArray()` (yang membaca seluruh record/Blob foto); jumlah foto dihitung lewat indeks `itemId` per pembelian. `pendingSyncCount()` memakai indeks `syncState` + filter dirty alih-alih `toArray()` seluruh tabel. `recordAudit()` membatasi 500 entri per pemilik (menghapus yang tertua).
+- **Verifikasi salinan foto lebih cepat:** `PhotoBackupPlugin.verifyPhoto` dan `findPhoto` memakai pemeriksaan header gambar (`inJustDecodeBounds`) setelah SHA-256 + ukuran cocok; `savePhoto` tetap melakukan decode penuh saat menulis/memverifikasi file baru. Verifikasi 9 foto pada detail `hjb` selesai ±306 ms termasuk navigasi.
+- **Editor barang tidak menyimpan ulang tanpa perubahan:** `flushAndBack` dan cleanup unmount membandingkan form dengan snapshot terakhir yang tersimpan; membuka barang lalu kembali (atau setelah autosave) tidak menaikkan versi/menandai dirty ulang. Dicek di E2E dan perangkat (`items` sebelum/sesudah identik).
+- **Keamanan/backup:** `AndroidManifest.xml` memakai `android:allowBackup="false"` agar data offline/token tidak ikut backup cloud OS (backup aplikasi tetap tersedia lewat menu Perangkat).
+- Pemisahan chunk dinamis (lazy load layar ukur/kamera/backup) sempat dicoba dan dibatalkan karena E2E offline memuat ulang aplikasi tanpa service worker sehingga chunk dinamis gagal dimuat; aset APK tetap satu bundle agar tahan offline.
+
+### Verifikasi
+
+- `npm run typecheck` lulus; `npm run lint` 0 error (4 warning lama); `npm test` **261 test lulus**; `npm run build:native` lulus; E2E `field_flow.cjs` **104/104 check lulus** (termasuk panduan terlipat, aria-label transaksi, reset scroll, dan kembali tanpa menyimpan ulang).
+- APK debug **2.3 / versionCode 14** (`sha256 f854d0be…1ac27b1`) dibangun ulang, dipasang `adb install -r` di Redmi `25062RN2DY` tanpa menghapus data; `allowBackup=false` terverifikasi di manifest APK.
+- Verifikasi perangkat **59/59 check lulus**: data tetap 5 pembelian/10 item/13 foto/23 pengukuran/13 master, panduan terlipat (`open=false`), badge `3` konsisten dengan filter `Belum terkirim (3)`, ekspor backup native tetap berjalan (3,6 MB, file/audit uji dibersihkan), buka–kembali barang tanpa menyimpan ulang, semua layar tanpa overflow/error console, tanpa mutasi API.
+- Pengukuran ulang perangkat: cold start **±1,3–1,6 dtk** (sebelumnya ±1,9 dtk), memori PSS **±159 MB** (sebelumnya ±168 MB); verifikasi 9 foto detail **±306 ms**. Data pengguna kembali ke baseline dan rotasi layar dipulihkan.
+
+## Perbaikan tiga temuan lapangan (20 Des 2026)
+
+### 1. Negara pada pembelian baru
+
+- Penyebab: form pembelian baru masih meminta ketikan kode ISO 3 huruf manual, padahal `shared/countries.ts` sudah menyediakan daftar negara.
+- Perbaikan: field **Negara asal** kini memakai dropdown nama negara (urut abjad, bisa lebih dari satu) dan menampilkan negara terpilih sebagai chip yang bisa dihapus. Kode ISO tetap disimpan otomatis di `countries` dan draft. Pesan validasi diubah menjadi “Batch impor membutuhkan minimal satu negara asal.”
+- Verifikasi perangkat: pilihan menampilkan `China`, `Indonesia`, dll.; memilih China menampilkan chip `China ×` dan menyimpan `CHN`; hapus chip mengosongkan pilihan. E2E menambah 4 check negara (108/108 lulus).
+
+### 2. Pengambilan foto lama
+
+- Investigasi perangkat dengan item uji terisolasi: kamera terbuka ±464 ms, ambil foto → layar review ±649 ms, setelah konfirmasi foto tampil tersimpan ±12 ms, verifikasi salinan Galeri selesai ±120 ms. Jalur simpan tidak lagi menunggu penyalinan Galeri.
+- Perbaikan: loop cek kartu live dihentikan selama proses ambil foto (`captureBusyRef`), foto disimpan lokal lebih dulu dan langsung ditampilkan/diumumkan, lalu penyalinan + verifikasi Galeri (`ensurePhotoCopy fresh`) berjalan di latar belakang dengan status `Menyalin ke Galeri…` dan pembaruan `salinan Galeri terverifikasi`/error saat selesai. Tile menampilkan `Memeriksa salinan…` sampai hasil latar belakang masuk; jika aplikasi ditutup, verifikasi saat buka berikutnya tetap merekonsiliasi.
+- Verifikasi perangkat: foto uji 48 KB tampil segera (`12 ms`), salinan Galeri terverifikasi `120 ms`, file ada di `Pictures/Pembelian Lapangan`; data/file uji dibersihkan.
+
+### 3. Hasil ukur meleset (diameter 3,44 vs 3 cm; tinggi 7,76 vs 12 cm)
+
+- Bukti diambil dari foto dan record pengukuran pengguna di IndexedDB:
+  - **Tinggi:** kartu pada foto sebenarnya terdeteksi potret (sisi atas = sisi pendek 53,98 mm), tetapi record menyimpan `referenceSide: "long"` karena pilihan manual sisi kartu yang salah. Dengan pemetaan otomatis yang benar, garis tinggi botol yang sama menghasilkan **122,9 mm** (vs 120 mm, galat 2,9 mm ≤ 4 mm), bukan 77,6 mm.
+  - **Diameter:** sisi acuan otomatis sudah benar, tetapi kartu dipegang di bidang/jarak yang berbeda dari permukaan tutup botol (kartu lebih jauh dari kamera), sehingga homografi ekstrapolasi membesar **34,4 mm** vs 30 mm. Indikator hijau kamera hanya memvalidasi bentuk kartu, bukan kesamaan bidang/jarak dengan barang.
+- Perbaikan:
+  - `shared/measure/geometry.ts`: helper `referenceSideForQuad` dipakai bersama oleh `referenceCornersForQuad` dan layar ukur; untuk kartu terdeteksi, sisi acuan **selalu dihitung otomatis** dari geometri quad. Tombol pilih sisi manual dihapus untuk kartu terdeteksi dan diganti info read-only “Sisi atas kartu = sisi pendek/panjang”. Pilihan manual tetap ada hanya untuk garis kartu manual.
+  - Panduan kamera, layar ukur, panduan 4 layar, dan konfirmasi diubah dari “datar sebidang / jangan berdiri” menjadi **“sejajar & sama jauh dari kamera”**: kartu boleh mendatar atau tegak selama sejajar dengan sisi yang diukur, tetapi tidak boleh di depan/belakang barang. Label konfirmasi menjadi “Kartu sejajar dengan sisi barang & sama jauh dari kamera.”
+  - Unit test regresi memakai sudut kartu dan garis tinggi dari foto pengguna: `referenceSideForQuad` = `short`, hasil 122,9 mm (galat ≤ 4 mm). Pengukuran lama pengguna tidak diubah otomatis; perlu diukur ulang setelah perbaikan.
+- Verifikasi perangkat memakai salinan item + foto asli pengguna: layar ukur menampilkan acuan otomatis “sisi pendek (5,4 cm)” tanpa tombol manual, tinggi terukur **12,29 cm** (galat 2,9 mm), tersimpan `referenceSide: "short"`.
+
+### Verifikasi akhir
+
+- `npm run typecheck` lulus; `npm run lint` 0 error (4 warning lama); `npm test` **262 test lulus**; `npm run build:native` lulus; E2E `field_flow.cjs` **108/108 check lulus**.
+- APK debug **2.4 / versionCode 15** (`sha256 0e782e5c…3b0887e7d`) dibangun ulang, dipasang `adb install -r` pada Redmi `25062RN2DY` tanpa menghapus data; baseline data pengguna (6 pembelian, 12 barang, 15 foto, 25 pengukuran, 13 master) tetap utuh dan seluruh data/berkas uji dibersihkan. Manual book `.md`, `.html`, dan `.pdf` diperbarui mengikuti panduan sejajar/sama jauh dan pemilih negara.
+
+
+## Alur ukur garis lebih cepat & aman digulir (20 Des 2026)
+
+- **Auto lanjut garis:** di mode **Garis kartu manual**, setelah garis kartu selesai (panjang valid ≥8% lebar foto) `onPointerUp` langsung memindahkan `step` dari `card` ke `object`; tombol **Lanjut ke barang** tidak perlu diklik (tombol berubah menjadi **Lihat hasil**). Garis kartu tetap bisa diubah ujungnya di langkah barang karena handle-nya tetap tampil dan bisa diseret.
+- **Mode gulir anti garis tak sengaja:** ditambahkan tombol toggle **Gulir/Gambar** (target sentuh 44 px) di pojok kanan atas foto. Saat mode gulir aktif, `.measure-viewport.is-scroll` memakai `pointer-events:none` + `touch-action:pan-y` sehingga geser layar tidak menciptakan/menggeser garis; tombol berubah menjadi **Gambar** untuk kembali ke mode tarik garis. Mode gulir otomatis aktif setelah garis barang selesai, dan otomatis tidak dapat menggambar saat step hasil (`result`). Pinch/geser foto tetap lewat mode gambar + tombol **Geser foto**. Hint baris status menjelaskan mode gulir.
+- **Verifikasi otomatis:** `npm run typecheck` lulus; `npm run lint` 0 error (4 warning lama); `npm test` **262 test lulus**; `npm run build:native` lulus; E2E `field_flow.cjs` **110/110 check lulus** (termasuk check mode gulir otomatis, computed `pointer-events:none`, toggle kembali ke mode gambar).
+- **Perangkat Redmi `25062RN2DY`:** APK debug **2.5 / versionCode 16** (`sha256 37854382…c02874a1`) dipasang `adb install -r` tanpa menghapus data; baseline pengguna utuh (**6 pembelian, 13 barang, 17 foto, 27 pengukuran, 13 master**). Verifikasi 8/8 check: tombol **Gulir** tersedia, selesai garis kartu manual otomatis lanjut ke garis barang (`Lihat hasil` muncul, `Lanjut ke barang` hilang), selesai garis barang otomatis mode gulir (`pointer-events:none`, `touch-action:pan-y`, tombol `Gambar`, hint mode gulir), tombol **Gambar** mengembalikan mode tarik garis, target sentuh 44 px, data tidak berubah, tanpa error console. Manual book `.md`, `.html`, `.pdf` diperbarui.
+
+
+## Penerapan ke perangkat Infinix X6532 (20 Des 2026)
+
+- Pengguna berpindah perangkat ke **Infinix X6532 (Infinix SMART 9, Android 14, 720×1600, CSS 360×800)**; perangkat terdeteksi via adb dan sebelumnya masih memakai APK **2.2/13** dengan IndexedDB v20 (1 pembelian `Cbcbcb`, 1 barang, 2 foto, 13 master, 0 pengukuran).
+- APK debug **2.5 / versionCode 16** (`sha256 37854382…c02874a1`) dipasang `adb install -r` tanpa menghapus data. Migrasi Dexie v20 → v40 berhasil (store `formDrafts`, `syncJobs`, `auditLog` ditambahkan); data lama tetap utuh: **1 pembelian, 1 barang, 2 foto, 13 master**, `syncJobs` 1 transaksi belum dikirim, `auditLog`/`formDrafts` 0.
+- Verifikasi perangkat **22/22 check lulus** via WebView DevTools:
+  - Viewport 360×800, judul & brand `DSI Purchase`, bottom nav 3 tab + badge `1` konsisten dengan filter, panduan 3 langkah terlipat, pencarian `Cbcbcb` menemukan 1 hasil, tab Sinkron & Perangkat tanpa overflow horizontal.
+  - Ekspor backup native Infinix berhasil (`dsi-purchase-backup-20261220-2051.json`, 512.608 byte) di `Download/DSI Purchase`; file uji dihapus.
+  - Form pembelian baru: pemilih negara berbasis nama (`China`, `Indonesia`, …), chip `China`, draft menyimpan kode ISO `CHN`; draft uji dibuang.
+  - Detail pembelian lama & editor barang tampil tanpa overflow; buka-tutup layar ukur memakai salinan item+foto: tombol **Gulir** 44 px, garis kartu manual otomatis lanjut ke garis barang (`Lihat hasil` muncul, `Lanjut ke barang` hilang), selesai garis barang otomatis mode gulir (`pointer-events:none`, `touch-action:pan-y`), toggle **Gambar** mengembalikan mode tarik garis.
+  - Kamera dalam aplikasi terbuka **369 ms**, stream **1200×1600** (`readyState=4`), stage **360×480** di tengah pratinjau penuh 360×800, tombol ambil 70 px dari bawah, tanpa overflow. Ambil foto uji (84 KB) → review 1.914 ms; setelah konfirmasi foto tampil tersimpan **72 ms** dan salinan Galeri terverifikasi di latar belakang **276 ms**; file `pembelian-*.jpg` ada di `Pictures/Pembelian Lapangan` lalu dihapus.
+  - Back fisik via `adb shell input keyevent 4` dari tab Sinkron kembali ke Beranda dan aplikasi tetap foreground (Infinix mengizinkan injeksi input, berbeda dari MIUI Redmi).
+  - Data pengguna dan artefak uji kembali ke baseline (**1 pembelian, 1 barang, 2 foto, 13 master**), tanpa error console. Forward adb dibersihkan; rotasi tetap portrait 0/0.
+
+
+## Perbaikan UI/UX bertahap (20 Des 2026)
+
+- **Fondasi token & tema:** `inertia/css/app.css` menjadi sumber token global (warna light/dark, `--on-accent`, `--on-danger`, spacing 4px, skala teks 12–30, durasi/easing, focus, reduced-motion); `inertia/lib/design_tokens.ts` disinkronkan dengan `inertia/lib/theme.ts` dan `inertia/app.tsx`; dokumentasi token ditulis di `DESIGN.md`.
+- **Mode gelap aplikasi offline/APK:** `inertia/offline/theme.ts` + `main.tsx` menerapkan tema tersimpan (`localStorage: dsi-purchase-theme`) atau `prefers-color-scheme`; toggle 44px di header offline, meta `theme-color` mengikuti tema, preferensi sistem diikuti saat belum ada pilihan manual.
+- **Aksesibilitas & interaksi:** menghapus `autoFocus` di form pembelian mobile dan login web; mengganti `<Link><Button>` bersarang di Dashboard, detail Purchase Batch, dan halaman error; memperbaiki label/id ganda `FilterBar` mobile; menambah `role="img"` pada placeholder produk Master Data.
+- **Dialog & konfirmasi offline:** `inertia/offline/confirm_dialog.tsx` (alertdialog dengan focus trap, Escape, pengembalian fokus, status sibuk, aman untuk error sinkron) menggantikan `window.confirm` pada hapus pembelian, hapus barang, hapus foto, dan lanjut tanpa foto; `inertia/offline/dialog_focus.ts` menambah focus trap/Escape untuk kamera dan panduan ukur.
+- **Kepadatan & keterbacaan mobile:** skala font offline minimum 11px untuk label/badge (bacaan ≥12px); banner notice sukses auto-dismiss 4,5 detik; hero Beranda dipadatkan saat sudah ada draft; rentang tanggal filter dilipat ke `<details>`; panduan kamera compact menyesuaikan layar 320×568 tanpa memotong area barang.
+- **Verifikasi:** `npm run typecheck` lulus; `npm run lint` 0 error (4 warning lama); `npm test` **262 test lulus**; `npm run build` & `npm run build:native` lulus; E2E `field_flow.cjs` **110/110 check lulus**; verifikasi Playwright tema offline light/dark 360×800 & 320×568 (toggle 44×44, persistensi reload, `meta theme-color`, tanpa overflow, kontras tombol primary dark 8,45:1).
+- **APK & perangkat Infinix X6532:** JDK 21 Temurin `21.0.13.1` diunduh ke `~/.gradle/jdks/temurin-21`; APK debug **2.5 / versionCode 16** (`sha256 d9b3c68b…1320`) dibangun ulang dan dipasang `adb install -r` tanpa menghapus data. Verifikasi WebView: toggle tema 44×44 → dark (`#0e1412`, teks `#e8ede8`, tombol primary `#0b1512` di `#5bc0a8`, `meta theme-color #0e1412`, tanpa overflow), preferensi kembali ke awal (`localStorage` kosong), detail `Cbcbcb` tanpa overflow, dialog **Hapus pembelian** `role=alertdialog` fokus di dalam dialog dan tertutup dengan Escape; data baseline tetap **1 pembelian, 1 barang, 2 foto, 13 master, 1 syncJob**.
+
+
+## Perbaikan gap teknis — resume status produk baru (20 Des 2026)
+
+- **Konteks:** audit business logic menemukan tombol `Periksa status` pada pembelian berstatus `pending_review` tidak mengirim flag `resume`, sehingga bila auto-resume server gagal, submit berikutnya hanya mengembalikan respons tersimpan.
+- **Perubahan:** `inertia/offline/api.ts` menerima `resume?: boolean`; `inertia/offline/app.tsx` mengirim `resume: true` saat `submitStatus` lokal `pending_review`; `app/controllers/purchasing_capture_controller.ts` meneruskan `resume` (boolean atau string `'true'`) ke `PurchasingCaptureSubmitService.submitVisit`. Submit biasa tetap mengembalikan respons tersimpan untuk link `pending_review`; resume mengevaluasi ulang request produk (finalized bila `fulfilled`, conflict bila ditolak) sehingga pembelian bisa diperbaiki.
+- **Test regresi:** `tests/functional/purchasing_capture_finalize.spec.ts` menambah skenario request dipenuhi tanpa auto-resume: submit tanpa `resume` tetap `pending_review`, submit dengan `resume: true` menjadi `finalized` dan menautkan capture item ke purchase detail.
+- **Dokumentasi:** `docs/business-logic.md` diperbarui (alur submit, evolusi aturan, daftar batasan).
+- **Verifikasi:** `npm run typecheck` lulus; `npm run lint` 0 error (4 warning lama); `npm test` **263 test lulus**; `npm run build` lulus; `npm run build:native` lulus; E2E `field_flow.cjs` **110/110 check lulus**. APK debug **2.5 / versionCode 16** (`sha256 d391ee76…31078f`) dibangun ulang dengan `cap:sync` + `assembleDebug`; belum dipasang ulang ke perangkat.
+
+
+## Perbaikan cek tepi kartu nyata (21 Des 2026)
+
+- **Konteks uji langsung Infinix X6532:** kamera dalam aplikasi stream `1200×1600` 30 fps; kartu terdeteksi otomatis ~81% yakin, cek ukuran dan bentuk lolos, tetapi status live tetap kuning “Kartu terdeteksi — periksa posisi”. Analisis frame nyata menunjukkan `maxResidual` tepi 1,677 (sisi atas/bawah kontras belang di depan monitor/box); ambang pass lama `1,2` membuat kartu nyata yang jelas selalu berstatus *warn* padsahal `maxResidual` masih di bawah ambang fail `2,2`.
+- **Perubahan:** `shared/measure/placement.ts` melonggarkan ambang pass `maxResidual` dari `1,2` menjadi `1,8`; ambang gagal tetap `2,2`, dan ambang coverage/polarity tidak diubah. Kartu dengan tepi sedikit bergelombang/lembut kini dapat berstatus hijau; kuad yang tidak sejajar tetap diblokir.
+- **Test regresi:** `tests/unit/measure_placement.spec.ts` menambah kasus kartu dengan tepi sedikit bergelombang namun jelas; ketiga cek harus `pass`.
+- **Verifikasi:** `npm run typecheck` lulus; `npm run lint` 0 error (4 warning lama); `npm test` **264 test lulus**; `npm run build:native` lulus; E2E `field_flow.cjs` **110/110 check lulus**. Frame nyata kartu yang sebelumnya *warn* kini `complete:pass shape:pass edges:pass`. APK debug **2.5 / versionCode 16** (`sha256 720010934…724a81`) dibangun ulang dan dipasang `adb install -r` di Infinix X6532 tanpa menghapus data.
+
+
+## Perbaikan “Perlu dilengkapi” tersangkut karena pengukuran stale lama (21 Des 2026)
+
+- **Laporan lapangan:** pembelian `Cbcbcb` tetap berstatus **Perlu dilengkapi** meski foto diambil ulang dan dimensi sudah diukur ulang; antrean menampilkan `CI Product: 4 pengukuran perlu diulang karena foto berubah`.
+- **Akar masalah:** `assessVisitCompleteness` dan `ItemEditor` menghitung **semua** baris measurement ber-flag `stale` untuk target aktif. Baris stale lama dari foto yang sudah dihapus/diganti tetap tersimpan di IndexedDB; setelah pengguna mengukur ulang dan menghasilkan measurement non-stale baru, baris lama tetap dihitung sehingga item tidak pernah dianggap siap. Baris `length` sisa bentuk lama juga ikut terhitung pada item berbentuk tabung.
+- **Perbaikan:** `shared/measure/workflow.ts` menambah `staleMeasurementKindCount` yang hanya menghitung stale yang (a) relevan dengan bentuk saat ini, (b) sesuai target aktif, dan (c) masih menjadi measurement terbaru untuk kind tersebut; measurement non-stale yang lebih baru mengabaikan stale lama. `inertia/offline/completeness.ts` dan `inertia/offline/item_editor.tsx` memakai fungsi tersebut (editor juga memakai bentuk tersimpan saat menghitung notifikasi stale).
+- **Test regresi:** `tests/unit/measure_workflow.spec.ts` menambah kasus stale yang sudah digantikan measurement baru, kind tidak relevan (length pada tabung), target lain, dan stale yang masih terbaru.
+- **Verifikasi perangkat Infinix X6532:** APK debug **2.5 / versionCode 16** (`sha256 155b51f6…c8c095`) dipasang `adb install -r` tanpa menghapus data. Pembelian `Cbcbcb` kini **Siap dikirim**, tanpa issue, kedua item berstatus **Siap**, checklist semua siap, tombol **Selesaikan Pembelian** aktif; editor barang tabung menampilkan `Ukuran 2/2` (4,5 × 25,5 cm) tanpa peringatan “Foto diambil ulang…”. Data pengguna tidak diubah.
+- **Verifikasi otomatis:** `npm run typecheck` lulus; `npm run lint` 0 error (4 warning lama); `npm test` **265 test lulus**; `npm run build` lulus; `npm run build:native` lulus; E2E `field_flow.cjs` **110/110 check lulus**.
+
+
+## Perbaikan gagal sinkron — migrasi varian belum ada di DB debug (21 Des 2026)
+
+- **Laporan lapangan:** sinkronisasi pembelian `Cbcbcb` gagal dengan pesan **“Internal server error”**; job sinkron berstatus `failed` (`attempts: 3`, `lastFailureKind: transient`).
+- **Investigasi:** log `purchase-only.service` di server debug menunjukkan `DatabaseError 42703: column "variant_id" of relation "purchasing_capture_items" does not exist` pada `PUT /api/mobile/capture/items/:id`. Pengecekan schema `purchase_only` menunjukkan tabel `product_variants` juga belum ada. Kode server sudah versi varian, tetapi migrasi `1796948600004_add_product_variants.ts` belum diterapkan ke database debug (karena migration debug dijalankan manual dan `adonis_schema` kosong).
+- **Perbaikan server:** menerapkan migrasi varian secara idempoten ke database debug `purchase_only` dalam satu transaksi: membuat tabel `product_variants` + unique `(product_id, name)` + index `product_id`; menambah kolom `purchasing_capture_items.variant_id`; menambah FK `ON DELETE SET NULL` dan index `variant_id`.
+- **Perbaikan klien terkait:** `pendingSyncCount` di `inertia/offline/sync.ts` tidak lagi menghitung measurement `stale` (yang memang dilewati `sync_queue`), sehingga setelah sinkron berhasil tab Sinkron tidak menampilkan sisa “perubahan belum dikirim” palsu.
+- **Verifikasi perangkat Infinix X6532:** setelah migrasi DB diterapkan, tombol **Coba lagi** mengirim 2 item, 4 foto, dan 8 ukuran dengan seluruh respons **200**; job menjadi `sent` (`attempts: 0`, `lastError: null`), tab Sinkron menampilkan **“Semua perubahan sudah terkirim”**, dan detail `Cbcbcb` menampilkan status **Siap dikirim** dengan badge **Terkirim** tanpa notice error serta tombol **Selesaikan Pembelian** aktif. Data lokal tetap 1 pembelian, 2 barang, 4 foto; pengguna belum menekan finalisasi.
+- **APK:** debug 2.5 / versionCode 16 (`sha256 4a5ce0fd…729f05ce`) dibangun ulang dan dipasang `adb install -r`; data tidak dihapus.
+- **Verifikasi otomatis:** `npm run typecheck` lulus; `npm run lint` 0 error (4 warning lama); `npm test` **265 test lulus**; `npm run build` lulus; `npm run build:native` lulus; E2E `field_flow.cjs` **110/110 check lulus**.
+
+
+## Uji semua fitur sebelum demo (21 Des 2026)
+
+- **Perbaikan ditemukan saat pengujian:**
+  - `inertia/offline/measure_screen.tsx`: viewport foto otomatis digulir ke tampilan awal saat layar ukur pertama dibuka dan setelah panduan ditutup, sehingga foto terlihat tanpa scroll manual di layar 390×844 (sebelumnya `top=841` pada viewport 844 px).
+  - `inertia/offline/runtime.ts` (`webUrl`), `inertia/offline/app.tsx`, `inertia/offline/visit_detail.tsx`: tautan **Buka pembelian** dan **Kembali ke Pembelian** dari APK memakai URL server absolut, bukan origin lokal `https://localhost`; sebelumnya tombol di APK hanya memuat ulang shell offline lokal. Diuji di Infinix: tombol **Buka pembelian** kini membuka Chrome ke URL aplikasi utama.
+  - `tests/e2e/measure.cjs` diselaraskan dengan UX terkini: fallback garis kartu manual diklik setelah memilih foto, mode presisi memakai foto Depan, bentuk Bola dipilih sebelum membuka layar ukur, sync memakai tab **Sinkron** + **Kirim sekarang**, dan uji offline memakai item tabung yang fotonya masih lengkap.
+- **Hasil pengujian otomatis:**
+  - `npm run typecheck` lulus; `npm run lint` 0 error (4 warning lama).
+  - `npm test` **265 test lulus** (unit, functional, integration).
+  - `npm run build` dan `npm run build:native` lulus.
+  - E2E `tests/e2e/field_flow.cjs`: **110/110 check lulus**.
+  - E2E `tests/e2e/measure.cjs` terhadap build produksi lokal + `purchase_test` (dengan service worker offline aktif): **35/35 check lulus**, termasuk mode garis/presisi, target/bentuk, koreksi manual, stale, sync idempoten, dan panduan offline.
+  - Smoke web Playwright terhadap build produksi lokal terbaru (login web + 9 halaman utama, desktop 1440 px & mobile 390 px): **43/43 check lulus** — semua halaman 200, tanpa pageerror/console error, tanpa overflow horizontal, toggle dark mode berubah ke `rgb(14, 20, 18)`, label FilterBar mobile terhubung ke `<input>`, halaman 404 valid, route `/purchasing/offline` menyajikan shell lapangan.
+- **Hasil pengujian perangkat Infinix X6532 (APK 2.5/16 `sha256 29eea49d…da649b`):** data baseline utuh (**1 pembelian `Cbcbcb` berstatus `finalized`, 2 barang, 4 foto, 12 pengukuran, 13 master, job sinkron `sent`**); Beranda, tab Sinkron (“Semua perubahan sudah terkirim”), tab Perangkat (kesiapan offline, data master, backup), dan detail `Cbcbcb` (Pembelian selesai, badge Terkirim, tanpa issue/overflow, item read-only) lulus; toggle dark mode perangkat lulus; tidak ada error console/runtime.
+- **Catatan deploy:** instance debug Sumopod sudah memiliki migrasi varian dan database sinkron untuk APK; build web/PWA di server debug masih build 19 Des, jadi jika demo web memakai URL debug, deploy ulang build terbaru perlu dilakukan (belum dilakukan pada sesi ini).
+
+
+## Deploy build terbaru ke debug Sumopod (21 Des 2026)
+
+- **Deploy:** `rsync` working tree terbaru (exclude `.git`, `node_modules`, `build`, `.adonisjs`, `storage`, `tmp`, `public/assets`, `public/uploads`, `.env*`) ke `/var/www/purchase-only/`; `chown -R purchaseonly:purchaseonly .`; `npm ci --no-audit --no-fund`; `node ace codegen`; `npm run build`; `systemctl restart purchase-only.service`. Service `active`, `login_http=200` di `127.0.0.1:3336`.
+- **Verifikasi HTTPS debug (`https://purchase-only.103-42-244-197.sslip.io`):**
+  - Smoke web Playwright (login + 9 halaman utama desktop/mobile 390, dark mode, FilterBar mobile, 404, shell offline): **43/43 check lulus**, tanpa pageerror/console error dan tanpa overflow.
+  - E2E `tests/e2e/measure.cjs` terhadap PWA HTTPS debug (service worker offline aktif): **35/35 check lulus**.
+  - Log `purchase-only.service` bersih setelah restart; tidak ada error baru.
+- **Status:** build web/PWA debug kini memuat perubahan terbaru (UI/UX, token/tema, resume `pending_review`, perbaikan stale, auto-scroll layar ukur, `webUrl` APK). Database debug `purchase_only` sudah memuat migrasi `product_variants`; data demo `Cbcbcb` tetap final.**
+
+
+## Ganti palet hijau/teal ke Ink blue ledger (21 Des 2026)
+
+- **Keputusan:** mengganti seluruh aksen hijau/teal dan neutral tint hijau dengan palet **Ink blue ledger** — kertas hangat `#F4F1E9`, card `#FFFDF9`, ink `#211B18`, primary `#2F4A6D` (light) / `#A7C0E0` (dark), sidebar `#141C27` / `#0B1119`, brass `#7A4E12` / `#D8A04A`. Alasan: tenang untuk tim purchasing lapangan, kontras tinggi di luar ruangan, dan tidak bentrok dengan warna status sukses/warning/danger.
+- **Implementasi:**
+  - Token global di `inertia/css/app.css`, cermin TS di `inertia/lib/design_tokens.ts`, dan AntD di `inertia/lib/theme.ts` (termasuk override algoritma dark agar `colorPrimary` tetap `#A7C0E0`, bukan hasil turunan algorithm).
+  - Offline/APK: `inertia/offline/offline.css` (gradient wash, scrim, shadow), `inertia/offline/capture.css` (latar gelap/overlay/fallback netral; warna semantik hijau/kuning/merah pengukuran dipertahankan), `inertia/offline/measure_screen.tsx` (latar loupe), `inertia/offline/theme.ts` (`meta theme-color` `#14110f` dark / `#141c27` light).
+  - Aset & shell: `public/favicon.svg`, `public/offline-icon-192.png`, `public/offline-icon-512.png`, `public/offline.webmanifest`, `resources/views/inertia_layout.edge`, `resources/views/offline.edge`, `native/index.html`; cache service worker dinaikkan ke `purchase-field-shell-v2`.
+  - Dokumentasi: `DESIGN.md`, `docs/business-logic.md`, `docs/ui-audit.md`.
+- **Kontras (WCAG AA, semua lolos):** tombol utama light **8,90:1**, dark **9,57:1**; teks utama di paper **15,07:1** / **15,18:1**; muted di paper **5,29:1** / di card dark **6,70:1**; semantic light **5,64–6,45:1**, dark **8,30–8,96:1**.
+- **Verifikasi otomatis:** `npm run typecheck` lulus; `npm run lint` 0 error (4 warning lama); `npm test` **265 test lulus**; `npm run build` dan `npm run build:native` lulus; E2E `field_flow.cjs` **110/110 check lulus**; E2E `measure.cjs` terhadap PWA HTTPS debug **35/35 check lulus**; smoke warna web + offline terhadap debug **15/15 check lulus** (light paper `rgb(244,241,233)`, sidebar `rgb(20,28,39)`, primary `rgb(47,74,109)`; dark paper `rgb(20,17,15)`, sidebar `rgb(11,17,25)`, primary `rgb(167,192,224)`; offline `--accent #2f4a6d`; tanpa overflow/console error).
+- **APK & perangkat:** APK debug **2.5 / versionCode 16** (`sha256 f11ff0acad6d815a671dd24087971f63d39879e970ae129d2308c9901d9afd41`) dipasang `adb install -r` di Infinix X6532 tanpa menghapus data (pembelian `Cbcbcb` tetap ada); toggle light/dark dicek via screenshot perangkat — dark memakai paper `#14110F`, tombol primary `#A7C0E0`, nav aktif navy.
+- **Deploy:** build terbaru dideploy ke debug Sumopod (`https://purchase-only.103-42-244-197.sslip.io`), service `active`, `login_http=200`, log bersih.

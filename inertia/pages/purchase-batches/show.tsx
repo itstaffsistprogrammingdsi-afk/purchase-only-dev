@@ -3,8 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Button, Image, Progress, Skeleton, Tabs } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { ArrowLeft } from 'lucide-react'
-import { Link } from '@adonisjs/inertia/react'
-import { usePage } from '@inertiajs/react'
+import { router, usePage } from '@inertiajs/react'
 import Page from '~/components/page'
 import AppLayout from '~/layouts/app'
 import DataTable from '~/components/data_table'
@@ -238,9 +237,9 @@ export default function PurchaseDetailPage() {
       width: 90,
       align: 'right',
       render: (_, row) => (
-        <Link href={`/supplier-purchases?purchase=${row.id}`}>
-          <Button size="small">Buka</Button>
-        </Link>
+        <Button size="small" onClick={() => router.visit(`/supplier-purchases?purchase=${row.id}`)}>
+          Buka
+        </Button>
       ),
     },
   ]
@@ -296,9 +295,9 @@ export default function PurchaseDetailPage() {
       title={title}
       description="Pantau penerimaan, sisa, penyimpanan, marking code, dan riwayat audit untuk purchase ini."
       actions={
-        <Link href="/purchase-batches">
-          <Button icon={<ArrowLeft size={16} />}>Kembali ke batch</Button>
-        </Link>
+        <Button icon={<ArrowLeft size={16} />} onClick={() => router.visit('/purchase-batches')}>
+          Kembali ke batch
+        </Button>
       }
     >
       {detail.isError && (
@@ -482,9 +481,11 @@ export default function PurchaseDetailPage() {
                           </div>
                         </div>
                         <div className="data-card__actions">
-                          <Link href={`/supplier-purchases?purchase=${row.id}`}>
-                            <Button>Buka pembelian</Button>
-                          </Link>
+                          <Button
+                            onClick={() => router.visit(`/supplier-purchases?purchase=${row.id}`)}
+                          >
+                            Buka pembelian
+                          </Button>
                         </div>
                       </>
                     )}
@@ -532,9 +533,9 @@ export default function PurchaseDetailPage() {
                       title="Belum ada marking code"
                       description="Marking code untuk purchase ini belum dibuat."
                       action={
-                        <Link href="/marking-codes">
-                          <Button>Buka halaman marking code</Button>
-                        </Link>
+                        <Button onClick={() => router.visit('/marking-codes')}>
+                          Buka halaman marking code
+                        </Button>
                       }
                     />
                   ),

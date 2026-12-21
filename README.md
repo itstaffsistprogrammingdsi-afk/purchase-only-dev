@@ -4,7 +4,7 @@ Aplikasi Purchase terpisah berbasis AdonisJS 7, PostgreSQL, Inertia React, React
 
 ## Status
 
-Scaffold awal. Belum siap acceptance test atau production. Database development/staging anonim, account uji, dan storage produksi masih menunggu penyediaan environment.
+Aplikasi Purchase untuk mengelola purchase request, batch, pembelian supplier, master data, marking code, tracking, rekonsiliasi, audit, dan pembelian lapangan offline (PWA/APK). **Penjelasan aturan bisnis per fitur ada di [`docs/business-logic.md`](docs/business-logic.md).** Belum siap acceptance test atau production; database development/staging anonim, account uji, dan storage produksi masih menunggu penyediaan environment.
 
 Instance debug HTTPS sudah berjalan di `https://purchase-only.103-42-244-197.sslip.io` memakai database seed CI. Ini bukan production dan tidak memakai data `dsi_purchase`. Detail operasional ada di `docs/deployment-sumopod.md`. Ringkasan pekerjaan dan langkah lanjutan ada di `docs/handoff-2026-12-14-offline-purchasing.md`.
 

@@ -162,6 +162,7 @@ export async function submitCapturedVisit(
     deviceId?: string
     fieldFinalizedAt: string
     version: number
+    resume?: boolean
   }
 ): Promise<CaptureSubmitResponse> {
   const response = await fetch(

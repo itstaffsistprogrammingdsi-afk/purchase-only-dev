@@ -8,6 +8,7 @@ import {
   quadIsConvex,
   referenceCorners,
   referenceCornersForQuad,
+  referenceSideForQuad,
   scaleFromReferenceBox,
   sizeFromBoxMm,
 } from '../../shared/measure/geometry.js'
@@ -160,6 +161,30 @@ test.group('Measure geometry', () => {
     const landscapePx = landscapeCorners.map((corner) => project(corner.x, corner.y))
     const reference = referenceCornersForQuad(landscapePx, { widthMm: 85.6, heightMm: 53.98 })
     assert.deepEqual(reference, referenceCorners(85.6, 53.98))
+  })
+
+  test('uses detected quad orientation for a real portrait photo (no swapped side)', ({
+    assert,
+  }) => {
+    // Sudut kartu dan garis tinggi botol dari foto lapangan 1080×1440.
+    const cardPx = [
+      { x: 305.9588811889209, y: 608.2542465608303 },
+      { x: 536.9906645510501, y: 606.2252122434357 },
+      { x: 538.7457710886061, y: 959.2358362260916 },
+      { x: 326.6427060347366, y: 953.1253437663062 },
+    ]
+    const referenceSide = referenceSideForQuad(cardPx)
+    assert.equal(referenceSide, 'short')
+    const reference = referenceCornersForQuad(cardPx, { widthMm: 85.6, heightMm: 53.98 })
+    assert.deepEqual(reference, referenceCorners(53.98, 85.6))
+    const homography = computeHomography(cardPx, reference)
+    assert.isNotNull(homography)
+    const heightMm = distanceMm(
+      homography!,
+      { x: 651.8181766163218, y: 982.018163229611 },
+      { x: 654.6541474082253, y: 453.4243611740405 }
+    )
+    assert.closeTo(heightMm, 122.9, 0.5)
   })
 
   test('rejects an empty reference box', ({ assert }) => {

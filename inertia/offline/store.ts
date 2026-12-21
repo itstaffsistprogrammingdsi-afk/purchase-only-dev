@@ -685,25 +685,25 @@ export async function touchVisit(visitId: string) {
 }
 
 export async function localDraftSummaries(): Promise<VisitDraftSummary[]> {
-  const [visits, items, photos] = await Promise.all([
-    listLocalVisits(),
-    fieldDb.items.toArray(),
-    fieldDb.photos.toArray(),
-  ])
-
-  return visits.map((visit) => {
-    const visitItems = items.filter((item) => item.visitId === visit.id)
-    const itemIds = new Set(visitItems.map((item) => item.id))
-    return {
-      ...visit,
-      itemCount: visitItems.length,
-      photoCount: photos.filter((photo) => itemIds.has(photo.itemId)).length,
-      itemSearch: visitItems
-        .flatMap((item) => [item.name, item.code, item.variantName, item.variantCode])
-        .filter(Boolean)
-        .join(' '),
-    }
-  })
+  const visits = await listLocalVisits()
+  return Promise.all(
+    visits.map(async (visit) => {
+      const visitItems = await listItems(visit.id)
+      const itemIds = visitItems.map((item) => item.id)
+      // Hitung lewat indeks itemId agar Blob foto tidak ikut dibaca ke memori.
+      const photoCount =
+        itemIds.length > 0 ? await fieldDb.photos.where('itemId').anyOf(itemIds).count() : 0
+      return {
+        ...visit,
+        itemCount: visitItems.length,
+        photoCount,
+        itemSearch: visitItems
+          .flatMap((item) => [item.name, item.code, item.variantName, item.variantCode])
+          .filter(Boolean)
+          .join(' '),
+      }
+    })
+  )
 }
 
 export function emptyVisit(ownerId: string): LocalVisit {
@@ -857,6 +857,8 @@ export function sanitizeAuditSummary(value: string | null | undefined) {
   return cleaned.slice(0, 180)
 }
 
+const AUDIT_LIMIT_PER_OWNER = 500
+
 /**
  * Riwayat bersifat best-effort: kegagalan menulis audit tidak boleh
  * menggagalkan penyimpanan data utama.
@@ -891,6 +893,15 @@ export async function recordAudit(input: {
       summary: sanitizeAuditSummary(input.summary),
     }
     await fieldDb.auditLog.add(row)
+    const auditCount = await fieldDb.auditLog.where('ownerId').equals(input.ownerId).count()
+    if (auditCount > AUDIT_LIMIT_PER_OWNER) {
+      const rows = await fieldDb.auditLog.where('ownerId').equals(input.ownerId).sortBy('at')
+      const ids = rows
+        .slice(0, auditCount - AUDIT_LIMIT_PER_OWNER)
+        .map((item) => item.id)
+        .filter((id): id is number => typeof id === 'number')
+      if (ids.length > 0) await fieldDb.auditLog.bulkDelete(ids)
+    }
   } catch {
     // Audit tidak boleh menghentikan alur simpan utama.
   }

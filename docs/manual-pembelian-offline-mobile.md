@@ -28,7 +28,7 @@ Tekan **Buat pembelian baru**, lalu isi:
 | Bagian | Yang perlu dilakukan |
 |---|---|
 | **Judul pembelian** | Isi nama yang mudah dikenali, misalnya `Beli lampu di Toko A`. |
-| **Batch** | Pilih batch yang sudah ada, atau tekan **Batch baru** untuk membuat nomor batch baru. |
+| **Batch** | Pilih batch yang sudah ada, atau tekan **Batch baru** untuk membuat nomor batch baru. Untuk tipe **Impor**, pilih **Negara asal** lewat daftar nama negara (bisa lebih dari satu); kode ISO disimpan otomatis. |
 | **Supplier** | Pilih supplier yang sudah ada, atau tekan **Supplier baru** untuk mengetik nama toko/supplier baru. |
 | **Nomor invoice supplier** | Wajib diisi. Contoh: `INV-2026-001`. |
 | **Tujuan barang** | Biasanya sudah terisi otomatis (gudang & divisi). Ubah jika perlu. |
@@ -70,8 +70,8 @@ Checklist di bawah judul formulir menunjukkan yang sudah selesai: **Produk, Harg
    - Tombol **Ambil foto** tetap bisa ditekan walau kartu belum terdeteksi. Jika kartu tidak terbaca otomatis, ukur dengan **Garis kartu manual** di layar ukur.
 5. Pastikan:
    - kartu terlihat jelas dan tidak terpotong — **kartu boleh berada di sebelah/mana pun dalam bingkai**, tidak harus di tengah,
-   - kartu diletakkan **datar menempel di bidang yang sama** dengan sisi barang yang diukur — jangan berdiri atau dipegang tegak,
-   - kartu dan barang **sebidang / sama jauh dari kamera**,
+   - kartu diletakkan **sejajar dan sebidang** dengan sisi barang yang diukur — kartu boleh mendatar atau dipegang tegak selama sejajar dengan sisi itu,
+   - kartu dan sisi barang **sama jauh dari kamera** — jangan menaruh kartu di depan atau di belakang barang,
    - foto tidak goyang/buram.
 6. Tekan **Ambil foto**. Jika kamera dalam aplikasi tidak bisa dibuka, gunakan **Kamera sistem / pilih foto**.
 7. Ambil foto wajib berikutnya bila belum lengkap. Untuk sisi tambahan, buka **Sisi foto lain (opsional)**.
@@ -79,7 +79,7 @@ Checklist di bawah judul formulir menunjukkan yang sudah selesai: **Produk, Harg
 
 ![Pratinjau kamera penuh layar menampilkan seluruh bingkai dengan cek kartu langsung](./manual-mobile/camera.png)
 
-> **Catatan:** kartu acuan dideteksi otomatis dari foto. Latar belakang yang sangat ramai dapat membuat kartu sulit dibaca; jika aplikasi ragu, ia menolak menebak dan meminta Anda memakai **Garis kartu manual** — ini disengaja agar tidak salah ukur. Cek langsung di kamera hanya memeriksa yang terlihat di foto (utuh, lurus, jelas); posisi **datar sebidang** tetap perlu Anda pastikan dan dicentang di layar ukur.
+> **Catatan:** kartu acuan dideteksi otomatis dari foto. Latar belakang yang sangat ramai dapat membuat kartu sulit dibaca; jika aplikasi ragu, ia menolak menebak dan meminta Anda memakai **Garis kartu manual** — ini disengaja agar tidak salah ukur. Cek langsung di kamera hanya memeriksa yang terlihat di foto (utuh, lurus, jelas); posisi **sejajar & sama jauh dari kamera** tetap perlu Anda pastikan dan dicentang di layar ukur.
 
 ![Alur cek kartu dan ukur dari foto](./manual-mobile/alur-cek-kartu.svg)
 
@@ -92,11 +92,12 @@ Ukuran wajib lengkap sebelum pembelian bisa diselesaikan. Layar ukur terbuka oto
    - **Hijau** = kartu utuh, bentuk lurus/wajar, sisi kartu jelas, dan garis ukur cukup dekat dengan kartu.
    - **Kuning** = bisa lanjut dengan catatan; peringatan ikut tampil di hasil.
    - **Merah** = tidak bisa lanjut. Geser/perbaiki sudut kartu, foto ulang, atau ganti ke **Garis kartu manual** / **Mode presisi**.
-   - Centang **“Kartu sudah datar sebidang”** sebelum menarik garis dan menekan **Lihat hasil**.
-3. Tarik satu garis dari ujung ke ujung barang mengikuti garis bantu grid (mis. **Panjang** di foto **Atas**), lalu tekan **Lihat hasil**.
+   - Centang **“Kartu sejajar dengan sisi barang & sama jauh dari kamera”** sebelum menarik garis dan menekan **Lihat hasil**. Untuk kartu yang terdeteksi otomatis, sisi acuan (panjang/pendek) dihitung otomatis.
+3. Tarik satu garis dari ujung ke ujung barang mengikuti garis bantu grid (mis. **Panjang** di foto **Atas**), lalu tekan **Lihat hasil**. Jika memakai **Garis kartu manual**, setelah garis kartu selesai aplikasi otomatis lanjut ke langkah menarik garis barang — tidak perlu menekan **Lanjut ke barang**.
+   - Setelah garis barang selesai, tampilan otomatis masuk **mode gulir** supaya geser layar tidak sengaja menarik garis. Tombol **Gulir** (pojok foto) bisa ditekan kapan saja untuk menggeser halaman tanpa menggambar; tekan **Gambar** untuk kembali menarik atau mengubah ujung garis.
 4. Panel hasil menampilkan **Ukuran belum lengkap (1/3)** dengan tombol ukuran berikutnya, misalnya **Ukur Lebar (foto Atas)** dan **Ukur Tinggi (foto Depan)**:
    - Tekan tombol ukuran berikutnya; aplikasi otomatis memilih foto yang sesuai bila perlu.
-   - Jika berpindah foto, centang lagi **“Kartu sudah datar sebidang”**.
+   - Jika berpindah foto, centang lagi **“Kartu sejajar dengan sisi barang & sama jauh dari kamera”**.
    - Tarik garis dan tekan **Lihat hasil** sampai muncul **Semua ukuran sudah terisi (3/3)**.
 5. Periksa angkanya, lalu tekan **Terapkan ke barang**. Kolom **Ukuran (cm)** terisi otomatis dan checklist berubah **Ukuran 3/3**.
 6. Tekan **Simpan barang** untuk menyimpan lalu kembali ke halaman pembelian, atau **Simpan & tambah barang** untuk barang berikutnya.
@@ -104,11 +105,11 @@ Ukuran wajib lengkap sebelum pembelian bisa diselesaikan. Layar ukur terbuka oto
 ![Layar ukur dari foto](./manual-mobile/measure.png)
 
 > **Penting agar ukuran akurat (target selisih 1–4 mm / ≤0,4 cm):**
-> - **Letakkan kartu DATAR sebidang dengan sisi barang yang diukur** (misalnya di atas permukaan barang atau menempel di sampingnya). **Jangan berdiri atau dipegang tegak** — kartu yang berdiri bisa membuat hasil meleset beberapa sentimeter.
-> - Untuk barang panjang (lebih dari ±25 cm), gunakan **Kertas A4** sebagai acuan atau pastikan KTP benar-benar datar sejajar sisi barang.
+> - **Letakkan kartu SEJAJAR & SEBIDANG dengan sisi barang yang diukur**, dan **sama jauh dari kamera**. Kartu boleh mendatar atau dipegang tegak selama sejajar dengan sisi yang diukur; jangan menaruh kartu di depan atau di belakang barang — perbedaan jarak bisa membuat hasil meleset.
+> - Untuk barang panjang (lebih dari ±25 cm), gunakan **Kertas A4** sebagai acuan atau pastikan KTP sejajar dengan sisi barang.
 > - **Perbesar foto** dengan tombol zoom (sampai 4×) atau cubit dua jari. Saat zoom, gunakan tombol **Geser foto** atau geser dua jari untuk memindahkan tampilan. Saat menarik ujung garis atau sudut kartu, **loupe** (kaca pembesar) muncul untuk membantu menempatkan titik dengan tepat.
 > - Jika memakai **Garis kartu manual**: tarik garis pada salah satu sisi kartu, lalu pilih **Sisi panjang (8,6 cm)** atau **Sisi pendek (5,4 cm)** sesuai sisi yang benar-benar Anda gambar. Salah pilih sisi membuat hasil meleset jauh. Garis manual tidak bisa mengecek kelurusan/bentuk kartu secara otomatis; gunakan **Mode presisi** bila ingin dicek otomatis.
-> - Panel **Cek posisi kartu** hanya memeriksa yang bisa dibaca dari foto (utuh, lurus, perspektif wajar, dekat dengan garis ukur). Konfirmasi centang tetap wajib karena posisi 3D “datar sebidang dengan barang” tidak bisa dibuktikan dari satu foto.
+> - Panel **Cek posisi kartu** hanya memeriksa yang bisa dibaca dari foto (utuh, lurus, perspektif wajar, dekat dengan garis ukur). Konfirmasi centang tetap wajib karena posisi 3D “sejajar & sama jauh dengan barang” tidak bisa dibuktikan dari satu foto.
 
 **Cara manual (bila tidak memotret):**
 
@@ -117,7 +118,7 @@ Ukuran wajib lengkap sebelum pembelian bisa diselesaikan. Layar ukur terbuka oto
 
 > **Lengkapi nanti** sekarang hanya berisi opsional: **Tujuan barang**, **Detail produk** (untuk produk baru), dan **Catatan**. Dimensi dan tombol ukur selalu ada di bagian **Ukuran (cm)**.
 
-> Jika kartu tidak terdeteksi otomatis, aplikasi akan menampilkan pilihan **Garis kartu manual** atau Anda bisa mengisi ukuran secara manual. Deteksi otomatis sengaja menolak kandidat yang meragukan di latar belakang ramai. Untuk hasil terbaik: foto lebih terang, tidak buram, kartu terlihat utuh, dan kartu diletakkan datar sebidang.
+> Jika kartu tidak terdeteksi otomatis, aplikasi akan menampilkan pilihan **Garis kartu manual** atau Anda bisa mengisi ukuran secara manual. Deteksi otomatis sengaja menolak kandidat yang meragukan di latar belakang ramai. Untuk hasil terbaik: foto lebih terang, tidak buram, kartu terlihat utuh, dan kartu sejajar/sama jauh dengan sisi barang.
 
 ---
 
@@ -157,9 +158,9 @@ Di halaman utama, jika ada perubahan yang belum terkirim, akan muncul kartu **Si
 - **Persiapan pembelian ±1 menit:** tekan **Buat pembelian baru**, isi nama, pilih batch & supplier, isi nomor invoice, lalu **Simpan & lanjut ke barang**. Bagian **Opsional** tidak perlu dibuka.
 - **Alur 1 barang 2–3 menit:** isi produk, jumlah, harga → ambil foto wajib (mis. Atas + Depan) → layar ukur terbuka otomatis → ikuti tombol **Ukur ...** sampai **3/3** → **Terapkan ke barang** → **Simpan barang**.
 - **Ukur tidak ada di “Lengkapi nanti”:** tombol **Ukur dari foto** dan kolom ukuran selalu tampil di bagian **Ukuran (cm)**.
-- **Foto:** pegang HP tegak lurus, letakkan kartu **datar sebidang** dengan sisi barang (jangan berdiri/dipegang tegak), pastikan kartu dan barang sama jauh dari kamera, hindari pantulan cahaya.
-- **Ukur:** tarik garis tepat dari ujung ke ujung barang mengikuti garis bantu. Perbesar (zoom) dan gunakan loupe untuk menempatkan ujung garis; pilih sisi kartu panjang/pendek dengan benar saat memakai garis manual.
-- **Barang besar (>25 cm):** gunakan kertas A4 sebagai acuan atau letakkan KTP datar menempel pada bidang yang sama; kartu kecil yang berdiri mudah menimbulkan selisih.
+- **Foto:** pegang HP tegak lurus, letakkan kartu **sejajar & sama jauh** dengan sisi barang (boleh mendatar atau tegak asal sejajar; jangan di depan/belakang barang), hindari pantulan cahaya.
+- **Ukur:** tarik garis tepat dari ujung ke ujung barang mengikuti garis bantu. Perbesar (zoom) dan gunakan loupe untuk menempatkan ujung garis; pada kartu terdeteksi sisi panjang/pendek dihitung otomatis, sedangkan pada garis manual pilih sisi dengan benar. Setelah garis selesai, mode **Gulir** aktif agar geser halaman aman; tekan **Gambar** untuk menggambar lagi.
+- **Barang besar (>25 cm):** gunakan kertas A4 sebagai acuan atau letakkan KTP sejajar dengan bidang yang sama.
 - **Harga & jumlah:** periksa kembali sebelum menyimpan.
 - **Banyak barang:** setelah satu barang selesai, tekan **Simpan & tambah barang** agar tidak perlu mengulang dari awal.
 - **Sinyal lemah:** tidak masalah, lanjutkan mencatat. Data tersimpan di HP dan bisa dikirim nanti saat online.
@@ -174,11 +175,11 @@ Di halaman utama, jika ada perubahan yang belum terkirim, akan muncul kartu **Si
 | Pesan **“Foto belum bisa dideteksi otomatis: gambar buram…”** | Foto terlalu buram. Pilih foto lain yang lebih tajam, ambil foto ulang, atau isi ukuran manual. |
 | Pesan **“Kartu tidak terdeteksi otomatis…”** | Kartu kurang jelas/terpotong atau latar belakang terlalu ramai sehingga aplikasi menolak menebak. Coba foto ulang dengan kartu terlihat utuh, atau gunakan **Garis kartu manual** (bisa di-zoom dan digeser) / isi ukuran manual. |
 | Kartu terdeteksi di objek yang salah | Tekan **Garis kartu manual**, lalu zoom dan geser sudut/garis kartu dengan loupe; atau gunakan **Mode presisi** dengan menandai 4 sudut kartu. |
-| Hasil ukur meleset (misalnya tertulis 25 cm padahal barang >30 cm) | Penyebab paling umum: kartu berdiri/dipegang tegak atau tidak sebidang dengan sisi barang, atau salah pilih sisi panjang/pendek pada garis manual. Letakkan kartu **datar sebidang**, pilih sisi kartu yang benar, zoom + loupe untuk ujung garis, dan untuk barang besar pakai **Kertas A4**. |
+| Hasil ukur meleset (misalnya tertulis 25 cm padahal barang >30 cm) | Penyebab paling umum: kartu tidak sejajar atau tidak sama jauh dari sisi barang (di depan/belakang barang), atau salah pilih sisi panjang/pendek pada garis manual. Letakkan kartu **sejajar & sama jauh dari kamera**, pilih sisi kartu yang benar, zoom + loupe untuk ujung garis, dan untuk barang besar pakai **Kertas A4**. |
 | Ujung garis sulit ditempatkan tepat | Perbesar foto (hingga 4×), aktifkan **Geser foto** atau geser dua jari untuk memindahkan tampilan, lalu tarik ujung garis perlahan sambil melihat loupe. Di mode presisi, sudut kartu juga bisa digeser dengan loupe. |
-| Panel **Cek posisi kartu** bertanda merah / tombol **Lanjut** atau **Lihat hasil** tidak jalan | Perbaiki dulu tanda merah (biasanya sudut kartu meleset, kartu terpotong, atau bentuk terlalu miring), lalu centang **“Kartu sudah datar sebidang”**. Jika memakai garis manual, beralih ke **Mode presisi** untuk menandai 4 sudut kartu agar dicek otomatis. |
+| Panel **Cek posisi kartu** bertanda merah / tombol **Lanjut** atau **Lihat hasil** tidak jalan | Perbaiki dulu tanda merah (biasanya sudut kartu meleset, kartu terpotong, atau bentuk terlalu miring), lalu centang **“Kartu sejajar dengan sisi barang & sama jauh dari kamera”**. Jika memakai garis manual, beralih ke **Mode presisi** untuk menandai 4 sudut kartu agar dicek otomatis. |
 | Panel **Cek posisi kartu** kuning (siap dengan catatan) | Boleh lanjut setelah centang konfirmasi, tetapi periksa kembali: kartu agak miring/jauh dari garis ukur. Lebih teliti jika foto ulang lebih tegak lurus atau pakai kertas A4. |
-| Ukuran belum lengkap / tombol lanjut ukur | Di layar hasil, tekan tombol **Ukur Lebar / Ukur Tinggi** yang muncul sampai **Semua ukuran sudah terisi (3/3)**, lalu **Terapkan ke barang**. Bila berpindah foto, centang lagi konfirmasi kartu datar. |
+| Ukuran belum lengkap / tombol lanjut ukur | Di layar hasil, tekan tombol **Ukur Lebar / Ukur Tinggi** yang muncul sampai **Semua ukuran sudah terisi (3/3)**, lalu **Terapkan ke barang**. Bila berpindah foto, centang lagi konfirmasi kartu sejajar & sama jauh. |
 | Kamera menulis **“Mencari kartu acuan…”** terus | Kartu terlalu kecil/jauh, gelap, terpotong, atau pantulan cahaya. Dekatkan kartu ke kamera, pastikan terlihat utuh dan terang, atau gunakan **Kamera sistem / pilih foto** lalu ukur manual. |
 | Kamera menandai kartu kuning/merah | Perbaiki posisi kartu sesuai petunjuk di bawah pratinjau (dekatkan, tegakkan kamera, pastikan tidak terpotong). Jika kartu gelap/mengkilap sulit dibaca otomatis, tetap bisa memotret lalu gunakan **Garis kartu manual** di layar ukur. |
 | Foto belum **“Foto aman di HP”** | Tekan **Salin ke Galeri** pada foto bermasalah atau **Periksa ulang salinan**. Pastikan ruang penyimpanan cukup. |
@@ -199,7 +200,7 @@ Di halaman utama, jika ada perubahan yang belum terkirim, akan muncul kartu **Si
 - **Data master** — data acuan dari server (produk, supplier, batch, gudang, divisi).
 - **Salinan Galeri** — salinan foto di Galeri HP yang diperiksa aplikasi; tombol **Salin ke Galeri** membuat ulang salinan bila belum lengkap.
 - **Foto ukur** — foto barang yang memperlihatkan kartu acuan untuk mengukur ukuran barang.
-- **Kartu acuan** — kartu fisik (KTP/kartu ATM) atau kertas A4 yang ukurannya dipakai sebagai pembanding dan harus diletakkan datar sebidang dengan sisi barang.
+- **Kartu acuan** — kartu fisik (KTP/kartu ATM) atau kertas A4 yang ukurannya dipakai sebagai pembanding dan harus diletakkan sejajar & sama jauh dari sisi barang.
 - **Sisi panjang / sisi pendek** — tepi terpanjang (8,6 cm pada KTP) dan tepi terpendek (5,4 cm pada KTP) kartu acuan yang digambar saat memakai garis kartu manual.
 - **Dimensi** — ukuran barang (panjang, lebar, tinggi, atau diameter).
 - **Selesaikan Pembelian** — mengirim dan mengunci pembelian sebagai data final di sistem.

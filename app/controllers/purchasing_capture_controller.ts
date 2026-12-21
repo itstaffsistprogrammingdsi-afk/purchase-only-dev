@@ -279,11 +279,13 @@ export default class PurchasingCaptureController {
 
   async submit({ params, request, bouncer, response, auth }: HttpContext) {
     await bouncer.with(PurchasePolicy).authorize('manageFieldPurchase')
+    const resumeInput = request.input('resume')
     const result = await PurchasingCaptureSubmitService.submitVisit(auth.user!, params.id, {
       clientMutationId: String(request.input('clientMutationId', '')),
       deviceId: request.input('deviceId'),
       fieldFinalizedAt: request.input('fieldFinalizedAt'),
       version: request.input('version'),
+      resume: resumeInput === true || resumeInput === 'true',
     })
     return response.ok(result)
   }

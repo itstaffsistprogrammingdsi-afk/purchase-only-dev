@@ -5,6 +5,7 @@ import { formatCm } from '@shared/measure/units'
 import { shapeLabels } from '@shared/measure/shapes'
 import type { DuplicateMatch } from '@shared/purchase_duplicate'
 import AuditTimeline from './audit_timeline'
+import { useConfirmDialog } from './confirm_dialog'
 import { syncStatusLabel } from './sync_queue'
 import type { SyncJobStatus } from './store'
 import {
@@ -17,6 +18,7 @@ import {
 } from './completeness'
 import { backfillPhotoCopies, ensurePhotoCopy, summarizePhotoCopyStatuses } from './photo_backup'
 import { sideLabel } from './photos'
+import { webUrl } from './runtime'
 import { listPhotosForItems, type LocalItem, type LocalVisit } from './store'
 import { ScreenHeader, formatDate, formatDateTime, formatMoney } from './ui'
 
@@ -84,6 +86,7 @@ export default function VisitDetail({
   const [backfilling, setBackfilling] = useState(false)
   const [backfillProgress, setBackfillProgress] = useState<string | null>(null)
   const [busyPhotoId, setBusyPhotoId] = useState<string | null>(null)
+  const { confirm, dialog: confirmDialog } = useConfirmDialog()
   const requestRef = useRef(0)
   const currentKey = `${visit.id}:${items.map((item) => item.id).join(',')}`
 
@@ -218,13 +221,19 @@ export default function VisitDetail({
 
   async function markContinueWithoutPhoto(issue: CompletenessIssue) {
     if (!issue.itemId || !issue.group) return
-    const confirmed = window.confirm(
-      'Lanjut tanpa foto untuk sisi ini? Status barang tetap “Perlu foto”; dimensi tetap harus diisi manual.'
-    )
-    if (!confirmed) return
-    await setPhotoGroupException(issue.itemId, issue.group, true)
-    setNotice('Ditandai lanjut tanpa foto. Status barang tetap “Perlu foto”.')
-    await refreshAssessment()
+    const itemId = issue.itemId
+    const group = issue.group
+    confirm({
+      title: 'Lanjut tanpa foto?',
+      description:
+        'Status barang tetap “Perlu foto”; dimensi tetap harus diisi manual. Tindakan ini bisa diubah lagi dari daftar kekurangan.',
+      confirmLabel: 'Lanjut tanpa foto',
+      onConfirm: async () => {
+        await setPhotoGroupException(itemId, group, true)
+        setNotice('Ditandai lanjut tanpa foto. Status barang tetap “Perlu foto”.')
+        await refreshAssessment()
+      },
+    })
   }
 
   function runIssueAction(issue: CompletenessIssue) {
@@ -253,15 +262,14 @@ export default function VisitDetail({
     return 'Lengkapi'
   }
 
-  async function removeVisit() {
-    if (
-      !window.confirm(
-        `Hapus pembelian "${visit.name}" beserta ${items.length} barang dan ${photos.length} foto dari draft? Salinan foto di Galeri tidak dihapus otomatis.`
-      )
-    ) {
-      return
-    }
-    onDeleteVisit()
+  function removeVisit() {
+    confirm({
+      title: `Hapus pembelian "${visit.name || 'Pembelian tanpa nama'}"?`,
+      description: `Pembelian beserta ${items.length} barang dan ${photos.length} foto akan dihapus dari draft. Salinan foto di Galeri tidak dihapus otomatis.`,
+      confirmLabel: 'Hapus pembelian',
+      danger: true,
+      onConfirm: onDeleteVisit,
+    })
   }
 
   return (
@@ -683,7 +691,9 @@ export default function VisitDetail({
               type="button"
               className="field-button"
               onClick={() =>
-                window.location.assign(`/supplier-purchases?purchase=${visit.supplierPurchaseId}`)
+                window.location.assign(
+                  webUrl(`/supplier-purchases?purchase=${visit.supplierPurchaseId}`)
+                )
               }
             >
               Buka pembelian
@@ -778,6 +788,7 @@ export default function VisitDetail({
           </button>
         </div>
       )}
+      {confirmDialog}
     </div>
   )
 }

@@ -132,22 +132,38 @@ function isDirty(record: { dirty: boolean; syncState: string }) {
 }
 
 export async function pendingSyncCount(ownerId: string) {
+  const pendingStates = ['local', 'pending', 'syncing', 'failed'] as const
+  const countDirty = <T extends { ownerId: string; dirty: boolean; syncState: string }>(
+    table: {
+      where(index: string): {
+        anyOf(values: readonly string[]): {
+          filter(predicate: (row: T) => boolean): { count(): Promise<number> }
+        }
+      }
+    },
+    accept?: (row: T) => boolean
+  ) =>
+    table
+      .where('syncState')
+      .anyOf(pendingStates)
+      .filter((row) => row.ownerId === ownerId && isDirty(row) && (!accept || accept(row)))
+      .count()
+
   const [visits, items, photos, measurements] = await Promise.all([
-    fieldDb.visits.toArray(),
-    fieldDb.items.toArray(),
-    fieldDb.photos.toArray(),
-    fieldDb.measurements.toArray(),
+    countDirty(fieldDb.visits),
+    countDirty(fieldDb.items),
+    countDirty(fieldDb.photos),
+    // Measurement stale sengaja dilewati sync_queue; jangan dihitung sebagai
+    // perubahan yang menunggu dikirim.
+    countDirty<LocalMeasurement>(fieldDb.measurements, (row) => !row.stale),
   ])
 
-  const pending = (rows: { ownerId: string; dirty: boolean; syncState: string }[]) =>
-    rows.filter((row) => row.ownerId === ownerId && isDirty(row)).length
-
   return {
-    visits: pending(visits),
-    items: pending(items),
-    photos: pending(photos),
-    measurements: pending(measurements),
-    total: pending(visits) + pending(items) + pending(photos) + pending(measurements),
+    visits,
+    items,
+    photos,
+    measurements,
+    total: visits + items + photos + measurements,
   }
 }
 

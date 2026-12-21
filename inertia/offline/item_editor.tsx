@@ -8,7 +8,12 @@ import {
 } from '@shared/item_variant'
 import type { ShapeKind } from '@shared/measure/shapes'
 import { cmToMm, formatCm } from '@shared/measure/units'
-import { dimensionLabel, kindsForShape, type MeasureKind } from '@shared/measure/workflow'
+import {
+  dimensionLabel,
+  kindsForShape,
+  staleMeasurementKindCount,
+  type MeasureKind,
+} from '@shared/measure/workflow'
 import { validateItemForm } from '@shared/purchase_validation'
 import MeasureScreen, { type MeasureApplyPatch } from './measure_screen'
 import { activeSetRows, getActiveTargetKey } from './measure_sets'
@@ -26,6 +31,7 @@ import {
   type MasterOptions,
 } from './store'
 import { Field, InlineNotice, ScreenHeader, Section } from './ui'
+import { useConfirmDialog } from './confirm_dialog'
 
 type ProductMode = 'existing' | 'new'
 type DimensionKind = MeasureKind
@@ -211,6 +217,10 @@ function itemValidationIssues(current: FormState, options: MasterOptions) {
   )
 }
 
+function sameForm(left: FormState, right: FormState) {
+  return JSON.stringify(left) === JSON.stringify(right)
+}
+
 export default function ItemEditor({
   visit,
   item,
@@ -258,6 +268,8 @@ export default function ItemEditor({
   const [duplicateNewCode, setDuplicateNewCode] = useState('')
   const [duplicateError, setDuplicateError] = useState<string | null>(null)
   const [duplicating, setDuplicating] = useState(false)
+  const { confirm, dialog: confirmDialog } = useConfirmDialog()
+  const savedFormRef = useRef(form)
   const formRef = useRef(form)
   const timerRef = useRef<number | null>(null)
   const skipCleanupRef = useRef(false)
@@ -377,6 +389,7 @@ export default function ItemEditor({
     await touchVisit(visit.id)
     await recordCorrections(next)
     itemRef.current = next
+    savedFormRef.current = current
     return next
   }
 
@@ -410,14 +423,17 @@ export default function ItemEditor({
     })
   }
 
-  const refreshMeasurements = useCallback(async () => {
-    const [rows, activeKey] = await Promise.all([
-      listMeasurementsForItem(item.id),
-      getActiveTargetKey(item.id),
-    ])
-    setStaleMeasurements(rows.filter((row) => row.stale).length)
-    setMeasurementBadges(summarizeMeasurements(activeSetRows(rows, activeKey)))
-  }, [item.id])
+  const refreshMeasurements = useCallback(
+    async (shapeOverride?: ShapeKind) => {
+      const [rows, activeKey] = await Promise.all([
+        listMeasurementsForItem(item.id),
+        getActiveTargetKey(item.id),
+      ])
+      setStaleMeasurements(staleMeasurementKindCount(rows, shapeOverride ?? shape, activeKey))
+      setMeasurementBadges(summarizeMeasurements(activeSetRows(rows, activeKey)))
+    },
+    [item.id, shape]
+  )
 
   const handlePhotosChanged = useCallback(
     (_count: number, ready?: boolean, nextShape?: ShapeKind) => {
@@ -426,7 +442,7 @@ export default function ItemEditor({
         if (!ready) autoMeasureRef.current = false
       }
       if (nextShape) setShape(nextShape)
-      void refreshMeasurements()
+      void refreshMeasurements(nextShape)
     },
     [refreshMeasurements]
   )
@@ -508,14 +524,14 @@ export default function ItemEditor({
     Promise.all([listMeasurementsForItem(item.id), getActiveTargetKey(item.id)])
       .then(([rows, activeKey]) => {
         if (!active) return
-        setStaleMeasurements(rows.filter((row) => row.stale).length)
+        setStaleMeasurements(staleMeasurementKindCount(rows, shape, activeKey))
         setMeasurementBadges(summarizeMeasurements(activeSetRows(rows, activeKey)))
       })
       .catch(() => undefined)
     return () => {
       active = false
     }
-  }, [item.id])
+  }, [item.id, shape])
 
   async function applyMeasuredDimensions(patch: MeasureApplyPatch) {
     const current = formRef.current
@@ -541,6 +557,7 @@ export default function ItemEditor({
     return () => {
       cancelScheduledSave()
       if (skipCleanupRef.current) return
+      if (sameForm(formRef.current, savedFormRef.current)) return
       persist(formRef.current).catch(() => undefined)
     }
     // The cleanup must run only when the editor unmounts.
@@ -737,7 +754,9 @@ export default function ItemEditor({
     if (actionInFlightRef.current) return
     cancelScheduledSave()
     skipCleanupRef.current = true
-    await persist(formRef.current).catch(() => undefined)
+    if (!sameForm(formRef.current, savedFormRef.current)) {
+      await persist(formRef.current).catch(() => undefined)
+    }
     onBack()
   }
 
@@ -804,30 +823,32 @@ export default function ItemEditor({
     }
   }
 
-  async function remove() {
-    if (
-      !window.confirm(
-        'Hapus barang ini beserta fotonya dari draft? Salinan foto di Galeri tetap disimpan sebagai arsip.'
-      )
-    ) {
-      return
-    }
-    skipCleanupRef.current = true
-    cancelScheduledSave()
-    try {
-      await deleteItemWithPhotos(item.id)
-      await touchVisit(visit.id)
-      await recordAudit({
-        ownerId: visit.ownerId,
-        visitId: visit.id,
-        entityId: item.id,
-        type: 'item_deleted',
-        summary: `${itemDisplayName(item.name, item.variantName)} dihapus.`,
-      })
-      onDeleted()
-    } catch {
-      setError('Barang gagal dihapus.')
-    }
+  function remove() {
+    confirm({
+      title: 'Hapus barang ini?',
+      description:
+        'Barang beserta fotonya akan dihapus dari draft. Salinan foto di Galeri tetap disimpan sebagai arsip.',
+      confirmLabel: 'Hapus barang',
+      danger: true,
+      onConfirm: async () => {
+        skipCleanupRef.current = true
+        cancelScheduledSave()
+        try {
+          await deleteItemWithPhotos(item.id)
+          await touchVisit(visit.id)
+          await recordAudit({
+            ownerId: visit.ownerId,
+            visitId: visit.id,
+            entityId: item.id,
+            type: 'item_deleted',
+            summary: `${itemDisplayName(item.name, item.variantName)} dihapus.`,
+          })
+          onDeleted()
+        } catch {
+          setError('Barang gagal dihapus.')
+        }
+      },
+    })
   }
 
   const photoCountLabel = form.productMode === 'new' ? 'Produk baru' : 'Produk terdaftar'
@@ -1366,6 +1387,7 @@ export default function ItemEditor({
           setNotice={setNotice}
         />
       )}
+      {confirmDialog}
     </div>
   )
 }

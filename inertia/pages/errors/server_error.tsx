@@ -1,5 +1,5 @@
 import { Button } from 'antd'
-import { Link } from '@adonisjs/inertia/react'
+import { router } from '@inertiajs/react'
 import Logo from '~/components/logo'
 
 export default function ServerError() {
@@ -13,9 +13,9 @@ export default function ServerError() {
         <p className="error-page__code">500</p>
         <h1>Terjadi kesalahan server</h1>
         <p>Coba lagi beberapa saat. Jika tetap gagal, hubungi administrator sistem.</p>
-        <Link href="/dashboard">
-          <Button type="primary">Kembali ke dashboard</Button>
-        </Link>
+        <Button type="primary" onClick={() => router.visit('/dashboard')}>
+          Kembali ke dashboard
+        </Button>
       </div>
     </div>
   )

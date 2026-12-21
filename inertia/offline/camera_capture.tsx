@@ -11,6 +11,7 @@ import { detectCardQuad } from '@shared/measure/card_detection'
 import { assessCardQuadPlacement, type PlacementCheck } from '@shared/measure/placement'
 import { assessImageQuality, type ImageQuality } from '@shared/measure/quality'
 import { MAX_PHOTO_DIMENSION, PHOTO_JPEG_QUALITY } from './photos'
+import { useDialogFocus } from './dialog_focus'
 
 type CameraStatus = 'starting' | 'ready' | 'review' | 'error'
 
@@ -148,11 +149,13 @@ export default function CameraCapture({
   const [stageBox, setStageBox] = useState({ width: 0, height: 0 })
   const [guideInsets, setGuideInsets] = useState({ top: 10, bottom: 10 })
   const videoRef = useRef<HTMLVideoElement>(null)
+  const modalRef = useRef<HTMLDivElement>(null)
   const previewRef = useRef<HTMLDivElement>(null)
   const headRef = useRef<HTMLElement>(null)
   const controlsRef = useRef<HTMLDivElement>(null)
   const streamRef = useRef<MediaStream | null>(null)
   const captureAttempt = useRef(0)
+  const captureBusyRef = useRef(false)
   const previewUrlRef = useRef('')
 
   const releasePreview = useCallback(() => {
@@ -258,6 +261,7 @@ export default function CameraCapture({
 
   const startCamera = useCallback(async () => {
     captureAttempt.current += 1
+    captureBusyRef.current = false
     const attempt = captureAttempt.current
     stopStream()
     releasePreview()
@@ -321,6 +325,10 @@ export default function CameraCapture({
 
     const inspectFrame = () => {
       if (cancelled) return
+      if (captureBusyRef.current) {
+        timer = window.setTimeout(inspectFrame, 200)
+        return
+      }
       const video = videoRef.current
       if (!video || video.readyState < 2 || !video.videoWidth || !video.videoHeight) {
         timer = window.setTimeout(inspectFrame, 350)
@@ -396,7 +404,7 @@ export default function CameraCapture({
           : 'Mencari kartu acuan…'
   const liveDetail =
     liveCard.state === 'pass'
-      ? 'Kartu utuh, lurus, dan jelas. Pastikan kartu DATAR sebidang dengan sisi barang — jangan berdiri/dipegang tegak.'
+      ? 'Kartu utuh, lurus, dan jelas. Pastikan kartu sejajar dengan sisi barang dan sama jauh dari kamera (boleh mendatar atau tegak).'
       : liveCard.state === 'warn'
         ? (liveWarn?.detail ?? 'Ada peringatan kecil; perbaiki bila bisa sebelum memotret.')
         : liveCard.state === 'fail'
@@ -417,6 +425,8 @@ export default function CameraCapture({
     onFallback()
   }
 
+  useDialogFocus(modalRef, close)
+
   async function capture() {
     const video = videoRef.current
     if (!video || video.videoWidth <= 0 || video.videoHeight <= 0) {
@@ -424,6 +434,7 @@ export default function CameraCapture({
       return
     }
     setCapturing(true)
+    captureBusyRef.current = true
     setError(null)
     try {
       // Encode langsung ke ukuran simpan maksimal (1600 px) satu kali saja.
@@ -488,6 +499,7 @@ export default function CameraCapture({
         onCapture(image)
       }
     } catch (caught) {
+      captureBusyRef.current = false
       const name = caught instanceof Error ? caught.name : ''
       setError(
         name === 'QuotaExceededError'
@@ -520,10 +532,12 @@ export default function CameraCapture({
 
   return (
     <div
+      ref={modalRef}
       className="camera-modal"
       role="dialog"
       aria-modal="true"
       aria-label={`Kamera foto ${sideLabel}`}
+      tabIndex={-1}
     >
       <header ref={headRef} className="camera-modal__head">
         <div className="camera-modal__title">
@@ -605,10 +619,10 @@ export default function CameraCapture({
                 </div>
               </div>
               <p className="camera-guide__hint">
-                Letakkan kartu acuan <strong>datar sebidang</strong> dengan sisi barang yang diukur
-                — jangan berdiri atau dipegang tegak. Kartu boleh di sebelah barang, asal masuk
-                bingkai dan tidak terpotong; kartu dan barang harus sama jauh dari kamera. Kartu
-                dideteksi otomatis.
+                Letakkan kartu acuan <strong>sejajar/sebidang</strong> dengan sisi barang yang
+                diukur — kartu boleh mendatar atau dipegang tegak asal sejajar dan sama jauh dari
+                kamera. Jangan taruh kartu di depan atau di belakang barang; kartu dideteksi
+                otomatis.
               </p>
             </div>
           )}

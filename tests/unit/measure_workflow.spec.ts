@@ -12,6 +12,7 @@ import {
   photoRequirementSatisfied,
   photoSideRequirement,
   preciseDimensionValuesForSide,
+  staleMeasurementKindCount,
   targetKey,
   targetLabel,
   type ItemDimensions,
@@ -155,6 +156,48 @@ test.group('Measure workflow', () => {
       width: 80,
       height: 120,
     })
+  })
+
+  test('counts only stale measurements that are still the latest relevant evidence', ({
+    assert,
+  }) => {
+    const rows = [
+      { kind: 'length', stale: true, updatedAt: 10, points: { targetKind: 'item' } },
+      { kind: 'diameter', stale: true, updatedAt: 10, points: { targetKind: 'item' } },
+      { kind: 'height', stale: true, updatedAt: 10, points: { targetKind: 'item' } },
+      { kind: 'diameter', stale: false, updatedAt: 20, points: { targetKind: 'item' } },
+      { kind: 'height', stale: false, updatedAt: 20, points: { targetKind: 'item' } },
+      { kind: 'height', stale: true, updatedAt: 30, points: { targetKind: 'package' } },
+    ]
+    assert.equal(staleMeasurementKindCount(rows, 'cylinder', 'item'), 0)
+
+    assert.equal(
+      staleMeasurementKindCount(
+        [{ kind: 'diameter', stale: true, updatedAt: 10, points: { targetKind: 'item' } }],
+        'cylinder',
+        'item'
+      ),
+      1
+    )
+    assert.equal(
+      staleMeasurementKindCount(
+        [{ kind: 'length', stale: true, updatedAt: 10, points: { targetKind: 'item' } }],
+        'cylinder',
+        'item'
+      ),
+      0
+    )
+    assert.equal(
+      staleMeasurementKindCount(
+        [
+          { kind: 'height', stale: true, updatedAt: 30, points: { targetKind: 'item' } },
+          { kind: 'height', stale: false, updatedAt: 20, points: { targetKind: 'item' } },
+        ],
+        'cylinder',
+        'item'
+      ),
+      1
+    )
   })
 
   test('assesses item completeness including stale and excepted photos', ({ assert }) => {

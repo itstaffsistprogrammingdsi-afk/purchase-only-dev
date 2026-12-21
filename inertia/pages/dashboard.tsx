@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Button, Skeleton } from 'antd'
 import { Link } from '@adonisjs/inertia/react'
-import { usePage } from '@inertiajs/react'
+import { router, usePage } from '@inertiajs/react'
 import { Boxes, ClipboardCheck, Database, Plus, ShoppingBasket, ShoppingCart } from 'lucide-react'
 import Page from '~/components/page'
 import StatCard from '~/components/stat_card'
@@ -108,19 +108,22 @@ export default function Dashboard() {
       actions={
         <div className="quick-actions">
           {hasRequests && (
-            <Link href="/purchase-requests">
-              <Button icon={<Plus size={16} />}>Purchase request</Button>
-            </Link>
+            <Button icon={<Plus size={16} />} onClick={() => router.visit('/purchase-requests')}>
+              Purchase request
+            </Button>
           )}
           {hasPurchases && (
-            <Link href="/supplier-purchases">
-              <Button icon={<ShoppingBasket size={16} />}>Pembelian</Button>
-            </Link>
+            <Button
+              icon={<ShoppingBasket size={16} />}
+              onClick={() => router.visit('/supplier-purchases')}
+            >
+              Pembelian
+            </Button>
           )}
           {hasBatches && (
-            <Link href="/purchase-batches">
-              <Button icon={<Boxes size={16} />}>Batch</Button>
-            </Link>
+            <Button icon={<Boxes size={16} />} onClick={() => router.visit('/purchase-batches')}>
+              Batch
+            </Button>
           )}
         </div>
       }

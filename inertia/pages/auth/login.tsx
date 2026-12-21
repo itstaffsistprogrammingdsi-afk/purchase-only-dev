@@ -41,7 +41,6 @@ export default function Login() {
                 prefix={<UserRound size={17} aria-hidden="true" />}
                 autoComplete="username"
                 autoCapitalize="none"
-                autoFocus
                 aria-invalid={errors.username ? 'true' : 'false'}
                 aria-describedby={errors.username ? 'username-error' : undefined}
                 placeholder="Username akun"

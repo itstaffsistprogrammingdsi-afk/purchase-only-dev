@@ -166,6 +166,63 @@ export function preciseDimensionValuesForSide(
   return { length: widthMm, height: heightMm }
 }
 
+export type MeasurementStaleLike = {
+  kind: string
+  stale?: boolean | null
+  updatedAt?: number | null
+  points?: { targetKind?: string | null; targetName?: string | null } | null
+}
+
+/**
+ * Target key for a stored measurement row, without depending on offline store
+ * types. Rows from older versions without target metadata default to `item`.
+ */
+export function measurementTargetKey(points?: MeasurementStaleLike['points']): string {
+  const rawKind = points?.targetKind
+  const kind: MeasureTargetKind = rawKind === 'package' || rawKind === 'part' ? rawKind : 'item'
+  const name = kind === 'part' ? String(points?.targetName ?? '').trim() || null : null
+  return targetKey(kind, name)
+}
+
+/**
+ * Count stale measurements that are still the latest evidence for a relevant
+ * dimension and active target of the current shape. Stale rows superseded by a
+ * newer measurement (e.g. after re-taking a photo and re-measuring) or left
+ * over from an irrelevant shape/target must not block completion.
+ */
+export function staleMeasurementKindCount(
+  rows: MeasurementStaleLike[],
+  shape: ShapeKind,
+  activeTargetKey?: string | null
+): number {
+  const relevant = new Set<MeasureKind>(kindsForShape(shape))
+  const latest = new Map<MeasureKind, MeasurementStaleLike>()
+
+  for (const row of rows) {
+    const kind = row.kind as MeasureKind
+    if (!relevant.has(kind)) continue
+    if (activeTargetKey && measurementTargetKey(row.points) !== activeTargetKey) continue
+
+    const current = latest.get(kind)
+    if (!current) {
+      latest.set(kind, row)
+      continue
+    }
+
+    const rowTime = row.updatedAt ?? 0
+    const currentTime = current.updatedAt ?? 0
+    if (rowTime > currentTime || (rowTime === currentTime && !row.stale)) {
+      latest.set(kind, row)
+    }
+  }
+
+  let stale = 0
+  for (const row of latest.values()) {
+    if (row.stale) stale += 1
+  }
+  return stale
+}
+
 export type ItemCompletenessInput = {
   shape: ShapeKind
   dimensions: ItemDimensions
