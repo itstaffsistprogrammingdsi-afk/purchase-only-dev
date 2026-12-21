@@ -66,6 +66,34 @@ function PhotoStatus({ complete }: { complete: boolean }) {
   )
 }
 
+const shapeLabels: Record<string, string> = {
+  box: 'Kotak',
+  cylinder: 'Tabung',
+  sphere: 'Bola',
+  irregular: 'Tidak beraturan',
+}
+
+function formatNumber(value: unknown) {
+  const parsed = Number(value ?? 0)
+  return Number.isFinite(parsed) && parsed > 0 ? String(Math.round(parsed * 100) / 100) : '0'
+}
+
+function productShapeSummary(row: Row) {
+  const shape = typeof row.shape === 'string' ? row.shape : ''
+  if (shape === 'cylinder') {
+    return `Tabung: diameter ${formatNumber(row.diameter_cm)} cm, tinggi ${formatNumber(
+      row.height_cm
+    )} cm`
+  }
+  if (shape === 'sphere') {
+    return `Bola: diameter ${formatNumber(row.diameter_cm)} cm`
+  }
+  const dimensions = `${formatNumber(row.length_cm)} x ${formatNumber(
+    row.width_cm
+  )} x ${formatNumber(row.height_cm)} cm`
+  return `${shape && shapeLabels[shape] ? shapeLabels[shape] : 'Kotak'}: ${dimensions}`
+}
+
 function MasterTable({
   rows,
   columns,
@@ -166,6 +194,12 @@ export default function MasterDataPage() {
       key: 'unit',
       width: 90,
       render: (_, row) => unitName(row.unit_id),
+    },
+    {
+      title: 'Bentuk & dimensi',
+      key: 'shape_dimensions',
+      width: 200,
+      render: (_, row) => <span className="muted">{productShapeSummary(row)}</span>,
     },
     {
       title: 'Peruntukan',
@@ -278,6 +312,10 @@ export default function MasterDataPage() {
                   <span className="value">
                     {typeName(row.type_id)} / {unitName(row.unit_id)}
                   </span>
+                </div>
+                <div className="data-card__row">
+                  <span className="label">Bentuk & dimensi</span>
+                  <span className="value">{productShapeSummary(row)}</span>
                 </div>
                 <div className="data-card__row">
                   <span className="label">CBM per unit</span>

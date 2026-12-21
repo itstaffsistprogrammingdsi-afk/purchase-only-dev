@@ -131,15 +131,18 @@ function cameraErrorMessage(caught: unknown) {
 
 export default function CameraCapture({
   sideLabel,
+  mode = 'measurement',
   onCapture,
   onFallback,
   onClose,
 }: {
   sideLabel: string
+  mode?: 'measurement' | 'documentation'
   onCapture: (image: CapturedImage) => void
   onFallback: () => void
   onClose: () => void
 }) {
+  const documentation = mode === 'documentation'
   const [status, setStatus] = useState<CameraStatus>('starting')
   const [error, setError] = useState<string | null>(null)
   const [captured, setCaptured] = useState<CapturedPhoto | null>(null)
@@ -318,7 +321,7 @@ export default function CameraCapture({
   }, [releasePreview])
 
   useEffect(() => {
-    if (status !== 'ready') return
+    if (status !== 'ready' || documentation) return
     let cancelled = false
     let timer: number | undefined
     const canvas = document.createElement('canvas')
@@ -390,7 +393,7 @@ export default function CameraCapture({
       cancelled = true
       if (timer !== undefined) window.clearTimeout(timer)
     }
-  }, [status])
+  }, [status, documentation])
 
   const liveFail = liveCard.checks.find((check) => check.status === 'fail')
   const liveWarn = liveCard.checks.find((check) => check.status === 'warn')
@@ -536,13 +539,15 @@ export default function CameraCapture({
       className="camera-modal"
       role="dialog"
       aria-modal="true"
-      aria-label={`Kamera foto ${sideLabel}`}
+      aria-label={documentation ? 'Kamera foto dokumentasi' : `Kamera foto ${sideLabel}`}
       tabIndex={-1}
     >
       <header ref={headRef} className="camera-modal__head">
         <div className="camera-modal__title">
-          <span className="field-eyebrow">Kamera dalam aplikasi</span>
-          <strong>Foto {sideLabel}</strong>
+          <span className="field-eyebrow">
+            {documentation ? 'Kamera dokumentasi' : 'Kamera dalam aplikasi'}
+          </span>
+          <strong>{documentation ? 'Foto dokumentasi' : `Foto ${sideLabel}`}</strong>
         </div>
         <button
           type="button"
@@ -563,7 +568,7 @@ export default function CameraCapture({
             muted
             autoPlay
           />
-          {status === 'ready' && (
+          {status === 'ready' && !documentation && (
             <svg
               className="camera-grid"
               viewBox="0 0 100 100"
@@ -577,6 +582,7 @@ export default function CameraCapture({
             </svg>
           )}
           {status === 'ready' &&
+            !documentation &&
             liveCard.corners &&
             liveCard.frameWidth > 0 &&
             liveCard.frameHeight > 0 && (
@@ -596,7 +602,18 @@ export default function CameraCapture({
                 />
               </svg>
             )}
-          {status === 'ready' && (
+          {status === 'ready' && documentation && (
+            <div className="camera-guide is-documentation">
+              <div className="camera-guide__object">
+                <span>Area foto dokumentasi</span>
+              </div>
+              <p className="camera-guide__hint">
+                Foto bersih tanpa kartu acuan. Pastikan barang terlihat jelas, terang, dan tidak
+                terpotong agar bisa dipakai untuk promosi atau laporan.
+              </p>
+            </div>
+          )}
+          {status === 'ready' && !documentation && (
             <div className={`camera-guide${compactGuide ? ' is-compact' : ''}`}>
               <div className="camera-guide__object">
                 <span>Area barang yang diukur</span>

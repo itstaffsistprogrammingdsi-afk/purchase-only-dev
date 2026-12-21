@@ -28,7 +28,7 @@ import {
   type LocalPhoto,
   type LocalVisit,
 } from './store'
-import { sideLabel } from './photos'
+import { DOCUMENTATION_SIDE, sideLabel } from './photos'
 
 export type ItemFocus = 'photos' | 'dimensions' | 'details'
 
@@ -64,6 +64,7 @@ export type ItemCompletenessResult = {
   exceptedPhotoGroups: string[][]
   staleCount: number
   photos: LocalPhoto[]
+  documentationPhotos: LocalPhoto[]
 }
 
 export type VisitCompleteness = {
@@ -89,6 +90,7 @@ function exceptionKey(itemId: string, group: string[]) {
 }
 
 async function itemShape(item: LocalItem): Promise<ShapeKind> {
+  if (item.shape && SHAPES.includes(item.shape)) return item.shape
   const saved = await getMeta<ShapeKind>(`measureShape:${item.id}`)
   if (saved && SHAPES.includes(saved)) return saved
   // Kompatibilitas item lama tanpa meta bentuk: diameter saja dianggap bola,
@@ -141,7 +143,8 @@ export async function assessVisitCompleteness(
   if (!visit.batchNumber) missingVisitFields.push('nomor batch')
   if (!visit.supplierName) missingVisitFields.push('nama supplier')
   if (!visit.supplierInvoiceNumber) missingVisitFields.push('nomor invoice')
-  if (visit.currency !== 'IDR' && !visit.exchangeRate) missingVisitFields.push('kurs')
+  if (!visit.currency || !visit.currency.trim()) missingVisitFields.push('mata uang')
+  if (!visit.exchangeRate || visit.exchangeRate <= 0) missingVisitFields.push('kurs')
   if (!visit.warehouseId || !visit.divisionId) missingVisitFields.push('tujuan default')
   if (missingVisitFields.length > 0) {
     issues.push({
@@ -169,7 +172,13 @@ export async function assessVisitCompleteness(
     const shape = await itemShape(item)
     const activeTargetKey = (await getMeta<string>(`measureActiveTarget:${item.id}`)) || 'item'
     const itemPhotos = photos.filter(
-      (photo) => photo.itemId === item.id && photoTargetKey(photo) === activeTargetKey
+      (photo) =>
+        photo.itemId === item.id &&
+        photo.side !== DOCUMENTATION_SIDE &&
+        photoTargetKey(photo) === activeTargetKey
+    )
+    const documentationPhotos = photos.filter(
+      (photo) => photo.itemId === item.id && photo.side === DOCUMENTATION_SIDE
     )
     const requirementGroups = photoRequirementGroups(shape)
     const excepted: string[][] = []
@@ -177,13 +186,18 @@ export async function assessVisitCompleteness(
       if (await getMeta<boolean>(exceptionKey(item.id, group))) excepted.push(group)
     }
     const measurementRows: LocalMeasurement[] = await listMeasurementsForItem(item.id)
-    const staleCount = staleMeasurementKindCount(measurementRows, shape, activeTargetKey)
+    const measureMethod = item.measureMethod === 'manual' ? 'manual' : 'photo'
+    const staleCount =
+      measureMethod === 'manual'
+        ? 0
+        : staleMeasurementKindCount(measurementRows, shape, activeTargetKey)
     const completeness = assessItemCompleteness({
       shape,
       dimensions: item,
       sides: itemPhotos.map((photo) => photo.side),
       staleMeasurementCount: staleCount,
       exceptedPhotoGroups: excepted,
+      measureMethod,
     })
     results[item.id] = {
       item,
@@ -193,6 +207,7 @@ export async function assessVisitCompleteness(
       exceptedPhotoGroups: completeness.exceptedPhotoGroups,
       staleCount,
       photos: itemPhotos,
+      documentationPhotos,
     }
     const itemName = itemDisplayName(item.name, item.variantName)
 
@@ -296,8 +311,8 @@ export async function assessVisitCompleteness(
     },
     {
       id: 'visit:exchange',
-      label: 'Kurs terisi bila non-IDR',
-      ready: visit.currency === 'IDR' || Boolean(visit.exchangeRate),
+      label: 'Mata uang dan kurs terisi',
+      ready: Boolean(visit.currency?.trim() && visit.exchangeRate && visit.exchangeRate > 0),
     },
     {
       id: 'visit:destination',
@@ -312,7 +327,7 @@ export async function assessVisitCompleteness(
     },
     {
       id: 'item:photos',
-      label: 'Foto ukur wajib lengkap',
+      label: 'Foto ukur wajib lengkap (kecuali mode manual)',
       ready: photosReady && items.length > 0,
     },
     {

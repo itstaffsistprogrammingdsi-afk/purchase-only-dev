@@ -4,11 +4,12 @@ import CapturePhotoService from '#services/capture_photo_service'
 import type User from '#models/user'
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
-const SIDES = new Set(['front', 'back', 'left', 'right', 'top', 'bottom'])
+const SIDES = new Set(['front', 'back', 'left', 'right', 'top', 'bottom', 'documentation'])
 const PURCHASE_TYPES = new Set(['import', 'local'])
 const MEASUREMENT_KINDS = new Set(['length', 'width', 'height', 'diameter', 'custom'])
 const MEASUREMENT_MODES = new Set(['line', 'quick', 'precise'])
 const MEASUREMENT_SHAPES = new Set(['box', 'cylinder', 'sphere', 'irregular'])
+const MEASURE_METHODS = new Set(['photo', 'manual'])
 const MEASUREMENT_VIEWS = new Set(['front', 'side'])
 const MEASUREMENT_TARGET_KINDS = new Set(['item', 'package', 'part'])
 const MEASUREMENT_REFERENCE_SIDES = new Set(['long', 'short'])
@@ -165,6 +166,8 @@ function mapItem(row: RawRow) {
     heightMm: row.height_mm === null || row.height_mm === undefined ? null : Number(row.height_mm),
     diameterMm:
       row.diameter_mm === null || row.diameter_mm === undefined ? null : Number(row.diameter_mm),
+    shape: row.shape ? String(row.shape) : null,
+    measureMethod: row.measure_method ? String(row.measure_method) : 'photo',
     targetWarehouseId: row.target_warehouse_id ? String(row.target_warehouse_id) : null,
     targetDivisionId: row.target_division_id ? String(row.target_division_id) : null,
     version: Number(row.version),
@@ -696,6 +699,14 @@ export default class PurchasingCaptureService {
     const typeId = optionalUuid(input.typeId, 'Tipe produk')
     const targetWarehouseId = optionalUuid(input.targetWarehouseId, 'Gudang tujuan')
     const targetDivisionId = optionalUuid(input.targetDivisionId, 'Divisi tujuan')
+    const shapeInput = optionalText(input.shape, 16)
+    if (shapeInput && !MEASUREMENT_SHAPES.has(shapeInput)) {
+      throw new PurchasingCaptureError('Bentuk barang tidak valid.')
+    }
+    const measureMethod = text(input.measureMethod, 16) || 'photo'
+    if (!MEASURE_METHODS.has(measureMethod)) {
+      throw new PurchasingCaptureError('Metode pengukuran tidak valid.')
+    }
 
     await Promise.all([
       assertReference('products', productId, 'Produk'),
@@ -725,6 +736,8 @@ export default class PurchasingCaptureService {
       width_mm: optionalNumber(input.widthMm, 'Lebar'),
       height_mm: optionalNumber(input.heightMm, 'Tinggi'),
       diameter_mm: optionalNumber(input.diameterMm, 'Diameter'),
+      shape: shapeInput,
+      measure_method: measureMethod,
       target_warehouse_id: targetWarehouseId,
       target_division_id: targetDivisionId,
     }

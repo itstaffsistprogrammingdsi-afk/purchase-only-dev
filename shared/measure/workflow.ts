@@ -112,6 +112,19 @@ export function dimensionsComplete(shape: ShapeKind, dimensions: ItemDimensions)
   return missingDimensions(shape, dimensions).length === 0
 }
 
+/**
+ * Bentuk cadangan untuk data lama yang belum menyimpan bentuk barang.
+ * Diameter tanpa sisi kotak dianggap tabung bila ada tinggi, atau bola.
+ */
+export function inferShapeFromDimensions(dimensions: ItemDimensions): ShapeKind {
+  const hasDiameter = positive(dimensions.diameterMm)
+  const hasBoxSide = positive(dimensions.lengthMm) || positive(dimensions.widthMm)
+  if (hasDiameter && !hasBoxSide) {
+    return positive(dimensions.heightMm) ? 'cylinder' : 'sphere'
+  }
+  return 'box'
+}
+
 export function photoGroupKey(group: string[]): string {
   return group
     .map((side) => String(side).toLowerCase())
@@ -223,12 +236,15 @@ export function staleMeasurementKindCount(
   return stale
 }
 
+export type MeasureMethod = 'photo' | 'manual'
+
 export type ItemCompletenessInput = {
   shape: ShapeKind
   dimensions: ItemDimensions
   sides: string[]
   staleMeasurementCount?: number
   exceptedPhotoGroups?: string[][]
+  measureMethod?: MeasureMethod
 }
 
 export type ItemCompleteness = {
@@ -237,13 +253,28 @@ export type ItemCompleteness = {
   exceptedPhotoGroups: string[][]
   blockedPhotoGroups: string[][]
   staleMeasurementCount: number
-  photoStatus: 'complete' | 'needs_photo' | 'excepted'
+  photoStatus: 'complete' | 'needs_photo' | 'excepted' | 'manual'
   status: 'complete' | 'needs_photo' | 'needs_dimensions' | 'needs_remeasure'
+  measureMethod: MeasureMethod
   ready: boolean
 }
 
 export function assessItemCompleteness(input: ItemCompletenessInput): ItemCompleteness {
+  const measureMethod: MeasureMethod = input.measureMethod === 'manual' ? 'manual' : 'photo'
   const missingDims = missingDimensions(input.shape, input.dimensions)
+  if (measureMethod === 'manual') {
+    return {
+      missingDimensions: missingDims,
+      missingPhotoGroups: [],
+      exceptedPhotoGroups: [],
+      blockedPhotoGroups: [],
+      staleMeasurementCount: 0,
+      photoStatus: 'manual',
+      status: missingDims.length > 0 ? 'needs_dimensions' : 'complete',
+      measureMethod,
+      ready: missingDims.length === 0,
+    }
+  }
   const missingGroups = missingPhotoGroups(input.shape, input.sides)
   const exceptedKeys = new Set(
     (input.exceptedPhotoGroups ?? []).map((group) => photoGroupKey(group))
@@ -269,6 +300,7 @@ export function assessItemCompleteness(input: ItemCompletenessInput): ItemComple
     staleMeasurementCount: staleCount,
     photoStatus,
     status,
+    measureMethod,
     ready: missingDims.length === 0 && blocked.length === 0 && staleCount === 0,
   }
 }

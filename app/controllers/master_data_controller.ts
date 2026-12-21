@@ -29,6 +29,7 @@ export default class MasterDataController {
         'length_cm',
         'width_cm',
         'height_cm',
+        'diameter_cm',
         'cbm_per_unit',
         'weight_kg',
         'shape',

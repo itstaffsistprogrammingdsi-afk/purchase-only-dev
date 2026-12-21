@@ -8,16 +8,19 @@ import {
   photoSideRequirement,
   targetKey,
   targetLabel,
+  type MeasureMethod,
   type MeasureTargetKind,
   type PhotoSideRequirement,
 } from '@shared/measure/workflow'
 import {
+  DOCUMENTATION_SIDE,
   PHOTO_SIDES,
   compressImage,
   formatPhotoSize,
   sha256Hex,
   sideLabel,
   type PhotoSide,
+  type UploadSide,
 } from './photos'
 import {
   deletePhoto,
@@ -174,10 +177,81 @@ function PhotoTile({
   )
 }
 
+function DocumentationPhotoTile({
+  photo,
+  backup,
+  busy,
+  retrying,
+  onRetry,
+  onDelete,
+}: {
+  photo: LocalPhoto
+  backup?: PhotoBackupStatus
+  busy: boolean
+  retrying: boolean
+  onRetry: () => void
+  onDelete: () => void
+}) {
+  const url = useObjectUrl(photo.blob)
+  const needsBackup = backup?.status === 'incomplete' || !backup
+
+  return (
+    <div
+      className={`field-photo-doc${backup?.status === 'incomplete' ? ' is-backup-warning' : ''}`}
+    >
+      <div className="field-photo-tile__preview">
+        {url ? (
+          <img src={url} alt="Foto dokumentasi barang" loading="lazy" />
+        ) : (
+          <span className="field-photo-tile__placeholder">
+            <ImageIcon size={20} />
+            Dokumentasi
+          </span>
+        )}
+      </div>
+      <div className="field-photo-tile__body">
+        <strong>Dokumentasi</strong>
+        <span className={backup?.status === 'incomplete' ? 'is-danger' : undefined}>
+          {`${formatPhotoSize(photo.size ?? photo.blob?.size ?? 0)} • ${backupStatusLabel(backup)}`}
+        </span>
+        {backup?.status === 'incomplete' && backup.reason && (
+          <span className="field-photo-tile__backup-reason">{backup.reason}</span>
+        )}
+      </div>
+      <div className="field-photo-tile__actions">
+        {backup?.status === 'incomplete' && (
+          <button
+            type="button"
+            className="field-photo-action field-photo-action--warning"
+            onClick={onRetry}
+            disabled={busy || retrying || !needsBackup}
+            title="Salin ulang dan verifikasi foto di Galeri"
+          >
+            <RefreshCw size={14} className={retrying ? 'is-spinning' : undefined} />
+            {retrying ? 'Menyalin' : 'Salin'}
+          </button>
+        )}
+        <button
+          type="button"
+          className="field-photo-action field-photo-action--danger"
+          onClick={onDelete}
+          disabled={busy}
+          aria-label="Hapus foto dokumentasi"
+        >
+          <Trash2 size={14} />
+        </button>
+      </div>
+      {busy && <span className="field-photo-tile__busy">Memproses...</span>}
+    </div>
+  )
+}
+
 export default function PhotoGrid({
   itemId,
   visitId,
   ownerId,
+  measureMethod = 'photo',
+  initialShape,
   onPhotosChanged,
   onPhotoCaptured,
   setError,
@@ -186,23 +260,28 @@ export default function PhotoGrid({
   itemId: string
   visitId: string
   ownerId: string
+  measureMethod?: MeasureMethod
+  initialShape?: ShapeKind
   onPhotosChanged?: (count: number, ready?: boolean, shape?: ShapeKind) => void
   onPhotoCaptured?: (readyForMeasure: boolean) => void
   setError: (message: string | null) => void
   setNotice: (message: string | null) => void
 }) {
+  const resolvedInitialShape: ShapeKind =
+    initialShape && SHAPES.includes(initialShape) ? initialShape : 'box'
+  const initialShapeRef = useRef<ShapeKind>(resolvedInitialShape)
   const [photos, setPhotos] = useState<LocalPhoto[]>([])
   const [target, setTarget] = useState<MeasureTargetKind>('item')
   const [partName, setPartName] = useState('')
-  const [shape, setShape] = useState<ShapeKind>('box')
-  const [busySide, setBusySide] = useState<PhotoSide | null>(null)
-  const [cameraSide, setCameraSide] = useState<PhotoSide | null>(null)
+  const [shape, setShape] = useState<ShapeKind>(() => resolvedInitialShape)
+  const [busySide, setBusySide] = useState<UploadSide | null>(null)
+  const [cameraSide, setCameraSide] = useState<UploadSide | null>(null)
   const [retryingPhotoId, setRetryingPhotoId] = useState<string | null>(null)
   const [backupStatuses, setBackupStatuses] = useState<Record<string, PhotoBackupStatus>>({})
   const { confirm, dialog: confirmDialog } = useConfirmDialog()
   const mountedRef = useRef(true)
   const inputRef = useRef<HTMLInputElement>(null)
-  const pendingSide = useRef<PhotoSide>('top')
+  const pendingSide = useRef<UploadSide>('top')
   const currentKey = targetKey(target, target === 'part' ? partName : null)
   const activeLabel = targetLabel(target, target === 'part' ? partName : null)
 
@@ -229,7 +308,11 @@ export default function PhotoGrid({
       const rows = await listPhotos(itemId)
       const ready = photoRequirementSatisfied(
         shape,
-        rows.filter((photo) => photoTarget(photo).key === currentKey).map((photo) => photo.side)
+        rows
+          .filter(
+            (photo) => photo.side !== DOCUMENTATION_SIDE && photoTarget(photo).key === currentKey
+          )
+          .map((photo) => photo.side)
       )
       setPhotos(rows)
       onPhotosChanged?.(rows.length, ready, shape)
@@ -305,14 +388,18 @@ export default function PhotoGrid({
       .then(([rows, savedShape]) => {
         if (!active) return
         const effectiveShape =
-          savedShape && SHAPES.includes(savedShape) ? savedShape : ('box' as ShapeKind)
+          savedShape && SHAPES.includes(savedShape) ? savedShape : initialShapeRef.current
         setPhotos(rows)
         if (savedShape && SHAPES.includes(savedShape)) setShape(savedShape)
         onPhotosChanged?.(
           rows.length,
           photoRequirementSatisfied(
             effectiveShape,
-            rows.filter((photo) => photoTarget(photo).key === 'item').map((photo) => photo.side)
+            rows
+              .filter(
+                (photo) => photo.side !== DOCUMENTATION_SIDE && photoTarget(photo).key === 'item'
+              )
+              .map((photo) => photo.side)
           ),
           effectiveShape
         )
@@ -325,8 +412,18 @@ export default function PhotoGrid({
   }, [itemId, onPhotosChanged, refreshBackupStatuses, setError])
 
   const targetPhotos = useMemo(
-    () => photos.filter((photo) => photoTarget(photo).key === currentKey),
+    () =>
+      photos.filter(
+        (photo) => photo.side !== DOCUMENTATION_SIDE && photoTarget(photo).key === currentKey
+      ),
     [photos, currentKey]
+  )
+  const documentationPhotos = useMemo(
+    () =>
+      [...photos]
+        .filter((photo) => photo.side === DOCUMENTATION_SIDE)
+        .sort((left, right) => right.updatedAt - left.updatedAt),
+    [photos]
   )
   const targetSides = useMemo(() => targetPhotos.map((photo) => photo.side), [targetPhotos])
   const requirementReady = useMemo(
@@ -387,7 +484,11 @@ export default function PhotoGrid({
         side={side.id}
         photo={photo}
         count={count}
-        requirement={photoSideRequirement(shape, targetSides, side.id)}
+        requirement={
+          measureMethod === 'manual'
+            ? 'optional'
+            : photoSideRequirement(shape, targetSides, side.id)
+        }
         backup={photo ? backupStatuses[photo.id] : undefined}
         retrying={photo ? retryingPhotoId === photo.id : false}
         busy={busySide === side.id}
@@ -402,12 +503,12 @@ export default function PhotoGrid({
     )
   }
 
-  function pick(side: PhotoSide) {
+  function pick(side: UploadSide) {
     pendingSide.current = side
     inputRef.current?.click()
   }
 
-  function startCapture(side: PhotoSide) {
+  function startCapture(side: UploadSide) {
     if (!navigator.mediaDevices?.getUserMedia) {
       pick(side)
       return
@@ -416,10 +517,11 @@ export default function PhotoGrid({
   }
 
   async function saveCompressedPhoto(
-    side: PhotoSide,
+    side: UploadSide,
     compressed: { blob: Blob; width: number; height: number; size: number },
     clearInput: boolean
   ) {
+    const isDocumentation = side === DOCUMENTATION_SIDE
     setBusySide(side)
     setError(null)
     try {
@@ -429,8 +531,8 @@ export default function PhotoGrid({
         ownerId,
         itemId,
         side,
-        targetKind: target,
-        targetName: target === 'part' ? partName.trim() || null : null,
+        targetKind: isDocumentation ? 'item' : target,
+        targetName: isDocumentation ? null : target === 'part' ? partName.trim() || null : null,
         path: '',
         sha256: digest,
         blob: compressed.blob,
@@ -450,12 +552,14 @@ export default function PhotoGrid({
 
       const nativeBackup = isNativePhotoBackupAvailable()
       if (nativeBackup) {
-        const label = `Foto ${sideLabel(side).toLowerCase()} (${activeLabel})`
+        const label = isDocumentation
+          ? 'Foto dokumentasi'
+          : `Foto ${sideLabel(side).toLowerCase()} (${activeLabel})`
         // Simpan lokal dulu dan tampilkan foto segera; penyalinan ke Galeri
         // diverifikasi di latar belakang agar pengambilan foto tidak menunggu.
         setNotice(`${label} tersimpan. Menyalin ke Galeri…`)
         const ready = await refresh(undefined, undefined, photo.id)
-        onPhotoCaptured?.(ready)
+        onPhotoCaptured?.(!isDocumentation && ready)
         void finishBackgroundBackup(photo.id, label)
         return
       }
@@ -463,11 +567,13 @@ export default function PhotoGrid({
       await attemptWebDownloadCopy(photo).catch(() => undefined)
       const status = await ensurePhotoCopy(photo.id)
       setNotice(
-        `Foto ${sideLabel(side).toLowerCase()} (${activeLabel}) tersimpan di perangkat. Di PWA, file unduhan ada di folder Download dan tidak dapat diverifikasi otomatis.`
+        isDocumentation
+          ? 'Foto dokumentasi tersimpan di perangkat. Di PWA, file unduhan ada di folder Download dan tidak dapat diverifikasi otomatis.'
+          : `Foto ${sideLabel(side).toLowerCase()} (${activeLabel}) tersimpan di perangkat. Di PWA, file unduhan ada di folder Download dan tidak dapat diverifikasi otomatis.`
       )
 
       const ready = await refresh(status)
-      onPhotoCaptured?.(ready)
+      onPhotoCaptured?.(!isDocumentation && ready)
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Foto gagal disimpan.')
     } finally {
@@ -476,7 +582,7 @@ export default function PhotoGrid({
     }
   }
 
-  async function handleFile(file: File | undefined, explicitSide?: PhotoSide) {
+  async function handleFile(file: File | undefined, explicitSide?: UploadSide) {
     if (!file) return
     const side = explicitSide ?? pendingSide.current
     setBusySide(side)
@@ -494,7 +600,7 @@ export default function PhotoGrid({
     }
   }
 
-  async function handleCaptured(side: PhotoSide, image: CapturedImage) {
+  async function handleCaptured(side: UploadSide, image: CapturedImage) {
     await saveCompressedPhoto(side, image, false)
   }
 
@@ -525,7 +631,7 @@ export default function PhotoGrid({
       confirmLabel: 'Hapus foto',
       danger: true,
       onConfirm: async () => {
-        setBusySide(photo.side as PhotoSide)
+        setBusySide(photo.side as UploadSide)
         try {
           await deletePhoto(photo.id)
           await touchVisit(visitId)
@@ -546,7 +652,9 @@ export default function PhotoGrid({
         <div>
           <h3>Foto barang</h3>
           <p>
-            Ambil foto {patokanText.toLowerCase()} dengan kartu acuan terlihat. Sisi lain opsional.
+            {measureMethod === 'manual'
+              ? 'Mode manual: foto ukur berkartu tidak wajib. Tambahkan foto dokumentasi bersih tanpa kartu di bawah.'
+              : `Ambil foto ${patokanText.toLowerCase()} dengan kartu acuan terlihat. Sisi lain opsional.`}
           </p>
         </div>
         <span className="field-count">{photos.length} foto</span>
@@ -620,23 +728,35 @@ export default function PhotoGrid({
       </div>
 
       <div
-        className={`field-photo-requirement-head${requirementReady ? ' is-ready' : ''}`}
+        className={`field-photo-requirement-head${
+          requirementReady || measureMethod === 'manual' ? ' is-ready' : ''
+        }`}
         role="status"
       >
         <span className="field-required-badge">
-          {requirementReady ? 'Foto lengkap' : `Perlu ${patokanText}`}
+          {measureMethod === 'manual'
+            ? requirementReady
+              ? 'Foto ukur lengkap'
+              : 'Foto ukur opsional'
+            : requirementReady
+              ? 'Foto lengkap'
+              : `Perlu ${patokanText}`}
         </span>
         <span>
-          {requirementReady
-            ? 'Semua foto wajib sudah ada.'
-            : `Ambil foto ${patokanText.toLowerCase()} dengan kartu acuan terlihat.`}
+          {measureMethod === 'manual'
+            ? 'Mode manual: syarat foto ukur berkartu tidak berlaku.'
+            : requirementReady
+              ? 'Semua foto wajib sudah ada.'
+              : `Ambil foto ${patokanText.toLowerCase()} dengan kartu acuan terlihat.`}
         </span>
       </div>
 
-      <p className="field-photo-requirement-note">
-        Kartu acuan boleh di sebelah barang, asal terlihat utuh dan sejajar/sebidang dengan sisi
-        barang.
-      </p>
+      {measureMethod !== 'manual' && (
+        <p className="field-photo-requirement-note">
+          Kartu acuan boleh di sebelah barang, asal terlihat utuh dan sejajar/sebidang dengan sisi
+          barang.
+        </p>
+      )}
 
       <input
         ref={inputRef}
@@ -657,6 +777,52 @@ export default function PhotoGrid({
           <div className="field-photo-grid">{extraSides.map(renderPhotoTile)}</div>
         </details>
       )}
+
+      <section className="field-photo-docs" aria-label="Foto dokumentasi">
+        <div className="field-photo-grid-head">
+          <div>
+            <h3>Foto dokumentasi (opsional)</h3>
+            <p>
+              Foto bersih tanpa kartu acuan untuk promosi, katalog, atau laporan. Tidak dihitung
+              sebagai syarat foto ukur dan tetap ikut sinkron.
+            </p>
+          </div>
+          <span className="field-count">{documentationPhotos.length} foto</span>
+        </div>
+        <div className="field-photo-docs__actions">
+          <button
+            type="button"
+            className="field-button field-button--primary"
+            onClick={() => startCapture(DOCUMENTATION_SIDE)}
+            disabled={busySide === DOCUMENTATION_SIDE}
+          >
+            <Camera size={16} /> Ambil dokumentasi
+          </button>
+          <button
+            type="button"
+            className="field-button"
+            onClick={() => pick(DOCUMENTATION_SIDE)}
+            disabled={busySide === DOCUMENTATION_SIDE}
+          >
+            <ImageIcon size={16} /> Pilih file
+          </button>
+        </div>
+        {documentationPhotos.length > 0 && (
+          <div className="field-photo-docs__grid">
+            {documentationPhotos.map((photo) => (
+              <DocumentationPhotoTile
+                key={photo.id}
+                photo={photo}
+                backup={backupStatuses[photo.id]}
+                busy={busySide === DOCUMENTATION_SIDE}
+                retrying={retryingPhotoId === photo.id}
+                onRetry={() => void retryBackup(photo)}
+                onDelete={() => void remove(photo)}
+              />
+            ))}
+          </div>
+        )}
+      </section>
 
       {targetPhotos.length > 0 && (
         <details className="field-photo-history">
@@ -709,6 +875,7 @@ export default function PhotoGrid({
       {cameraSide && (
         <CameraCapture
           sideLabel={sideLabel(cameraSide)}
+          mode={cameraSide === DOCUMENTATION_SIDE ? 'documentation' : 'measurement'}
           onCapture={(image) => {
             const side = cameraSide
             setCameraSide(null)

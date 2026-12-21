@@ -10,9 +10,11 @@ import type { ShapeKind } from '@shared/measure/shapes'
 import { cmToMm, formatCm } from '@shared/measure/units'
 import {
   dimensionLabel,
+  inferShapeFromDimensions,
   kindsForShape,
   staleMeasurementKindCount,
   type MeasureKind,
+  type MeasureMethod,
 } from '@shared/measure/workflow'
 import { validateItemForm } from '@shared/purchase_validation'
 import MeasureScreen, { type MeasureApplyPatch } from './measure_screen'
@@ -36,6 +38,18 @@ import { useConfirmDialog } from './confirm_dialog'
 type ProductMode = 'existing' | 'new'
 type DimensionKind = MeasureKind
 type DimensionBadge = 'photo' | 'corrected'
+
+const SHAPES: ShapeKind[] = ['box', 'cylinder', 'sphere', 'irregular']
+
+function initialShapeForItem(item: LocalItem): ShapeKind {
+  if (item.shape && SHAPES.includes(item.shape)) return item.shape
+  return inferShapeFromDimensions({
+    lengthMm: item.lengthMm,
+    widthMm: item.widthMm,
+    heightMm: item.heightMm,
+    diameterMm: item.diameterMm,
+  })
+}
 
 type VariantOption = {
   key: string
@@ -68,6 +82,8 @@ type FormState = {
   widthMm: string
   heightMm: string
   diameterMm: string
+  shape: ShapeKind
+  measureMethod: MeasureMethod
   notes: string
 }
 
@@ -189,6 +205,8 @@ function initialForm(item: LocalItem, visit: LocalVisit, options: MasterOptions)
     widthMm: cmTextFromMm(item.widthMm),
     heightMm: cmTextFromMm(item.heightMm),
     diameterMm: cmTextFromMm(item.diameterMm),
+    shape: initialShapeForItem(item),
+    measureMethod: item.measureMethod === 'manual' ? 'manual' : 'photo',
     notes: item.notes ?? '',
   }
 }
@@ -255,7 +273,8 @@ export default function ItemEditor({
   const [savingAction, setSavingAction] = useState<'back' | 'add' | null>(null)
   const [laterOpen, setLaterOpen] = useState(false)
   const [photoReady, setPhotoReady] = useState<boolean | null>(null)
-  const [shape, setShape] = useState<ShapeKind>('box')
+  const [shape, setShape] = useState<ShapeKind>(() => initialShapeForItem(item))
+  const initialShape = useMemo(() => initialShapeForItem(item), [item])
   const [measureOpen, setMeasureOpen] = useState(false)
   const [staleMeasurements, setStaleMeasurements] = useState(0)
   const [measurementBadges, setMeasurementBadges] = useState<
@@ -373,6 +392,8 @@ export default function ItemEditor({
       widthMm: cmToMmOrNull(current.widthMm),
       heightMm: cmToMmOrNull(current.heightMm),
       diameterMm: cmToMmOrNull(current.diameterMm),
+      shape: current.shape,
+      measureMethod: current.measureMethod,
       targetWarehouseId: current.targetWarehouseId || null,
       targetDivisionId: current.targetDivisionId || null,
       version: base.version + 1,
@@ -381,46 +402,6 @@ export default function ItemEditor({
       // eslint-disable-next-line react-hooks/purity -- timestamp dibuat saat aksi simpan
       updatedAt: Date.now(),
     }
-  }
-
-  async function persist(current: FormState) {
-    const next = buildItem(current)
-    await saveItem(next)
-    await touchVisit(visit.id)
-    await recordCorrections(next)
-    itemRef.current = next
-    savedFormRef.current = current
-    return next
-  }
-
-  function cancelScheduledSave() {
-    if (timerRef.current) {
-      window.clearTimeout(timerRef.current)
-      timerRef.current = null
-    }
-  }
-
-  function schedule(current: FormState) {
-    cancelScheduledSave()
-    timerRef.current = window.setTimeout(() => {
-      timerRef.current = null
-      persist(current).catch(() => setError('Perubahan barang gagal disimpan.'))
-    }, 600)
-  }
-
-  function update<K extends keyof FormState>(key: K, value: FormState[K]) {
-    setFieldErrors((current) => {
-      if (!current[key]) return current
-      const next = { ...current }
-      delete next[key]
-      return next
-    })
-    setForm((current) => {
-      const next = { ...current, [key]: value }
-      formRef.current = next
-      schedule(next)
-      return next
-    })
   }
 
   const refreshMeasurements = useCallback(
@@ -433,33 +414,6 @@ export default function ItemEditor({
       setMeasurementBadges(summarizeMeasurements(activeSetRows(rows, activeKey)))
     },
     [item.id, shape]
-  )
-
-  const handlePhotosChanged = useCallback(
-    (_count: number, ready?: boolean, nextShape?: ShapeKind) => {
-      if (typeof ready === 'boolean') {
-        setPhotoReady(ready)
-        if (!ready) autoMeasureRef.current = false
-      }
-      if (nextShape) setShape(nextShape)
-      void refreshMeasurements(nextShape)
-    },
-    [refreshMeasurements]
-  )
-
-  const handlePhotoCaptured = useCallback(
-    (readyForMeasure: boolean) => {
-      if (!readyForMeasure || autoMeasureRef.current) return
-      autoMeasureRef.current = true
-      const current = formRef.current
-      const hasAny = [current.lengthMm, current.widthMm, current.heightMm, current.diameterMm].some(
-        (value) => value.trim() !== ''
-      )
-      if (hasAny) return
-      setNotice('Foto lengkap. Silakan ukur barang dari foto.')
-      setMeasureOpen(true)
-    },
-    [setNotice]
   )
 
   /**
@@ -508,6 +462,83 @@ export default function ItemEditor({
 
     if (changed) await refreshMeasurements()
   }
+
+  async function persist(current: FormState) {
+    const next = buildItem(current)
+    await saveItem(next)
+    await touchVisit(visit.id)
+    await recordCorrections(next)
+    itemRef.current = next
+    savedFormRef.current = current
+    return next
+  }
+
+  function cancelScheduledSave() {
+    if (timerRef.current) {
+      window.clearTimeout(timerRef.current)
+      timerRef.current = null
+    }
+  }
+
+  function schedule(current: FormState) {
+    cancelScheduledSave()
+    timerRef.current = window.setTimeout(() => {
+      timerRef.current = null
+      persist(current).catch(() => setError('Perubahan barang gagal disimpan.'))
+    }, 600)
+  }
+
+  function update<K extends keyof FormState>(key: K, value: FormState[K]) {
+    setFieldErrors((current) => {
+      if (!current[key]) return current
+      const next = { ...current }
+      delete next[key]
+      return next
+    })
+    setForm((current) => {
+      const next = { ...current, [key]: value }
+      formRef.current = next
+      schedule(next)
+      return next
+    })
+  }
+
+  const handlePhotosChanged = useCallback(
+    (_count: number, ready?: boolean, nextShape?: ShapeKind) => {
+      if (typeof ready === 'boolean') {
+        setPhotoReady(ready)
+        if (!ready) autoMeasureRef.current = false
+      }
+      if (nextShape) {
+        setShape(nextShape)
+        if (nextShape !== formRef.current.shape) {
+          const next = { ...formRef.current, shape: nextShape }
+          formRef.current = next
+          setForm(next)
+          schedule(next)
+        }
+      }
+      void refreshMeasurements(nextShape)
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- schedule stabil selama editor terbuka
+    [refreshMeasurements]
+  )
+
+  const handlePhotoCaptured = useCallback(
+    (readyForMeasure: boolean) => {
+      if (formRef.current.measureMethod === 'manual') return
+      if (!readyForMeasure || autoMeasureRef.current) return
+      autoMeasureRef.current = true
+      const current = formRef.current
+      const hasAny = [current.lengthMm, current.widthMm, current.heightMm, current.diameterMm].some(
+        (value) => value.trim() !== ''
+      )
+      if (hasAny) return
+      setNotice('Foto lengkap. Silakan ukur barang dari foto.')
+      setMeasureOpen(true)
+    },
+    [setNotice]
+  )
 
   function dimensionBadge(kind: DimensionKind) {
     const badge = measurementBadges[kind]
@@ -802,7 +833,7 @@ export default function ItemEditor({
         onSaved(next)
         return
       }
-      const photosComplete = photoReady !== false
+      const photosComplete = formRef.current.measureMethod === 'manual' || photoReady !== false
       setNotice(
         photosComplete
           ? 'Barang tersimpan. Siap menambah barang berikutnya.'
@@ -870,6 +901,16 @@ export default function ItemEditor({
     else if (kind === 'height') update('heightMm', value)
     else update('diameterMm', value)
   }
+
+  function chooseMeasureMethod(method: MeasureMethod) {
+    update('measureMethod', method)
+    if (method === 'manual') {
+      autoMeasureRef.current = false
+      setStaleMeasurements(0)
+    } else {
+      void refreshMeasurements()
+    }
+  }
   const filledDimensionCount = relevantKinds.filter(
     (kind) => dimensionText[kind].trim() !== ''
   ).length
@@ -899,7 +940,11 @@ export default function ItemEditor({
       <ol className="item-progress" aria-label="Progres barang">
         <li className={productDone ? 'is-done' : undefined}>Produk</li>
         <li className={priceDone ? 'is-done' : undefined}>Harga</li>
-        <li className={photoReady === true ? 'is-done' : undefined}>Foto</li>
+        <li
+          className={photoReady === true || form.measureMethod === 'manual' ? 'is-done' : undefined}
+        >
+          Foto{form.measureMethod === 'manual' ? ' (manual)' : ''}
+        </li>
         <li className={dimensionsDone ? 'is-done' : undefined}>
           Ukuran {filledDimensionCount}/{relevantKinds.length}
         </li>
@@ -1044,6 +1089,8 @@ export default function ItemEditor({
           itemId={item.id}
           visitId={visit.id}
           ownerId={visit.ownerId}
+          measureMethod={form.measureMethod}
+          initialShape={initialShape}
           onPhotosChanged={handlePhotosChanged}
           onPhotoCaptured={handlePhotoCaptured}
           setError={setError}
@@ -1054,9 +1101,37 @@ export default function ItemEditor({
       <section className="field-form__section item-measure-section" ref={measureSectionRef}>
         <div className="field-form__section-head">
           <h3>Ukuran (cm)</h3>
-          <p>Wajib lengkap: {dimensionList}. Ukur dari foto atau ketik manual.</p>
+          <p>
+            Wajib lengkap: {dimensionList}. Mode manual isi angka langsung; mode foto ukur dengan
+            kartu acuan.
+          </p>
         </div>
         <div className="field-form__grid">
+          <div className="item-measure-mode">
+            <span className="field-label">Metode pengukuran</span>
+            <div className="field-choice-row" role="group" aria-label="Metode pengukuran">
+              <button
+                type="button"
+                className={`field-choice${form.measureMethod === 'photo' ? ' is-active' : ''}`}
+                onClick={() => chooseMeasureMethod('photo')}
+              >
+                Foto berkartu
+              </button>
+              <button
+                type="button"
+                className={`field-choice${form.measureMethod === 'manual' ? ' is-active' : ''}`}
+                onClick={() => chooseMeasureMethod('manual')}
+              >
+                Manual (penggaris)
+              </button>
+            </div>
+            <p className="field-note">
+              {form.measureMethod === 'manual'
+                ? 'Angka dimensi tetap wajib diisi manual. Foto ukur berkartu tidak wajib.'
+                : 'Sistem menghitung ukuran dari foto berkartu acuan; angka tetap bisa dikoreksi manual.'}
+            </p>
+          </div>
+
           <div className="item-measure-cta">
             <button
               type="button"
@@ -1067,13 +1142,15 @@ export default function ItemEditor({
               <Ruler size={16} /> Ukur dari foto
             </button>
             <p className="field-note">
-              {photoReady === false
-                ? 'Ambil foto wajib dulu, lalu ukur otomatis dari foto. Sementara itu angka bisa diisi manual.'
-                : 'Semua sisi bisa diukur dalam satu layar; hasil langsung mengisi kolom di bawah.'}
+              {form.measureMethod === 'manual'
+                ? 'Mode manual: isi angka di bawah. Ukur dari foto tetap opsional bila foto lengkap.'
+                : photoReady === false
+                  ? 'Ambil foto wajib dulu, lalu ukur otomatis dari foto. Sementara itu angka bisa diisi manual.'
+                  : 'Semua sisi bisa diukur dalam satu layar; hasil langsung mengisi kolom di bawah.'}
             </p>
           </div>
 
-          {staleMeasurements > 0 && (
+          {form.measureMethod !== 'manual' && staleMeasurements > 0 && (
             <InlineNotice tone="error">
               Foto diambil ulang sejak pengukuran terakhir. Ukur ulang agar dimensi sesuai foto.
             </InlineNotice>

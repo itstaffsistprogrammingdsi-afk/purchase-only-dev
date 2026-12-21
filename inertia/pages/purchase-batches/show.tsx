@@ -22,6 +22,7 @@ const fieldPhotoSideLabel: Record<string, string> = {
   right: 'Kanan',
   front: 'Depan',
   back: 'Belakang',
+  documentation: 'Dokumentasi',
 }
 
 type DetailRow = {

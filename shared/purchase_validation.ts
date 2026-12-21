@@ -126,7 +126,9 @@ export function validateVisitForm(
   if (!input.currency.trim()) {
     issues.push({ field: 'currency', message: 'Mata uang wajib diisi.' })
   }
-  if (input.exchangeRate.trim()) {
+  if (!input.exchangeRate.trim()) {
+    issues.push({ field: 'exchangeRate', message: 'Kurs wajib diisi.' })
+  } else {
     const rate = parseDecimal(input.exchangeRate)
     if (rate === null || rate <= 0) {
       issues.push({ field: 'exchangeRate', message: 'Kurs harus angka lebih dari 0.' })

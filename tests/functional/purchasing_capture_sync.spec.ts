@@ -305,6 +305,21 @@ test.group('Field capture sync', (group) => {
 
     const anonymous = await client.get(`/api/purchasing/capture/photos/${photoId}`)
     anonymous.assertStatus(401)
+
+    const docId = crypto.randomUUID()
+    const docPath = []
+    const docUploaded = await client
+      .put(`/api/purchasing/capture/items/${itemId}/photos/documentation`)
+      .loginAs(procurement)
+      .withCsrfToken()
+      .fields({ id: docId })
+      .file('file', proofPath, { filename: 'doc.png', contentType: 'image/png' })
+    docUploaded.assertStatus(200)
+    assert.equal(docUploaded.body().side, 'documentation')
+    docPath.push(docUploaded.body().path)
+    for (const storedPath of docPath) {
+      await unlink(CapturePhotoService.absolutePath(storedPath)).catch(() => undefined)
+    }
   })
 
   test('upserts photo measurements idempotently and rejects stale versions', async ({

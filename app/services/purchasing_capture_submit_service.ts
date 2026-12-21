@@ -89,6 +89,44 @@ function number(value: unknown) {
   return Number.isFinite(parsed) ? parsed : 0
 }
 
+const CAPTURE_SHAPES = new Set(['box', 'cylinder', 'sphere', 'irregular'])
+
+function captureItemShape(item: RawRow): string {
+  if (typeof item.shape === 'string' && CAPTURE_SHAPES.has(item.shape)) return item.shape
+  const diameter =
+    item.diameter_mm === null || item.diameter_mm === undefined ? 0 : Number(item.diameter_mm)
+  const height =
+    item.height_mm === null || item.height_mm === undefined ? 0 : Number(item.height_mm)
+  const length =
+    item.length_mm === null || item.length_mm === undefined ? 0 : Number(item.length_mm)
+  const width = item.width_mm === null || item.width_mm === undefined ? 0 : Number(item.width_mm)
+  if (diameter > 0 && !(length > 0) && !(width > 0)) {
+    return height > 0 ? 'cylinder' : 'sphere'
+  }
+  return 'box'
+}
+
+function dimensionsCompleteForShape(item: RawRow, shape: string) {
+  const diameter =
+    item.diameter_mm === null || item.diameter_mm === undefined ? null : number(item.diameter_mm)
+  const length =
+    item.length_mm === null || item.length_mm === undefined ? null : number(item.length_mm)
+  const width = item.width_mm === null || item.width_mm === undefined ? null : number(item.width_mm)
+  const height =
+    item.height_mm === null || item.height_mm === undefined ? null : number(item.height_mm)
+  if (shape === 'sphere') return diameter !== null && diameter > 0
+  if (shape === 'cylinder') {
+    return diameter !== null && diameter > 0 && height !== null && height > 0
+  }
+  return [length, width, height].every((value) => value !== null && value > 0)
+}
+
+function dimensionBlockerMessage(shape: string) {
+  if (shape === 'sphere') return 'Isi diameter bola.'
+  if (shape === 'cylinder') return 'Isi diameter dan tinggi tabung.'
+  return 'Isi panjang, lebar, dan tinggi.'
+}
+
 function responseFromLink(link: RawRow): CaptureSubmitResponse {
   let stored: Record<string, unknown> = {}
   if (link.response) {
@@ -190,8 +228,15 @@ export default class PurchasingCaptureSubmitService {
       if (!visit.supplier_invoice_number) {
         blockers.push({ type: 'header', message: 'Nomor invoice supplier wajib diisi.' })
       }
-      if (String(visit.currency || 'IDR').toUpperCase() !== 'IDR' && !number(visit.exchange_rate)) {
-        blockers.push({ type: 'header', message: 'Kurs wajib diisi untuk mata uang non-IDR.' })
+      const currency = String(visit.currency || '')
+        .trim()
+        .toUpperCase()
+      const exchangeRate = number(visit.exchange_rate)
+      if (!currency) {
+        blockers.push({ type: 'header', message: 'Mata uang wajib diisi.' })
+      }
+      if (!exchangeRate || exchangeRate <= 0) {
+        blockers.push({ type: 'header', message: 'Kurs wajib diisi dan harus lebih dari 0.' })
       }
       if (items.length === 0) {
         blockers.push({ type: 'item', message: 'Minimal satu barang diperlukan.' })
@@ -225,18 +270,12 @@ export default class PurchasingCaptureSubmitService {
           })
         }
 
-        const diameter = item.diameter_mm === null ? null : number(item.diameter_mm)
-        const length = item.length_mm === null ? null : number(item.length_mm)
-        const width = item.width_mm === null ? null : number(item.width_mm)
-        const height = item.height_mm === null ? null : number(item.height_mm)
-        const dimensionComplete =
-          (diameter !== null && diameter > 0) ||
-          [length, width, height].every((value) => value !== null && value > 0)
-        if (!dimensionComplete) {
+        const shape = captureItemShape(item)
+        if (!dimensionsCompleteForShape(item, shape)) {
           blockers.push({
             type: 'dimension',
             itemId,
-            message: 'Isi diameter, atau panjang + lebar + tinggi.',
+            message: dimensionBlockerMessage(shape),
           })
         }
 
@@ -465,6 +504,8 @@ export default class PurchasingCaptureSubmitService {
         typeId: item.type_id,
         typeName: item.type_name,
         unit: item.unit,
+        shape: captureItemShape(item),
+        measureMethod: item.measure_method ? String(item.measure_method) : 'photo',
         lengthMm: item.length_mm,
         widthMm: item.width_mm,
         heightMm: item.height_mm,

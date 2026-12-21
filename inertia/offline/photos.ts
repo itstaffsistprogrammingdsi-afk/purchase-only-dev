@@ -7,7 +7,11 @@ export const PHOTO_SIDES = [
   { id: 'back', label: 'Belakang' },
 ] as const
 
+export const DOCUMENTATION_SIDE = 'documentation'
+export const DOCUMENTATION_LABEL = 'Dokumentasi'
+
 export type PhotoSide = (typeof PHOTO_SIDES)[number]['id']
+export type UploadSide = PhotoSide | typeof DOCUMENTATION_SIDE
 
 export const MAX_PHOTO_DIMENSION = 1600
 export const PHOTO_JPEG_QUALITY = 0.82
@@ -66,6 +70,7 @@ export async function sha256Hex(blob: Blob) {
 }
 
 export function sideLabel(side: string) {
+  if (side === DOCUMENTATION_SIDE) return DOCUMENTATION_LABEL
   return PHOTO_SIDES.find((entry) => entry.id === side)?.label ?? side
 }
 

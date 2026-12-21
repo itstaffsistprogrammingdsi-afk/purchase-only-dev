@@ -121,6 +121,8 @@ function itemPayload(item: LocalItem) {
     widthMm: item.widthMm,
     heightMm: item.heightMm,
     diameterMm: item.diameterMm,
+    shape: item.shape ?? null,
+    measureMethod: item.measureMethod ?? 'photo',
     targetWarehouseId: item.targetWarehouseId,
     targetDivisionId: item.targetDivisionId,
     version: item.version,

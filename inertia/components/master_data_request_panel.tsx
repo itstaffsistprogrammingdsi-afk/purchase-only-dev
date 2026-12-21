@@ -25,7 +25,36 @@ type MasterDataRequestRow = {
 
 type Option = { id: string; name: string; code?: string | null }
 
+const shapeOptions = [
+  { value: 'box', label: 'Kotak / balok' },
+  { value: 'cylinder', label: 'Tabung' },
+  { value: 'sphere', label: 'Bola' },
+  { value: 'irregular', label: 'Tidak beraturan' },
+]
+
 const reviewRoles = ['superadmin', 'main_warehouse_supervisor']
+
+function payloadNumber(value: unknown) {
+  const parsed = Number(value ?? 0)
+  return Number.isFinite(parsed) ? parsed : 0
+}
+
+function shapeFromPayload(payload: Record<string, unknown>) {
+  if (
+    typeof payload.shape === 'string' &&
+    shapeOptions.some((row) => row.value === payload.shape)
+  ) {
+    return payload.shape
+  }
+  const diameter = payloadNumber(payload.diameterMm)
+  const length = payloadNumber(payload.lengthMm)
+  const width = payloadNumber(payload.widthMm)
+  const height = payloadNumber(payload.heightMm)
+  if (diameter > 0 && length <= 0 && width <= 0) {
+    return height > 0 ? 'cylinder' : 'sphere'
+  }
+  return 'box'
+}
 
 export default function MasterDataRequestPanel({ search = '' }: { search?: string }) {
   const page = usePage()
@@ -130,9 +159,11 @@ export default function MasterDataRequestPanel({ search = '' }: { search?: strin
       categoryId: typeof payload.categoryId === 'string' ? payload.categoryId : undefined,
       typeId: typeof payload.typeId === 'string' ? payload.typeId : undefined,
       unitId,
+      shape: shapeFromPayload(payload),
       lengthCm: mmToCm(payload.lengthMm),
       widthCm: mmToCm(payload.widthMm),
       heightCm: mmToCm(payload.heightMm),
+      diameterCm: mmToCm(payload.diameterMm),
       cbmPerUnit: undefined,
     })
     setCreatingProduct(row)
@@ -430,7 +461,8 @@ export default function MasterDataRequestPanel({ search = '' }: { search?: strin
       >
         <p className="muted" style={{ marginBottom: 16 }}>
           Data dari lapangan bisa hanya berisi nama produk. Lengkapi kode, kategori, tipe, satuan,
-          dan dimensi di sini agar produk bisa dipakai untuk finalisasi pembelian. Setelah disimpan,
+          bentuk, dan dimensi di sini agar produk bisa dipakai untuk finalisasi pembelian. Untuk
+          barang tabung atau bola, isi diameter dan tinggi sesuai bentuknya. Setelah disimpan,
           pengajuan dipenuhi dan pembelian offline dilanjutkan otomatis.
         </p>
         <Form
@@ -496,14 +528,67 @@ export default function MasterDataRequestPanel({ search = '' }: { search?: strin
             <Form.Item name="cbmPerUnit" label="CBM per unit">
               <InputNumber min={0} step={0.000001} style={{ width: '100%' }} />
             </Form.Item>
-            <Form.Item name="lengthCm" label="Panjang (cm)">
-              <InputNumber min={0} step={0.01} style={{ width: '100%' }} />
+            <Form.Item
+              name="shape"
+              label="Bentuk barang"
+              rules={[{ required: true, message: 'Pilih bentuk barang.' }]}
+            >
+              <Select
+                options={shapeOptions}
+                onChange={(shape) => {
+                  if (shape === 'cylinder') {
+                    productForm.setFieldsValue({ lengthCm: undefined, widthCm: undefined })
+                  } else if (shape === 'sphere') {
+                    productForm.setFieldsValue({
+                      lengthCm: undefined,
+                      widthCm: undefined,
+                      heightCm: undefined,
+                    })
+                  } else {
+                    productForm.setFieldsValue({ diameterCm: undefined })
+                  }
+                }}
+              />
             </Form.Item>
-            <Form.Item name="widthCm" label="Lebar (cm)">
-              <InputNumber min={0} step={0.01} style={{ width: '100%' }} />
-            </Form.Item>
-            <Form.Item name="heightCm" label="Tinggi (cm)">
-              <InputNumber min={0} step={0.01} style={{ width: '100%' }} />
+            <Form.Item
+              noStyle
+              shouldUpdate={(previous, current) => previous.shape !== current.shape}
+            >
+              {({ getFieldValue }) => {
+                const shape = String(getFieldValue('shape') ?? 'box')
+                if (shape === 'cylinder') {
+                  return (
+                    <>
+                      <Form.Item name="diameterCm" label="Diameter (cm)">
+                        <InputNumber min={0} step={0.01} style={{ width: '100%' }} />
+                      </Form.Item>
+                      <Form.Item name="heightCm" label="Tinggi (cm)">
+                        <InputNumber min={0} step={0.01} style={{ width: '100%' }} />
+                      </Form.Item>
+                    </>
+                  )
+                }
+                if (shape === 'sphere') {
+                  return (
+                    <Form.Item name="diameterCm" label="Diameter (cm)">
+                      <InputNumber min={0} step={0.01} style={{ width: '100%' }} />
+                    </Form.Item>
+                  )
+                }
+                return (
+                  <>
+                    <Form.Item name="lengthCm" label="Panjang (cm)">
+                      <InputNumber min={0} step={0.01} style={{ width: '100%' }} />
+                    </Form.Item>
+                    <Form.Item name="widthCm" label="Lebar (cm)">
+                      <InputNumber min={0} step={0.01} style={{ width: '100%' }} />
+                    </Form.Item>
+                    <Form.Item name="heightCm" label="Tinggi (cm)">
+                      <InputNumber min={0} step={0.01} style={{ width: '100%' }} />
+                    </Form.Item>
+                  </>
+                )
+              }}
             </Form.Item>
           </div>
         </Form>
@@ -514,5 +599,5 @@ export default function MasterDataRequestPanel({ search = '' }: { search?: strin
 
 function mmToCm(value: unknown) {
   const parsed = Number(value ?? 0)
-  return Number.isFinite(parsed) && parsed > 0 ? parsed / 10 : undefined
+  return Number.isFinite(parsed) && parsed > 0 ? Math.round((parsed / 10) * 100) / 100 : undefined
 }

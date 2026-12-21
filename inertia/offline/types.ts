@@ -26,6 +26,8 @@ export type MasterProduct = {
   lengthCm: number | null
   widthCm: number | null
   heightCm: number | null
+  diameterCm: number | null
+  shape: string | null
   updatedAt: string | null
 }
 
@@ -124,6 +126,8 @@ export type CaptureItem = {
   widthMm: number | null
   heightMm: number | null
   diameterMm: number | null
+  shape?: string | null
+  measureMethod?: string | null
   currency: string | null
   notes: string | null
   version: number | null

@@ -4,6 +4,7 @@ import {
   dimensionKindsForPhotoSide,
   dimensionLabel,
   dimensionsComplete,
+  inferShapeFromDimensions,
   kindsForShape,
   missingDimensions,
   missingPhotoGroups,
@@ -198,6 +199,49 @@ test.group('Measure workflow', () => {
       ),
       1
     )
+  })
+
+  test('infers legacy shape from diameter and box dimensions', ({ assert }) => {
+    assert.equal(inferShapeFromDimensions({ diameterMm: 17.1, heightMm: 99.2 }), 'cylinder')
+    assert.equal(inferShapeFromDimensions({ diameterMm: 17.1 }), 'sphere')
+    assert.equal(inferShapeFromDimensions({ lengthMm: 10, widthMm: 20, heightMm: 30 }), 'box')
+  })
+
+  test('manual measurement requires dimensions but skips measurement photos and stale checks', ({
+    assert,
+  }) => {
+    const manualComplete = assessItemCompleteness({
+      shape: 'cylinder',
+      dimensions: { diameterMm: 171, heightMm: 992 },
+      sides: [],
+      measureMethod: 'manual',
+      staleMeasurementCount: 3,
+      exceptedPhotoGroups: [['front', 'back', 'left', 'right']],
+    })
+    assert.equal(manualComplete.status, 'complete')
+    assert.equal(manualComplete.photoStatus, 'manual')
+    assert.equal(manualComplete.measureMethod, 'manual')
+    assert.deepEqual(manualComplete.missingPhotoGroups, [])
+    assert.deepEqual(manualComplete.blockedPhotoGroups, [])
+    assert.equal(manualComplete.staleMeasurementCount, 0)
+    assert.isTrue(manualComplete.ready)
+
+    const manualMissingHeight = assessItemCompleteness({
+      shape: 'cylinder',
+      dimensions: { diameterMm: 171 },
+      sides: ['documentation'],
+      measureMethod: 'manual',
+    })
+    assert.equal(manualMissingHeight.status, 'needs_dimensions')
+    assert.deepEqual(manualMissingHeight.missingDimensions, ['height'])
+    assert.isFalse(manualMissingHeight.ready)
+  })
+
+  test('documentation photos do not satisfy measurement photo groups', ({ assert }) => {
+    assert.deepEqual(missingPhotoGroups('box', ['top', 'documentation']), [
+      ['front', 'back', 'left', 'right'],
+    ])
+    assert.isFalse(photoRequirementSatisfied('box', ['top', 'documentation']))
   })
 
   test('assesses item completeness including stale and excepted photos', ({ assert }) => {

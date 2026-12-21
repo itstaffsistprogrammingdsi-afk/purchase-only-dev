@@ -160,4 +160,33 @@ test.group('Shared schema contract', () => {
     assert.include(rows.rows[0].indexdef, '(item_id, side)')
     assert.notInclude(rows.rows[0].indexdef.toUpperCase(), 'UNIQUE')
   })
+
+  test('manual measurement and documentation photo schema supports additive fields', async ({
+    assert,
+  }) => {
+    const columns = await db.rawQuery<{ rows: { table_name: string; column_name: string }[] }>(`
+      SELECT table_name, column_name
+      FROM information_schema.columns
+      WHERE table_schema = 'public'
+        AND (table_name, column_name) IN (
+          ('products', 'diameter_cm'),
+          ('purchasing_capture_items', 'shape'),
+          ('purchasing_capture_items', 'measure_method')
+        )
+    `)
+
+    assert.deepEqual(columns.rows.map((row) => `${row.table_name}.${row.column_name}`).sort(), [
+      'products.diameter_cm',
+      'purchasing_capture_items.measure_method',
+      'purchasing_capture_items.shape',
+    ])
+
+    const constraints = await db.rawQuery<{ rows: { def: string }[] }>(`
+      SELECT pg_get_constraintdef(oid) AS def
+      FROM pg_constraint
+      WHERE conrelid = 'purchasing_capture_photos'::regclass
+        AND contype = 'c'
+    `)
+    assert.isTrue(constraints.rows.some((row) => row.def.includes('documentation')))
+  })
 })

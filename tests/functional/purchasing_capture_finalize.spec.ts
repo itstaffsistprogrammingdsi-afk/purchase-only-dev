@@ -1,4 +1,4 @@
-import { test } from '@japa/runner'
+﻿import { test } from '@japa/runner'
 import db from '@adonisjs/lucid/services/db'
 import User from '#models/user'
 import { UserRole } from '#types/enums'
@@ -102,6 +102,7 @@ test.group('Field capture finalization', (group) => {
         supplierName,
         supplierInvoiceNumber: `INV-${suffix}`,
         currency: 'IDR',
+        exchangeRate: 1,
         warehouseId,
         divisionId,
         version: 1,
@@ -186,6 +187,7 @@ test.group('Field capture finalization', (group) => {
         supplierName: `Toko Review ${suffix}`,
         supplierInvoiceNumber: `INV-REV-${suffix}`,
         currency: 'IDR',
+        exchangeRate: 1,
         warehouseId,
         divisionId,
         version: 1,
@@ -207,7 +209,10 @@ test.group('Field capture finalization', (group) => {
         pricePerUnit: 5000,
         targetWarehouseId: warehouseId,
         targetDivisionId: divisionId,
+        shape: 'cylinder',
         diameterMm: 30,
+        heightMm: 90,
+        measureMethod: 'manual',
         version: 1,
       })
 
@@ -233,6 +238,8 @@ test.group('Field capture finalization', (group) => {
       .firstOrFail()
     assert.equal(request.source, 'offline_capture')
     assert.equal(request.status, 'submitted')
+    assert.equal(request.payload.shape, 'cylinder')
+    assert.equal(request.payload.measureMethod, 'manual')
 
     const created = await client
       .post(`/api/master-data-requests/${requestId}/create-product`)
@@ -245,6 +252,15 @@ test.group('Field capture finalization', (group) => {
       })
     created.assertStatus(201)
     productIds.push(created.body().product.id)
+    const createdProduct = await db
+      .from('products')
+      .where('id', created.body().product.id)
+      .firstOrFail()
+    assert.equal(createdProduct.shape, 'cylinder')
+    assert.equal(Number(createdProduct.diameter_cm), 3)
+    assert.equal(Number(createdProduct.height_cm), 9)
+    assert.equal(Number(createdProduct.length_cm), 0)
+    assert.equal(Number(createdProduct.cbm_per_unit).toFixed(6), '0.000081')
 
     const link = await db
       .from('purchase_capture_links')
@@ -281,6 +297,7 @@ test.group('Field capture finalization', (group) => {
         supplierName: `Toko Resume ${suffix}`,
         supplierInvoiceNumber: `INV-RES-${suffix}`,
         currency: 'IDR',
+        exchangeRate: 1,
         warehouseId,
         divisionId,
         version: 1,
@@ -371,6 +388,69 @@ test.group('Field capture finalization', (group) => {
     assert.equal(captureItem.purchase_detail_id, details[0].id)
   })
 
+  test('rejects IDR finalization when the exchange rate is missing', async ({ client, assert }) => {
+    const rateVisitId = crypto.randomUUID()
+    visitIds.push(rateVisitId)
+
+    const visit = await client
+      .put(`/api/purchasing/capture/visits/${rateVisitId}`)
+      .loginAs(procurement)
+      .withCsrfToken()
+      .json({
+        name: `Rate Test ${suffix}`,
+        batchNumber: `RATE-TEST-${suffix}`,
+        purchaseType: 'local',
+        countries: [],
+        supplierName: `Toko Rate ${suffix}`,
+        supplierInvoiceNumber: `INV-RATE-${suffix}`,
+        currency: 'IDR',
+        warehouseId,
+        divisionId,
+        version: 1,
+      })
+    visit.assertStatus(200)
+
+    const itemId = crypto.randomUUID()
+    await client
+      .put(`/api/purchasing/capture/items/${itemId}`)
+      .loginAs(procurement)
+      .withCsrfToken()
+      .json({
+        visitId: rateVisitId,
+        productId,
+        name: 'Item rate',
+        qty: 1,
+        pricePerUnit: 1000,
+        targetWarehouseId: warehouseId,
+        targetDivisionId: divisionId,
+        shape: 'box',
+        lengthMm: 100,
+        widthMm: 100,
+        heightMm: 100,
+        version: 1,
+      })
+
+    const submitted = await client
+      .post(`/api/purchasing/capture/visits/${rateVisitId}/submit`)
+      .loginAs(procurement)
+      .withCsrfToken()
+      .json({
+        clientMutationId: crypto.randomUUID(),
+        fieldFinalizedAt: '2026-12-14T10:00:00+07:00',
+        version: 1,
+      })
+
+    submitted.assertStatus(200)
+    assert.equal(submitted.body().status, 'conflict')
+    assert.isTrue(
+      submitted
+        .body()
+        .blockers.some((blocker: { message: string }) =>
+          blocker.message.includes('Kurs wajib diisi')
+        )
+    )
+  })
+
   test('finalizes two variants of one product as separate detail lines', async ({
     client,
     assert,
@@ -391,6 +471,7 @@ test.group('Field capture finalization', (group) => {
         supplierName: `Toko Varian ${suffix}`,
         supplierInvoiceNumber: `INV-VAR-${suffix}`,
         currency: 'IDR',
+        exchangeRate: 1,
         warehouseId,
         divisionId,
         version: 1,

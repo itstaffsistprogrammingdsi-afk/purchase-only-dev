@@ -120,7 +120,7 @@ async function seed(page) {
       invoiceDate: '2026-12-16',
       dueDate: null,
       currency: 'IDR',
-      exchangeRate: null,
+      exchangeRate: 1,
       warehouseId: 'wh-1',
       warehouseName: 'Gudang Uji',
       divisionId: 'div-1',
@@ -425,7 +425,7 @@ function testVisit(overrides) {
     invoiceDate: '2026-12-19',
     dueDate: null,
     currency: 'IDR',
-    exchangeRate: null,
+    exchangeRate: 1,
     warehouseId: 'wh-1',
     warehouseName: 'Gudang Uji',
     divisionId: 'div-1',
@@ -1542,6 +1542,163 @@ async function main() {
     `count ${beforeCaptureCount}->${afterCaptureCount}, ${captureElapsedMs}ms`
   )
 
+  // Foto dokumentasi tanpa kartu + mode ukur manual
+  const docsSectionVisible = await page.locator('.field-photo-docs').isVisible()
+  const docsSectionText = await page.locator('.field-photo-docs').innerText()
+  check(
+    'Bagian foto dokumentasi opsional tanpa kartu tersedia',
+    docsSectionVisible &&
+      docsSectionText.includes('Foto dokumentasi') &&
+      docsSectionText.includes('tanpa kartu') &&
+      docsSectionText.includes('tetap ikut sinkron'),
+    docsSectionText.replace(/\n/g, ' | ').slice(0, 180)
+  )
+  await page.getByRole('button', { name: 'Ambil dokumentasi' }).click()
+  await page.waitForSelector('.camera-modal')
+  await page.waitForTimeout(700)
+  const docCameraState = await page.evaluate(() => ({
+    label: document.querySelector('.camera-modal')?.getAttribute('aria-label') ?? '',
+    liveCheck: Boolean(document.querySelector('.camera-live-check')),
+    cardGuide: Boolean(document.querySelector('.camera-guide__card')),
+    hint: document.querySelector('.camera-guide__hint')?.textContent?.trim() ?? '',
+    title: document.querySelector('.camera-modal__title')?.textContent?.trim() ?? '',
+  }))
+  check(
+    'Kamera dokumentasi tidak memakai deteksi atau panduan kartu',
+    docCameraState.label.includes('dokumentasi') &&
+      !docCameraState.liveCheck &&
+      !docCameraState.cardGuide &&
+      docCameraState.hint.includes('tanpa kartu acuan') &&
+      docCameraState.title.includes('Foto dokumentasi'),
+    JSON.stringify(docCameraState)
+  )
+  await page.locator('.camera-shutter').click()
+  await page.waitForTimeout(450)
+  const useDocAnyway = page.getByRole('button', { name: 'Tetap pakai foto ini' })
+  if (await useDocAnyway.isVisible().catch(() => false)) {
+    await useDocAnyway.click()
+  }
+  await page.waitForSelector('.camera-modal', { state: 'detached', timeout: 5000 })
+  await waitUntil(async () => (await page.locator('.field-photo-doc').count()) >= 1, 8000)
+  await page.waitForFunction(
+    () => !document.querySelector('.field-photo-docs .field-photo-tile__busy'),
+    null,
+    { timeout: 8000 }
+  )
+  const docPhotoState = await page.evaluate(async () => {
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open('purchase-field-v1')
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    const photos = await new Promise((resolve, reject) => {
+      const request = db.transaction('photos').objectStore('photos').getAll()
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    db.close()
+    return {
+      docs: photos.filter((row) => row.itemId === 'item-fast' && row.side === 'documentation')
+        .length,
+      blobs: photos.filter(
+        (row) =>
+          row.itemId === 'item-fast' &&
+          row.side === 'documentation' &&
+          row.blob instanceof Blob &&
+          row.blob.size > 0
+      ).length,
+      tiles: document.querySelectorAll('.field-photo-doc').length,
+      requirement: document
+        .querySelector('.field-photo-requirement-head')
+        ?.textContent?.replace(/\s+/g, ' ')
+        .trim(),
+    }
+  })
+  check(
+    'Foto dokumentasi tersimpan lokal dan tidak dihitung syarat foto ukur',
+    docPhotoState.docs === 1 &&
+      docPhotoState.blobs === 1 &&
+      docPhotoState.tiles === 1 &&
+      docPhotoState.requirement.includes('Perlu'),
+    JSON.stringify(docPhotoState)
+  )
+
+  await page.locator('.item-measure-mode .field-choice', { hasText: 'Manual (penggaris)' }).click()
+  await page.waitForTimeout(350)
+  const manualModeState = await page.evaluate(() => ({
+    active:
+      document.querySelector('.item-measure-mode .field-choice.is-active')?.textContent?.trim() ??
+      '',
+    requirement:
+      document
+        .querySelector('.field-photo-requirement-head')
+        ?.textContent?.replace(/\s+/g, ' ')
+        .trim() ?? '',
+    requiredBadges: document.querySelectorAll('.field-photo-tile.is-required').length,
+    note: document.querySelector('.item-measure-mode .field-note')?.textContent?.trim() ?? '',
+    progress: document.querySelector('.item-progress')?.innerText ?? '',
+  }))
+  check(
+    'Mode manual membuat foto ukur berkartu tidak wajib',
+    manualModeState.active.includes('Manual') &&
+      manualModeState.requirement.includes('opsional') &&
+      manualModeState.requiredBadges === 0 &&
+      manualModeState.note.includes('wajib diisi manual') &&
+      manualModeState.progress.includes('Foto (manual)'),
+    JSON.stringify(manualModeState)
+  )
+  const manualInputs = page.locator('.item-dimension-grid input')
+  await manualInputs.nth(0).fill('20')
+  await manualInputs.nth(1).fill('10')
+  await manualInputs.nth(2).fill('12')
+  await page.getByRole('button', { name: 'Simpan barang' }).click()
+  await page.waitForFunction(() => location.hash === '#/visit/visit-1', null, {
+    timeout: 6000,
+  })
+  await page.waitForTimeout(500)
+  const manualSavedState = await page.evaluate(async () => {
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open('purchase-field-v1')
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    const read = (store) =>
+      new Promise((resolve, reject) => {
+        const request = db.transaction(store).objectStore(store).getAll()
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })
+    const [items, photos] = await Promise.all([read('items'), read('photos')])
+    db.close()
+    const item = items.find((row) => row.id === 'item-fast')
+    const card = [...document.querySelectorAll('.field-item-card')].find((node) =>
+      node.textContent?.includes('Produk cepat')
+    )
+    return {
+      measureMethod: item?.measureMethod ?? null,
+      shape: item?.shape ?? null,
+      lengthMm: item?.lengthMm ?? null,
+      widthMm: item?.widthMm ?? null,
+      heightMm: item?.heightMm ?? null,
+      docs: photos.filter((row) => row.itemId === 'item-fast' && row.side === 'documentation')
+        .length,
+      cardText: card?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+    }
+  })
+  check(
+    'Simpan manual menyimpan metode, bentuk, dimensi, dan foto dokumentasi',
+    manualSavedState.measureMethod === 'manual' &&
+      manualSavedState.shape === 'box' &&
+      manualSavedState.lengthMm === 200 &&
+      manualSavedState.widthMm === 100 &&
+      manualSavedState.heightMm === 120 &&
+      manualSavedState.docs === 1 &&
+      manualSavedState.cardText.includes('Siap') &&
+      manualSavedState.cardText.includes('manual') &&
+      manualSavedState.cardText.includes('1 dokumentasi'),
+    JSON.stringify(manualSavedState)
+  )
+
   // Responsive matrix
   const viewports = [
     [320, 640],
@@ -2021,6 +2178,52 @@ async function main() {
   check(
     'Menghapus chip mengosongkan pilihan negara',
     (await page.locator('.field-country-chips').count()) === 0
+  )
+  await page.getByRole('button', { name: 'Buang draft' }).click()
+  await page.waitForTimeout(250)
+
+  const currencyVisibility = await page.evaluate(() => {
+    const fields = [...document.querySelectorAll('.field-form__field')]
+    const currencyField = fields.find((field) => field.textContent?.includes('Mata uang'))
+    const rateField = fields.find((field) => field.textContent?.includes('Kurs'))
+    const rateInput = rateField?.querySelector('input')
+    return {
+      currencyInOptionalDetails: Boolean(currencyField?.closest('details.field-later')),
+      rateInOptionalDetails: Boolean(rateField?.closest('details.field-later')),
+      currencyValue: currencyField?.querySelector('select')?.value ?? '',
+      rateValue: rateInput ? rateInput.value : null,
+    }
+  })
+  check(
+    'Mata uang dan kurs berada di bagian utama dengan kurs awal IDR 1',
+    currencyVisibility.currencyInOptionalDetails === false &&
+      currencyVisibility.rateInOptionalDetails === false &&
+      currencyVisibility.currencyValue === 'IDR' &&
+      currencyVisibility.rateValue === '1',
+    JSON.stringify(currencyVisibility)
+  )
+  await page
+    .locator('.field-form__field', { hasText: 'Mata uang' })
+    .locator('select')
+    .selectOption('USD')
+  await page.waitForTimeout(150)
+  const rateAfterUsd = await page
+    .locator('.field-form__field', { hasText: 'Kurs' })
+    .locator('input')
+    .inputValue()
+  await page
+    .locator('.field-form__field', { hasText: 'Mata uang' })
+    .locator('select')
+    .selectOption('IDR')
+  await page.waitForTimeout(150)
+  const rateAfterIdr = await page
+    .locator('.field-form__field', { hasText: 'Kurs' })
+    .locator('input')
+    .inputValue()
+  check(
+    'Ganti mata uang mengosongkan kurs non-IDR dan mengisi kurs IDR 1',
+    rateAfterUsd === '' && rateAfterIdr === '1',
+    JSON.stringify({ rateAfterUsd, rateAfterIdr })
   )
   await page.getByRole('button', { name: 'Buang draft' }).click()
   await page.waitForTimeout(250)

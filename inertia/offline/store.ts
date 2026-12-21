@@ -1,4 +1,6 @@
 import Dexie, { type Table } from 'dexie'
+import type { ShapeKind } from '@shared/measure/shapes'
+import type { MeasureMethod } from '@shared/measure/workflow'
 import type { BootstrapPayload } from './types'
 
 export type SyncState = 'local' | 'pending' | 'syncing' | 'synced' | 'conflict' | 'failed'
@@ -107,6 +109,8 @@ export type LocalItem = {
   widthMm: number | null
   heightMm: number | null
   diameterMm: number | null
+  shape?: ShapeKind | null
+  measureMethod?: MeasureMethod
   targetWarehouseId: string | null
   targetDivisionId: string | null
   version: number
@@ -404,6 +408,8 @@ export async function replaceMasters(masters: BootstrapPayload['masters']) {
         lengthCm: row.lengthCm,
         widthCm: row.widthCm,
         heightCm: row.heightCm,
+        diameterCm: row.diameterCm ?? null,
+        shape: row.shape ?? null,
       },
     })
   }
@@ -726,7 +732,7 @@ export function emptyVisit(ownerId: string): LocalVisit {
     invoiceDate: null,
     dueDate: null,
     currency: 'IDR',
-    exchangeRate: null,
+    exchangeRate: 1,
     warehouseId: null,
     warehouseName: null,
     divisionId: null,
@@ -770,6 +776,8 @@ export function emptyItem(visit: LocalVisit, ownerId: string): LocalItem {
     widthMm: null,
     heightMm: null,
     diameterMm: null,
+    shape: null,
+    measureMethod: 'photo',
     targetWarehouseId: visit.warehouseId,
     targetDivisionId: visit.divisionId,
     version: 1,

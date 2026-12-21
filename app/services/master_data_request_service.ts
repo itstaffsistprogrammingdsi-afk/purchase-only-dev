@@ -31,6 +31,8 @@ export type CreateProductFromRequestInput = {
   lengthCm?: number
   widthCm?: number
   heightCm?: number
+  diameterCm?: number
+  shape?: string
   tradeName?: string
   description?: string
   notes?: string
@@ -205,10 +207,22 @@ export default class MasterDataRequestService {
       const name = input.name?.trim() || String(payload.name ?? '').trim()
       if (!name) throw new MasterDataRequestError('Nama produk wajib diisi.')
 
-      const lengthCm = input.lengthCm ?? numberFromPayload(payload.lengthMm, 10)
-      const widthCm = input.widthCm ?? numberFromPayload(payload.widthMm, 10)
-      const heightCm = input.heightCm ?? numberFromPayload(payload.heightMm, 10)
-      const computedCbm = (lengthCm * widthCm * heightCm) / 1_000_000
+      const shape = resolveProductShape(input.shape ?? payload.shape, payload)
+      const lengthCm =
+        shape === 'box' || shape === 'irregular'
+          ? (input.lengthCm ?? numberFromPayload(payload.lengthMm, 10))
+          : 0
+      const widthCm =
+        shape === 'box' || shape === 'irregular'
+          ? (input.widthCm ?? numberFromPayload(payload.widthMm, 10))
+          : 0
+      const heightCm =
+        shape === 'sphere' ? 0 : (input.heightCm ?? numberFromPayload(payload.heightMm, 10))
+      const diameterCm =
+        shape === 'cylinder' || shape === 'sphere'
+          ? (input.diameterCm ?? numberFromPayload(payload.diameterMm, 10))
+          : 0
+      const computedCbm = computeCbm(shape, { lengthCm, widthCm, heightCm, diameterCm })
       const cbmPerUnit = input.cbmPerUnit ?? (computedCbm > 0 ? computedCbm : 0)
       const productId = crypto.randomUUID()
 
@@ -223,9 +237,11 @@ export default class MasterDataRequestService {
           category_id: category.id,
           type_id: input.typeId ?? null,
           unit_id: input.unitId ?? null,
+          shape,
           length_cm: lengthCm,
           width_cm: widthCm,
           height_cm: heightCm,
+          diameter_cm: diameterCm,
           cbm_per_unit: cbmPerUnit,
           created_at: new Date(),
           updated_at: new Date(),
@@ -319,4 +335,36 @@ export default class MasterDataRequestService {
 function numberFromPayload(value: unknown, divisor: number) {
   const parsed = Number(value ?? 0)
   return Number.isFinite(parsed) ? parsed / divisor : 0
+}
+
+const PRODUCT_SHAPES = new Set(['box', 'cylinder', 'sphere', 'irregular'])
+
+function resolveProductShape(rawShape: unknown, payload: Record<string, unknown>) {
+  if (typeof rawShape === 'string' && PRODUCT_SHAPES.has(rawShape)) return rawShape
+  const diameter = numberFromPayload(payload.diameterMm, 10)
+  const length = numberFromPayload(payload.lengthMm, 10)
+  const width = numberFromPayload(payload.widthMm, 10)
+  const height = numberFromPayload(payload.heightMm, 10)
+  if (diameter > 0 && length <= 0 && width <= 0) {
+    return height > 0 ? 'cylinder' : 'sphere'
+  }
+  return 'box'
+}
+
+function computeCbm(
+  shape: string,
+  dimensions: {
+    lengthCm: number
+    widthCm: number
+    heightCm: number
+    diameterCm: number
+  }
+) {
+  if (shape === 'cylinder' && dimensions.diameterCm > 0 && dimensions.heightCm > 0) {
+    return (dimensions.diameterCm * dimensions.diameterCm * dimensions.heightCm) / 1_000_000
+  }
+  if (shape === 'sphere' && dimensions.diameterCm > 0) {
+    return dimensions.diameterCm ** 3 / 1_000_000
+  }
+  return (dimensions.lengthCm * dimensions.widthCm * dimensions.heightCm) / 1_000_000
 }

@@ -36,7 +36,7 @@ const baseVisit = {
   supplierName: '',
   targetCbm: '',
   currency: 'IDR',
-  exchangeRate: '',
+  exchangeRate: '1',
   warehouseId: 'wh-1',
   divisionId: 'div-1',
   departureDate: '',
@@ -47,6 +47,21 @@ const baseVisit = {
 const baseVisitOptions = { hasWarehouseOptions: true, hasDivisionOptions: true }
 
 test.group('Purchase validation', () => {
+  test('requires currency and exchange rate for every visit', ({ assert }) => {
+    const missingRate = validateVisitForm({ ...baseVisit, exchangeRate: '' }, baseVisitOptions)
+    assert.deepEqual(
+      missingRate.map((issue) => issue.field),
+      ['exchangeRate']
+    )
+    assert.equal(missingRate[0].message, 'Kurs wajib diisi.')
+
+    const missingCurrency = validateVisitForm({ ...baseVisit, currency: '  ' }, baseVisitOptions)
+    assert.deepEqual(
+      missingCurrency.map((issue) => issue.field),
+      ['currency']
+    )
+  })
+
   test('accepts a complete visit form', ({ assert }) => {
     assert.deepEqual(validateVisitForm(baseVisit, baseVisitOptions), [])
   })

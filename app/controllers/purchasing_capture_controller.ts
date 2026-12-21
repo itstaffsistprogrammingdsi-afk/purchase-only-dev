@@ -78,6 +78,8 @@ export default class PurchasingCaptureController {
           'length_cm',
           'width_cm',
           'height_cm',
+          'diameter_cm',
+          'shape',
           'updated_at'
         )
         .orderBy('name', 'asc')
@@ -147,6 +149,8 @@ export default class PurchasingCaptureController {
         lengthCm: numeric(row.length_cm),
         widthCm: numeric(row.width_cm),
         heightCm: numeric(row.height_cm),
+        diameterCm: numeric(row.diameter_cm),
+        shape: text(row.shape),
         updatedAt: iso(row.updated_at),
       })),
       variants: variantRows.map((row) => ({
@@ -406,6 +410,8 @@ export default class PurchasingCaptureController {
         widthMm: numeric(row.width_mm),
         heightMm: numeric(row.height_mm),
         diameterMm: numeric(row.diameter_mm),
+        shape: text(row.shape),
+        measureMethod: text(row.measure_method) || 'photo',
         currency: text(row.currency),
         notes: text(row.notes),
         version: numeric(row.version),

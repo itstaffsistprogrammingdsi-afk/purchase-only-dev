@@ -577,6 +577,7 @@ CREATE TABLE public.products (
     length_cm numeric(10,2) DEFAULT '0'::numeric,
     width_cm numeric(10,2) DEFAULT '0'::numeric,
     height_cm numeric(10,2) DEFAULT '0'::numeric,
+    diameter_cm numeric(10,2) DEFAULT '0'::numeric,
     cbm_per_unit numeric(18,6) DEFAULT '0'::numeric,
     weight_kg numeric(10,2) DEFAULT '0'::numeric,
     shape character varying(255),
@@ -1353,6 +1354,8 @@ CREATE TABLE public.purchasing_capture_items (
     width_mm numeric(12,3),
     height_mm numeric(12,3),
     diameter_mm numeric(12,3),
+    shape character varying(16),
+    measure_method character varying(16) DEFAULT 'photo'::character varying NOT NULL,
     currency character varying(8),
     discount numeric(18,2),
     mould_price numeric(18,2),
@@ -1367,7 +1370,8 @@ CREATE TABLE public.purchasing_capture_items (
     target_division_id uuid,
     master_data_request_id uuid,
     purchase_detail_id uuid,
-    CONSTRAINT purchasing_capture_items_pkey PRIMARY KEY (id)
+    CONSTRAINT purchasing_capture_items_pkey PRIMARY KEY (id),
+    CONSTRAINT purchasing_capture_items_measure_method_check CHECK (((measure_method)::text = ANY ((ARRAY['photo'::character varying, 'manual'::character varying])::text[])))
 );
 
 CREATE INDEX purchasing_capture_items_visit_id_updated_at_index
@@ -1393,7 +1397,7 @@ CREATE TABLE public.purchasing_capture_photos (
     created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP,
     updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT purchasing_capture_photos_pkey PRIMARY KEY (id),
-    CONSTRAINT purchasing_capture_photos_side_check CHECK (((side)::text = ANY ((ARRAY['front'::character varying, 'back'::character varying, 'left'::character varying, 'right'::character varying, 'top'::character varying, 'bottom'::character varying])::text[])))
+    CONSTRAINT purchasing_capture_photos_side_check CHECK (((side)::text = ANY ((ARRAY['front'::character varying, 'back'::character varying, 'left'::character varying, 'right'::character varying, 'top'::character varying, 'bottom'::character varying, 'documentation'::character varying])::text[])))
 );
 
 CREATE INDEX purchasing_capture_photos_item_id_side_index
@@ -4340,6 +4344,30 @@ ALTER TABLE ONLY public.product_variants
     ADD CONSTRAINT product_variants_product_id_foreign FOREIGN KEY (product_id) REFERENCES public.products(id) ON DELETE CASCADE;
 
 CREATE INDEX product_variants_product_id_index ON public.product_variants USING btree (product_id);
+
+-- Manual measurement + card-free documentation photos + product diameter.
+ALTER TABLE public.products ADD COLUMN IF NOT EXISTS diameter_cm numeric(10,2) DEFAULT 0;
+
+ALTER TABLE public.purchasing_capture_items ADD COLUMN IF NOT EXISTS shape character varying(16);
+ALTER TABLE public.purchasing_capture_items ADD COLUMN IF NOT EXISTS measure_method character varying(16) DEFAULT 'photo'::character varying NOT NULL;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public.purchasing_capture_items'::regclass
+      AND conname = 'purchasing_capture_items_measure_method_check'
+  ) THEN
+    ALTER TABLE public.purchasing_capture_items
+      ADD CONSTRAINT purchasing_capture_items_measure_method_check
+      CHECK (((measure_method)::text = ANY ((ARRAY['photo'::character varying, 'manual'::character varying])::text[])));
+  END IF;
+END $$;
+
+ALTER TABLE public.purchasing_capture_photos DROP CONSTRAINT IF EXISTS purchasing_capture_photos_side_check;
+ALTER TABLE public.purchasing_capture_photos
+  ADD CONSTRAINT purchasing_capture_photos_side_check
+  CHECK (((side)::text = ANY ((ARRAY['front'::character varying, 'back'::character varying, 'left'::character varying, 'right'::character varying, 'top'::character varying, 'bottom'::character varying, 'documentation'::character varying])::text[])));
 
 ALTER TABLE public.purchasing_capture_items ADD COLUMN variant_id uuid;
 

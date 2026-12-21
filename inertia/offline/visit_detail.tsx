@@ -392,6 +392,7 @@ export default function VisitDetail({
                   {group.items.map((item) => {
                     const result = assessment?.items[item.id]
                     const photoCount = result?.photos.length ?? 0
+                    const documentationCount = result?.documentationPhotos.length ?? 0
                     const status = result?.completeness.status
                     const badge =
                       status === 'needs_remeasure'
@@ -425,10 +426,12 @@ export default function VisitDetail({
                             <span className="field-item-card__meta">
                               <Camera size={13} />
                               {photoCount} foto
+                              {documentationCount > 0 && ` + ${documentationCount} dokumentasi`}
                               {result && (
                                 <>
                                   {' '}
                                   · {shapeLabels[result.shape]}
+                                  {result.completeness.measureMethod === 'manual' && ' - manual'}
                                   {result.completeness.missingPhotoGroups.length > 0 &&
                                     ` · perlu ${result.completeness.missingPhotoGroups
                                       .map((sides) =>

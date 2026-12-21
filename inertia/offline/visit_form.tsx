@@ -168,7 +168,8 @@ function initialForm(visit: LocalVisit, options: MasterOptions): FormState {
     invoiceDate: visit.invoiceDate?.slice(0, 10) ?? '',
     dueDate: visit.dueDate?.slice(0, 10) ?? '',
     currency: visit.currency || 'IDR',
-    exchangeRate: numberText(visit.exchangeRate),
+    exchangeRate:
+      numberText(visit.exchangeRate) || ((visit.currency || 'IDR') === 'IDR' ? '1' : ''),
     warehouseId:
       visit.warehouseId ?? (options.warehouse.length === 1 ? options.warehouse[0].refId : ''),
     divisionId:
@@ -396,6 +397,29 @@ export default function VisitForm({
     setForm((current) => ({ ...current, [key]: value }))
   }
 
+  function chooseCurrency(currency: string) {
+    setTouched(true)
+    setFormError(null)
+    setFieldErrors((current) => {
+      const next = { ...current }
+      delete next.currency
+      delete next.exchangeRate
+      return next
+    })
+    setForm((current) => {
+      const parsed = numberOrNull(current.exchangeRate)
+      const exchangeRate =
+        currency === 'IDR'
+          ? parsed && parsed > 0
+            ? current.exchangeRate
+            : '1'
+          : current.currency === 'IDR' && current.exchangeRate.trim() === '1'
+            ? ''
+            : current.exchangeRate
+      return { ...current, currency, exchangeRate }
+    })
+  }
+
   function addCountry(code: string) {
     if (!code) return
     const selected = parseCountries(form.countries)
@@ -431,7 +455,10 @@ export default function VisitForm({
           ? batch.data.countries.join(', ')
           : current.countries,
       departureDate: text(batch?.data.departureDate).slice(0, 10) || current.departureDate,
-      exchangeRate: numberText(batch?.data.exchangeRate) || current.exchangeRate,
+      exchangeRate:
+        numberText(batch?.data.exchangeRate) ||
+        current.exchangeRate ||
+        (current.currency === 'IDR' ? '1' : ''),
     }))
   }
 
@@ -893,11 +920,47 @@ export default function VisitForm({
         </Field>
       </Section>
 
+      <Section
+        title="Mata uang & kurs"
+        hint="Wajib diisi untuk semua pembelian. Gunakan kurs 1 bila memakai IDR."
+      >
+        <Field label="Mata uang" required error={fieldErrors.currency}>
+          <select
+            className="field-input"
+            value={form.currency}
+            onChange={(event) => chooseCurrency(event.target.value)}
+          >
+            {currencyOptions.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.value}
+              </option>
+            ))}
+          </select>
+        </Field>
+        <Field
+          label="Kurs"
+          required
+          hint="Wajib diisi. Untuk IDR biasanya 1."
+          error={fieldErrors.exchangeRate}
+        >
+          <input
+            className="field-input"
+            type="number"
+            min="0"
+            step="0.0001"
+            inputMode="decimal"
+            value={form.exchangeRate}
+            onChange={(event) => update('exchangeRate', event.target.value)}
+            placeholder="Contoh: 1 untuk IDR, 2180 untuk USD"
+          />
+        </Field>
+      </Section>
+
       <details className="field-form__section field-later">
         <summary className="field-later__summary">
           <span>
             <strong>Opsional</strong>
-            <small>Tanggal invoice, mata uang, jatuh tempo, catatan</small>
+            <small>Tanggal invoice, jatuh tempo, catatan</small>
           </span>
           <span className="field-later__state">{form.currency}</span>
         </summary>
@@ -909,35 +972,6 @@ export default function VisitForm({
                 type="date"
                 value={form.invoiceDate}
                 onChange={(event) => update('invoiceDate', event.target.value)}
-              />
-            </Field>
-            <Field label="Mata uang" error={fieldErrors.currency}>
-              <select
-                className="field-input"
-                value={form.currency}
-                onChange={(event) => update('currency', event.target.value)}
-              >
-                {currencyOptions.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.value}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field
-              label="Kurs"
-              hint="Wajib diisi jika mata uang bukan IDR."
-              error={fieldErrors.exchangeRate}
-            >
-              <input
-                className="field-input"
-                type="number"
-                min="0"
-                step="0.0001"
-                inputMode="decimal"
-                value={form.exchangeRate}
-                onChange={(event) => update('exchangeRate', event.target.value)}
-                placeholder="Contoh: 2180"
               />
             </Field>
             <Field label="Jatuh tempo" error={fieldErrors.dueDate}>

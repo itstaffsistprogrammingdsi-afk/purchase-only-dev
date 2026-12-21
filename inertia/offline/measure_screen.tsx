@@ -52,6 +52,7 @@ import {
   setValues,
   type MeasurementSet,
 } from './measure_sets'
+import { DOCUMENTATION_SIDE } from './photos'
 import {
   getMeta,
   listMeasurementsForItem,
@@ -280,7 +281,10 @@ export default function MeasureScreen({
   const relevantKinds = useMemo(() => kindsForShape(shape), [shape])
 
   const targetPhotos = useMemo(
-    () => photos.filter((photo) => photoTarget(photo).key === currentKey),
+    () =>
+      photos.filter(
+        (photo) => photo.side !== DOCUMENTATION_SIDE && photoTarget(photo).key === currentKey
+      ),
     [photos, currentKey]
   )
   const orderedTargetPhotos = useMemo(() => {

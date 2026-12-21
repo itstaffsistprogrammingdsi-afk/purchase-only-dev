@@ -1,4 +1,5 @@
 import type { HttpContext } from '@adonisjs/core/http'
+import db from '@adonisjs/lucid/services/db'
 import PurchasePolicy from '#policies/purchase_policy'
 import SupplierPurchaseService from '#services/supplier_purchase_service'
 import SupplierPurchase from '#models/supplier_purchase'
@@ -28,7 +29,27 @@ export default class SupplierPurchasesController {
       .preload('draftItems', (query) => query.preload('product'))
       .preload('details', (query) => query.preload('product'))
       .firstOrFail()
-    return response.ok(purchase)
+
+    const detailIds = (purchase.details ?? []).map((detail) => detail.id)
+    const fieldPhotos =
+      detailIds.length > 0
+        ? await db
+            .from('purchasing_capture_items as i')
+            .join('purchasing_capture_photos as p', 'p.item_id', 'i.id')
+            .whereIn('i.purchase_detail_id', detailIds)
+            .select('i.purchase_detail_id', 'i.id as capture_item_id', 'p.id as photo_id', 'p.side')
+            .orderBy('p.side', 'asc')
+        : []
+
+    return response.ok({
+      ...purchase.toJSON(),
+      fieldPhotos: fieldPhotos.map((photo) => ({
+        purchaseDetailId: photo.purchase_detail_id,
+        captureItemId: photo.capture_item_id,
+        photoId: photo.photo_id,
+        side: photo.side,
+      })),
+    })
   }
 
   async store({ request, bouncer, response, auth }: HttpContext) {

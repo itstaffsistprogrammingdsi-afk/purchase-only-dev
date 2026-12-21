@@ -7,6 +7,7 @@ import {
   Divider,
   Drawer,
   Form,
+  Image,
   Input,
   InputNumber,
   Modal,
@@ -80,6 +81,22 @@ type DetailRow = {
 type SupplierPurchaseDetail = SupplierPurchaseRow & {
   draftItems?: DraftItem[]
   details?: DetailRow[]
+  fieldPhotos?: {
+    purchaseDetailId: string
+    captureItemId: string
+    photoId: string
+    side: string
+  }[]
+}
+
+const fieldPhotoSideLabel: Record<string, string> = {
+  top: 'Atas',
+  bottom: 'Bawah',
+  left: 'Kiri',
+  right: 'Kanan',
+  front: 'Depan',
+  back: 'Belakang',
+  documentation: 'Dokumentasi',
 }
 
 type CreateFormValues = {
@@ -88,7 +105,7 @@ type CreateFormValues = {
   supplierInvoiceNumber: string
   invoiceDate?: Dayjs
   currency: string
-  exchangeRate?: number
+  exchangeRate: number
   dueDate?: Dayjs
   notes?: string
 }
@@ -730,12 +747,17 @@ export default function SupplierPurchasesPage() {
           </FormSection>
 
           <FormSection title="Nilai dan jatuh tempo">
-            <Form.Item name="exchangeRate" label="Kurs (opsional)">
+            <Form.Item
+              name="exchangeRate"
+              label="Kurs"
+              extra="Wajib diisi. Gunakan kurs 1 bila memakai IDR."
+              rules={[{ required: true, message: 'Isi kurs pembelian.' }]}
+            >
               <InputNumber
-                min={0}
+                min={0.0001}
                 precision={4}
                 decimalSeparator=","
-                placeholder="Kosongkan bila rupiah"
+                placeholder="Contoh: 1 untuk IDR, 2180 untuk USD"
                 style={{ width: '100%' }}
               />
             </Form.Item>
@@ -1087,6 +1109,35 @@ export default function SupplierPurchasesPage() {
                     locale={{ emptyText: 'Belum ada detail.' }}
                   />
                 )}
+              </section>
+            )}
+
+            {(current.fieldPhotos?.length ?? 0) > 0 && (
+              <section className="drawer-section">
+                <div className="drawer-section__heading">
+                  <h3>Foto offline</h3>
+                  <span className="muted tabular">{current.fieldPhotos?.length ?? 0} foto</span>
+                </div>
+                <div className="detail-field-photos">
+                  {(current.fieldPhotos ?? []).map((photo) => {
+                    const detailRow = details.find((row) => row.id === photo.purchaseDetailId)
+                    return (
+                      <figure key={photo.photoId} className="detail-field-photo">
+                        <Image
+                          src={`/api/purchasing/capture/photos/${photo.photoId}`}
+                          alt={`Foto ${fieldPhotoSideLabel[photo.side] ?? photo.side} ${detailRow?.product?.name ?? 'item'}`}
+                          width={160}
+                          height={160}
+                          style={{ objectFit: 'cover', borderRadius: 8 }}
+                        />
+                        <figcaption>
+                          <strong>{detailRow?.product?.name ?? 'Item'}</strong>
+                          <span>{fieldPhotoSideLabel[photo.side] ?? photo.side}</span>
+                        </figcaption>
+                      </figure>
+                    )
+                  })}
+                </div>
               </section>
             )}
           </>

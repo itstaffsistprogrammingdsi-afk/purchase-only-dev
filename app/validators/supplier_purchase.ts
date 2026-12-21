@@ -6,7 +6,7 @@ const header = {
   supplierInvoiceNumber: vine.string().trim().maxLength(120).optional(),
   invoiceDate: vine.string().trim().optional(),
   currency: vine.string().trim().fixedLength(3),
-  exchangeRate: vine.number().positive().optional(),
+  exchangeRate: vine.number().positive(),
   dueDate: vine.string().trim().optional(),
   notes: vine.string().trim().maxLength(2000).optional(),
 }
