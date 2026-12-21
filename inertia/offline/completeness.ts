@@ -1,15 +1,11 @@
-import { shapeLabels, type ShapeKind } from '@shared/measure/shapes'
+import { type ShapeKind } from '@shared/measure/shapes'
 import { itemDisplayName } from '@shared/item_variant'
 import {
   assessItemCompleteness,
-  dimensionKindsForPhotoSide,
-  dimensionLabel,
   photoGroupKey,
   photoRequirementGroups,
-  staleMeasurementKindCount,
   targetKey,
   type ItemCompleteness,
-  type MeasureKind,
 } from '@shared/measure/workflow'
 import {
   isNativePhotoBackupAvailable,
@@ -20,11 +16,9 @@ import {
 } from './photo_backup'
 import {
   getMeta,
-  listMeasurementsForItem,
   listPhotosForItems,
   setMeta,
   type LocalItem,
-  type LocalMeasurement,
   type LocalPhoto,
   type LocalVisit,
 } from './store'
@@ -110,19 +104,6 @@ export async function setPhotoGroupException(itemId: string, group: string[], ex
   await setMeta(exceptionKey(itemId, group), excepted)
 }
 
-function groupLabel(group: string[]) {
-  return group.map((side) => sideLabel(side)).join(' / ')
-}
-
-function missingDimensionDetail(shape: ShapeKind, kind: MeasureKind, photos: LocalPhoto[]) {
-  const sides = [...new Set(photos.map((photo) => photo.side))]
-  const supporting = sides.filter((side) => dimensionKindsForPhotoSide(shape, side).includes(kind))
-  if (supporting.length > 0) {
-    return `Foto ${supporting.map((side) => sideLabel(side)).join(' / ')} tersedia; lengkapi ${dimensionLabel(kind).toLowerCase()} lewat ukur atau input manual.`
-  }
-  return `Belum ada foto yang dapat mengukur ${dimensionLabel(kind).toLowerCase()} untuk bentuk ${shapeLabels[shape].toLowerCase()}; isi manual bila perlu.`
-}
-
 export async function assessVisitCompleteness(
   visit: LocalVisit,
   items: LocalItem[],
@@ -140,7 +121,6 @@ export async function assessVisitCompleteness(
   const issues: CompletenessIssue[] = []
 
   const missingVisitFields: string[] = []
-  if (!visit.batchNumber) missingVisitFields.push('nomor batch')
   if (!visit.supplierName) missingVisitFields.push('nama supplier')
   if (!visit.supplierInvoiceNumber) missingVisitFields.push('nomor invoice')
   if (!visit.currency || !visit.currency.trim()) missingVisitFields.push('mata uang')
@@ -185,20 +165,23 @@ export async function assessVisitCompleteness(
     for (const group of requirementGroups) {
       if (await getMeta<boolean>(exceptionKey(item.id, group))) excepted.push(group)
     }
-    const measurementRows: LocalMeasurement[] = await listMeasurementsForItem(item.id)
     const measureMethod = item.measureMethod === 'manual' ? 'manual' : 'photo'
-    const staleCount =
-      measureMethod === 'manual'
-        ? 0
-        : staleMeasurementKindCount(measurementRows, shape, activeTargetKey)
-    const completeness = assessItemCompleteness({
-      shape,
-      dimensions: item,
-      sides: itemPhotos.map((photo) => photo.side),
-      staleMeasurementCount: staleCount,
-      exceptedPhotoGroups: excepted,
-      measureMethod,
-    })
+    // Measurements and photos are evidence that can be captured in the field,
+    // but neither is required to submit a purchase. Warehouse staff owns the
+    // definitive measurement after receipt.
+    const staleCount = 0
+    const completeness = {
+      ...assessItemCompleteness({
+        shape,
+        dimensions: item,
+        sides: itemPhotos.map((photo) => photo.side),
+        staleMeasurementCount: staleCount,
+        exceptedPhotoGroups: excepted,
+        measureMethod,
+      }),
+      status: 'complete' as const,
+      ready: true,
+    }
     results[item.id] = {
       item,
       shape,
@@ -231,43 +214,11 @@ export async function assessVisitCompleteness(
         action: { type: 'item', itemId: item.id, focus: 'dimensions' },
       })
     }
-    for (const group of completeness.blockedPhotoGroups) {
-      issues.push({
-        id: `item:${item.id}:photo:${photoGroupKey(group)}`,
-        kind: 'photos',
-        itemId: item.id,
-        focus: 'photos',
-        group,
-        label: `${itemName}: foto ukur ${groupLabel(group)} belum ada`,
-        detail:
-          'Kerja lapangan berisiko tidak bisa diselesaikan setelah meninggalkan pemasok. Ambil foto dengan kartu acuan sejajar/sebidang, atau isi dimensi manual lalu tandai lanjut tanpa foto.',
-        action: { type: 'item', itemId: item.id, focus: 'photos' },
-      })
-    }
-    if (completeness.missingDimensions.length > 0) {
-      issues.push({
-        id: `item:${item.id}:dimensions`,
-        kind: 'dimensions',
-        itemId: item.id,
-        focus: 'dimensions',
-        label: `${itemName}: dimensi ${completeness.missingDimensions
-          .map(dimensionLabel)
-          .join(', ')} belum diisi`,
-        detail: completeness.missingDimensions
-          .map((kind) => missingDimensionDetail(shape, kind, itemPhotos))
-          .join(' '),
-        action: { type: 'item', itemId: item.id, focus: 'dimensions' },
-      })
-    }
   }
 
-  const photosReady = items.every(
-    (item) => (results[item.id]?.completeness.blockedPhotoGroups.length ?? 0) === 0
-  )
-  const dimensionsReady = items.every(
-    (item) => (results[item.id]?.completeness.missingDimensions.length ?? 0) === 0
-  )
-  const staleReady = items.every((item) => (results[item.id]?.staleCount ?? 0) === 0)
+  const photosReady = true
+  const dimensionsReady = true
+  const staleReady = true
   const backupReady = !nativeBackup || backupSummary.needsBackup === 0
 
   if (nativeBackup) {
@@ -302,7 +253,7 @@ export async function assessVisitCompleteness(
   }
 
   const checks: CompletenessCheck[] = [
-    { id: 'visit:batch', label: 'Batch terisi', ready: Boolean(visit.batchNumber) },
+    { id: 'visit:batch', label: 'Batch (opsional)', ready: true },
     { id: 'visit:supplier', label: 'Supplier terisi', ready: Boolean(visit.supplierName) },
     {
       id: 'visit:invoice',
@@ -322,17 +273,17 @@ export async function assessVisitCompleteness(
     { id: 'visit:items', label: 'Minimal satu barang', ready: items.length > 0 },
     {
       id: 'item:dimensions',
-      label: 'Dimensi barang lengkap sesuai bentuk',
+      label: 'Dimensi gudang (ditunda)',
       ready: dimensionsReady && items.length > 0,
     },
     {
       id: 'item:photos',
-      label: 'Foto ukur wajib lengkap (kecuali mode manual)',
+      label: 'Foto barang (opsional)',
       ready: photosReady && items.length > 0,
     },
     {
       id: 'item:stale',
-      label: 'Tidak ada pengukuran kedaluwarsa',
+      label: 'Pengukuran lapangan (opsional)',
       ready: staleReady,
     },
     {

@@ -3,9 +3,6 @@ import { Camera, Image as ImageIcon, RefreshCw, Trash2 } from 'lucide-react'
 import { shapeLabels, type ShapeKind } from '@shared/measure/shapes'
 import {
   orderedPhotoSides,
-  photoRequirementGroups,
-  photoRequirementSatisfied,
-  photoSideRequirement,
   targetKey,
   targetLabel,
   type MeasureMethod,
@@ -250,7 +247,6 @@ export default function PhotoGrid({
   itemId,
   visitId,
   ownerId,
-  measureMethod = 'photo',
   initialShape,
   onPhotosChanged,
   onPhotoCaptured,
@@ -306,16 +302,8 @@ export default function PhotoGrid({
   const refresh = useCallback(
     async (knownStatus?: PhotoBackupStatus, removedPhotoId?: string, pendingPhotoId?: string) => {
       const rows = await listPhotos(itemId)
-      const ready = photoRequirementSatisfied(
-        shape,
-        rows
-          .filter(
-            (photo) => photo.side !== DOCUMENTATION_SIDE && photoTarget(photo).key === currentKey
-          )
-          .map((photo) => photo.side)
-      )
       setPhotos(rows)
-      onPhotosChanged?.(rows.length, ready, shape)
+      onPhotosChanged?.(rows.length, false, shape)
       if (knownStatus) {
         setBackupStatuses((current) => ({ ...current, [knownStatus.photoId]: knownStatus }))
       } else if (removedPhotoId) {
@@ -333,9 +321,9 @@ export default function PhotoGrid({
       } else {
         void refreshBackupStatuses(rows).catch(() => undefined)
       }
-      return ready
+      return false
     },
-    [currentKey, itemId, onPhotosChanged, refreshBackupStatuses, shape]
+    [itemId, onPhotosChanged, refreshBackupStatuses, shape]
   )
 
   async function finishBackgroundBackup(photoId: string, label: string) {
@@ -391,18 +379,7 @@ export default function PhotoGrid({
           savedShape && SHAPES.includes(savedShape) ? savedShape : initialShapeRef.current
         setPhotos(rows)
         if (savedShape && SHAPES.includes(savedShape)) setShape(savedShape)
-        onPhotosChanged?.(
-          rows.length,
-          photoRequirementSatisfied(
-            effectiveShape,
-            rows
-              .filter(
-                (photo) => photo.side !== DOCUMENTATION_SIDE && photoTarget(photo).key === 'item'
-              )
-              .map((photo) => photo.side)
-          ),
-          effectiveShape
-        )
+        onPhotosChanged?.(rows.length, false, effectiveShape)
         void refreshBackupStatuses(rows).catch(() => undefined)
       })
       .catch(() => setError('Foto lokal tidak dapat dibaca.'))
@@ -425,21 +402,9 @@ export default function PhotoGrid({
         .sort((left, right) => right.updatedAt - left.updatedAt),
     [photos]
   )
-  const targetSides = useMemo(() => targetPhotos.map((photo) => photo.side), [targetPhotos])
-  const requirementReady = useMemo(
-    () => photoRequirementSatisfied(shape, targetSides),
-    [shape, targetSides]
-  )
-  const patokanText = useMemo(
-    () =>
-      photoRequirementGroups(shape)
-        .map((group) => sideLabel(group[0]))
-        .join(' + '),
-    [shape]
-  )
   const orderedSides = useMemo(
     () =>
-      orderedPhotoSides(shape)
+      [...orderedPhotoSides(shape), 'ruler']
         .map((side) => PHOTO_SIDES.find((entry) => entry.id === side))
         .filter((entry): entry is (typeof PHOTO_SIDES)[number] => Boolean(entry)),
     [shape]
@@ -451,8 +416,8 @@ export default function PhotoGrid({
   const backupsLoading = photos.length > 0 && photos.some((photo) => !backupStatuses[photo.id])
 
   useEffect(() => {
-    onPhotosChanged?.(photos.length, requirementReady, shape)
-  }, [onPhotosChanged, photos.length, requirementReady, shape])
+    onPhotosChanged?.(photos.length, false, shape)
+  }, [onPhotosChanged, photos.length, shape])
 
   function changeShape(next: ShapeKind) {
     setShape(next)
@@ -465,10 +430,7 @@ export default function PhotoGrid({
       .sort((left, right) => right.updatedAt - left.updatedAt)[0]
   }
 
-  const primarySideCount = Math.min(
-    orderedSides.length,
-    Math.max(2, photoRequirementGroups(shape).length)
-  )
+  const primarySideCount = Math.min(orderedSides.length, Math.max(2, 1))
   const primarySides = orderedSides.slice(0, primarySideCount)
   const extraSides = orderedSides.slice(primarySideCount)
   const extraPhotoCount = extraSides.reduce(
@@ -484,11 +446,7 @@ export default function PhotoGrid({
         side={side.id}
         photo={photo}
         count={count}
-        requirement={
-          measureMethod === 'manual'
-            ? 'optional'
-            : photoSideRequirement(shape, targetSides, side.id)
-        }
+        requirement="optional"
         backup={photo ? backupStatuses[photo.id] : undefined}
         retrying={photo ? retryingPhotoId === photo.id : false}
         busy={busySide === side.id}
@@ -558,8 +516,8 @@ export default function PhotoGrid({
         // Simpan lokal dulu dan tampilkan foto segera; penyalinan ke Galeri
         // diverifikasi di latar belakang agar pengambilan foto tidak menunggu.
         setNotice(`${label} tersimpan. Menyalin ke Galeri…`)
-        const ready = await refresh(undefined, undefined, photo.id)
-        onPhotoCaptured?.(!isDocumentation && ready)
+        await refresh(undefined, undefined, photo.id)
+        onPhotoCaptured?.(false)
         void finishBackgroundBackup(photo.id, label)
         return
       }
@@ -572,8 +530,8 @@ export default function PhotoGrid({
           : `Foto ${sideLabel(side).toLowerCase()} (${activeLabel}) tersimpan di perangkat. Di PWA, file unduhan ada di folder Download dan tidak dapat diverifikasi otomatis.`
       )
 
-      const ready = await refresh(status)
-      onPhotoCaptured?.(!isDocumentation && ready)
+      await refresh(status)
+      onPhotoCaptured?.(false)
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Foto gagal disimpan.')
     } finally {
@@ -652,9 +610,8 @@ export default function PhotoGrid({
         <div>
           <h3>Foto barang</h3>
           <p>
-            {measureMethod === 'manual'
-              ? 'Mode manual: foto ukur berkartu tidak wajib. Tambahkan foto dokumentasi bersih tanpa kartu di bawah.'
-              : `Ambil foto ${patokanText.toLowerCase()} dengan kartu acuan terlihat. Sisi lain opsional.`}
+            Semua foto bersifat opsional. Ambil sisi yang membantu identifikasi, termasuk foto
+            dengan penggaris bila tersedia.
           </p>
         </div>
         <span className="field-count">{photos.length} foto</span>
@@ -727,36 +684,14 @@ export default function PhotoGrid({
         </details>
       </div>
 
-      <div
-        className={`field-photo-requirement-head${
-          requirementReady || measureMethod === 'manual' ? ' is-ready' : ''
-        }`}
-        role="status"
-      >
-        <span className="field-required-badge">
-          {measureMethod === 'manual'
-            ? requirementReady
-              ? 'Foto ukur lengkap'
-              : 'Foto ukur opsional'
-            : requirementReady
-              ? 'Foto lengkap'
-              : `Perlu ${patokanText}`}
-        </span>
-        <span>
-          {measureMethod === 'manual'
-            ? 'Mode manual: syarat foto ukur berkartu tidak berlaku.'
-            : requirementReady
-              ? 'Semua foto wajib sudah ada.'
-              : `Ambil foto ${patokanText.toLowerCase()} dengan kartu acuan terlihat.`}
-        </span>
+      <div className="field-photo-requirement-head is-ready" role="status">
+        <span className="field-required-badge">Foto opsional</span>
+        <span>Tidak ada sisi foto yang wajib untuk menyelesaikan purchase.</span>
       </div>
 
-      {measureMethod !== 'manual' && (
-        <p className="field-photo-requirement-note">
-          Kartu acuan boleh di sebelah barang, asal terlihat utuh dan sejajar/sebidang dengan sisi
-          barang.
-        </p>
-      )}
+      <p className="field-photo-requirement-note">
+        Foto penggaris hanya menjadi bukti tambahan dan tidak menggantikan proses ukur di gudang.
+      </p>
 
       <input
         ref={inputRef}

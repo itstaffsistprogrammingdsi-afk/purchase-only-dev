@@ -287,6 +287,7 @@ export default function ItemEditor({
   const [duplicateNewCode, setDuplicateNewCode] = useState('')
   const [duplicateError, setDuplicateError] = useState<string | null>(null)
   const [duplicating, setDuplicating] = useState(false)
+  const [productSearch, setProductSearch] = useState('')
   const { confirm, dialog: confirmDialog } = useConfirmDialog()
   const savedFormRef = useRef(form)
   const formRef = useRef(form)
@@ -301,7 +302,7 @@ export default function ItemEditor({
   const relevantKinds = useMemo(() => kindsForShape(shape), [shape])
   const variantOptions = useMemo(
     () => variantOptionsFor(form, items, options),
-    [form.productMode, form.productId, form.productRef, items, options]
+    [form, items, options]
   )
   const selectedVariantOption = useMemo(
     () =>
@@ -328,6 +329,17 @@ export default function ItemEditor({
       }),
     [form.variantId, form.variantName, variantOptions]
   )
+  const filteredProducts = useMemo(() => {
+    const query = productSearch.trim().toLocaleLowerCase('id')
+    if (!query) return options.product
+    return options.product.filter(
+      (row) =>
+        row.refId === form.productId ||
+        [row.name, row.code, text(row.data.tradeName)]
+          .filter(Boolean)
+          .some((value) => String(value).toLocaleLowerCase('id').includes(query))
+    )
+  }, [form.productId, options.product, productSearch])
 
   useEffect(() => {
     itemRef.current = item
@@ -757,7 +769,6 @@ export default function ItemEditor({
         syncState: 'pending',
         syncError: null,
         conflictServer: null,
-        // eslint-disable-next-line react-hooks/purity -- timestamp dibuat saat aksi duplikasi
         updatedAt: Date.now(),
       }
       await saveItem(duplicate)
@@ -975,13 +986,20 @@ export default function ItemEditor({
 
         {form.productMode === 'existing' ? (
           <Field label="Produk" required wide error={fieldErrors.productId}>
+            <input
+              className="field-input"
+              value={productSearch}
+              onChange={(event) => setProductSearch(event.target.value)}
+              placeholder="Cari nama, kode SKU, atau trade name…"
+              aria-label="Cari produk"
+            />
             <select
               className="field-input"
               value={form.productId}
               onChange={(event) => chooseProduct(event.target.value)}
             >
               <option value="">Pilih produk…</option>
-              {options.product.map((row) => (
+              {filteredProducts.map((row) => (
                 <option key={row.id} value={row.refId}>
                   {row.name}
                   {row.code ? ` (${row.code})` : ''}

@@ -5,6 +5,7 @@ export const PHOTO_SIDES = [
   { id: 'right', label: 'Kanan' },
   { id: 'front', label: 'Depan' },
   { id: 'back', label: 'Belakang' },
+  { id: 'ruler', label: 'Dengan penggaris' },
 ] as const
 
 export const DOCUMENTATION_SIDE = 'documentation'

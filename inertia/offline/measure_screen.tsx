@@ -38,7 +38,6 @@ import {
   kindsForShape,
   orderedPhotoSides,
   photoRequirementGroups,
-  photoRequirementSatisfied,
   preciseDimensionValuesForSide,
   targetKey,
   targetLabel,
@@ -302,14 +301,7 @@ export default function MeasureScreen({
   const sets = useMemo(() => groupMeasurementSets(measurementRows), [measurementRows])
   const currentSet = sets.find((set) => set.key === currentKey) ?? null
 
-  const photosReady = useMemo(
-    () =>
-      photoRequirementSatisfied(
-        shape,
-        targetPhotos.map((photo) => photo.side)
-      ),
-    [shape, targetPhotos]
-  )
+  const photosReady = true
   const photoRequirementText = useMemo(
     () =>
       photoRequirementGroups(shape)
@@ -1530,13 +1522,6 @@ export default function MeasureScreen({
   }
 
   async function applyCurrentSet() {
-    if (!photosReady) {
-      setMessage(
-        `Foto ${currentLabel} belum lengkap untuk bentuk ini: butuh ${photoRequirementText}.`
-      )
-      return
-    }
-
     const patch: MeasureApplyPatch = {}
     for (const kind of relevantKinds) {
       const raw = inputValue(kind).trim()
@@ -1839,7 +1824,7 @@ export default function MeasureScreen({
 
             <div className="measure-photo-requirement">
               <span className={`measure-badge${photosReady ? '' : ' is-warning'}`}>
-                {photosReady ? 'Foto sesuai bentuk' : 'Foto belum lengkap'}
+                Foto opsional
               </span>
               <p className="field-note">
                 Saran foto {shapeLabels[shape].toLowerCase()}: {photoRequirementText}.

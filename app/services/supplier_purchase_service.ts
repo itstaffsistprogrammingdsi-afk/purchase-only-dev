@@ -5,15 +5,18 @@ import SupplierPurchase from '#models/supplier_purchase'
 import SupplierPurchaseItem from '#models/supplier_purchase_item'
 import PurchaseBatch from '#models/purchase_batch'
 import PurchaseDetail from '#models/purchase_detail'
+import Purchase from '#models/purchase'
 import PurchaseDetailComponent from '#models/purchase_detail_component'
 import PurchaseRequestItem from '#models/purchase_request_item'
 import Product from '#models/product'
+import ProductVariant from '#models/product_variant'
 import ProductCategory from '#models/product_category'
 import ProductComponent from '#models/product_component'
 import Warehouse from '#models/warehouse'
 import Division from '#models/division'
 import PurchaseAuditService from '#services/purchase_audit_service'
 import { SupplierPurchaseStatus, SupplierPurchaseWorkflowStatus } from '#types/enums'
+import type { PurchaseType } from '#types/enums'
 import type User from '#models/user'
 
 export class SupplierPurchaseError extends Error {
@@ -26,7 +29,8 @@ export class SupplierPurchaseError extends Error {
 }
 
 export type SupplierPurchaseHeaderInput = {
-  purchaseBatchId: string
+  purchaseBatchId?: string
+  purchaseType?: PurchaseType
   supplierId: string
   supplierInvoiceNumber?: string
   invoiceDate?: string
@@ -38,6 +42,7 @@ export type SupplierPurchaseHeaderInput = {
 
 export type SupplierPurchaseItemInput = {
   productId: string
+  variantId?: string
   qty: number
   pricePerUnit: number
   targetWarehouseId?: string
@@ -61,15 +66,21 @@ export default class SupplierPurchaseService {
 
   static async createDraft(actor: User, input: SupplierPurchaseHeaderInput) {
     return db.transaction(async (trx) => {
-      const batch = await PurchaseBatch.query({ client: trx })
-        .where('id', input.purchaseBatchId)
-        .firstOrFail()
+      const batch = input.purchaseBatchId
+        ? await PurchaseBatch.query({ client: trx })
+            .where('id', input.purchaseBatchId)
+            .firstOrFail()
+        : null
+      const purchaseType = batch?.purchaseType ?? input.purchaseType
+      if (!purchaseType) {
+        throw new SupplierPurchaseError('Tipe pembelian wajib diisi jika tanpa batch', 422)
+      }
 
       const purchase = await SupplierPurchase.create(
         {
           internalNumber: this.generateInternalNumber(),
-          purchaseType: batch.purchaseType,
-          purchaseBatchId: batch.id,
+          purchaseType,
+          purchaseBatchId: batch?.id ?? null,
           supplierId: input.supplierId,
           supplierInvoiceNumber: input.supplierInvoiceNumber ?? null,
           invoiceDate: input.invoiceDate ? DateTime.fromISO(input.invoiceDate) : null,
@@ -85,6 +96,22 @@ export default class SupplierPurchaseService {
         },
         { client: trx }
       )
+
+      if (!batch) {
+        await Purchase.create(
+          {
+            id: purchase.id,
+            purchaseNumber: `DIRECT/${purchase.internalNumber}`,
+            purchaseType,
+            country: null,
+            batchNumber: null,
+            exchangeRate: purchase.exchangeRate,
+            targetCbm: '0',
+            grandTotalCbm: '0',
+          },
+          { client: trx }
+        )
+      }
 
       await PurchaseAuditService.record(
         {
@@ -104,12 +131,18 @@ export default class SupplierPurchaseService {
   static async updateDraft(actor: User, purchaseId: string, input: SupplierPurchaseHeaderInput) {
     return db.transaction(async (trx) => {
       const purchase = await this.lockDraft(purchaseId, trx)
-      const batch = await PurchaseBatch.query({ client: trx })
-        .where('id', input.purchaseBatchId)
-        .firstOrFail()
+      const batch = input.purchaseBatchId
+        ? await PurchaseBatch.query({ client: trx })
+            .where('id', input.purchaseBatchId)
+            .firstOrFail()
+        : null
+      const purchaseType = batch?.purchaseType ?? input.purchaseType
+      if (!purchaseType) {
+        throw new SupplierPurchaseError('Tipe pembelian wajib diisi jika tanpa batch', 422)
+      }
 
-      purchase.purchaseBatchId = batch.id
-      purchase.purchaseType = batch.purchaseType
+      purchase.purchaseBatchId = batch?.id ?? null
+      purchase.purchaseType = purchaseType
       purchase.supplierId = input.supplierId
       purchase.supplierInvoiceNumber = input.supplierInvoiceNumber ?? null
       purchase.invoiceDate = input.invoiceDate ? DateTime.fromISO(input.invoiceDate) : null
@@ -118,6 +151,31 @@ export default class SupplierPurchaseService {
       purchase.dueDate = input.dueDate ? DateTime.fromISO(input.dueDate) : null
       purchase.additionalNote = input.notes ?? null
       await purchase.save()
+      if (!batch) {
+        const compatibility = await Purchase.query({ client: trx }).where('id', purchase.id).first()
+        if (compatibility) {
+          await trx.from('purchases').where('id', purchase.id).update({
+            purchase_type: purchaseType,
+            batch_number: null,
+            exchange_rate: purchase.exchangeRate,
+            updated_at: new Date(),
+          })
+        } else {
+          await Purchase.create(
+            {
+              id: purchase.id,
+              purchaseNumber: `DIRECT/${purchase.internalNumber}`,
+              purchaseType,
+              country: null,
+              batchNumber: null,
+              exchangeRate: purchase.exchangeRate,
+              targetCbm: '0',
+              grandTotalCbm: '0',
+            },
+            { client: trx }
+          )
+        }
+      }
 
       await PurchaseAuditService.record(
         {
@@ -139,12 +197,16 @@ export default class SupplierPurchaseService {
       const product = await Product.query({ client: trx })
         .where('id', input.productId)
         .firstOrFail()
+      const variant = await this.variantForProduct(input.variantId, product.id, trx)
       await this.assertDestination(input, trx)
 
       const item = await SupplierPurchaseItem.create(
         {
           supplierPurchaseId: purchase.id,
           productId: product.id,
+          variantId: variant?.id ?? null,
+          variantName: variant?.name ?? null,
+          variantCode: variant?.code ?? null,
           qty: input.qty,
           pricePerUnit: String(input.pricePerUnit),
           targetWarehouseId: input.targetWarehouseId ?? null,
@@ -187,8 +249,15 @@ export default class SupplierPurchaseService {
         .firstOrFail()
 
       await this.assertDestination(input, trx)
+      const product = await Product.query({ client: trx })
+        .where('id', input.productId)
+        .firstOrFail()
+      const variant = await this.variantForProduct(input.variantId, product.id, trx)
 
       item.productId = input.productId
+      item.variantId = variant?.id ?? null
+      item.variantName = variant?.name ?? null
+      item.variantCode = variant?.code ?? null
       item.qty = input.qty
       item.pricePerUnit = String(input.pricePerUnit)
       item.targetWarehouseId = input.targetWarehouseId ?? null
@@ -250,9 +319,6 @@ export default class SupplierPurchaseService {
       if (!purchase) throw new SupplierPurchaseError('Supplier purchase not found', 404)
       if (purchase.status !== SupplierPurchaseStatus.draft) {
         throw new SupplierPurchaseError('Only draft purchases can be finalized', 409)
-      }
-      if (!purchase.purchaseBatchId || !purchase.batch) {
-        throw new SupplierPurchaseError('Purchase must belong to a batch', 422)
       }
       if (!purchase.supplierInvoiceNumber) {
         throw new SupplierPurchaseError('Supplier invoice number is required', 422)
@@ -317,10 +383,11 @@ export default class SupplierPurchaseService {
         const totalCbm = cbmPerUnit * item.qty
         const pricePerUnit = Number(item.pricePerUnit)
         const totalUnitPrice = pricePerUnit * item.qty
+        const referenceNumber = purchase.batch?.batchNumber ?? purchase.internalNumber
         const code = [
           product.code,
           category.code,
-          purchase.batch.batchNumber,
+          referenceNumber,
           finalizedAt.toFormat('ddMMyyyy'),
           detailNumber,
           warehouse.code,
@@ -329,9 +396,12 @@ export default class SupplierPurchaseService {
 
         const detail = await PurchaseDetail.create(
           {
-            purchaseId: purchase.purchaseBatchId,
+            purchaseId: purchase.purchaseBatchId ?? purchase.id,
             supplierPurchaseId: purchase.id,
             productId: product.id,
+            variantId: item.variantId,
+            variantName: item.variantName,
+            variantCode: item.variantCode,
             qty: item.qty,
             supplierId: purchase.supplierId,
             currency: purchase.currency,
@@ -343,6 +413,7 @@ export default class SupplierPurchaseService {
             cbmPerUnit: String(cbmPerUnit),
             totalCbm: String(totalCbm),
             exchangeRate: purchase.exchangeRate,
+            measurementStatus: 'pending',
             purchaseDetailNumber: detailNumber,
             code,
           },
@@ -362,7 +433,11 @@ export default class SupplierPurchaseService {
       purchase.finalizedAt = finalizedAt
       await purchase.save()
 
-      await this.refreshBatchTotals(purchase.purchaseBatchId, trx)
+      if (purchase.purchaseBatchId) {
+        await this.refreshBatchTotals(purchase.purchaseBatchId, trx)
+      } else {
+        await this.refreshPurchaseTotals(purchase.id, trx)
+      }
 
       await PurchaseAuditService.record(
         {
@@ -449,6 +524,20 @@ export default class SupplierPurchaseService {
     }
   }
 
+  private static async variantForProduct(
+    variantId: string | undefined,
+    productId: string,
+    trx: QueryClientContract
+  ) {
+    if (!variantId) return null
+    const variant = await ProductVariant.query({ client: trx }).where('id', variantId).first()
+    if (!variant) throw new SupplierPurchaseError('Varian tidak ditemukan', 422)
+    if (variant.productId !== productId) {
+      throw new SupplierPurchaseError('Varian tidak sesuai dengan produk', 422)
+    }
+    return variant
+  }
+
   private static async snapshotBom(
     detail: PurchaseDetail,
     product: Product,
@@ -491,17 +580,22 @@ export default class SupplierPurchaseService {
     if (requestItem.productId !== detail.productId) {
       throw new SupplierPurchaseError('Purchase request product does not match the detail', 422)
     }
+    if ((requestItem.variantId ?? null) !== (item.variantId ?? null)) {
+      throw new SupplierPurchaseError('Purchase request variant does not match the detail', 422)
+    }
     if (requestItem.fullfilledByPurchaseDetailId) {
       throw new SupplierPurchaseError('Purchase request item is already linked', 409)
     }
 
-    const fulfilledQty = Math.min(Number(requestItem.approvedQty), detail.qty)
-    if (fulfilledQty > Number(requestItem.approvedQty) || fulfilledQty > detail.qty) {
+    const approvedQty = Number(requestItem.approvedQty)
+    const fulfilledQty = Number(requestItem.fulfilledQty ?? 0)
+    const remainingQty = approvedQty - fulfilledQty
+    if (detail.qty > remainingQty) {
       throw new SupplierPurchaseError('Fulfilled quantity exceeds approved or detail quantity', 422)
     }
 
     requestItem.fullfilledByPurchaseDetailId = detail.id
-    requestItem.fulfilledQty = String(fulfilledQty)
+    requestItem.fulfilledQty = String(fulfilledQty + detail.qty)
     await requestItem.save()
   }
 
@@ -533,5 +627,18 @@ export default class SupplierPurchaseService {
 
     await trx.from('purchase_batches').where('id', batchId).update({ grand_total_cbm: total })
     await trx.from('purchases').where('id', batchId).update({ grand_total_cbm: total })
+  }
+
+  private static async refreshPurchaseTotals(purchaseId: string, trx: QueryClientContract) {
+    const row = await trx
+      .from('purchase_details')
+      .where('purchase_id', purchaseId)
+      .select(trx.raw('COALESCE(SUM(total_cbm), 0) as total'))
+      .first()
+
+    await trx
+      .from('purchases')
+      .where('id', purchaseId)
+      .update({ grand_total_cbm: Number(row?.total ?? 0), updated_at: new Date() })
   }
 }

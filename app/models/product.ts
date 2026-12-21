@@ -1,8 +1,9 @@
 import { DateTime } from 'luxon'
-import { column, belongsTo } from '@adonisjs/lucid/orm'
-import type { BelongsTo } from '@adonisjs/lucid/types/relations'
+import { column, belongsTo, hasMany } from '@adonisjs/lucid/orm'
+import type { BelongsTo, HasMany } from '@adonisjs/lucid/types/relations'
 import ReadOnlyModel from '#models/read_only_model'
 import Unit from '#models/unit'
+import ProductVariant from '#models/product_variant'
 
 export default class Product extends ReadOnlyModel {
   @column({ isPrimary: true })
@@ -37,4 +38,7 @@ export default class Product extends ReadOnlyModel {
 
   @belongsTo(() => Unit, { foreignKey: 'unitId' })
   declare unit: BelongsTo<typeof Unit>
+
+  @hasMany(() => ProductVariant, { foreignKey: 'productId' })
+  declare variants: HasMany<typeof ProductVariant>
 }

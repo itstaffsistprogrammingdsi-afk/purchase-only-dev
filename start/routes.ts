@@ -19,6 +19,7 @@ const PurchasePages = () => import('#controllers/purchase_pages_controller')
 const SupplierPurchases = () => import('#controllers/supplier_purchases_controller')
 const MasterData = () => import('#controllers/master_data_controller')
 const Suppliers = () => import('#controllers/suppliers_controller')
+const Products = () => import('#controllers/products_controller')
 const Divisions = () => import('#controllers/divisions_controller')
 const ProductTypes = () => import('#controllers/product_types_controller')
 const Units = () => import('#controllers/units_controller')
@@ -84,6 +85,7 @@ router
     router
       .group(() => {
         router.get('/:id', [PurchaseDetails, 'show']).as('show')
+        router.put('/:id/measurement', [PurchaseDetails, 'measure']).as('measurement')
       })
       .prefix('/api/purchases')
       .as('purchases')
@@ -202,6 +204,11 @@ router
 
     router
       .group(() => {
+        router.post('/products', [Products, 'store']).as('products.store')
+        router.post('/products/:id/variants', [Products, 'variant']).as('products.variants.store')
+        router
+          .post('/products/image-search', [MasterData, 'imageSearch'])
+          .as('products.imageSearch')
         router.get('/products', [MasterData, 'products']).as('products')
         router.get('/suppliers', [MasterData, 'suppliers']).as('suppliers')
         router.post('/suppliers', [Suppliers, 'store']).as('suppliers.store')

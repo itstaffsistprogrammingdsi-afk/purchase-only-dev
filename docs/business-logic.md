@@ -24,6 +24,7 @@ Kontrak database utama:
 - Purchase App menulis tabel Purchase-owned (`purchase_requests`, `purchase_batches`, `purchases`, `supplier_purchases`, `supplier_purchase_items`, `purchase_details`, `purchase_detail_components`, `purchase_detail_movements`, `purchase_audit_events`, `purchase_master_data_requests`, `purchase_reconciliation_*`, `purchasing_capture_*`, `purchase_capture_links`, `marking_codes`, `images` untuk bukti pergerakan).
 - Master existing (`products`, `suppliers`, `warehouses`, `divisions`, `product_categories`, `product_types`, `product_units`, `locations`, dll.) umumnya read-only dari aplikasi ini. Pengecualian yang disengaja:
   - **Supplier** boleh dibuat langsung dari form pembelian oleh `superadmin`/`procurement` (`app/services/supplier_service.ts`).
+  - **Produk/SKU dan varian** dapat ditambahkan oleh `superadmin`/`procurement` dari alur pembelian (`app/services/product_service.ts`); kandidat produk capture offline tetap melalui `purchase_master_data_requests` sebelum finalisasi.
   - **Warehouse, division, product type, unit** dikelola Purchase App, hanya oleh `superadmin` (`app/services/warehouse_service.ts`, `division_service.ts`, `product_type_service.ts`, `unit_service.ts`).
 - Aplikasi tidak menjalankan `migration:fresh`/`refresh` terhadap schema shared; migration Purchase-owned bersifat aditif dan diberi guard (`docs/schema-baseline.md`, `docs/progress.md`).
 

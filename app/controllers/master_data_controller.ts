@@ -1,5 +1,6 @@
 import type { HttpContext } from '@adonisjs/core/http'
 import db from '@adonisjs/lucid/services/db'
+import ProductImageSearchService from '#services/product_image_search_service'
 
 /**
  * Read-only master data endpoints used by purchase forms and the master data
@@ -40,6 +41,13 @@ export default class MasterDataController {
       .orderBy('name', 'asc')
       .limit(this.limit)
 
+    query.select(
+      db.raw(
+        `(select coalesce(json_agg(json_build_object('id', pv.id, 'name', pv.name, 'code', pv.code) order by pv.name), '[]'::json)
+          from product_variants pv where pv.product_id = products.id) as variants`
+      )
+    )
+
     if (withImages) {
       query.select(
         db.raw(
@@ -63,10 +71,35 @@ export default class MasterDataController {
           .whereILike('name', `%${search}%`)
           .orWhereILike('code', `%${search}%`)
           .orWhereILike('trade_name', `%${search}%`)
+          .orWhereExists((variantQuery) =>
+            variantQuery
+              .from('product_variants')
+              .whereRaw('product_variants.product_id = products.id')
+              .where((variantSearch) =>
+                variantSearch
+                  .whereILike('product_variants.name', `%${search}%`)
+                  .orWhereILike('product_variants.code', `%${search}%`)
+              )
+          )
       )
     }
 
     return response.ok(await query)
+  }
+
+  async imageSearch({ request, response }: HttpContext) {
+    const file = request.file('file', {
+      size: '8mb',
+      extnames: ['jpg', 'jpeg', 'png', 'webp'],
+    })
+    if (!file) return response.unprocessableEntity({ message: 'File gambar wajib diunggah.' })
+    if (!file.isValid || !file.tmpPath) {
+      return response.unprocessableEntity({
+        message: file.errors[0]?.message ?? 'File gambar tidak valid.',
+      })
+    }
+    const { readFile } = await import('node:fs/promises')
+    return response.ok(await ProductImageSearchService.search(await readFile(file.tmpPath)))
   }
 
   async suppliers({ request, response }: HttpContext) {
@@ -77,7 +110,14 @@ export default class MasterDataController {
       .orderBy('name', 'asc')
       .limit(this.limit)
 
-    if (search) query.whereILike('name', `%${search}%`)
+    if (search) {
+      query.where((builder) =>
+        builder
+          .whereILike('name', `%${search}%`)
+          .orWhereILike('code', `%${search}%`)
+          .orWhereILike('city', `%${search}%`)
+      )
+    }
 
     return response.ok(await query)
   }

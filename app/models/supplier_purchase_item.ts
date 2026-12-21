@@ -6,6 +6,7 @@ import Product from '#models/product'
 import Warehouse from '#models/warehouse'
 import Division from '#models/division'
 import PurchaseRequestItem from '#models/purchase_request_item'
+import ProductVariant from '#models/product_variant'
 
 export default class SupplierPurchaseItem extends BaseModel {
   @column({ isPrimary: true })
@@ -16,6 +17,15 @@ export default class SupplierPurchaseItem extends BaseModel {
 
   @column()
   declare productId: string
+
+  @column()
+  declare variantId: string | null
+
+  @column()
+  declare variantName: string | null
+
+  @column()
+  declare variantCode: string | null
 
   @column()
   declare qty: number
@@ -55,4 +65,7 @@ export default class SupplierPurchaseItem extends BaseModel {
 
   @belongsTo(() => PurchaseRequestItem, { foreignKey: 'purchaseRequestItemId' })
   declare purchaseRequestItem: BelongsTo<typeof PurchaseRequestItem>
+
+  @belongsTo(() => ProductVariant, { foreignKey: 'variantId' })
+  declare variant: BelongsTo<typeof ProductVariant>
 }

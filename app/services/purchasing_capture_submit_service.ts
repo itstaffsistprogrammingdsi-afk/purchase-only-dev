@@ -106,27 +106,6 @@ function captureItemShape(item: RawRow): string {
   return 'box'
 }
 
-function dimensionsCompleteForShape(item: RawRow, shape: string) {
-  const diameter =
-    item.diameter_mm === null || item.diameter_mm === undefined ? null : number(item.diameter_mm)
-  const length =
-    item.length_mm === null || item.length_mm === undefined ? null : number(item.length_mm)
-  const width = item.width_mm === null || item.width_mm === undefined ? null : number(item.width_mm)
-  const height =
-    item.height_mm === null || item.height_mm === undefined ? null : number(item.height_mm)
-  if (shape === 'sphere') return diameter !== null && diameter > 0
-  if (shape === 'cylinder') {
-    return diameter !== null && diameter > 0 && height !== null && height > 0
-  }
-  return [length, width, height].every((value) => value !== null && value > 0)
-}
-
-function dimensionBlockerMessage(shape: string) {
-  if (shape === 'sphere') return 'Isi diameter bola.'
-  if (shape === 'cylinder') return 'Isi diameter dan tinggi tabung.'
-  return 'Isi panjang, lebar, dan tinggi.'
-}
-
 function responseFromLink(link: RawRow): CaptureSubmitResponse {
   let stored: Record<string, unknown> = {}
   if (link.response) {
@@ -219,9 +198,6 @@ export default class PurchasingCaptureSubmitService {
       const resolvedProducts = new Map<string, string>()
 
       if (!visit.name) blockers.push({ type: 'header', message: 'Judul pembelian wajib diisi.' })
-      if (!visit.purchase_batch_id && !visit.batch_number) {
-        blockers.push({ type: 'header', message: 'Batch wajib diisi.' })
-      }
       if (!visit.supplier_id && !visit.supplier_name) {
         blockers.push({ type: 'header', message: 'Supplier wajib diisi.' })
       }
@@ -267,15 +243,6 @@ export default class PurchasingCaptureSubmitService {
             type: 'destination',
             itemId,
             message: 'Gudang dan divisi tujuan barang wajib diisi.',
-          })
-        }
-
-        const shape = captureItemShape(item)
-        if (!dimensionsCompleteForShape(item, shape)) {
-          blockers.push({
-            type: 'dimension',
-            itemId,
-            message: dimensionBlockerMessage(shape),
           })
         }
 
@@ -340,10 +307,12 @@ export default class PurchasingCaptureSubmitService {
 
         resolvedProducts.set(itemId, String(product.id))
         const variantId = await this.ensureVariantSnapshot(trx, String(product.id), item)
-        await trx
-          .from('purchasing_capture_items')
-          .where('id', itemId)
-          .update({ product_id: product.id, variant_id: variantId, updated_at: new Date() })
+        await trx.from('purchasing_capture_items').where('id', itemId).update({
+          product_id: product.id,
+          variant_id: variantId,
+          measurement_status: 'pending',
+          updated_at: new Date(),
+        })
         this.assertProductComplete(product, blockers, itemId, String(product.id))
       }
 
@@ -399,35 +368,41 @@ export default class PurchasingCaptureSubmitService {
         trx
       )
 
-      await trx.from('purchasing_capture_visits').where('id', visitId).update({
-        purchase_batch_id: batch.id,
-        batch_number: batch.batchNumber,
-        supplier_id: supplier.id,
-        supplier_name: supplier.name,
-        updated_at: new Date(),
-      })
+      await trx
+        .from('purchasing_capture_visits')
+        .where('id', visitId)
+        .update({
+          purchase_batch_id: batch?.id ?? null,
+          batch_number: batch?.batchNumber ?? null,
+          supplier_id: supplier.id,
+          supplier_name: supplier.name,
+          updated_at: new Date(),
+        })
 
       const response: CaptureSubmitResponse = {
         status: 'finalized',
         linkId: String(link.id),
         supplierPurchaseId: purchase.id,
-        purchaseBatchId: batch.id,
+        purchaseBatchId: batch?.id ?? null,
         supplierId: supplier.id,
         details,
         fieldFinalizedAt: finalizedAt.toISO(),
         message: 'Pembelian offline berhasil diselesaikan.',
       }
 
-      await trx.from('purchase_capture_links').where('id', link.id).update({
-        status: 'finalized',
-        supplier_purchase_id: purchase.id,
-        purchase_batch_id: batch.id,
-        supplier_id: supplier.id,
-        finalized_at: new Date(),
-        response,
-        last_error: null,
-        updated_at: new Date(),
-      })
+      await trx
+        .from('purchase_capture_links')
+        .where('id', link.id)
+        .update({
+          status: 'finalized',
+          supplier_purchase_id: purchase.id,
+          purchase_batch_id: batch?.id ?? null,
+          supplier_id: supplier.id,
+          finalized_at: new Date(),
+          response,
+          last_error: null,
+          updated_at: new Date(),
+        })
 
       await PurchaseAuditService.record(
         {
@@ -437,7 +412,7 @@ export default class PurchasingCaptureSubmitService {
           resourceId: visitId,
           newValues: {
             supplierPurchaseId: purchase.id,
-            purchaseBatchId: batch.id,
+            purchaseBatchId: batch?.id ?? null,
             supplierId: supplier.id,
             details: details.length,
             fieldFinalizedAt: finalizedAt.toISO(),
@@ -628,16 +603,16 @@ export default class PurchasingCaptureSubmitService {
       return batch
     }
 
-    const existing = await trx
-      .from('purchase_batches')
-      .where('batch_number', String(visit.batch_number))
-      .first()
+    const batchNumber = String(visit.batch_number || '').trim()
+    if (!batchNumber) return null
+
+    const existing = await trx.from('purchase_batches').where('batch_number', batchNumber).first()
     if (existing) return existing
 
     const created = await CompatibilityBridgeService.createBatch(
       actor,
       {
-        batchNumber: String(visit.batch_number),
+        batchNumber,
         purchaseType: visit.purchase_type === 'import' ? PurchaseType.import : PurchaseType.local,
         countries: Array.isArray(visit.countries) ? visit.countries.map(String) : [],
         departureDate: dateOnly(visit.departure_date) ?? undefined,
@@ -686,7 +661,7 @@ export default class PurchasingCaptureSubmitService {
 
   private static async createPurchase(
     visit: RawRow,
-    batch: RawRow,
+    batch: RawRow | null,
     supplier: RawRow,
     trx: QueryClientContract
   ) {
@@ -696,8 +671,11 @@ export default class PurchasingCaptureSubmitService {
       .insert({
         id: purchaseId,
         internal_number: SupplierPurchaseService.generateInternalNumber(),
-        purchase_type: batch.purchase_type === 'import' ? PurchaseType.import : PurchaseType.local,
-        purchase_batch_id: batch.id,
+        purchase_type:
+          (batch?.purchase_type ?? visit.purchase_type) === 'import'
+            ? PurchaseType.import
+            : PurchaseType.local,
+        purchase_batch_id: batch?.id ?? null,
         supplier_id: supplier.id,
         supplier_invoice_number: visit.supplier_invoice_number,
         invoice_date: dateOnly(visit.invoice_date),
@@ -717,6 +695,20 @@ export default class PurchasingCaptureSubmitService {
         updated_at: new Date(),
       })
       .returning('*')
+    if (!batch) {
+      await trx.table('purchases').insert({
+        id: purchaseId,
+        purchase_number: `DIRECT/${purchase.internal_number}`,
+        purchase_type: purchase.purchase_type,
+        country: null,
+        batch_number: null,
+        exchange_rate: purchase.exchange_rate,
+        target_cbm: 0,
+        grand_total_cbm: 0,
+        created_at: new Date(),
+        updated_at: new Date(),
+      })
+    }
     return purchase
   }
 
@@ -732,10 +724,17 @@ export default class PurchasingCaptureSubmitService {
     for (const item of items) {
       const targetWarehouseId = item.target_warehouse_id || visit.warehouse_id
       const targetDivisionId = item.target_division_id || visit.division_id
+      const persistedItem = await trx
+        .from('purchasing_capture_items')
+        .where('id', String(item.id))
+        .first()
       await trx.table('supplier_purchase_items').insert({
         id: item.id,
         supplier_purchase_id: purchaseId,
         product_id: resolvedProducts.get(String(item.id)),
+        variant_id: persistedItem?.variant_id ?? item.variant_id ?? null,
+        variant_name: persistedItem?.variant_label ?? item.variant_label ?? null,
+        variant_code: persistedItem?.variant_code ?? item.variant_code ?? null,
         qty: number(item.qty),
         price_per_unit: number(item.price_per_unit),
         target_warehouse_id: targetWarehouseId,

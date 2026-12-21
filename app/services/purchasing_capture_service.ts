@@ -4,7 +4,7 @@ import CapturePhotoService from '#services/capture_photo_service'
 import type User from '#models/user'
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
-const SIDES = new Set(['front', 'back', 'left', 'right', 'top', 'bottom', 'documentation'])
+const SIDES = new Set(['front', 'back', 'left', 'right', 'top', 'bottom', 'documentation', 'ruler'])
 const PURCHASE_TYPES = new Set(['import', 'local'])
 const MEASUREMENT_KINDS = new Set(['length', 'width', 'height', 'diameter', 'custom'])
 const MEASUREMENT_MODES = new Set(['line', 'quick', 'precise'])
@@ -168,6 +168,7 @@ function mapItem(row: RawRow) {
       row.diameter_mm === null || row.diameter_mm === undefined ? null : Number(row.diameter_mm),
     shape: row.shape ? String(row.shape) : null,
     measureMethod: row.measure_method ? String(row.measure_method) : 'photo',
+    measurementStatus: row.measurement_status ? String(row.measurement_status) : 'pending',
     targetWarehouseId: row.target_warehouse_id ? String(row.target_warehouse_id) : null,
     targetDivisionId: row.target_division_id ? String(row.target_division_id) : null,
     version: Number(row.version),
@@ -738,6 +739,7 @@ export default class PurchasingCaptureService {
       diameter_mm: optionalNumber(input.diameterMm, 'Diameter'),
       shape: shapeInput,
       measure_method: measureMethod,
+      measurement_status: 'pending',
       target_warehouse_id: targetWarehouseId,
       target_division_id: targetDivisionId,
     }

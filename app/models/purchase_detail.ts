@@ -10,6 +10,8 @@ import SupplierPurchase from '#models/supplier_purchase'
 import PurchaseDetailComponent from '#models/purchase_detail_component'
 import PurchaseDetailMovement from '#models/purchase_detail_movement'
 import MarkingCodeDetail from '#models/marking_code_detail'
+import ProductVariant from '#models/product_variant'
+import PurchaseDetailMeasurement from '#models/purchase_detail_measurement'
 
 export default class PurchaseDetail extends BaseModel {
   @column({ isPrimary: true })
@@ -27,6 +29,15 @@ export default class PurchaseDetail extends BaseModel {
 
   @column()
   declare productId: string
+
+  @column()
+  declare variantId: string | null
+
+  @column()
+  declare variantName: string | null
+
+  @column()
+  declare variantCode: string | null
 
   @column()
   declare qty: number
@@ -94,6 +105,9 @@ export default class PurchaseDetail extends BaseModel {
   @column()
   declare exchangeRate: string | null
 
+  @column()
+  declare measurementStatus: 'pending' | 'completed' | 'not_required'
+
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
 
@@ -126,4 +140,10 @@ export default class PurchaseDetail extends BaseModel {
 
   @hasMany(() => MarkingCodeDetail, { foreignKey: 'purchaseDetailId' })
   declare markingCodeDetails: HasMany<typeof MarkingCodeDetail>
+
+  @belongsTo(() => ProductVariant, { foreignKey: 'variantId' })
+  declare variant: BelongsTo<typeof ProductVariant>
+
+  @hasMany(() => PurchaseDetailMeasurement, { foreignKey: 'purchaseDetailId' })
+  declare measurements: HasMany<typeof PurchaseDetailMeasurement>
 }

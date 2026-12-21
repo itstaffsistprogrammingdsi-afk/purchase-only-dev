@@ -29,6 +29,18 @@ export default class Image extends BaseModel {
   @column()
   declare photoType: string | null
 
+  @column({ columnName: 'content_sha256' })
+  declare contentSha256: string | null
+
+  @column()
+  declare perceptualHash: string | null
+
+  @column()
+  declare embedding: number[] | null
+
+  @column()
+  declare embeddingProvider: string | null
+
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
 }

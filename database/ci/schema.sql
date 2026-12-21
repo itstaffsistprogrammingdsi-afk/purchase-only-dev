@@ -292,6 +292,10 @@ CREATE TABLE public.images (
     is_primary boolean DEFAULT false,
     created_at timestamp with time zone,
     role text DEFAULT 'other'::text NOT NULL,
+    content_sha256 character varying(64),
+    perceptual_hash character varying(64),
+    embedding jsonb,
+    embedding_provider character varying(120),
     CONSTRAINT images_role_check CHECK ((role = ANY (ARRAY['front'::text, 'side'::text, 'other'::text])))
 );
 
@@ -689,8 +693,40 @@ CREATE TABLE public.purchase_details (
     cbm_per_unit numeric(18,6) DEFAULT '0'::numeric,
     total_cbm numeric(18,6) DEFAULT '0'::numeric,
     exchange_rate numeric(10,2),
-    supplier_purchase_id uuid
+    supplier_purchase_id uuid,
+    variant_id uuid,
+    variant_name character varying(120),
+    variant_code character varying(120),
+    measurement_status character varying(16) DEFAULT 'pending'::character varying NOT NULL,
+    CONSTRAINT purchase_details_measurement_status_check CHECK (((measurement_status)::text = ANY ((ARRAY['pending'::character varying, 'completed'::character varying, 'not_required'::character varying])::text[])))
 );
+
+
+--
+-- Name: purchase_detail_measurements; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.purchase_detail_measurements (
+    id uuid DEFAULT public.uuid_generate_v4() NOT NULL,
+    purchase_detail_id uuid NOT NULL,
+    length_mm numeric(12,3),
+    width_mm numeric(12,3),
+    height_mm numeric(12,3),
+    diameter_mm numeric(12,3),
+    cbm_per_unit numeric(18,6),
+    method character varying(32) DEFAULT 'warehouse'::character varying NOT NULL,
+    source character varying(32) DEFAULT 'warehouse'::character varying NOT NULL,
+    measured_by uuid,
+    measured_at timestamp with time zone,
+    notes text,
+    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP,
+    updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT purchase_detail_measurements_pkey PRIMARY KEY (id),
+    CONSTRAINT purchase_detail_measurements_purchase_detail_id_unique UNIQUE (purchase_detail_id)
+);
+
+CREATE INDEX purchase_detail_measurements_measured_at_index
+    ON public.purchase_detail_measurements USING btree (measured_at);
 
 
 --
@@ -843,6 +879,7 @@ CREATE TABLE public.purchase_request_items (
     approved_qty numeric(14,4) DEFAULT '0'::numeric NOT NULL,
     fulfilled_qty numeric(14,4) DEFAULT '0'::numeric NOT NULL,
     fullfilled_by_purchase_detail_id uuid,
+    variant_id uuid,
     notes text,
     created_at timestamp with time zone,
     updated_at timestamp with time zone
@@ -1118,6 +1155,9 @@ CREATE TABLE public.supplier_purchase_items (
     target_warehouse_id uuid,
     target_division_id uuid,
     purchase_request_item_id uuid,
+    variant_id uuid,
+    variant_name character varying(120),
+    variant_code character varying(120),
     notes text,
     created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP,
     updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP,
@@ -1365,13 +1405,16 @@ CREATE TABLE public.purchasing_capture_items (
     reorder_code character varying(120),
     verification_status character varying(32),
     design_link text,
+    measurement_status character varying(16) DEFAULT 'pending'::character varying NOT NULL,
+    variant_id uuid,
     product_ref uuid,
     target_warehouse_id uuid,
     target_division_id uuid,
     master_data_request_id uuid,
     purchase_detail_id uuid,
     CONSTRAINT purchasing_capture_items_pkey PRIMARY KEY (id),
-    CONSTRAINT purchasing_capture_items_measure_method_check CHECK (((measure_method)::text = ANY ((ARRAY['photo'::character varying, 'manual'::character varying])::text[])))
+    CONSTRAINT purchasing_capture_items_measure_method_check CHECK (((measure_method)::text = ANY ((ARRAY['photo'::character varying, 'manual'::character varying])::text[]))),
+    CONSTRAINT purchasing_capture_items_measurement_status_check CHECK (((measurement_status)::text = ANY ((ARRAY['pending'::character varying, 'completed'::character varying, 'not_required'::character varying])::text[])))
 );
 
 CREATE INDEX purchasing_capture_items_visit_id_updated_at_index
@@ -1397,7 +1440,7 @@ CREATE TABLE public.purchasing_capture_photos (
     created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP,
     updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT purchasing_capture_photos_pkey PRIMARY KEY (id),
-    CONSTRAINT purchasing_capture_photos_side_check CHECK (((side)::text = ANY ((ARRAY['front'::character varying, 'back'::character varying, 'left'::character varying, 'right'::character varying, 'top'::character varying, 'bottom'::character varying, 'documentation'::character varying])::text[])))
+    CONSTRAINT purchasing_capture_photos_side_check CHECK (((side)::text = ANY ((ARRAY['front'::character varying, 'back'::character varying, 'left'::character varying, 'right'::character varying, 'top'::character varying, 'bottom'::character varying, 'documentation'::character varying, 'ruler'::character varying])::text[])))
 );
 
 CREATE INDEX purchasing_capture_photos_item_id_side_index
@@ -3496,6 +3539,21 @@ ALTER TABLE ONLY public.purchase_details
 ALTER TABLE ONLY public.purchase_details
     ADD CONSTRAINT purchase_details_supplier_purchase_id_foreign FOREIGN KEY (supplier_purchase_id) REFERENCES public.supplier_purchases(id) ON DELETE CASCADE;
 
+--
+--
+-- Name: purchase_detail_measurements purchase_detail_measurements_purchase_detail_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.purchase_detail_measurements
+    ADD CONSTRAINT purchase_detail_measurements_purchase_detail_id_foreign FOREIGN KEY (purchase_detail_id) REFERENCES public.purchase_details(id) ON DELETE CASCADE;
+
+--
+-- Name: purchase_detail_measurements purchase_detail_measurements_measured_by_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.purchase_detail_measurements
+    ADD CONSTRAINT purchase_detail_measurements_measured_by_foreign FOREIGN KEY (measured_by) REFERENCES public.users(id) ON DELETE SET NULL;
+
 
 --
 -- Name: purchase_details purchase_details_target_division_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -3648,6 +3706,7 @@ ALTER TABLE ONLY public.purchase_request_items
 ALTER TABLE ONLY public.purchase_request_items
     ADD CONSTRAINT purchase_request_items_product_id_foreign FOREIGN KEY (product_id) REFERENCES public.products(id) ON DELETE RESTRICT;
 
+--
 
 --
 -- Name: purchase_request_items purchase_request_items_purchase_request_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -4024,6 +4083,7 @@ ALTER TABLE ONLY public.supplier_purchase_items
 ALTER TABLE ONLY public.supplier_purchase_items
     ADD CONSTRAINT supplier_purchase_items_purchase_request_item_id_foreign FOREIGN KEY (purchase_request_item_id) REFERENCES public.purchase_request_items(id) ON DELETE SET NULL;
 
+--
 
 --
 -- Name: supplier_purchase_items supplier_purchase_items_supplier_purchase_id_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
@@ -4343,6 +4403,15 @@ CREATE TABLE public.product_variants (
 ALTER TABLE ONLY public.product_variants
     ADD CONSTRAINT product_variants_product_id_foreign FOREIGN KEY (product_id) REFERENCES public.products(id) ON DELETE CASCADE;
 
+ALTER TABLE ONLY public.purchase_details
+    ADD CONSTRAINT purchase_details_variant_id_foreign FOREIGN KEY (variant_id) REFERENCES public.product_variants(id) ON DELETE SET NULL;
+
+ALTER TABLE ONLY public.purchase_request_items
+    ADD CONSTRAINT purchase_request_items_variant_id_foreign FOREIGN KEY (variant_id) REFERENCES public.product_variants(id) ON DELETE SET NULL;
+
+ALTER TABLE ONLY public.supplier_purchase_items
+    ADD CONSTRAINT supplier_purchase_items_variant_id_foreign FOREIGN KEY (variant_id) REFERENCES public.product_variants(id) ON DELETE SET NULL;
+
 CREATE INDEX product_variants_product_id_index ON public.product_variants USING btree (product_id);
 
 -- Manual measurement + card-free documentation photos + product diameter.
@@ -4367,9 +4436,9 @@ END $$;
 ALTER TABLE public.purchasing_capture_photos DROP CONSTRAINT IF EXISTS purchasing_capture_photos_side_check;
 ALTER TABLE public.purchasing_capture_photos
   ADD CONSTRAINT purchasing_capture_photos_side_check
-  CHECK (((side)::text = ANY ((ARRAY['front'::character varying, 'back'::character varying, 'left'::character varying, 'right'::character varying, 'top'::character varying, 'bottom'::character varying, 'documentation'::character varying])::text[])));
+  CHECK (((side)::text = ANY ((ARRAY['front'::character varying, 'back'::character varying, 'left'::character varying, 'right'::character varying, 'top'::character varying, 'bottom'::character varying, 'documentation'::character varying, 'ruler'::character varying])::text[])));
 
-ALTER TABLE public.purchasing_capture_items ADD COLUMN variant_id uuid;
+ALTER TABLE public.purchasing_capture_items ADD COLUMN IF NOT EXISTS variant_id uuid;
 
 ALTER TABLE ONLY public.purchasing_capture_items
     ADD CONSTRAINT purchasing_capture_items_variant_id_foreign FOREIGN KEY (variant_id) REFERENCES public.product_variants(id) ON DELETE SET NULL;

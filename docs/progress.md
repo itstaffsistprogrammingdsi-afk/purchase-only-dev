@@ -54,10 +54,11 @@ Database dev/test adalah clone terpisah. Aplikasi tidak pernah diarahkan ke data
 - Deploy debug Sumopod: systemd `purchase-only.service`, nginx + Certbot HTTPS, PostgreSQL `purchase_only` dari schema/seed CI, Chromium Playwright, dan PWA teruji cold-start offline. Panduan ada di `docs/deployment-sumopod.md`.
 - Purchase request: form kiri + daftar kanan, multi-item, draft/update/submit, approve dengan qty per item (0 s.d. qty diminta), reject, cancel, fulfillable items, scope branch staff.
 - Error handler JSON untuk `/api/*`.
+- Purchase langsung tanpa batch, relasi SKU-varian, capture foto/ukuran opsional dengan antrean master-data, pengukuran gudang tertunda, pencarian master data debounced, quick-add produk/varian, dan exact/near image search dengan provider embedding opsional.
 
 ## Test
 
-`npm test` → **157 test lulus** (unit, integration, functional). Gate `typecheck`, `lint`, `build` juga lulus. Build tidak lagi memberi peringatan chunk >500 kB. Database test disiapkan dengan `npm run test:db:up` (purchase_test di port 5433).
+`npm test` → **271 test lulus** (unit, integration, functional). Gate `typecheck`, `lint`, `build` juga lulus. Lint menyisakan 2 warning pada asset Android generated. Database test disiapkan dengan `npm run test:db:up` (purchase_test di port 5433).
 
 Test bridge membuktikan:
 

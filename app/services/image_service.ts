@@ -1,6 +1,7 @@
 import type { MultipartFile } from '@adonisjs/core/bodyparser'
 import app from '@adonisjs/core/services/app'
-import { mkdir, unlink } from 'node:fs/promises'
+import { mkdir, readFile, unlink } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
 import { join, resolve, sep } from 'node:path'
 import type { QueryClientContract } from '@adonisjs/lucid/types/database'
 import Image from '#models/image'
@@ -29,6 +30,7 @@ export default class ImageService {
     await file.move(folder, { name: fileName })
 
     try {
+      const content = await readFile(absolutePath)
       return await Image.create(
         {
           ownerType: OWNER_TYPE,
@@ -37,6 +39,8 @@ export default class ImageService {
           role: 'other',
           sortOrder: 0,
           isPrimary: false,
+          contentSha256: createHash('sha256').update(content).digest('hex'),
+          perceptualHash: this.fingerprint(content),
         },
         client ? { client } : undefined
       )
@@ -44,6 +48,19 @@ export default class ImageService {
       await unlink(absolutePath).catch(() => undefined)
       throw error
     }
+  }
+
+  static fingerprint(content: Buffer) {
+    const buckets = new Array<number>(64).fill(0)
+    const counts = new Array<number>(64).fill(0)
+    for (const [index, byte] of content.entries()) {
+      const bucket = index % 64
+      buckets[bucket] += byte
+      counts[bucket] += 1
+    }
+    return buckets
+      .map((value, index) => (counts[index] > 0 && value / counts[index] >= 128 ? '1' : '0'))
+      .join('')
   }
 
   static list(ownerId: string, client?: QueryClientContract) {

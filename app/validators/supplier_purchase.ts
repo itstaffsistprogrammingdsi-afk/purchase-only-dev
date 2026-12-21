@@ -1,7 +1,9 @@
 import vine from '@vinejs/vine'
+import { PurchaseType } from '#types/enums'
 
 const header = {
-  purchaseBatchId: vine.string().uuid(),
+  purchaseBatchId: vine.string().uuid().optional(),
+  purchaseType: vine.enum(Object.values(PurchaseType)).optional(),
   supplierId: vine.string().uuid(),
   supplierInvoiceNumber: vine.string().trim().maxLength(120).optional(),
   invoiceDate: vine.string().trim().optional(),
@@ -16,6 +18,7 @@ export const updateSupplierPurchaseValidator = vine.create(header)
 
 export const supplierPurchaseItemValidator = vine.create({
   productId: vine.string().uuid(),
+  variantId: vine.string().uuid().optional(),
   qty: vine.number().positive().withoutDecimals(),
   pricePerUnit: vine.number().min(0),
   targetWarehouseId: vine.string().uuid(),

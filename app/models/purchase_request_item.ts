@@ -4,6 +4,7 @@ import type { BelongsTo } from '@adonisjs/lucid/types/relations'
 import PurchaseRequest from '#models/purchase_request'
 import Product from '#models/product'
 import PurchaseDetail from '#models/purchase_detail'
+import ProductVariant from '#models/product_variant'
 
 export default class PurchaseRequestItem extends BaseModel {
   @column({ isPrimary: true })
@@ -14,6 +15,9 @@ export default class PurchaseRequestItem extends BaseModel {
 
   @column()
   declare productId: string
+
+  @column()
+  declare variantId: string | null
 
   @column()
   declare requestedQty: string
@@ -44,6 +48,9 @@ export default class PurchaseRequestItem extends BaseModel {
 
   @belongsTo(() => Product, { foreignKey: 'productId' })
   declare product: BelongsTo<typeof Product>
+
+  @belongsTo(() => ProductVariant, { foreignKey: 'variantId' })
+  declare variant: BelongsTo<typeof ProductVariant>
 
   @belongsTo(() => PurchaseDetail, { foreignKey: 'fullfilledByPurchaseDetailId' })
   declare fulfilledByPurchaseDetail: BelongsTo<typeof PurchaseDetail>

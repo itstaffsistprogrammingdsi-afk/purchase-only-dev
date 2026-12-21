@@ -23,7 +23,7 @@ import {
 } from './store'
 import { Field, InlineNotice, ScreenHeader, Section } from './ui'
 
-type BatchMode = 'existing' | 'new'
+type BatchMode = 'existing' | 'new' | 'none'
 type SupplierMode = 'existing' | 'new'
 
 type FormState = {
@@ -76,7 +76,13 @@ const DRAFT_STRING_FIELDS: (keyof FormState)[] = [
 function parseDraftValues(raw: unknown): FormState | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
   const record = raw as Record<string, unknown>
-  if (record.batchMode !== 'existing' && record.batchMode !== 'new') return null
+  if (
+    record.batchMode !== 'existing' &&
+    record.batchMode !== 'new' &&
+    record.batchMode !== 'none'
+  ) {
+    return null
+  }
   if (record.supplierMode !== 'existing' && record.supplierMode !== 'new') return null
   if (record.purchaseType !== 'import' && record.purchaseType !== 'local') return null
   for (const key of DRAFT_STRING_FIELDS) {
@@ -144,8 +150,7 @@ const countrySelectOptions = countryOptions
   .sort((left, right) => left.name.localeCompare(right.name, 'id'))
 
 function initialForm(visit: LocalVisit, options: MasterOptions): FormState {
-  const batchMode =
-    visit.purchaseBatchId || (!visit.batchNumber && options.batch.length > 0) ? 'existing' : 'new'
+  const batchMode = visit.purchaseBatchId ? 'existing' : visit.batchNumber ? 'new' : 'none'
   const supplierMode =
     visit.supplierId || (!visit.supplierName && options.supplier.length > 0) ? 'existing' : 'new'
 
@@ -205,6 +210,7 @@ export default function VisitForm({
   const [draftSavedAt, setDraftSavedAt] = useState<number | null>(null)
   const [draftMessage, setDraftMessage] = useState<string | null>(null)
   const [duplicateMatches, setDuplicateMatches] = useState<DuplicateMatch[]>([])
+  const [supplierSearch, setSupplierSearch] = useState('')
   const duplicateConfirmedRef = useRef(false)
   const formRef = useRef(form)
   const draftTimerRef = useRef<number | null>(null)
@@ -228,6 +234,17 @@ export default function VisitForm({
     () => options.division.find((row) => row.refId === form.divisionId),
     [options.division, form.divisionId]
   )
+  const filteredSuppliers = useMemo(() => {
+    const query = supplierSearch.trim().toLocaleLowerCase('id')
+    if (!query) return options.supplier
+    return options.supplier.filter(
+      (row) =>
+        row.refId === form.supplierId ||
+        [row.name, row.code, text(row.data.city)]
+          .filter(Boolean)
+          .some((value) => String(value).toLocaleLowerCase('id').includes(query))
+    )
+  }, [form.supplierId, options.supplier, supplierSearch])
 
   useEffect(() => {
     let active = true
@@ -497,9 +514,11 @@ export default function VisitForm({
       invoiceDate: trimOrNull(current.invoiceDate),
       purchaseBatchId: current.batchMode === 'existing' ? current.batchId || null : null,
       batchNumber:
-        current.batchMode === 'existing'
-          ? (candidateBatch?.name ?? trimOrNull(current.batchNumber))
-          : trimOrNull(current.batchNumber),
+        current.batchMode === 'none'
+          ? null
+          : current.batchMode === 'existing'
+            ? (candidateBatch?.name ?? trimOrNull(current.batchNumber))
+            : trimOrNull(current.batchNumber),
       items: [],
     }
     return findDuplicateVisits(candidate, withItems, {
@@ -543,9 +562,11 @@ export default function VisitForm({
 
     try {
       const batchNumber =
-        form.batchMode === 'existing'
-          ? (selectedBatch?.name ?? trimOrNull(form.batchNumber))
-          : trimOrNull(form.batchNumber)
+        form.batchMode === 'none'
+          ? null
+          : form.batchMode === 'existing'
+            ? (selectedBatch?.name ?? trimOrNull(form.batchNumber))
+            : trimOrNull(form.batchNumber)
       const supplierName =
         form.supplierMode === 'existing'
           ? (selectedSupplier?.name ?? trimOrNull(form.supplierName))
@@ -723,6 +744,13 @@ export default function VisitForm({
             </button>
             <button
               type="button"
+              className={`field-choice${form.batchMode === 'none' ? ' is-active' : ''}`}
+              onClick={() => update('batchMode', 'none')}
+            >
+              Tanpa batch
+            </button>
+            <button
+              type="button"
               className={`field-choice${form.batchMode === 'new' ? ' is-active' : ''}`}
               onClick={() => update('batchMode', 'new')}
             >
@@ -746,7 +774,7 @@ export default function VisitForm({
               ))}
             </select>
           </Field>
-        ) : (
+        ) : form.batchMode === 'new' ? (
           <>
             <Field label="Nomor batch" required error={fieldErrors.batchNumber}>
               <input
@@ -831,6 +859,17 @@ export default function VisitForm({
               />
             </Field>
           </>
+        ) : (
+          <Field label="Tipe pembelian" required>
+            <select
+              className="field-input"
+              value={form.purchaseType}
+              onChange={(event) => update('purchaseType', event.target.value as 'import' | 'local')}
+            >
+              <option value="local">Lokal</option>
+              <option value="import">Impor</option>
+            </select>
+          </Field>
         )}
       </Section>
 
@@ -856,13 +895,20 @@ export default function VisitForm({
 
         {form.supplierMode === 'existing' ? (
           <Field label="Supplier" required wide error={fieldErrors.supplierId}>
+            <input
+              className="field-input"
+              value={supplierSearch}
+              onChange={(event) => setSupplierSearch(event.target.value)}
+              placeholder="Cari nama, kode, atau kota supplier…"
+              aria-label="Cari supplier"
+            />
             <select
               className="field-input"
               value={form.supplierId}
               onChange={(event) => chooseSupplier(event.target.value)}
             >
               <option value="">Pilih supplier…</option>
-              {options.supplier.map((row) => (
+              {filteredSuppliers.map((row) => (
                 <option key={row.id} value={row.refId}>
                   {row.name}
                   {row.code ? ` (${row.code})` : ''}

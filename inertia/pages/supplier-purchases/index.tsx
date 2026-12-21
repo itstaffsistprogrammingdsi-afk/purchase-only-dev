@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import {
   Alert,
   App,
@@ -32,6 +32,7 @@ import { ConfirmAction, useConfirmAction } from '~/components/confirm_action'
 import {
   apiGet,
   apiSend,
+  apiUpload,
   formatCurrency,
   formatDate,
   formatDateTime,
@@ -47,6 +48,8 @@ type Option = {
   code?: string | null
   batchNumber?: string | null
   purchaseType?: 'import' | 'local' | null
+  variants?: { id: string; name: string; code?: string | null }[]
+  variant?: { id: string; name: string; code?: string | null } | null
 }
 
 type SupplierPurchaseRow = {
@@ -100,7 +103,8 @@ const fieldPhotoSideLabel: Record<string, string> = {
 }
 
 type CreateFormValues = {
-  purchaseBatchId: string
+  purchaseBatchId?: string
+  purchaseType: 'import' | 'local'
   supplierId: string
   supplierInvoiceNumber: string
   invoiceDate?: Dayjs
@@ -114,6 +118,18 @@ type SupplierFormValues = {
   name: string
   code?: string
   city?: string
+}
+
+type ProductFormValues = {
+  name: string
+  code?: string
+  variantName?: string
+  variantCode?: string
+}
+
+type VariantFormValues = {
+  name: string
+  code?: string
 }
 
 const statusOptions = [
@@ -135,15 +151,26 @@ export default function SupplierPurchasesPage() {
   const [mode, setMode] = useState<'online' | 'lapangan'>(initialMode)
   const [createOpen, setCreateOpen] = useState(false)
   const [supplierOpen, setSupplierOpen] = useState(false)
+  const [productOpen, setProductOpen] = useState(false)
+  const [variantOpen, setVariantOpen] = useState(false)
   const [supplierSelectOpen, setSupplierSelectOpen] = useState(false)
+  const [productSelectOpen, setProductSelectOpen] = useState(false)
+  const productImageInputRef = useRef<HTMLInputElement>(null)
   const initialPurchase = new URLSearchParams(page.url.split('?')[1] ?? '').get('purchase')
   const [selectedId, setSelectedId] = useState<string | null>(initialPurchase)
   const [search, setSearch] = useState('')
+  const [supplierSearch, setSupplierSearch] = useState('')
+  const [productSearch, setProductSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<string | undefined>()
   const debouncedSearch = useDebouncedValue(search)
+  const debouncedSupplierSearch = useDebouncedValue(supplierSearch)
+  const debouncedProductSearch = useDebouncedValue(productSearch)
   const [form] = Form.useForm<CreateFormValues>()
   const [supplierForm] = Form.useForm<SupplierFormValues>()
+  const [productForm] = Form.useForm<ProductFormValues>()
+  const [variantForm] = Form.useForm<VariantFormValues>()
   const [itemForm] = Form.useForm()
+  const selectedProductId = Form.useWatch('productId', itemForm) as string | undefined
 
   const purchases = useQuery({
     queryKey: ['supplier-purchases'],
@@ -160,13 +187,23 @@ export default function SupplierPurchasesPage() {
     queryFn: () => apiGet<Option[]>('/api/purchase-batches'),
   })
   const suppliers = useQuery({
-    queryKey: ['master', 'suppliers'],
-    queryFn: () => apiGet<Option[]>('/api/master/suppliers'),
+    queryKey: ['master', 'suppliers', debouncedSupplierSearch],
+    queryFn: () =>
+      apiGet<Option[]>(
+        `/api/master/suppliers${debouncedSupplierSearch ? `?search=${encodeURIComponent(debouncedSupplierSearch)}` : ''}`
+      ),
   })
   const products = useQuery({
-    queryKey: ['master', 'products'],
-    queryFn: () => apiGet<Option[]>('/api/master/products'),
+    queryKey: ['master', 'products', debouncedProductSearch],
+    queryFn: () =>
+      apiGet<Option[]>(
+        `/api/master/products${debouncedProductSearch ? `?search=${encodeURIComponent(debouncedProductSearch)}` : ''}`
+      ),
   })
+  const selectedProduct = useMemo(
+    () => (products.data ?? []).find((row) => row.id === selectedProductId),
+    [products.data, selectedProductId]
+  )
   const warehouses = useQuery({
     queryKey: ['master', 'warehouses'],
     queryFn: () => apiGet<Option[]>('/api/master/warehouses'),
@@ -208,11 +245,15 @@ export default function SupplierPurchasesPage() {
   const createSupplier = useMutation({
     mutationFn: (values: SupplierFormValues) =>
       apiSend<Option>('POST', '/api/master/suppliers', values),
-    onSuccess: (supplier) => {
-      queryClient.setQueryData<Option[]>(['master', 'suppliers'], (rows) => {
-        const next = [...(rows ?? []).filter((row) => row.id !== supplier.id), supplier]
-        return next.sort((a, b) => a.name.localeCompare(b.name, 'id'))
-      })
+    onSuccess: async (supplier) => {
+      queryClient.setQueryData<Option[]>(
+        ['master', 'suppliers', debouncedSupplierSearch],
+        (rows) => {
+          const next = [...(rows ?? []).filter((row) => row.id !== supplier.id), supplier]
+          return next.sort((a, b) => a.name.localeCompare(b.name, 'id'))
+        }
+      )
+      await queryClient.invalidateQueries({ queryKey: ['master', 'suppliers'] })
       form.setFieldValue('supplierId', supplier.id)
       setSupplierOpen(false)
       supplierForm.resetFields()
@@ -220,6 +261,65 @@ export default function SupplierPurchasesPage() {
     },
     onError: (error: Error) => message.error(error.message),
   })
+
+  const createProduct = useMutation({
+    mutationFn: (values: ProductFormValues) =>
+      apiSend<Option>('POST', '/api/master/products', values),
+    onSuccess: async (product) => {
+      queryClient.setQueryData<Option[]>(['master', 'products', debouncedProductSearch], (rows) => {
+        const next = [...(rows ?? []).filter((row) => row.id !== product.id), product]
+        return next.sort((a, b) => a.name.localeCompare(b.name, 'id'))
+      })
+      await queryClient.invalidateQueries({ queryKey: ['master', 'products'] })
+      itemForm.setFieldsValue({ productId: product.id, variantId: product.variant?.id })
+      setProductOpen(false)
+      productForm.resetFields()
+      setProductSearch(product.name)
+      message.success('Produk/SKU baru ditambahkan dan dipilih')
+    },
+    onError: (error: Error) => message.error(error.message),
+  })
+
+  const createVariant = useMutation({
+    mutationFn: (values: VariantFormValues) =>
+      apiSend<Option>('POST', `/api/master/products/${selectedProductId}/variants`, values),
+    onSuccess: async (variant) => {
+      itemForm.setFieldValue('variantId', variant.id)
+      setVariantOpen(false)
+      variantForm.resetFields()
+      await queryClient.invalidateQueries({ queryKey: ['master', 'products'] })
+      message.success('Varian ditambahkan dan dipilih')
+    },
+    onError: (error: Error) => message.error(error.message),
+  })
+
+  async function searchProductByImage(file: File) {
+    try {
+      const result = await apiUpload<{
+        matches: { productId: string; name: string; code: string | null; score: number }[]
+      }>(
+        '/api/master/products/image-search',
+        (() => {
+          const data = new FormData()
+          data.append('file', file)
+          return data
+        })()
+      )
+      const match = result.matches[0]
+      if (!match) {
+        message.info('Tidak ada produk yang mirip dengan foto tersebut.')
+        return
+      }
+      itemForm.setFieldsValue({ productId: match.productId, variantId: undefined })
+      setProductSearch(match.name)
+      setProductSelectOpen(false)
+      message.success(`Produk ditemukan: ${match.name}`)
+    } catch (error) {
+      message.error(error instanceof Error ? error.message : 'Pencarian gambar gagal')
+    } finally {
+      if (productImageInputRef.current) productImageInputRef.current.value = ''
+    }
+  }
 
   const addItem = useMutation({
     mutationFn: (values: Record<string, unknown>) =>
@@ -658,21 +758,27 @@ export default function SupplierPurchasesPage() {
         <Form
           form={form}
           layout="vertical"
-          initialValues={{ currency: 'IDR' }}
+          initialValues={{ currency: 'IDR', purchaseType: 'local' }}
           onFinish={(values) => create.mutate(values)}
           onFinishFailed={(errorInfo) => focusFirstError(form, errorInfo)}
         >
           <FormSection title="Dokumen" description="Hubungkan pembelian ke batch dan supplier.">
             <Form.Item
               name="purchaseBatchId"
-              label="Batch keberangkatan"
-              extra="Tipe pembelian (impor/lokal) mengikuti batch yang dipilih."
-              rules={[{ required: true, message: 'Pilih batch keberangkatan.' }]}
+              label="Batch keberangkatan (opsional)"
+              extra="Pembelian langsung boleh dibuat tanpa batch. Jika batch dipilih, tipe mengikuti batch."
             >
               <Select
                 showSearch
                 optionFilterProp="label"
-                placeholder="Pilih batch"
+                allowClear
+                placeholder="Tanpa batch / pilih batch"
+                onChange={(batchId) => {
+                  const selected = (batches.data ?? []).find((row) => row.id === batchId)
+                  if (selected?.purchaseType) {
+                    form.setFieldValue('purchaseType', selected.purchaseType)
+                  }
+                }}
                 options={(batches.data ?? []).map((row) => {
                   const type =
                     row.purchaseType === 'import'
@@ -688,6 +794,19 @@ export default function SupplierPurchasesPage() {
               />
             </Form.Item>
             <Form.Item
+              name="purchaseType"
+              label="Tipe pembelian"
+              extra="Wajib bila pembelian tidak memakai batch."
+              rules={[{ required: true, message: 'Pilih tipe pembelian.' }]}
+            >
+              <Select
+                options={[
+                  { value: 'local', label: 'Lokal' },
+                  { value: 'import', label: 'Impor' },
+                ]}
+              />
+            </Form.Item>
+            <Form.Item
               name="supplierId"
               label="Supplier / toko"
               extra="Toko baru bisa ditambahkan langsung dari daftar ini."
@@ -699,6 +818,8 @@ export default function SupplierPurchasesPage() {
                 placeholder="Cari supplier atau toko terdaftar"
                 open={supplierSelectOpen}
                 onOpenChange={setSupplierSelectOpen}
+                onSearch={setSupplierSearch}
+                filterOption={false}
                 options={(suppliers.data ?? []).map((row) => ({
                   value: row.id,
                   label: `${row.name} (${row.code ?? '-'})`,
@@ -817,6 +938,78 @@ export default function SupplierPurchasesPage() {
           </Form.Item>
           <Form.Item name="city" label="Kota (opsional)">
             <Input maxLength={255} placeholder="Contoh: Jakarta" />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      <Modal
+        title="Tambah produk / SKU baru"
+        open={productOpen}
+        onCancel={() => setProductOpen(false)}
+        onOk={() => productForm.submit()}
+        okText="Simpan produk"
+        cancelText="Batal"
+        confirmLoading={createProduct.isPending}
+        destroyOnHidden
+        width={480}
+        className="app-modal"
+      >
+        <Form
+          form={productForm}
+          layout="vertical"
+          onFinish={(values) => createProduct.mutate(values)}
+          onFinishFailed={(errorInfo) => focusFirstError(productForm, errorInfo)}
+        >
+          <Form.Item
+            name="name"
+            label="Nama produk / SKU"
+            rules={[{ required: true, message: 'Isi nama produk.' }]}
+          >
+            <Input maxLength={255} placeholder="Contoh: Mug keramik 300 ml" />
+          </Form.Item>
+          <Form.Item
+            name="code"
+            label="Kode SKU (opsional)"
+            extra="Kosongkan untuk membuat kode SKU otomatis."
+          >
+            <Input maxLength={255} placeholder="Contoh: MUG-300-WHT" />
+          </Form.Item>
+          <Form.Item name="variantName" label="Varian awal (opsional)">
+            <Input maxLength={120} placeholder="Contoh: Putih" />
+          </Form.Item>
+          <Form.Item name="variantCode" label="Kode varian (opsional)">
+            <Input maxLength={120} placeholder="Contoh: WHT" />
+          </Form.Item>
+        </Form>
+      </Modal>
+
+      <Modal
+        title={`Tambah varian${selectedProduct ? ` · ${selectedProduct.name}` : ''}`}
+        open={variantOpen}
+        onCancel={() => setVariantOpen(false)}
+        onOk={() => variantForm.submit()}
+        okText="Simpan varian"
+        cancelText="Batal"
+        confirmLoading={createVariant.isPending}
+        destroyOnHidden
+        width={480}
+        className="app-modal"
+      >
+        <Form
+          form={variantForm}
+          layout="vertical"
+          onFinish={(values) => createVariant.mutate(values)}
+          onFinishFailed={(errorInfo) => focusFirstError(variantForm, errorInfo)}
+        >
+          <Form.Item
+            name="name"
+            label="Nama varian"
+            rules={[{ required: true, message: 'Isi nama varian.' }]}
+          >
+            <Input maxLength={120} placeholder="Contoh: Putih" />
+          </Form.Item>
+          <Form.Item name="code" label="Kode varian (opsional)">
+            <Input maxLength={120} placeholder="Contoh: WHT" />
           </Form.Item>
         </Form>
       </Modal>
@@ -997,13 +1190,81 @@ export default function SupplierPurchasesPage() {
                           showSearch
                           optionFilterProp="label"
                           placeholder="Cari produk"
+                          open={productSelectOpen}
+                          onOpenChange={setProductSelectOpen}
+                          onSearch={setProductSearch}
+                          filterOption={false}
+                          onChange={() => itemForm.setFieldValue('variantId', undefined)}
                           options={(products.data ?? []).map((row) => ({
                             value: row.id,
                             label: `${row.name} (${row.code ?? '-'})`,
                           }))}
+                          popupRender={(menu) => (
+                            <>
+                              {menu}
+                              <Divider style={{ margin: '8px 0' }} />
+                              <Button
+                                type="text"
+                                icon={<Plus size={16} />}
+                                style={{ width: '100%', textAlign: 'left' }}
+                                onMouseDown={(event) => event.preventDefault()}
+                                onClick={() => {
+                                  setProductSelectOpen(false)
+                                  setProductOpen(true)
+                                }}
+                              >
+                                Tambah produk / SKU baru
+                              </Button>
+                              <Button
+                                type="text"
+                                style={{ width: '100%', textAlign: 'left' }}
+                                onMouseDown={(event) => event.preventDefault()}
+                                onClick={() => productImageInputRef.current?.click()}
+                              >
+                                Cari produk dengan foto
+                              </Button>
+                            </>
+                          )}
                         />
                       </Form.Item>
                     </div>
+                    <input
+                      ref={productImageInputRef}
+                      type="file"
+                      accept="image/*"
+                      hidden
+                      onChange={(event) => {
+                        const file = event.target.files?.[0]
+                        if (file) void searchProductByImage(file)
+                      }}
+                    />
+                    {selectedProductId && (
+                      <Button
+                        type="link"
+                        icon={<Plus size={15} />}
+                        onClick={() => {
+                          variantForm.resetFields()
+                          setVariantOpen(true)
+                        }}
+                        style={{ paddingInline: 0, marginBottom: 12 }}
+                      >
+                        Tambah varian untuk SKU ini
+                      </Button>
+                    )}
+                    {selectedProduct?.variants?.length ? (
+                      <Form.Item name="variantId" label="Varian warna/atribut (opsional)">
+                        <Select
+                          allowClear
+                          showSearch
+                          optionFilterProp="label"
+                          placeholder="Pilih varian"
+                          options={(selectedProduct.variants ?? []).map((variant) => ({
+                            value: variant.id,
+                            label: `${variant.name}${variant.code ? ` (${variant.code})` : ''}`,
+                          }))}
+                        />
+                      </Form.Item>
+                    ) : null}
                     <Form.Item
                       name="qty"
                       label="Qty"

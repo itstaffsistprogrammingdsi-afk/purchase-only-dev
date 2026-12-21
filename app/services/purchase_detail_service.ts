@@ -7,6 +7,8 @@ import SupplierPurchase from '#models/supplier_purchase'
 import PurchaseAuditEvent from '#models/purchase_audit_event'
 import WarehouseReadRepository from '#services/warehouse_read_repository'
 import { derivePurchaseStatus } from '#services/purchase_status_service'
+import PurchaseAuditService from '#services/purchase_audit_service'
+import type User from '#models/user'
 
 export class PurchaseDetailError extends Error {
   constructor(
@@ -30,6 +32,8 @@ export default class PurchaseDetailService {
       PurchaseDetail.query()
         .where('purchaseId', purchaseId)
         .preload('product')
+        .preload('variant')
+        .preload('measurements')
         .preload('supplier')
         .preload('targetWarehouse')
         .preload('targetDivision')
@@ -72,6 +76,26 @@ export default class PurchaseDetailService {
           ? { id: detail.product.id, code: detail.product.code, name: detail.product.name }
           : null,
         supplier: detail.supplier ? { id: detail.supplier.id, name: detail.supplier.name } : null,
+        variant: detail.variant
+          ? { id: detail.variant.id, name: detail.variant.name, code: detail.variant.code }
+          : detail.variantName
+            ? { id: null, name: detail.variantName, code: detail.variantCode }
+            : null,
+        measurementStatus: detail.measurementStatus,
+        measurement: detail.measurements[0]
+          ? {
+              id: detail.measurements[0].id,
+              lengthMm: numberValue(detail.measurements[0].lengthMm),
+              widthMm: numberValue(detail.measurements[0].widthMm),
+              heightMm: numberValue(detail.measurements[0].heightMm),
+              diameterMm: numberValue(detail.measurements[0].diameterMm),
+              cbmPerUnit: numberValue(detail.measurements[0].cbmPerUnit),
+              method: detail.measurements[0].method,
+              source: detail.measurements[0].source,
+              measuredAt: detail.measurements[0].measuredAt,
+              notes: detail.measurements[0].notes,
+            }
+          : null,
         supplierPurchase: detail.supplierPurchase
           ? {
               id: detail.supplierPurchase.id,
@@ -194,5 +218,157 @@ export default class PurchaseDetailService {
       markingCodes,
       auditEvents,
     }
+  }
+
+  static async recordWarehouseMeasurement(
+    actor: User,
+    detailId: string,
+    input: {
+      shape?: 'box' | 'cylinder' | 'sphere' | 'irregular'
+      lengthMm?: number
+      widthMm?: number
+      heightMm?: number
+      diameterMm?: number
+      cbmPerUnit?: number
+      notes?: string
+    }
+  ) {
+    return db.transaction(async (trx) => {
+      const detail = await PurchaseDetail.query({ client: trx })
+        .where('id', detailId)
+        .forUpdate()
+        .first()
+      if (!detail) throw new PurchaseDetailError('Purchase detail tidak ditemukan')
+
+      const product = await trx
+        .from('products')
+        .where('id', detail.productId)
+        .select('shape')
+        .first()
+      const shape = input.shape ?? product?.shape ?? 'box'
+      const lengthMm = this.positiveMeasurement(input.lengthMm, 'Panjang')
+      const widthMm = this.positiveMeasurement(input.widthMm, 'Lebar')
+      const heightMm = this.positiveMeasurement(input.heightMm, 'Tinggi')
+      const diameterMm = this.positiveMeasurement(input.diameterMm, 'Diameter')
+
+      if (shape === 'sphere' && !diameterMm) {
+        throw new PurchaseDetailError('Diameter wajib diisi untuk barang berbentuk bola', 422)
+      }
+      if (shape === 'cylinder' && (!diameterMm || !heightMm)) {
+        throw new PurchaseDetailError(
+          'Diameter dan tinggi wajib diisi untuk barang berbentuk tabung',
+          422
+        )
+      }
+      if (shape === 'box' && (!lengthMm || !widthMm || !heightMm)) {
+        throw new PurchaseDetailError(
+          'Panjang, lebar, dan tinggi wajib diisi untuk barang berbentuk kotak',
+          422
+        )
+      }
+
+      const cbmPerUnit =
+        input.cbmPerUnit ??
+        (shape === 'sphere'
+          ? (Math.PI * diameterMm! ** 3) / 6 / 1_000_000_000
+          : shape === 'cylinder'
+            ? (Math.PI * diameterMm! ** 2 * heightMm!) / 4 / 1_000_000_000
+            : lengthMm && widthMm && heightMm
+              ? (lengthMm * widthMm * heightMm) / 1_000_000_000
+              : null)
+
+      if (!cbmPerUnit || !Number.isFinite(cbmPerUnit) || cbmPerUnit <= 0) {
+        throw new PurchaseDetailError('CBM per unit wajib dapat dihitung', 422)
+      }
+
+      const measuredAt = new Date()
+      await trx
+        .table('purchase_detail_measurements')
+        .insert({
+          id: crypto.randomUUID(),
+          purchase_detail_id: detail.id,
+          length_mm: lengthMm,
+          width_mm: widthMm,
+          height_mm: heightMm,
+          diameter_mm: diameterMm,
+          cbm_per_unit: cbmPerUnit,
+          method: 'warehouse',
+          source: 'warehouse',
+          measured_by: actor.id,
+          measured_at: measuredAt,
+          notes: input.notes ?? null,
+          created_at: measuredAt,
+          updated_at: measuredAt,
+        })
+        .onConflict('purchase_detail_id')
+        .merge({
+          length_mm: lengthMm,
+          width_mm: widthMm,
+          height_mm: heightMm,
+          diameter_mm: diameterMm,
+          cbm_per_unit: cbmPerUnit,
+          method: 'warehouse',
+          source: 'warehouse',
+          measured_by: actor.id,
+          measured_at: measuredAt,
+          notes: input.notes ?? null,
+          updated_at: measuredAt,
+        })
+
+      const totalCbm = cbmPerUnit * Number(detail.qty)
+      await trx.from('purchase_details').where('id', detail.id).update({
+        cbm_per_unit: cbmPerUnit,
+        total_cbm: totalCbm,
+        measurement_status: 'completed',
+        updated_at: measuredAt,
+      })
+
+      if (detail.purchaseId) {
+        const total = await trx
+          .from('purchase_details')
+          .where('purchase_id', detail.purchaseId)
+          .select(trx.raw('COALESCE(SUM(total_cbm), 0) as total'))
+          .first()
+        await trx
+          .from('purchases')
+          .where('id', detail.purchaseId)
+          .update({ grand_total_cbm: Number(total?.total ?? 0), updated_at: measuredAt })
+        await trx
+          .from('purchase_batches')
+          .where('id', detail.purchaseId)
+          .update({ grand_total_cbm: Number(total?.total ?? 0), updated_at: measuredAt })
+      }
+
+      await PurchaseAuditService.record(
+        {
+          actorUserId: actor.id,
+          action: 'purchase_detail.warehouse_measured',
+          resourceType: 'purchase_detail',
+          resourceId: detail.id,
+          newValues: { shape, lengthMm, widthMm, heightMm, diameterMm, cbmPerUnit },
+        },
+        trx
+      )
+
+      return {
+        detailId: detail.id,
+        measurementStatus: 'completed',
+        lengthMm,
+        widthMm,
+        heightMm,
+        diameterMm,
+        cbmPerUnit,
+        totalCbm,
+        measuredAt: measuredAt.toISOString(),
+      }
+    })
+  }
+
+  private static positiveMeasurement(value: number | undefined, label: string) {
+    if (value === undefined || value === null) return null
+    if (!Number.isFinite(value) || value <= 0 || value > 500000) {
+      throw new PurchaseDetailError(`${label} tidak valid`, 422)
+    }
+    return value
   }
 }

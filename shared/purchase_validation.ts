@@ -5,7 +5,7 @@ export type ValidationIssue = {
 
 export type VisitValidationInput = {
   name: string
-  batchMode: 'existing' | 'new'
+  batchMode: 'existing' | 'new' | 'none'
   batchId: string
   batchNumber: string
   purchaseType: 'import' | 'local'

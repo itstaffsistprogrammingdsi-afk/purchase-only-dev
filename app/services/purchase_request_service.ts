@@ -21,7 +21,7 @@ export type PurchaseRequestInput = {
   sourceWarehouseId: string
   requesterDivisionId: string
   notes?: string
-  items: { productId: string; requestedQty: number; notes?: string }[]
+  items: { productId: string; variantId?: string; requestedQty: number; notes?: string }[]
 }
 
 export type PurchaseRequestApprovalInput = {
@@ -341,6 +341,7 @@ export default class PurchaseRequestService {
         {
           purchaseRequestId: requestId,
           productId: item.productId,
+          variantId: item.variantId ?? null,
           requestedQty: String(item.requestedQty),
           approvedQty: '0',
           fulfilledQty: '0',

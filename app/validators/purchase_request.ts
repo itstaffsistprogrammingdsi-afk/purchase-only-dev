@@ -2,6 +2,7 @@ import vine from '@vinejs/vine'
 
 const item = vine.object({
   productId: vine.string().uuid(),
+  variantId: vine.string().uuid().optional(),
   requestedQty: vine.number().positive(),
   notes: vine.string().trim().maxLength(1000).optional(),
 })

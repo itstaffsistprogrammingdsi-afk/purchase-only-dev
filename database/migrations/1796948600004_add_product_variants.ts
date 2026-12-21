@@ -10,7 +10,7 @@ import { BaseSchema } from '@adonisjs/lucid/schema'
 export default class extends BaseSchema {
   async up() {
     if (!(await this.schema.hasTable('product_variants'))) {
-      this.schema.createTable('product_variants', (table) => {
+      await this.schema.createTable('product_variants', (table) => {
         table.uuid('id').primary()
         table
           .uuid('product_id')
