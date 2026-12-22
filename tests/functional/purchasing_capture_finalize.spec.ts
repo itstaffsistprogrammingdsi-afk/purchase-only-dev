@@ -388,7 +388,10 @@ test.group('Field capture finalization', (group) => {
     assert.equal(captureItem.purchase_detail_id, details[0].id)
   })
 
-  test('rejects IDR finalization when the exchange rate is missing', async ({ client, assert }) => {
+  test('finalizes a local visit without invoice and normalizes IDR exchange rate', async ({
+    client,
+    assert,
+  }) => {
     const rateVisitId = crypto.randomUUID()
     visitIds.push(rateVisitId)
 
@@ -402,8 +405,7 @@ test.group('Field capture finalization', (group) => {
         purchaseType: 'local',
         countries: [],
         supplierName: `Toko Rate ${suffix}`,
-        supplierInvoiceNumber: `INV-RATE-${suffix}`,
-        currency: 'IDR',
+        currency: 'USD',
         warehouseId,
         divisionId,
         version: 1,
@@ -441,14 +443,16 @@ test.group('Field capture finalization', (group) => {
       })
 
     submitted.assertStatus(200)
-    assert.equal(submitted.body().status, 'conflict')
-    assert.isTrue(
-      submitted
-        .body()
-        .blockers.some((blocker: { message: string }) =>
-          blocker.message.includes('Kurs wajib diisi')
-        )
-    )
+    assert.equal(submitted.body().status, 'finalized')
+    const ratePurchaseId = submitted.body().supplierPurchaseId
+    purchaseIds.push(ratePurchaseId)
+    batchIds.push(submitted.body().purchaseBatchId)
+    supplierIds.push(submitted.body().supplierId)
+
+    const stored = await db.from('supplier_purchases').where('id', ratePurchaseId).firstOrFail()
+    assert.equal(stored.currency, 'IDR')
+    assert.equal(Number(stored.exchange_rate), 1)
+    assert.isNull(stored.supplier_invoice_number)
   })
 
   test('finalizes two variants of one product as separate detail lines', async ({

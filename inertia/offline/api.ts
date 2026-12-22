@@ -208,6 +208,29 @@ export async function mobileLogin(
   return (await response.json()) as MobileLoginResponse
 }
 
+export async function fetchExchangeRate(
+  from: string,
+  to = 'IDR'
+): Promise<{ rate: number; source: string }> {
+  const response = await fetch(
+    apiUrl(`/api/exchange-rate?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`),
+    {
+      headers: { Accept: 'application/json' },
+      cache: 'no-store',
+    }
+  )
+  if (!response.ok) {
+    const payload = await response.json().catch(() => ({}))
+    throw new Error(payload.error ?? 'Kurs otomatis tidak tersedia. Isi kurs manual.')
+  }
+  const payload = (await response.json()) as { rate?: unknown; source?: unknown }
+  const rate = Number(payload.rate)
+  if (!Number.isFinite(rate) || rate <= 0) {
+    throw new Error('Kurs otomatis tidak valid. Isi kurs manual.')
+  }
+  return { rate, source: payload.source ? String(payload.source) : 'auto' }
+}
+
 export async function mobileLogout(): Promise<void> {
   const token = readToken()
   if (!token) return

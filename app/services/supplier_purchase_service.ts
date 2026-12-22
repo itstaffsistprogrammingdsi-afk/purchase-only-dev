@@ -16,7 +16,7 @@ import Warehouse from '#models/warehouse'
 import Division from '#models/division'
 import PurchaseAuditService from '#services/purchase_audit_service'
 import { SupplierPurchaseStatus, SupplierPurchaseWorkflowStatus } from '#types/enums'
-import type { PurchaseType } from '#types/enums'
+import { PurchaseType } from '#types/enums'
 import type User from '#models/user'
 
 export class SupplierPurchaseError extends Error {
@@ -34,8 +34,15 @@ export type SupplierPurchaseHeaderInput = {
   supplierId: string
   supplierInvoiceNumber?: string
   invoiceDate?: string
-  currency: string
+  currency?: string
   exchangeRate?: number
+  dueDate?: string
+  notes?: string
+}
+
+export type SupplierPurchaseInfoInput = {
+  supplierInvoiceNumber?: string
+  invoiceDate?: string
   dueDate?: string
   notes?: string
 }
@@ -75,6 +82,7 @@ export default class SupplierPurchaseService {
       if (!purchaseType) {
         throw new SupplierPurchaseError('Tipe pembelian wajib diisi jika tanpa batch', 422)
       }
+      const { currency, exchangeRate } = this.normalizeCurrency(purchaseType, input)
 
       const purchase = await SupplierPurchase.create(
         {
@@ -82,10 +90,10 @@ export default class SupplierPurchaseService {
           purchaseType,
           purchaseBatchId: batch?.id ?? null,
           supplierId: input.supplierId,
-          supplierInvoiceNumber: input.supplierInvoiceNumber ?? null,
+          supplierInvoiceNumber: input.supplierInvoiceNumber || null,
           invoiceDate: input.invoiceDate ? DateTime.fromISO(input.invoiceDate) : null,
-          currency: input.currency.toUpperCase(),
-          exchangeRate: input.exchangeRate !== undefined ? String(input.exchangeRate) : null,
+          currency,
+          exchangeRate,
           dueDate: input.dueDate ? DateTime.fromISO(input.dueDate) : null,
           status: SupplierPurchaseStatus.draft,
           workflowStatus: SupplierPurchaseWorkflowStatus.draft,
@@ -140,14 +148,15 @@ export default class SupplierPurchaseService {
       if (!purchaseType) {
         throw new SupplierPurchaseError('Tipe pembelian wajib diisi jika tanpa batch', 422)
       }
+      const { currency, exchangeRate } = this.normalizeCurrency(purchaseType, input)
 
       purchase.purchaseBatchId = batch?.id ?? null
       purchase.purchaseType = purchaseType
       purchase.supplierId = input.supplierId
-      purchase.supplierInvoiceNumber = input.supplierInvoiceNumber ?? null
+      purchase.supplierInvoiceNumber = input.supplierInvoiceNumber || null
       purchase.invoiceDate = input.invoiceDate ? DateTime.fromISO(input.invoiceDate) : null
-      purchase.currency = input.currency.toUpperCase()
-      purchase.exchangeRate = input.exchangeRate !== undefined ? String(input.exchangeRate) : null
+      purchase.currency = currency
+      purchase.exchangeRate = exchangeRate
       purchase.dueDate = input.dueDate ? DateTime.fromISO(input.dueDate) : null
       purchase.additionalNote = input.notes ?? null
       await purchase.save()
@@ -181,6 +190,46 @@ export default class SupplierPurchaseService {
         {
           actorUserId: actor.id,
           action: 'supplier_purchase.updated',
+          resourceType: 'supplier_purchase',
+          resourceId: purchase.id,
+        },
+        trx
+      )
+
+      return purchase
+    })
+  }
+
+  static async updateInfo(actor: User, purchaseId: string, input: SupplierPurchaseInfoInput) {
+    return db.transaction(async (trx) => {
+      const purchase = await SupplierPurchase.query({ client: trx })
+        .where('id', purchaseId)
+        .forUpdate()
+        .first()
+
+      if (!purchase) throw new SupplierPurchaseError('Supplier purchase not found', 404)
+      if (purchase.status === SupplierPurchaseStatus.cancelled) {
+        throw new SupplierPurchaseError('Cancelled purchases cannot be edited', 409)
+      }
+
+      if (input.supplierInvoiceNumber !== undefined) {
+        purchase.supplierInvoiceNumber = input.supplierInvoiceNumber || null
+      }
+      if (input.invoiceDate !== undefined) {
+        purchase.invoiceDate = input.invoiceDate ? DateTime.fromISO(input.invoiceDate) : null
+      }
+      if (input.dueDate !== undefined) {
+        purchase.dueDate = input.dueDate ? DateTime.fromISO(input.dueDate) : null
+      }
+      if (input.notes !== undefined) {
+        purchase.additionalNote = input.notes || null
+      }
+      await purchase.save()
+
+      await PurchaseAuditService.record(
+        {
+          actorUserId: actor.id,
+          action: 'supplier_purchase.info_updated',
           resourceType: 'supplier_purchase',
           resourceId: purchase.id,
         },
@@ -320,10 +369,6 @@ export default class SupplierPurchaseService {
       if (purchase.status !== SupplierPurchaseStatus.draft) {
         throw new SupplierPurchaseError('Only draft purchases can be finalized', 409)
       }
-      if (!purchase.supplierInvoiceNumber) {
-        throw new SupplierPurchaseError('Supplier invoice number is required', 422)
-      }
-
       const items = await SupplierPurchaseItem.query({ client: trx })
         .where('supplierPurchaseId', purchase.id)
         .orderBy('createdAt', 'asc')
@@ -491,6 +536,19 @@ export default class SupplierPurchaseService {
 
       return purchase
     })
+  }
+
+  private static normalizeCurrency(purchaseType: PurchaseType, input: SupplierPurchaseHeaderInput) {
+    if (purchaseType === PurchaseType.local) {
+      return { currency: 'IDR', exchangeRate: '1' }
+    }
+    if (!input.currency) {
+      throw new SupplierPurchaseError('Mata uang wajib diisi untuk pembelian impor', 422)
+    }
+    if (input.exchangeRate === undefined || input.exchangeRate <= 0) {
+      throw new SupplierPurchaseError('Kurs wajib diisi untuk pembelian impor', 422)
+    }
+    return { currency: input.currency.toUpperCase(), exchangeRate: String(input.exchangeRate) }
   }
 
   private static async lockDraft(purchaseId: string, trx: QueryClientContract) {

@@ -4,7 +4,7 @@ import type { ColumnsType } from 'antd/es/table'
 import dayjs, { type Dayjs } from 'dayjs'
 import { Plus } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { router } from '@inertiajs/react'
+import { router, usePage } from '@inertiajs/react'
 import Page from '~/components/page'
 import AppLayout from '~/layouts/app'
 import DataTable from '~/components/data_table'
@@ -47,6 +47,8 @@ function visitedCountries(row: PurchaseBatchRow) {
 
 export default function PurchaseBatchesPage() {
   const { message } = App.useApp()
+  const page = usePage()
+  const canManage = ['superadmin', 'procurement'].includes(page.props.user?.role ?? '')
   const confirm = useConfirmAction()
   const queryClient = useQueryClient()
   const [open, setOpen] = useState(false)
@@ -163,7 +165,7 @@ export default function PurchaseBatchesPage() {
         return countries.length > 0 ? (
           countries.map(countryName).join(', ')
         ) : (
-          <span className="muted">—</span>
+          <span className="muted">-</span>
         )
       },
     },
@@ -201,16 +203,20 @@ export default function PurchaseBatchesPage() {
           items={[
             {
               key: 'detail',
-              label: 'Buka detail purchase',
+              label: canManage ? 'Buka detail purchase' : 'Buka detail & pengukuran',
               onClick: () => router.visit(`/purchase-batches/${row.id}`),
             },
-            { key: 'edit', label: 'Ubah batch', onClick: () => openEdit(row) },
-            {
-              key: 'delete',
-              label: 'Hapus batch',
-              danger: true,
-              onClick: () => confirmDelete(row),
-            },
+            ...(canManage
+              ? [
+                  { key: 'edit', label: 'Ubah batch', onClick: () => openEdit(row) },
+                  {
+                    key: 'delete',
+                    label: 'Hapus batch',
+                    danger: true,
+                    onClick: () => confirmDelete(row),
+                  },
+                ]
+              : []),
           ]}
         />
       ),
@@ -220,11 +226,17 @@ export default function PurchaseBatchesPage() {
   return (
     <Page
       title="Purchase batch"
-      description="Kelola keberangkatan import dan lokal. Batch yang sudah dipakai pembelian tidak bisa dihapus."
+      description={
+        canManage
+          ? 'Kelola keberangkatan impor dan lokal. Batch yang sudah dipakai pembelian tidak bisa dihapus.'
+          : 'Pilih batch untuk membuka detail purchase dan melakukan pengukuran gudang.'
+      }
       actions={
-        <Button type="primary" icon={<Plus size={16} />} onClick={openCreate}>
-          Tambah batch
-        </Button>
+        canManage ? (
+          <Button type="primary" icon={<Plus size={16} />} onClick={openCreate}>
+            Tambah batch
+          </Button>
+        ) : undefined
       }
     >
       <FilterBar
@@ -240,7 +252,7 @@ export default function PurchaseBatchesPage() {
             value={typeFilter}
             onChange={setTypeFilter}
             options={[
-              { value: 'import', label: 'Import' },
+              { value: 'import', label: 'Impor' },
               { value: 'local', label: 'Lokal' },
             ]}
             style={{ width: 160 }}
@@ -260,9 +272,11 @@ export default function PurchaseBatchesPage() {
         emptyTitle="Belum ada purchase batch"
         emptyDescription="Batch dipakai untuk mengelompokkan pembelian dalam satu keberangkatan."
         emptyAction={
-          <Button type="primary" icon={<Plus size={16} />} onClick={openCreate}>
-            Tambah batch pertama
-          </Button>
+          canManage ? (
+            <Button type="primary" icon={<Plus size={16} />} onClick={openCreate}>
+              Tambah batch pertama
+            </Button>
+          ) : undefined
         }
         mobileCard={(row) => (
           <>
@@ -277,7 +291,7 @@ export default function PurchaseBatchesPage() {
               <div className="data-card__row">
                 <span className="label">Negara</span>
                 <span className="value">
-                  {visitedCountries(row).map(countryName).join(', ') || '—'}
+                  {visitedCountries(row).map(countryName).join(', ') || '-'}
                 </span>
               </div>
               <div className="data-card__row">
@@ -297,16 +311,20 @@ export default function PurchaseBatchesPage() {
                 items={[
                   {
                     key: 'detail',
-                    label: 'Buka detail purchase',
+                    label: canManage ? 'Buka detail purchase' : 'Buka detail & pengukuran',
                     onClick: () => router.visit(`/purchase-batches/${row.id}`),
                   },
-                  { key: 'edit', label: 'Ubah batch', onClick: () => openEdit(row) },
-                  {
-                    key: 'delete',
-                    label: 'Hapus batch',
-                    danger: true,
-                    onClick: () => confirmDelete(row),
-                  },
+                  ...(canManage
+                    ? [
+                        { key: 'edit', label: 'Ubah batch', onClick: () => openEdit(row) },
+                        {
+                          key: 'delete',
+                          label: 'Hapus batch',
+                          danger: true,
+                          onClick: () => confirmDelete(row),
+                        },
+                      ]
+                    : []),
                 ]}
               />
             </div>
@@ -354,7 +372,7 @@ export default function PurchaseBatchesPage() {
               <Select
                 options={[
                   { value: 'local', label: 'Lokal' },
-                  { value: 'import', label: 'Import' },
+                  { value: 'import', label: 'Impor' },
                 ]}
               />
             </Form.Item>
@@ -369,13 +387,13 @@ export default function PurchaseBatchesPage() {
               label="Negara yang dikunjungi"
               extra={
                 purchaseType === 'import'
-                  ? 'Wajib untuk batch import. Bisa pilih lebih dari satu negara.'
+                  ? 'Wajib untuk batch impor. Bisa pilih lebih dari satu negara.'
                   : 'Opsional untuk batch lokal.'
               }
               rules={[
                 {
                   required: purchaseType === 'import',
-                  message: 'Pilih minimal satu negara untuk batch import.',
+                  message: 'Pilih minimal satu negara untuk batch impor.',
                 },
               ]}
             >

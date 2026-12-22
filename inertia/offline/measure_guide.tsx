@@ -10,7 +10,7 @@ const screens = [
   },
   {
     title: 'Letakkan kartu sejajar & sejauh barang',
-    text: 'Letakkan kartu pada bidang yang sama dengan sisi barang yang diukur: sejajar dengan sisi itu dan sama jauh dari kamera. Kartu boleh mendatar atau dipegang tegak selama sejajar dengan sisi yang diukur—jangan diletakkan di depan atau di belakang barang. Arahkan kamera tegak lurus.',
+    text: 'Letakkan kartu pada bidang yang sama dengan sisi barang yang diukur: sejajar dengan sisi itu dan sama jauh dari kamera. Kartu boleh mendatar atau dipegang tegak selama sejajar dengan sisi yang diukur. Jangan letakkan kartu di depan atau di belakang barang. Arahkan kamera tegak lurus.',
     label: 'Animasi HP ditegakkan dengan garis level dan kartu sejajar dengan sisi barang',
   },
   {

@@ -1,8 +1,20 @@
-import { useMemo } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import { Button, Image, Progress, Skeleton, Tabs } from 'antd'
+import { useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  App,
+  Button,
+  Form,
+  Image,
+  Input,
+  InputNumber,
+  Modal,
+  Progress,
+  Select,
+  Skeleton,
+  Tabs,
+} from 'antd'
 import type { ColumnsType } from 'antd/es/table'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft, Ruler } from 'lucide-react'
 import { router, usePage } from '@inertiajs/react'
 import Page from '~/components/page'
 import AppLayout from '~/layouts/app'
@@ -12,7 +24,7 @@ import ErrorState from '~/components/error_state'
 import StatCard from '~/components/stat_card'
 import StatusTag from '~/components/status_tag'
 import AuditTimeline, { type AuditEventRow } from '~/components/audit_timeline'
-import { apiGet, formatCurrency, formatDateTime, formatQuantity } from '~/lib/api'
+import { apiGet, apiSend, formatCurrency, formatDateTime, formatQuantity } from '~/lib/api'
 import { countryName } from '@shared/countries'
 
 const fieldPhotoSideLabel: Record<string, string> = {
@@ -25,9 +37,76 @@ const fieldPhotoSideLabel: Record<string, string> = {
   documentation: 'Dokumentasi',
 }
 
+type DetailMeasurement = {
+  id: string
+  lengthMm: number | null
+  widthMm: number | null
+  heightMm: number | null
+  diameterMm: number | null
+  cbmPerUnit: number | null
+  method?: string | null
+  notes?: string | null
+}
+
+const measureRoles = [
+  'superadmin',
+  'procurement',
+  'main_warehouse_staff',
+  'main_warehouse_supervisor',
+  'branch_warehouse_staff',
+]
+
+const shapeOptions = [
+  { value: 'box', label: 'Kotak (panjang × lebar × tinggi)' },
+  { value: 'cylinder', label: 'Tabung (diameter × tinggi)' },
+  { value: 'sphere', label: 'Bola (diameter)' },
+  { value: 'irregular', label: 'Tidak beraturan' },
+]
+
+type MeasureFormValues = {
+  shape: 'box' | 'cylinder' | 'sphere' | 'irregular'
+  lengthMm?: number
+  widthMm?: number
+  heightMm?: number
+  diameterMm?: number
+  cbmPerUnit?: number
+  notes?: string
+}
+
+function variantLabel(row: DetailRow) {
+  const name = row.variant?.name ?? row.variantName
+  if (!name) return null
+  const code = row.variant?.code ?? row.variantCode
+  return code ? `${name} (${code})` : name
+}
+
+function measurementSummary(measurement?: DetailMeasurement | null) {
+  if (!measurement) return null
+  const parts: string[] = []
+  const fmt = (value: number | null) => {
+    if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) return null
+    return String(Math.round(value * 10) / 10)
+  }
+  const length = fmt(measurement.lengthMm)
+  const width = fmt(measurement.widthMm)
+  const height = fmt(measurement.heightMm)
+  const diameter = fmt(measurement.diameterMm)
+  if (length && width && height) parts.push(`${length} × ${width} × ${height} mm`)
+  else if (diameter && height) parts.push(`⌀ ${diameter} × ${height} mm`)
+  else if (diameter) parts.push(`⌀ ${diameter} mm`)
+  else if (length || width || height)
+    parts.push([length, width, height].filter(Boolean).join(' × ') + ' mm')
+  const cbm = Number(measurement.cbmPerUnit ?? 0)
+  if (cbm > 0) parts.push(`CBM ${cbm.toFixed(6)}`)
+  return parts.join(' · ') || null
+}
+
 type DetailRow = {
   id: string
-  product?: { id: string; code: string; name: string } | null
+  product?: { id: string; code: string; name: string; shape?: string | null } | null
+  variant?: { id: string; name: string; code?: string | null } | null
+  variantName?: string | null
+  variantCode?: string | null
   supplier?: { id: string; name: string } | null
   supplierPurchase?: {
     id: string
@@ -46,6 +125,10 @@ type DetailRow = {
   hasDestination: boolean
   hasCode: boolean
   status: string
+  measurementStatus?: 'pending' | 'completed' | 'not_required' | null
+  measurement?: DetailMeasurement | null
+  cbmPerUnit?: number
+  totalCbm?: number
   markingCodes: string[]
 }
 
@@ -110,91 +193,170 @@ type PurchaseDetailBundle = {
 
 export default function PurchaseDetailPage() {
   const page = usePage()
+  const { message } = App.useApp()
+  const queryClient = useQueryClient()
+  const role = page.props.user?.role ?? ''
+  const canMeasure = measureRoles.includes(role)
   const purchaseId = (page.props as unknown as { purchaseId?: string }).purchaseId ?? ''
+  const [measureDetail, setMeasureDetail] = useState<DetailRow | null>(null)
+  const [measureForm] = Form.useForm<MeasureFormValues>()
+  const measureShape = Form.useWatch('shape', measureForm) ?? 'box'
   const detail = useQuery({
     queryKey: ['purchase-detail', purchaseId],
     queryFn: () => apiGet<PurchaseDetailBundle>(`/api/purchases/${purchaseId}`),
     enabled: Boolean(purchaseId),
   })
 
+  const saveMeasurement = useMutation({
+    mutationFn: ({ detailId, values }: { detailId: string; values: MeasureFormValues }) =>
+      apiSend('PUT', `/api/purchases/${detailId}/measurement`, values),
+    onSuccess: async () => {
+      message.success('Pengukuran gudang tersimpan')
+      setMeasureDetail(null)
+      await queryClient.invalidateQueries({ queryKey: ['purchase-detail', purchaseId] })
+    },
+    onError: (error: Error) => message.error(error.message),
+  })
+
+  function openMeasurement(row: DetailRow) {
+    setMeasureDetail(row)
+    const measurement = row.measurement
+    const productShape = row.product?.shape
+    const shape: MeasureFormValues['shape'] =
+      productShape === 'box' ||
+      productShape === 'cylinder' ||
+      productShape === 'sphere' ||
+      productShape === 'irregular'
+        ? productShape
+        : 'box'
+    measureForm.setFieldsValue({
+      shape,
+      lengthMm: measurement?.lengthMm ?? undefined,
+      widthMm: measurement?.widthMm ?? undefined,
+      heightMm: measurement?.heightMm ?? undefined,
+      diameterMm: measurement?.diameterMm ?? undefined,
+      cbmPerUnit: undefined,
+      notes: measurement?.notes ?? undefined,
+    })
+  }
+
   const data = detail.data
 
-  const detailColumns: ColumnsType<DetailRow> = useMemo(
-    () => [
-      {
-        title: 'Produk',
-        key: 'product',
-        width: 240,
-        render: (_, row) => (
+  const detailColumns: ColumnsType<DetailRow> = [
+    {
+      title: 'Produk',
+      key: 'product',
+      width: 240,
+      render: (_, row) => {
+        const variant = variantLabel(row)
+        return (
           <div className="product-cell__text">
-            <span className="product-cell__name">{row.product?.name ?? '—'}</span>
-            <span className="product-cell__meta">{row.product?.code ?? '—'}</span>
+            <span className="product-cell__name">{row.product?.name ?? '-'}</span>
+            <span className="product-cell__meta">
+              {row.product?.code ?? '-'}
+              {variant ? ` · ${variant}` : ''}
+            </span>
           </div>
-        ),
+        )
       },
-      {
-        title: 'Tujuan',
-        key: 'destination',
-        width: 190,
-        render: (_, row) => (
+    },
+    {
+      title: 'Tujuan',
+      key: 'destination',
+      width: 190,
+      render: (_, row) => (
+        <div className="product-cell__text">
+          <span>{row.targetWarehouse?.name ?? 'Belum diisi'}</span>
+          <span className="product-cell__meta">{row.targetDivision?.name ?? 'Belum diisi'}</span>
+        </div>
+      ),
+    },
+    {
+      title: 'Qty',
+      dataIndex: 'orderedQty',
+      key: 'orderedQty',
+      align: 'right',
+      width: 90,
+      render: (value: number) => <span className="tabular">{formatQuantity(value)}</span>,
+    },
+    {
+      title: 'Diterima',
+      key: 'received',
+      width: 150,
+      render: (_, row) => (
+        <div className="monitor-cell">
+          <span className="tabular">
+            {formatQuantity(row.receivedQty)} / {formatQuantity(row.orderedQty)}
+          </span>
+          <Progress percent={Math.round(row.receivedPercent)} size="small" showInfo={false} />
+        </div>
+      ),
+    },
+    {
+      title: 'Sisa',
+      dataIndex: 'remainingQty',
+      key: 'remainingQty',
+      align: 'right',
+      width: 90,
+      render: (value: number) => <span className="tabular">{formatQuantity(value)}</span>,
+    },
+    {
+      title: 'Tersimpan',
+      key: 'stored',
+      width: 150,
+      render: (_, row) => (
+        <div className="monitor-cell">
+          <span className="tabular">
+            {formatQuantity(row.storedQty)} / {formatQuantity(row.receivedQty)}
+          </span>
+          <Progress percent={Math.round(row.storedPercent)} size="small" showInfo={false} />
+        </div>
+      ),
+    },
+    {
+      title: 'Pengukuran gudang',
+      key: 'measurement',
+      width: 200,
+      render: (_, row) => {
+        const summary =
+          row.measurementStatus === 'completed' ? measurementSummary(row.measurement) : null
+        return (
           <div className="product-cell__text">
-            <span>{row.targetWarehouse?.name ?? 'Belum diisi'}</span>
-            <span className="product-cell__meta">{row.targetDivision?.name ?? 'Belum diisi'}</span>
-          </div>
-        ),
-      },
-      {
-        title: 'Qty',
-        dataIndex: 'orderedQty',
-        key: 'orderedQty',
-        align: 'right',
-        width: 90,
-        render: (value: number) => <span className="tabular">{formatQuantity(value)}</span>,
-      },
-      {
-        title: 'Diterima',
-        key: 'received',
-        width: 150,
-        render: (_, row) => (
-          <div className="monitor-cell">
-            <span className="tabular">
-              {formatQuantity(row.receivedQty)} / {formatQuantity(row.orderedQty)}
+            <span>
+              {row.measurementStatus === 'completed'
+                ? 'Selesai'
+                : row.measurementStatus === 'not_required'
+                  ? 'Tidak perlu'
+                  : 'Belum diukur'}
             </span>
-            <Progress percent={Math.round(row.receivedPercent)} size="small" showInfo={false} />
+            {summary && <span className="product-cell__meta">{summary}</span>}
           </div>
-        ),
+        )
       },
-      {
-        title: 'Sisa',
-        dataIndex: 'remainingQty',
-        key: 'remainingQty',
-        align: 'right',
-        width: 90,
-        render: (value: number) => <span className="tabular">{formatQuantity(value)}</span>,
-      },
-      {
-        title: 'Tersimpan',
-        key: 'stored',
-        width: 150,
-        render: (_, row) => (
-          <div className="monitor-cell">
-            <span className="tabular">
-              {formatQuantity(row.storedQty)} / {formatQuantity(row.receivedQty)}
-            </span>
-            <Progress percent={Math.round(row.storedPercent)} size="small" showInfo={false} />
-          </div>
-        ),
-      },
-      {
-        title: 'Status',
-        dataIndex: 'status',
-        key: 'status',
-        width: 150,
-        render: (status: string) => <StatusTag status={status} />,
-      },
-    ],
-    []
-  )
+    },
+    {
+      title: 'Status',
+      dataIndex: 'status',
+      key: 'status',
+      width: 150,
+      render: (status: string) => <StatusTag status={status} />,
+    },
+    ...(canMeasure
+      ? [
+          {
+            title: 'Aksi',
+            key: 'actions',
+            width: 96,
+            align: 'right' as const,
+            render: (_: unknown, row: DetailRow) => (
+              <Button size="small" icon={<Ruler size={14} />} onClick={() => openMeasurement(row)}>
+                {row.measurementStatus === 'completed' ? 'Ubah' : 'Ukur'}
+              </Button>
+            ),
+          },
+        ]
+      : []),
+  ]
 
   const supplierColumns: ColumnsType<SupplierPurchaseRow> = [
     {
@@ -206,7 +368,7 @@ export default function PurchaseDetailPage() {
     {
       title: 'Supplier',
       key: 'supplier',
-      render: (_, row) => row.supplier?.name ?? '—',
+      render: (_, row) => row.supplier?.name ?? '-',
     },
     {
       title: 'Status',
@@ -260,7 +422,7 @@ export default function PurchaseDetailPage() {
       title: 'Supplier',
       key: 'supplier',
       width: 180,
-      render: (_, row) => row.supplier?.name ?? '—',
+      render: (_, row) => row.supplier?.name ?? '-',
     },
     {
       title: 'Total CBM',
@@ -287,8 +449,11 @@ export default function PurchaseDetailPage() {
     },
   ]
 
+  const isDirectPurchase = Boolean(data?.purchase.batchNumber?.startsWith('DIRECT/'))
   const title = data?.purchase.batchNumber
-    ? `Purchase ${data.purchase.batchNumber}`
+    ? isDirectPurchase
+      ? 'Pembelian langsung'
+      : `Purchase ${data.purchase.batchNumber}`
     : 'Detail purchase'
 
   return (
@@ -297,7 +462,7 @@ export default function PurchaseDetailPage() {
       description="Pantau penerimaan, sisa, penyimpanan, marking code, dan riwayat audit untuk purchase ini."
       actions={
         <Button icon={<ArrowLeft size={16} />} onClick={() => router.visit('/purchase-batches')}>
-          Kembali ke batch
+          Kembali ke daftar purchase
         </Button>
       }
     >
@@ -319,10 +484,18 @@ export default function PurchaseDetailPage() {
         <>
           <section className="panel-card purchase-identity">
             <div>
-              <span className="data-card__eyebrow">Purchase batch</span>
-              <h2 className="purchase-identity__title">{data.purchase.batchNumber}</h2>
+              <span className="data-card__eyebrow">
+                {data.purchase.batchNumber?.startsWith('DIRECT/')
+                  ? 'Pembelian langsung'
+                  : 'Batch / keberangkatan'}
+              </span>
+              <h2 className="purchase-identity__title">
+                {data.purchase.batchNumber?.startsWith('DIRECT/')
+                  ? 'Tanpa batch'
+                  : data.purchase.batchNumber}
+              </h2>
               <p className="muted">
-                {data.purchase.purchaseType === 'import' ? 'Import' : 'Lokal'}
+                {data.purchase.purchaseType === 'import' ? 'Impor' : 'Lokal'}
                 {data.purchase.countries?.length
                   ? ` · ${data.purchase.countries.map(countryName).join(', ')}`
                   : data.purchase.country
@@ -348,7 +521,7 @@ export default function PurchaseDetailPage() {
               </div>
               <div>
                 <dt>Dibuat</dt>
-                <dd>{data.purchase.createdAt ? formatDateTime(data.purchase.createdAt) : '—'}</dd>
+                <dd>{data.purchase.createdAt ? formatDateTime(data.purchase.createdAt) : '-'}</dd>
               </div>
             </dl>
           </section>
@@ -418,8 +591,8 @@ export default function PurchaseDetailPage() {
                         <div className="data-card__head">
                           <div className="data-card__identity">
                             <span className="data-card__eyebrow">Purchase detail</span>
-                            <span className="data-card__title">{row.product?.name ?? '—'}</span>
-                            <span className="data-card__subtitle">{row.product?.code ?? '—'}</span>
+                            <span className="data-card__title">{row.product?.name ?? '-'}</span>
+                            <span className="data-card__subtitle">{row.product?.code ?? '-'}</span>
                           </div>
                           <StatusTag status={row.status} />
                         </div>
@@ -427,7 +600,7 @@ export default function PurchaseDetailPage() {
                           <div className="data-card__row">
                             <span className="label">Tujuan</span>
                             <span className="value">
-                              {row.targetWarehouse?.name ?? '—'} / {row.targetDivision?.name ?? '—'}
+                              {row.targetWarehouse?.name ?? '-'} / {row.targetDivision?.name ?? '-'}
                             </span>
                           </div>
                           <div className="data-card__row">
@@ -441,6 +614,29 @@ export default function PurchaseDetailPage() {
                             <span className="label">Tersimpan</span>
                             <span className="value">{formatQuantity(row.storedQty)}</span>
                           </div>
+                          <div className="data-card__row">
+                            <span className="label">Pengukuran gudang</span>
+                            <span className="value">
+                              {row.measurementStatus === 'completed'
+                                ? (measurementSummary(row.measurement) ?? 'Selesai')
+                                : row.measurementStatus === 'not_required'
+                                  ? 'Tidak perlu'
+                                  : 'Belum diukur'}
+                            </span>
+                          </div>
+                          {canMeasure && (
+                            <div className="data-card__actions">
+                              <Button
+                                size="small"
+                                icon={<Ruler size={14} />}
+                                onClick={() => openMeasurement(row)}
+                              >
+                                {row.measurementStatus === 'completed'
+                                  ? 'Ubah ukuran'
+                                  : 'Ukur barang'}
+                              </Button>
+                            </div>
+                          )}
                         </div>
                       </>
                     )}
@@ -515,7 +711,7 @@ export default function PurchaseDetailPage() {
                           <div className="data-card__body">
                             <div className="data-card__row">
                               <span className="label">Supplier</span>
-                              <span className="value">{row.supplier?.name ?? '—'}</span>
+                              <span className="value">{row.supplier?.name ?? '-'}</span>
                             </div>
                             <div className="data-card__row">
                               <span className="label">Total CBM</span>
@@ -584,6 +780,114 @@ export default function PurchaseDetailPage() {
           />
         </>
       )}
+      <Modal
+        title={`Pengukuran gudang${measureDetail?.product?.name ? ` - ${measureDetail.product.name}` : ''}`}
+        open={Boolean(measureDetail)}
+        onCancel={() => setMeasureDetail(null)}
+        onOk={() => measureForm.submit()}
+        okText="Simpan pengukuran"
+        cancelText="Batal"
+        confirmLoading={saveMeasurement.isPending}
+        destroyOnHidden={false}
+        forceRender
+        width={520}
+        className="app-modal"
+      >
+        <p className="muted" style={{ marginBottom: 16 }}>
+          Ukur barang setelah diterima di gudang. CBM dan total pembelian akan dihitung ulang.
+        </p>
+        <Form
+          form={measureForm}
+          layout="vertical"
+          initialValues={{ shape: 'box' }}
+          onFinish={(values) => {
+            if (!measureDetail) return
+            const payload: Record<string, unknown> = { shape: values.shape }
+            for (const key of [
+              'lengthMm',
+              'widthMm',
+              'heightMm',
+              'diameterMm',
+              'cbmPerUnit',
+            ] as const) {
+              const value = values[key]
+              if (typeof value === 'number' && Number.isFinite(value)) payload[key] = value
+            }
+            if (values.notes?.trim()) payload.notes = values.notes.trim()
+            saveMeasurement.mutate({
+              detailId: measureDetail.id,
+              values: payload as MeasureFormValues,
+            })
+          }}
+        >
+          <Form.Item
+            name="shape"
+            label="Bentuk barang"
+            rules={[{ required: true, message: 'Pilih bentuk barang.' }]}
+          >
+            <Select options={shapeOptions} />
+          </Form.Item>
+          {measureShape === 'box' || measureShape === 'irregular' ? (
+            <>
+              <Form.Item
+                name="lengthMm"
+                label="Panjang (mm)"
+                rules={
+                  measureShape === 'box' ? [{ required: true, message: 'Isi panjang (mm).' }] : []
+                }
+              >
+                <InputNumber min={0.001} precision={3} style={{ width: '100%' }} />
+              </Form.Item>
+              <Form.Item
+                name="widthMm"
+                label="Lebar (mm)"
+                rules={
+                  measureShape === 'box' ? [{ required: true, message: 'Isi lebar (mm).' }] : []
+                }
+              >
+                <InputNumber min={0.001} precision={3} style={{ width: '100%' }} />
+              </Form.Item>
+              <Form.Item
+                name="heightMm"
+                label="Tinggi (mm)"
+                rules={
+                  measureShape === 'box' ? [{ required: true, message: 'Isi tinggi (mm).' }] : []
+                }
+              >
+                <InputNumber min={0.001} precision={3} style={{ width: '100%' }} />
+              </Form.Item>
+            </>
+          ) : null}
+          {measureShape === 'cylinder' || measureShape === 'sphere' ? (
+            <Form.Item
+              name="diameterMm"
+              label="Diameter (mm)"
+              rules={[{ required: true, message: 'Isi diameter (mm).' }]}
+            >
+              <InputNumber min={0.001} precision={3} style={{ width: '100%' }} />
+            </Form.Item>
+          ) : null}
+          {measureShape === 'cylinder' ? (
+            <Form.Item
+              name="heightMm"
+              label="Tinggi (mm)"
+              rules={[{ required: true, message: 'Isi tinggi (mm).' }]}
+            >
+              <InputNumber min={0.001} precision={3} style={{ width: '100%' }} />
+            </Form.Item>
+          ) : null}
+          <Form.Item
+            name="cbmPerUnit"
+            label="CBM per unit (opsional)"
+            extra="Diisi hanya jika ingin override hasil hitung otomatis dari dimensi."
+          >
+            <InputNumber min={0.000001} precision={6} style={{ width: '100%' }} />
+          </Form.Item>
+          <Form.Item name="notes" label="Catatan (opsional)">
+            <Input.TextArea rows={2} maxLength={2000} />
+          </Form.Item>
+        </Form>
+      </Modal>
     </Page>
   )
 }

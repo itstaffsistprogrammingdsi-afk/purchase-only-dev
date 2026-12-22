@@ -5,7 +5,7 @@ import { purchaseDetailMeasurementValidator } from '#validators/purchase_detail_
 
 export default class PurchaseDetailsController {
   async show({ params, bouncer, response }: HttpContext) {
-    await bouncer.with(PurchasePolicy).authorize('view')
+    await bouncer.with(PurchasePolicy).authorize('viewPurchaseDetail')
     const detail = await PurchaseDetailService.detail(params.id)
     return response.ok(detail)
   }

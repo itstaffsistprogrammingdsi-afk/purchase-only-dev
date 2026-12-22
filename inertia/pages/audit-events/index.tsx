@@ -76,7 +76,7 @@ export default function AuditEventsPage() {
         <div className="product-cell__text">
           <span>{row.resourceType}</span>
           <span className="product-cell__meta mono">
-            {row.resourceId ? row.resourceId.slice(0, 8) : '—'}
+            {row.resourceId ? row.resourceId.slice(0, 8) : '-'}
           </span>
         </div>
       ),
@@ -92,7 +92,7 @@ export default function AuditEventsPage() {
       dataIndex: 'ipAddress',
       key: 'ipAddress',
       width: 130,
-      render: (value: string | null) => value ?? '—',
+      render: (value: string | null) => value ?? '-',
     },
     {
       title: 'Aksi',
@@ -182,7 +182,7 @@ export default function AuditEventsPage() {
               </div>
               <div className="data-card__row">
                 <span className="label">IP</span>
-                <span className="value">{row.ipAddress ?? '—'}</span>
+                <span className="value">{row.ipAddress ?? '-'}</span>
               </div>
             </div>
             <div className="data-card__actions">
@@ -214,7 +214,7 @@ export default function AuditEventsPage() {
               <div className="drawer-summary__item">
                 <span className="drawer-summary__label">Resource ID</span>
                 <span className="drawer-summary__value mono" style={{ fontSize: 12 }}>
-                  {selected.resourceId ?? '—'}
+                  {selected.resourceId ?? '-'}
                 </span>
               </div>
               <div className="drawer-summary__item">

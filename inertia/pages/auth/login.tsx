@@ -38,6 +38,7 @@ export default function Login() {
                 id="username"
                 name="username"
                 size="large"
+                autoFocus
                 prefix={<UserRound size={17} aria-hidden="true" />}
                 autoComplete="username"
                 autoCapitalize="none"

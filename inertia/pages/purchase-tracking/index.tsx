@@ -43,7 +43,7 @@ type DrawerState = {
 
 function movementLabel(row: TrackingRow) {
   return row.purchase?.purchaseNumber
-    ? `${row.purchase.purchaseNumber}/${row.code ?? '—'}`
+    ? `${row.purchase.purchaseNumber}/${row.code ?? '-'}`
     : (row.code ?? 'Detail pembelian')
 }
 
@@ -85,7 +85,7 @@ export default function PurchaseTrackingPage() {
         render: (_, row) => (
           <div className="product-cell__text">
             <span className="product-cell__name">{movementLabel(row)}</span>
-            <span className="product-cell__meta">Batch: {row.purchase?.batchNumber ?? '—'}</span>
+            <span className="product-cell__meta">Batch: {row.purchase?.batchNumber ?? '-'}</span>
           </div>
         ),
       },
@@ -94,9 +94,9 @@ export default function PurchaseTrackingPage() {
         width: 220,
         render: (_, row) => (
           <div className="product-cell__text">
-            <span className="product-cell__name">{row.product?.name ?? '—'}</span>
+            <span className="product-cell__name">{row.product?.name ?? '-'}</span>
             <span className="product-cell__meta">
-              {row.product?.code ?? '—'}
+              {row.product?.code ?? '-'}
               {row.product?.unit?.name ? ` · ${row.product.unit.name}` : ''}
             </span>
           </div>
@@ -121,7 +121,7 @@ export default function PurchaseTrackingPage() {
                 {row.latestLocation.name}
               </Tag>
               <span className="muted tabular" style={{ fontSize: 12 }}>
-                {latest?.date ? formatDate(latest.date) : '—'}
+                {latest?.date ? formatDate(latest.date) : '-'}
               </span>
             </Space>
           )
@@ -276,7 +276,7 @@ export default function PurchaseTrackingPage() {
             <div className="data-card__body">
               <div className="data-card__row">
                 <span className="label">Barang</span>
-                <span className="value">{row.product?.name ?? '—'}</span>
+                <span className="value">{row.product?.name ?? '-'}</span>
               </div>
               <div className="data-card__row">
                 <span className="label">Qty</span>

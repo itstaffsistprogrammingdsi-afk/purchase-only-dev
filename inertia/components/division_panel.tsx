@@ -125,13 +125,13 @@ export default function DivisionPanel({ search }: { search: string }) {
       dataIndex: 'code',
       key: 'code',
       width: 140,
-      render: (value: string | null) => value ?? '—',
+      render: (value: string | null) => value ?? '-',
     },
     {
       title: 'Deskripsi',
       dataIndex: 'description',
       key: 'description',
-      render: (value: string | null) => value ?? '—',
+      render: (value: string | null) => value ?? '-',
     },
     {
       title: 'Aksi',
@@ -161,7 +161,7 @@ export default function DivisionPanel({ search }: { search: string }) {
             ]}
           />
         ) : (
-          <span className="muted">—</span>
+          <span className="muted">-</span>
         ),
     },
   ]
@@ -207,7 +207,7 @@ export default function DivisionPanel({ search }: { search: string }) {
             <div className="data-card__body">
               <div className="data-card__row">
                 <span className="label">Deskripsi</span>
-                <span className="value">{row.description ?? '—'}</span>
+                <span className="value">{row.description ?? '-'}</span>
               </div>
             </div>
             {canManage && (

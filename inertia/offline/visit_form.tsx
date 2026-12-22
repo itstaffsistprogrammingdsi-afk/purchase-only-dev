@@ -7,6 +7,7 @@ import {
   validateVisitForm,
   type ValidationIssue,
 } from '@shared/purchase_validation'
+import { pickDefaultDivision, pickDefaultWarehouse } from '@shared/purchase_destination'
 import {
   currentActor,
   deleteFormDraft,
@@ -22,6 +23,8 @@ import {
   type MasterOptions,
 } from './store'
 import { Field, InlineNotice, ScreenHeader, Section } from './ui'
+import { SearchSelect } from './search_select'
+import { fetchExchangeRate } from './api'
 
 type BatchMode = 'existing' | 'new' | 'none'
 type SupplierMode = 'existing' | 'new'
@@ -149,16 +152,42 @@ const countrySelectOptions = countryOptions
   .map((option) => ({ value: option.value, name: countryName(option.value) }))
   .sort((left, right) => left.name.localeCompare(right.name, 'id'))
 
+type RateStatus = {
+  status: 'idle' | 'loading' | 'auto' | 'manual' | 'offline' | 'error'
+  currency?: string
+  rate?: number
+  source?: string
+  message?: string
+}
+
+function formatRateValue(rate: number) {
+  return String(Math.round(rate * 10000) / 10000)
+}
+
+function formatRateDisplay(rate: number) {
+  return new Intl.NumberFormat('id-ID', { maximumFractionDigits: 4 }).format(rate)
+}
+
 function initialForm(visit: LocalVisit, options: MasterOptions): FormState {
-  const batchMode = visit.purchaseBatchId ? 'existing' : visit.batchNumber ? 'new' : 'none'
   const supplierMode =
     visit.supplierId || (!visit.supplierName && options.supplier.length > 0) ? 'existing' : 'new'
+  const defaultWarehouse = pickDefaultWarehouse(
+    options.warehouse.map((row) => ({
+      refId: row.refId,
+      name: row.name,
+      code: row.code,
+      type: text(row.data.type),
+    }))
+  )
+  const defaultDivision = pickDefaultDivision(
+    options.division.map((row) => ({ refId: row.refId, name: row.name, code: row.code }))
+  )
 
   return {
     name: visit.name,
-    batchMode,
-    batchId: visit.purchaseBatchId ?? '',
-    batchNumber: visit.batchNumber ?? '',
+    batchMode: 'none',
+    batchId: '',
+    batchNumber: '',
     purchaseType: visit.purchaseType,
     countries: visit.countries.join(', '),
     departureDate: visit.departureDate?.slice(0, 10) ?? '',
@@ -172,13 +201,13 @@ function initialForm(visit: LocalVisit, options: MasterOptions): FormState {
     supplierInvoiceNumber: visit.supplierInvoiceNumber ?? '',
     invoiceDate: visit.invoiceDate?.slice(0, 10) ?? '',
     dueDate: visit.dueDate?.slice(0, 10) ?? '',
-    currency: visit.currency || 'IDR',
+    currency: visit.purchaseType === 'import' ? visit.currency || 'IDR' : 'IDR',
     exchangeRate:
-      numberText(visit.exchangeRate) || ((visit.currency || 'IDR') === 'IDR' ? '1' : ''),
-    warehouseId:
-      visit.warehouseId ?? (options.warehouse.length === 1 ? options.warehouse[0].refId : ''),
-    divisionId:
-      visit.divisionId ?? (options.division.length === 1 ? options.division[0].refId : ''),
+      visit.purchaseType === 'import'
+        ? numberText(visit.exchangeRate) || ((visit.currency || 'IDR') === 'IDR' ? '1' : '')
+        : '1',
+    warehouseId: visit.warehouseId ?? defaultWarehouse?.refId ?? '',
+    divisionId: visit.divisionId ?? defaultDivision?.refId ?? '',
     notes: visit.notes ?? '',
   }
 }
@@ -210,7 +239,8 @@ export default function VisitForm({
   const [draftSavedAt, setDraftSavedAt] = useState<number | null>(null)
   const [draftMessage, setDraftMessage] = useState<string | null>(null)
   const [duplicateMatches, setDuplicateMatches] = useState<DuplicateMatch[]>([])
-  const [supplierSearch, setSupplierSearch] = useState('')
+  const [rateStatus, setRateStatus] = useState<RateStatus>({ status: 'idle' })
+  const rateRequestRef = useRef(0)
   const duplicateConfirmedRef = useRef(false)
   const formRef = useRef(form)
   const draftTimerRef = useRef<number | null>(null)
@@ -218,10 +248,6 @@ export default function VisitForm({
   const submittedRef = useRef(false)
   const draftId = isNew ? newVisitDraftId(visit.ownerId) : editVisitDraftId(visit.id)
 
-  const selectedBatch = useMemo(
-    () => options.batch.find((row) => row.refId === form.batchId),
-    [options.batch, form.batchId]
-  )
   const selectedSupplier = useMemo(
     () => options.supplier.find((row) => row.refId === form.supplierId),
     [options.supplier, form.supplierId]
@@ -234,17 +260,26 @@ export default function VisitForm({
     () => options.division.find((row) => row.refId === form.divisionId),
     [options.division, form.divisionId]
   )
-  const filteredSuppliers = useMemo(() => {
-    const query = supplierSearch.trim().toLocaleLowerCase('id')
-    if (!query) return options.supplier
-    return options.supplier.filter(
-      (row) =>
-        row.refId === form.supplierId ||
-        [row.name, row.code, text(row.data.city)]
-          .filter(Boolean)
-          .some((value) => String(value).toLocaleLowerCase('id').includes(query))
-    )
-  }, [form.supplierId, options.supplier, supplierSearch])
+  const supplierOptions = useMemo(
+    () =>
+      options.supplier.map((row) => ({
+        value: row.refId,
+        label: `${row.name}${row.code ? ` (${row.code})` : ''}`,
+        description: text(row.data.city) || undefined,
+        keywords: `${row.name} ${row.code ?? ''} ${text(row.data.city)}`,
+      })),
+    [options.supplier]
+  )
+  const countryOptionsFiltered = useMemo(() => {
+    const selected = new Set(parseCountries(form.countries))
+    return countrySelectOptions
+      .filter((option) => !selected.has(option.value))
+      .map((option) => ({
+        value: option.value,
+        label: option.name,
+        keywords: option.value,
+      }))
+  }, [form.countries])
 
   useEffect(() => {
     let active = true
@@ -414,6 +449,66 @@ export default function VisitForm({
     setForm((current) => ({ ...current, [key]: value }))
   }
 
+  function choosePurchaseType(type: 'import' | 'local') {
+    setTouched(true)
+    setFormError(null)
+    setFieldErrors((current) => {
+      const next = { ...current }
+      delete next.currency
+      delete next.exchangeRate
+      if (type === 'local') delete next.countries
+      return next
+    })
+    setForm((current) => ({
+      ...current,
+      purchaseType: type,
+      ...(type === 'local' ? { currency: 'IDR', exchangeRate: '1' } : {}),
+    }))
+    if (type === 'local') {
+      rateRequestRef.current += 1
+      setRateStatus({ status: 'idle' })
+    }
+  }
+
+  async function loadAutoRate(currencyInput: string) {
+    const code = currencyInput.trim().toUpperCase()
+    const requestId = ++rateRequestRef.current
+    if (code === 'IDR') {
+      setRateStatus({ status: 'idle' })
+      return
+    }
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      setRateStatus({ status: 'offline', currency: code })
+      return
+    }
+    setRateStatus({ status: 'loading', currency: code })
+    try {
+      const result = await fetchExchangeRate(code, 'IDR')
+      if (requestId !== rateRequestRef.current) return
+      setForm((current) =>
+        current.purchaseType === 'import' && current.currency.toUpperCase() === code
+          ? { ...current, exchangeRate: formatRateValue(result.rate) }
+          : current
+      )
+      setRateStatus({
+        status: 'auto',
+        currency: code,
+        rate: result.rate,
+        source: result.source,
+      })
+    } catch (error) {
+      if (requestId !== rateRequestRef.current) return
+      setRateStatus({
+        status: 'error',
+        currency: code,
+        message:
+          error instanceof Error && error.message
+            ? `${error.message} Isi kurs manual.`
+            : 'Kurs otomatis gagal diambil. Isi kurs manual.',
+      })
+    }
+  }
+
   function chooseCurrency(currency: string) {
     setTouched(true)
     setFormError(null)
@@ -423,18 +518,17 @@ export default function VisitForm({
       delete next.exchangeRate
       return next
     })
-    setForm((current) => {
-      const parsed = numberOrNull(current.exchangeRate)
-      const exchangeRate =
-        currency === 'IDR'
-          ? parsed && parsed > 0
-            ? current.exchangeRate
-            : '1'
-          : current.currency === 'IDR' && current.exchangeRate.trim() === '1'
-            ? ''
-            : current.exchangeRate
-      return { ...current, currency, exchangeRate }
-    })
+    setForm((current) => ({
+      ...current,
+      currency,
+      exchangeRate: currency === 'IDR' ? '1' : '',
+    }))
+    if (currency === 'IDR') {
+      rateRequestRef.current += 1
+      setRateStatus({ status: 'idle' })
+    } else {
+      void loadAutoRate(currency)
+    }
   }
 
   function addCountry(code: string) {
@@ -451,32 +545,6 @@ export default function VisitForm({
         .filter((item) => item !== code)
         .join(', ')
     )
-  }
-
-  function chooseBatch(batchId: string) {
-    setTouched(true)
-    setFormError(null)
-    const batch = options.batch.find((row) => row.refId === batchId)
-    setForm((current) => ({
-      ...current,
-      batchId,
-      batchNumber: batch?.name ?? current.batchNumber,
-      purchaseType:
-        text(batch?.data.purchaseType) === 'import'
-          ? 'import'
-          : text(batch?.data.purchaseType) === 'local'
-            ? 'local'
-            : current.purchaseType,
-      countries:
-        Array.isArray(batch?.data.countries) && batch.data.countries.length > 0
-          ? batch.data.countries.join(', ')
-          : current.countries,
-      departureDate: text(batch?.data.departureDate).slice(0, 10) || current.departureDate,
-      exchangeRate:
-        numberText(batch?.data.exchangeRate) ||
-        current.exchangeRate ||
-        (current.currency === 'IDR' ? '1' : ''),
-    }))
   }
 
   function chooseSupplier(supplierId: string) {
@@ -503,7 +571,6 @@ export default function VisitForm({
       }))
     )
     const candidateSupplier = options.supplier.find((row) => row.refId === current.supplierId)
-    const candidateBatch = options.batch.find((row) => row.refId === current.batchId)
     const candidate = {
       supplierId: current.supplierMode === 'existing' ? current.supplierId || null : null,
       supplierName:
@@ -512,13 +579,8 @@ export default function VisitForm({
           : trimOrNull(current.supplierName),
       supplierInvoiceNumber: trimOrNull(current.supplierInvoiceNumber),
       invoiceDate: trimOrNull(current.invoiceDate),
-      purchaseBatchId: current.batchMode === 'existing' ? current.batchId || null : null,
-      batchNumber:
-        current.batchMode === 'none'
-          ? null
-          : current.batchMode === 'existing'
-            ? (candidateBatch?.name ?? trimOrNull(current.batchNumber))
-            : trimOrNull(current.batchNumber),
+      purchaseBatchId: null,
+      batchNumber: null,
       items: [],
     }
     return findDuplicateVisits(candidate, withItems, {
@@ -531,6 +593,9 @@ export default function VisitForm({
     const issues = validateVisitForm(
       {
         ...form,
+        batchMode: 'none',
+        batchId: '',
+        batchNumber: '',
       },
       {
         hasWarehouseOptions: options.warehouse.length > 0,
@@ -561,12 +626,6 @@ export default function VisitForm({
     setError(null)
 
     try {
-      const batchNumber =
-        form.batchMode === 'none'
-          ? null
-          : form.batchMode === 'existing'
-            ? (selectedBatch?.name ?? trimOrNull(form.batchNumber))
-            : trimOrNull(form.batchNumber)
       const supplierName =
         form.supplierMode === 'existing'
           ? (selectedSupplier?.name ?? trimOrNull(form.supplierName))
@@ -587,8 +646,8 @@ export default function VisitForm({
             : trimOrNull(form.supplierCity),
         supplierAddress: trimOrNull(form.supplierAddress),
         supplierPhone: trimOrNull(form.supplierPhone),
-        purchaseBatchId: form.batchMode === 'existing' ? form.batchId || null : null,
-        batchNumber,
+        purchaseBatchId: null,
+        batchNumber: null,
         purchaseType: form.purchaseType,
         countries: parseCountries(form.countries),
         departureDate: trimOrNull(form.departureDate),
@@ -596,8 +655,8 @@ export default function VisitForm({
         supplierInvoiceNumber: trimOrNull(form.supplierInvoiceNumber),
         invoiceDate: trimOrNull(form.invoiceDate),
         dueDate: trimOrNull(form.dueDate),
-        currency: form.currency || 'IDR',
-        exchangeRate: numberOrNull(form.exchangeRate),
+        currency: form.purchaseType === 'import' ? form.currency || 'IDR' : 'IDR',
+        exchangeRate: form.purchaseType === 'import' ? numberOrNull(form.exchangeRate) : 1,
         warehouseId: form.warehouseId || null,
         warehouseName: selectedWarehouse?.name ?? null,
         divisionId: form.divisionId || null,
@@ -639,7 +698,7 @@ export default function VisitForm({
     <div className="field-screen">
       <ScreenHeader
         title={isNew ? 'Pembelian baru' : 'Ubah pembelian'}
-        subtitle="Isi data utama dulu, sisanya bisa dilengkapi nanti."
+        subtitle="Isi data utama; detail lain bisa dilengkapi di website."
         onBack={() => void handleCancel()}
       />
 
@@ -721,7 +780,7 @@ export default function VisitForm({
 
       {formError && <InlineNotice tone="error">{formError}</InlineNotice>}
 
-      <Section title="Data pembelian" hint="Judul singkat yang mudah dikenali di daftar.">
+      <Section title="Data pembelian">
         <Field label="Judul pembelian" required wide error={fieldErrors.name}>
           <input
             className="field-input"
@@ -730,145 +789,53 @@ export default function VisitForm({
             placeholder="Contoh: Beli lampu di Toko A"
           />
         </Field>
-      </Section>
-
-      <Section title="Batch" hint="Pilih batch yang sudah ada atau buat batch baru.">
-        <Field label="Pilih atau buat batch" wide as="div">
-          <div className="field-choice-row">
-            <button
-              type="button"
-              className={`field-choice${form.batchMode === 'existing' ? ' is-active' : ''}`}
-              onClick={() => update('batchMode', 'existing')}
-            >
-              Pilih batch
-            </button>
-            <button
-              type="button"
-              className={`field-choice${form.batchMode === 'none' ? ' is-active' : ''}`}
-              onClick={() => update('batchMode', 'none')}
-            >
-              Tanpa batch
-            </button>
-            <button
-              type="button"
-              className={`field-choice${form.batchMode === 'new' ? ' is-active' : ''}`}
-              onClick={() => update('batchMode', 'new')}
-            >
-              Batch baru
-            </button>
-          </div>
+        <Field label="Tipe pembelian" required>
+          <SearchSelect
+            value={form.purchaseType}
+            onChange={(value) => choosePurchaseType(value as 'import' | 'local')}
+            options={[
+              { value: 'local', label: 'Lokal' },
+              { value: 'import', label: 'Impor' },
+            ]}
+            ariaLabel="Tipe pembelian"
+          />
         </Field>
-
-        {form.batchMode === 'existing' ? (
-          <Field label="Batch" required wide error={fieldErrors.batchId}>
-            <select
-              className="field-input"
-              value={form.batchId}
-              onChange={(event) => chooseBatch(event.target.value)}
-            >
-              <option value="">Pilih batch…</option>
-              {options.batch.map((row) => (
-                <option key={row.id} value={row.refId}>
-                  {row.name} · {text(row.data.purchaseType) === 'import' ? 'Impor' : 'Lokal'}
-                </option>
-              ))}
-            </select>
-          </Field>
-        ) : form.batchMode === 'new' ? (
-          <>
-            <Field label="Nomor batch" required error={fieldErrors.batchNumber}>
-              <input
-                className="field-input"
-                value={form.batchNumber}
-                onChange={(event) => update('batchNumber', event.target.value)}
-                placeholder="Contoh: GZ-2026-01"
+        {form.purchaseType === 'import' && (
+          <Field
+            label="Negara asal"
+            hint="Ketik nama/kode negara untuk melihat rekomendasi, lalu pilih. Wajib untuk impor; bisa lebih dari satu."
+            error={fieldErrors.countries}
+            wide
+            as="div"
+          >
+            <div className="field-country-picker">
+              <SearchSelect
+                value=""
+                options={countryOptionsFiltered}
+                onChange={addCountry}
+                placeholder="Cari negara (nama atau kode)…"
+                searchPlaceholder="Cari negara (nama atau kode)…"
+                ariaLabel="Cari negara"
+                emptyText="Tidak ada negara yang cocok"
               />
-            </Field>
-            <Field label="Tipe pembelian" required>
-              <select
-                className="field-input"
-                value={form.purchaseType}
-                onChange={(event) =>
-                  update('purchaseType', event.target.value as 'import' | 'local')
-                }
-              >
-                <option value="local">Lokal</option>
-                <option value="import">Impor</option>
-              </select>
-            </Field>
-            <Field
-              label="Negara asal"
-              hint="Pilih negara asal barang. Wajib untuk impor; bisa lebih dari satu."
-              error={fieldErrors.countries}
-              wide
-              as="div"
-            >
-              <div className="field-country-picker">
-                <select
-                  className="field-input"
-                  aria-label="Tambah negara"
-                  value=""
-                  onChange={(event) => {
-                    addCountry(event.target.value)
-                    event.target.value = ''
-                  }}
-                >
-                  <option value="">Pilih negara…</option>
-                  {countrySelectOptions.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.name}
-                    </option>
+              {parseCountries(form.countries).length > 0 ? (
+                <div className="field-country-chips" role="list" aria-label="Negara dipilih">
+                  {parseCountries(form.countries).map((code) => (
+                    <button
+                      key={code}
+                      type="button"
+                      className="field-chip is-active field-country-chip"
+                      onClick={() => removeCountry(code)}
+                      aria-label={`Hapus negara ${countryName(code)}`}
+                    >
+                      {countryName(code)} <span aria-hidden="true">×</span>
+                    </button>
                   ))}
-                </select>
-                {parseCountries(form.countries).length > 0 ? (
-                  <div className="field-country-chips" role="list" aria-label="Negara dipilih">
-                    {parseCountries(form.countries).map((code) => (
-                      <button
-                        key={code}
-                        type="button"
-                        className="field-chip is-active field-country-chip"
-                        onClick={() => removeCountry(code)}
-                        aria-label={`Hapus negara ${countryName(code)}`}
-                      >
-                        {countryName(code)} <span aria-hidden="true">×</span>
-                      </button>
-                    ))}
-                  </div>
-                ) : (
-                  <span className="field-form__hint">Belum ada negara dipilih.</span>
-                )}
-              </div>
-            </Field>
-            <Field label="Tanggal keberangkatan" error={fieldErrors.departureDate}>
-              <input
-                className="field-input"
-                type="date"
-                value={form.departureDate}
-                onChange={(event) => update('departureDate', event.target.value)}
-              />
-            </Field>
-            <Field label="Target CBM" error={fieldErrors.targetCbm}>
-              <input
-                className="field-input"
-                type="number"
-                min="0"
-                step="0.001"
-                inputMode="decimal"
-                value={form.targetCbm}
-                onChange={(event) => update('targetCbm', event.target.value)}
-              />
-            </Field>
-          </>
-        ) : (
-          <Field label="Tipe pembelian" required>
-            <select
-              className="field-input"
-              value={form.purchaseType}
-              onChange={(event) => update('purchaseType', event.target.value as 'import' | 'local')}
-            >
-              <option value="local">Lokal</option>
-              <option value="import">Impor</option>
-            </select>
+                </div>
+              ) : (
+                <span className="field-form__hint">Belum ada negara dipilih.</span>
+              )}
+            </div>
           </Field>
         )}
       </Section>
@@ -895,26 +862,15 @@ export default function VisitForm({
 
         {form.supplierMode === 'existing' ? (
           <Field label="Supplier" required wide error={fieldErrors.supplierId}>
-            <input
-              className="field-input"
-              value={supplierSearch}
-              onChange={(event) => setSupplierSearch(event.target.value)}
-              placeholder="Cari nama, kode, atau kota supplier…"
-              aria-label="Cari supplier"
-            />
-            <select
-              className="field-input"
+            <SearchSelect
               value={form.supplierId}
-              onChange={(event) => chooseSupplier(event.target.value)}
-            >
-              <option value="">Pilih supplier…</option>
-              {filteredSuppliers.map((row) => (
-                <option key={row.id} value={row.refId}>
-                  {row.name}
-                  {row.code ? ` (${row.code})` : ''}
-                </option>
-              ))}
-            </select>
+              options={supplierOptions}
+              onChange={chooseSupplier}
+              placeholder="Pilih supplier…"
+              searchPlaceholder="Cari nama, kode, atau kota supplier…"
+              ariaLabel="Cari supplier"
+              emptyText="Supplier tidak ditemukan"
+            />
           </Field>
         ) : (
           <>
@@ -952,150 +908,75 @@ export default function VisitForm({
         )}
       </Section>
 
-      <Section
-        title="Invoice / Nota"
-        hint="Nomor invoice wajib ada agar pembelian bisa diselesaikan."
-      >
-        <Field label="Nomor invoice supplier" required wide>
-          <input
-            className="field-input"
-            value={form.supplierInvoiceNumber}
-            onChange={(event) => update('supplierInvoiceNumber', event.target.value)}
-            placeholder="Contoh: INV-2026-001"
-          />
-        </Field>
-      </Section>
-
-      <Section
-        title="Mata uang & kurs"
-        hint="Wajib diisi untuk semua pembelian. Gunakan kurs 1 bila memakai IDR."
-      >
-        <Field label="Mata uang" required error={fieldErrors.currency}>
-          <select
-            className="field-input"
-            value={form.currency}
-            onChange={(event) => chooseCurrency(event.target.value)}
+      {form.purchaseType === 'import' ? (
+        <Section title="Mata uang & kurs" hint="Khusus pembelian impor. Untuk IDR gunakan kurs 1.">
+          <Field label="Mata uang" required error={fieldErrors.currency}>
+            <SearchSelect
+              value={form.currency}
+              options={currencyOptions.map((option) => ({
+                value: option.value,
+                label: option.value,
+              }))}
+              onChange={chooseCurrency}
+              ariaLabel="Mata uang"
+              searchPlaceholder="Cari mata uang…"
+            />
+          </Field>
+          <Field
+            label="Kurs"
+            required
+            hint={
+              form.currency === 'IDR'
+                ? 'Untuk IDR kurs = 1.'
+                : rateStatus.currency && rateStatus.currency !== form.currency
+                  ? 'Isi kurs manual atau ambil ulang setelah memilih mata uang.'
+                  : rateStatus.status === 'loading'
+                    ? `Mengambil kurs ${form.currency} → IDR otomatis…`
+                    : rateStatus.status === 'auto' && rateStatus.rate
+                      ? `Kurs otomatis 1 ${form.currency} = ${formatRateDisplay(rateStatus.rate)} IDR (${rateStatus.source ?? 'online'}). Bisa diedit manual.`
+                      : rateStatus.status === 'offline'
+                        ? 'Sedang offline. Isi kurs manual; kurs otomatis tersedia saat online.'
+                        : rateStatus.status === 'error'
+                          ? (rateStatus.message ?? 'Kurs otomatis gagal diambil. Isi kurs manual.')
+                          : rateStatus.status === 'manual'
+                            ? 'Kurs diedit manual.'
+                            : 'Terisi otomatis saat online setelah memilih mata uang; bisa diedit manual.'
+            }
+            error={fieldErrors.exchangeRate}
           >
-            {currencyOptions.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.value}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field
-          label="Kurs"
-          required
-          hint="Wajib diisi. Untuk IDR biasanya 1."
-          error={fieldErrors.exchangeRate}
-        >
-          <input
-            className="field-input"
-            type="number"
-            min="0"
-            step="0.0001"
-            inputMode="decimal"
-            value={form.exchangeRate}
-            onChange={(event) => update('exchangeRate', event.target.value)}
-            placeholder="Contoh: 1 untuk IDR, 2180 untuk USD"
-          />
-        </Field>
-      </Section>
-
-      <details className="field-form__section field-later">
-        <summary className="field-later__summary">
-          <span>
-            <strong>Opsional</strong>
-            <small>Tanggal invoice, jatuh tempo, catatan</small>
-          </span>
-          <span className="field-later__state">{form.currency}</span>
-        </summary>
-        <div className="field-later__body">
-          <Section title="Detail lainnya">
-            <Field label="Tanggal invoice" error={fieldErrors.invoiceDate}>
-              <input
-                className="field-input"
-                type="date"
-                value={form.invoiceDate}
-                onChange={(event) => update('invoiceDate', event.target.value)}
-              />
-            </Field>
-            <Field label="Jatuh tempo" error={fieldErrors.dueDate}>
-              <input
-                className="field-input"
-                type="date"
-                value={form.dueDate}
-                onChange={(event) => update('dueDate', event.target.value)}
-              />
-            </Field>
-            <Field label="Catatan" wide>
-              <textarea
-                className="field-input field-textarea"
-                rows={3}
-                value={form.notes}
-                onChange={(event) => update('notes', event.target.value)}
-                placeholder="Catatan tambahan (opsional)"
-              />
-            </Field>
-          </Section>
-        </div>
-      </details>
-
-      <Section
-        title="Tujuan barang"
-        hint={
-          options.warehouse.length === 0 || options.division.length === 0
-            ? 'Data gudang/divisi belum tersedia. Tujuan bisa dipilih nanti saat online.'
-            : 'Biasanya sudah terisi otomatis. Bisa diubah.'
-        }
-      >
-        <Field
-          label="Gudang tujuan"
-          required={options.warehouse.length > 0}
-          error={fieldErrors.warehouseId}
-        >
-          <select
-            className="field-input"
-            value={form.warehouseId}
-            onChange={(event) => update('warehouseId', event.target.value)}
-          >
-            <option value="">
-              {options.warehouse.length > 0 ? 'Pilih gudang…' : 'Belum tersedia — pilih nanti'}
-            </option>
-            {options.warehouse.map((row) => (
-              <option key={row.id} value={row.refId}>
-                {row.name}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field
-          label="Divisi tujuan"
-          required={options.division.length > 0}
-          error={fieldErrors.divisionId}
-        >
-          <select
-            className="field-input"
-            value={form.divisionId}
-            onChange={(event) => update('divisionId', event.target.value)}
-          >
-            <option value="">
-              {options.division.length > 0 ? 'Pilih divisi…' : 'Belum tersedia — pilih nanti'}
-            </option>
-            {options.division.map((row) => (
-              <option key={row.id} value={row.refId}>
-                {row.name}
-              </option>
-            ))}
-          </select>
-        </Field>
-        {(options.warehouse.length === 0 || options.division.length === 0) && (
-          <InlineNotice tone="info">
-            Jika data gudang/divisi belum tersedia, tujuan boleh dikosongkan dan dilengkapi saat
-            online sebelum pembelian dikirim.
-          </InlineNotice>
-        )}
-      </Section>
+            <input
+              className="field-input"
+              type="number"
+              min="0"
+              step="0.0001"
+              inputMode="decimal"
+              value={form.exchangeRate}
+              onChange={(event) => {
+                update('exchangeRate', event.target.value)
+                setRateStatus({ status: 'manual', currency: form.currency })
+              }}
+              placeholder="Contoh: 1 untuk IDR, 2180 untuk USD"
+            />
+            {form.currency !== 'IDR' && (
+              <button
+                type="button"
+                className="field-link-button"
+                onClick={() => void loadAutoRate(form.currency)}
+                disabled={rateStatus.status === 'loading' && rateStatus.currency === form.currency}
+                style={{ justifySelf: 'start' }}
+              >
+                {rateStatus.status === 'loading' && rateStatus.currency === form.currency
+                  ? 'Mengambil kurs…'
+                  : 'Ambil kurs otomatis'}
+              </button>
+            )}
+          </Field>
+        </Section>
+      ) : (
+        <InlineNotice tone="info">
+          Pembelian lokal otomatis memakai Rupiah (IDR) dengan kurs 1.
+        </InlineNotice>
+      )}
 
       <div className="field-sticky-actions">
         <button

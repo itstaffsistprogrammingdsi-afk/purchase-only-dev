@@ -20,7 +20,7 @@ import { backfillPhotoCopies, ensurePhotoCopy, summarizePhotoCopyStatuses } from
 import { sideLabel } from './photos'
 import { webUrl } from './runtime'
 import { listPhotosForItems, type LocalItem, type LocalVisit } from './store'
-import { ScreenHeader, formatDate, formatDateTime, formatMoney } from './ui'
+import { ScreenHeader, formatDateTime, formatMoney } from './ui'
 
 function dimensionsLabel(item: LocalItem) {
   if (item.diameterMm) return `⌀ ${formatCm(item.diameterMm)} cm`
@@ -276,7 +276,7 @@ export default function VisitDetail({
     <div className="field-screen">
       <ScreenHeader
         title={visit.name || 'Pembelian tanpa nama'}
-        subtitle={`${visit.batchNumber ?? 'Batch baru'} · ${visit.supplierName ?? 'Supplier baru'}`}
+        subtitle={visit.supplierName ?? 'Supplier baru'}
         onBack={onBack}
         action={
           readOnly ? undefined : (
@@ -307,14 +307,6 @@ export default function VisitDetail({
         </div>
         <dl className="field-summary-list">
           <div>
-            <dt>Invoice</dt>
-            <dd>{visit.supplierInvoiceNumber ?? '—'}</dd>
-          </div>
-          <div>
-            <dt>Tanggal invoice</dt>
-            <dd>{formatDate(visit.invoiceDate)}</dd>
-          </div>
-          <div>
             <dt>Mata uang</dt>
             <dd>
               {visit.currency}
@@ -323,7 +315,7 @@ export default function VisitDetail({
           </div>
           <div>
             <dt>Tujuan barang</dt>
-            <dd>{[visit.warehouseName, visit.divisionName].filter(Boolean).join(' · ') || '—'}</dd>
+            <dd>{[visit.warehouseName, visit.divisionName].filter(Boolean).join(' · ') || '-'}</dd>
           </div>
           <div>
             <dt>Terakhir diubah</dt>
@@ -610,7 +602,7 @@ export default function VisitDetail({
           <span className="field-count">
             {assessment
               ? `${assessment.checks.filter((check) => check.ready).length}/${assessment.checks.length}`
-              : '—'}
+              : '-'}
           </span>
         </summary>
         <div className="field-details__body">

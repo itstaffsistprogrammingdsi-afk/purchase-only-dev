@@ -230,14 +230,14 @@ export default function MasterDataRequestPanel({ search = '' }: { search?: strin
       title: 'Nama diusulkan',
       key: 'name',
       render: (_, row) => (
-        <span style={{ fontWeight: 500 }}>{String(row.payload?.name ?? '—')}</span>
+        <span style={{ fontWeight: 500 }}>{String(row.payload?.name ?? '-')}</span>
       ),
     },
     {
       title: 'Pemohon',
       key: 'requester',
       width: 150,
-      render: (_, row) => row.requester?.username ?? '—',
+      render: (_, row) => row.requester?.username ?? '-',
     },
     {
       title: 'Status',
@@ -294,7 +294,7 @@ export default function MasterDataRequestPanel({ search = '' }: { search?: strin
             <div className="data-card__head">
               <div className="data-card__identity">
                 <span className="data-card__eyebrow">Pengajuan master data</span>
-                <span className="data-card__title">{String(row.payload?.name ?? '—')}</span>
+                <span className="data-card__title">{String(row.payload?.name ?? '-')}</span>
                 <span className="data-card__subtitle">{typeLabel(row.requestType)}</span>
               </div>
               <StatusTag status={row.status} />
@@ -302,7 +302,7 @@ export default function MasterDataRequestPanel({ search = '' }: { search?: strin
             <div className="data-card__body">
               <div className="data-card__row">
                 <span className="label">Pemohon</span>
-                <span className="value">{row.requester?.username ?? '—'}</span>
+                <span className="value">{row.requester?.username ?? '-'}</span>
               </div>
               <div className="data-card__row">
                 <span className="label">Dibuat</span>
@@ -448,7 +448,7 @@ export default function MasterDataRequestPanel({ search = '' }: { search?: strin
       </Modal>
 
       <Modal
-        title={`Buat produk — ${String(creatingProduct?.payload?.name ?? 'pengajuan')}`}
+        title={`Buat produk - ${String(creatingProduct?.payload?.name ?? 'pengajuan')}`}
         open={Boolean(creatingProduct)}
         onCancel={() => setCreatingProduct(null)}
         onOk={() => productForm.submit()}

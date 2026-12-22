@@ -10,7 +10,7 @@ export default class PurchasePagesController {
   }
 
   async purchaseBatches({ inertia, bouncer }: HttpContext) {
-    await bouncer.with(PurchasePolicy).authorize('view')
+    await bouncer.with(PurchasePolicy).authorize('viewPurchaseDetail')
     return inertia.render('purchase-batches/index', {})
   }
 
@@ -20,7 +20,7 @@ export default class PurchasePagesController {
   }
 
   async purchaseDetail({ params, inertia, bouncer }: HttpContext) {
-    await bouncer.with(PurchasePolicy).authorize('view')
+    await bouncer.with(PurchasePolicy).authorize('viewPurchaseDetail')
     return inertia.render('purchase-batches/show', { purchaseId: params.id })
   }
 

@@ -100,14 +100,14 @@ export function InlineNotice({
 }
 
 export function formatDateTime(value: string | number | null | undefined) {
-  if (!value) return '—'
+  if (!value) return '-'
   const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return '—'
+  if (Number.isNaN(date.getTime())) return '-'
   return new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' }).format(date)
 }
 
 export function formatDate(value: string | null | undefined) {
-  if (!value) return '—'
+  if (!value) return '-'
   const date = new Date(`${value.slice(0, 10)}T00:00:00`)
   if (Number.isNaN(date.getTime())) return value
   return new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium' }).format(date)

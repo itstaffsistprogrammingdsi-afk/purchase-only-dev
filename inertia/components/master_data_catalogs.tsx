@@ -16,29 +16,29 @@ function useCatalog(path: string) {
 }
 
 function text(value: unknown) {
-  if (value === null || value === undefined || value === '') return '—'
+  if (value === null || value === undefined || value === '') return '-'
   return String(value)
 }
 
 function number(value: unknown, maximumFractionDigits = 0) {
-  if (value === null || value === undefined || value === '') return '—'
+  if (value === null || value === undefined || value === '') return '-'
   return formatNumber(Number(value), maximumFractionDigits)
 }
 
 function percent(value: unknown) {
-  if (value === null || value === undefined || value === '') return '—'
+  if (value === null || value === undefined || value === '') return '-'
   return `${formatNumber(Number(value), 2)}%`
 }
 
 function labeledPair(name: unknown, code: unknown) {
-  if (!name && !code) return '—'
+  if (!name && !code) return '-'
   return code ? `${text(name)} (${String(code)})` : text(name)
 }
 
 function itemReference(row: Row) {
   if (row.template_ref_name) return `Template: ${String(row.template_ref_name)}`
   if (row.parent_name) return `Induk: ${labeledPair(row.parent_name, row.parent_code)}`
-  return '—'
+  return '-'
 }
 
 function CatalogTable({
@@ -346,7 +346,7 @@ export function CalculationItemsPanel({ search }: { search: string }) {
       key: 'is_result',
       width: 100,
       align: 'center',
-      render: (value) => (value ? 'Ya' : '—'),
+      render: (value) => (value ? 'Ya' : '-'),
     },
     { title: 'Deskripsi', dataIndex: 'description', key: 'description', render: text },
   ]
@@ -395,7 +395,7 @@ export function CalculationItemsPanel({ search }: { search: string }) {
             </div>
             <div className="data-card__row">
               <span className="label">Hasil akhir</span>
-              <span className="value">{row.is_result ? 'Ya' : '—'}</span>
+              <span className="value">{row.is_result ? 'Ya' : '-'}</span>
             </div>
             <div className="data-card__row">
               <span className="label">Deskripsi</span>
@@ -410,7 +410,7 @@ export function CalculationItemsPanel({ search }: { search: string }) {
 
 export function CalculationOperandsPanel({ search }: { search: string }) {
   const reference = (row: Row) =>
-    row.operand_type === 'item' ? labeledPair(row.operand_ref_name, row.operand_ref_code) : '—'
+    row.operand_type === 'item' ? labeledPair(row.operand_ref_name, row.operand_ref_code) : '-'
 
   const columns: ColumnsType<Row> = [
     {

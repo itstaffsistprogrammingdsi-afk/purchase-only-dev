@@ -38,6 +38,7 @@ import {
 } from './photo_backup'
 import CameraCapture, { type CapturedImage } from './camera_capture'
 import { useConfirmDialog } from './confirm_dialog'
+import { SearchSelect } from './search_select'
 
 const SHAPES: ShapeKind[] = ['box', 'cylinder', 'sphere', 'irregular']
 const requirementLabels: Record<PhotoSideRequirement, string> = {
@@ -303,7 +304,7 @@ export default function PhotoGrid({
     async (knownStatus?: PhotoBackupStatus, removedPhotoId?: string, pendingPhotoId?: string) => {
       const rows = await listPhotos(itemId)
       setPhotos(rows)
-      onPhotosChanged?.(rows.length, false, shape)
+      onPhotosChanged?.(rows.length, rows.length > 0, shape)
       if (knownStatus) {
         setBackupStatuses((current) => ({ ...current, [knownStatus.photoId]: knownStatus }))
       } else if (removedPhotoId) {
@@ -379,7 +380,7 @@ export default function PhotoGrid({
           savedShape && SHAPES.includes(savedShape) ? savedShape : initialShapeRef.current
         setPhotos(rows)
         if (savedShape && SHAPES.includes(savedShape)) setShape(savedShape)
-        onPhotosChanged?.(rows.length, false, effectiveShape)
+        onPhotosChanged?.(rows.length, rows.length > 0, effectiveShape)
         void refreshBackupStatuses(rows).catch(() => undefined)
       })
       .catch(() => setError('Foto lokal tidak dapat dibaca.'))
@@ -416,7 +417,7 @@ export default function PhotoGrid({
   const backupsLoading = photos.length > 0 && photos.some((photo) => !backupStatuses[photo.id])
 
   useEffect(() => {
-    onPhotosChanged?.(photos.length, false, shape)
+    onPhotosChanged?.(photos.length, photos.length > 0, shape)
   }, [onPhotosChanged, photos.length, shape])
 
   function changeShape(next: ShapeKind) {
@@ -640,21 +641,16 @@ export default function PhotoGrid({
       )}
 
       <div className="field-photo-settings">
-        <label className="field-label photo-shape-row" htmlFor={`photo-shape-${itemId}`}>
-          Bentuk barang
-          <select
+        <div className="field-label photo-shape-row">
+          <span>Bentuk barang</span>
+          <SearchSelect
             id={`photo-shape-${itemId}`}
-            className="field-input"
             value={shape}
-            onChange={(event) => changeShape(event.target.value as ShapeKind)}
-          >
-            {SHAPES.map((option) => (
-              <option key={option} value={option}>
-                {shapeLabels[option]}
-              </option>
-            ))}
-          </select>
-        </label>
+            options={SHAPES.map((option) => ({ value: option, label: shapeLabels[option] }))}
+            onChange={(value) => changeShape(value as ShapeKind)}
+            ariaLabel="Bentuk barang"
+          />
+        </div>
 
         <details className="field-photo-more field-photo-target">
           <summary>Target ukur: {activeLabel} (ubah)</summary>

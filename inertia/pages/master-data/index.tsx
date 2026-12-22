@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import { Image, Select, Tabs } from 'antd'
-import { ImageIcon } from 'lucide-react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { App, Button, Form, Input, Modal, Image, Select, Tabs } from 'antd'
+import { ImageIcon, Plus } from 'lucide-react'
 import type { ColumnsType } from 'antd/es/table'
+import { usePage } from '@inertiajs/react'
 import Page from '~/components/page'
 import AppLayout from '~/layouts/app'
 import DataTable from '~/components/data_table'
@@ -20,7 +21,7 @@ import {
   PersonsPanel,
   SupplierContactsPanel,
 } from '~/components/master_data_catalogs'
-import { apiGet } from '~/lib/api'
+import { apiGet, apiSend } from '~/lib/api'
 import { useDebouncedValue, useMediaQuery } from '~/lib/hooks'
 
 type Row = Record<string, unknown> & { id: string }
@@ -118,7 +119,7 @@ function MasterTable({
     const needle = search.toLowerCase()
     return rows.filter((row) =>
       Object.values(row).some((value) =>
-        String(value ?? '')
+        (Array.isArray(value) ? JSON.stringify(value) : String(value ?? ''))
           .toLowerCase()
           .includes(needle)
       )
@@ -143,9 +144,16 @@ function MasterTable({
 }
 
 export default function MasterDataPage() {
+  const page = usePage()
+  const { message } = App.useApp()
+  const queryClient = useQueryClient()
+  const role = page.props.user?.role ?? ''
+  const canAddVariant = ['superadmin', 'procurement'].includes(role)
   const mobile = useMediaQuery('(max-width: 1023px)')
   const [activeTab, setActiveTab] = useState('products')
   const [search, setSearch] = useState('')
+  const [variantProduct, setVariantProduct] = useState<Row | null>(null)
+  const [variantForm] = Form.useForm<{ name: string; code?: string }>()
   const debouncedSearch = useDebouncedValue(search)
 
   const products = useMaster('products?include=images')
@@ -154,10 +162,40 @@ export default function MasterDataPage() {
   const types = useMaster('types')
   const units = useMaster('units')
 
+  const createVariant = useMutation({
+    mutationFn: ({
+      productId,
+      values,
+    }: {
+      productId: string
+      values: { name: string; code?: string }
+    }) => apiSend('POST', `/api/master/products/${productId}/variants`, values),
+    onSuccess: async () => {
+      message.success('Varian produk ditambahkan')
+      setVariantProduct(null)
+      variantForm.resetFields()
+      await queryClient.invalidateQueries({ queryKey: ['master-data', 'products?include=images'] })
+    },
+    onError: (error: Error) => message.error(error.message),
+  })
+
+  const productVariants = (row: Row) =>
+    Array.isArray(row.variants)
+      ? (row.variants as { id?: string; name: string; code?: string | null }[])
+      : []
+
+  function productVariantsText(row: Row) {
+    const variants = productVariants(row)
+    if (variants.length === 0) return '-'
+    return variants
+      .map((variant) => `${variant.name}${variant.code ? ` (${variant.code})` : ''}`)
+      .join(', ')
+  }
+
   const categoryName = (id: unknown) =>
-    String(categories.data?.find((row) => row.id === id)?.name ?? '—')
-  const typeName = (id: unknown) => String(types.data?.find((row) => row.id === id)?.name ?? '—')
-  const unitName = (id: unknown) => String(units.data?.find((row) => row.id === id)?.name ?? '—')
+    String(categories.data?.find((row) => row.id === id)?.name ?? '-')
+  const typeName = (id: unknown) => String(types.data?.find((row) => row.id === id)?.name ?? '-')
+  const unitName = (id: unknown) => String(units.data?.find((row) => row.id === id)?.name ?? '-')
 
   const productColumns: ColumnsType<Row> = [
     {
@@ -171,8 +209,8 @@ export default function MasterDataPage() {
             <ProductImage path={row.side_image_path} label="samping" />
           </div>
           <div className="product-cell__text">
-            <span className="product-cell__name">{String(row.name ?? '—')}</span>
-            <span className="product-cell__meta">{String(row.code ?? '—')}</span>
+            <span className="product-cell__name">{String(row.name ?? '-')}</span>
+            <span className="product-cell__meta">{String(row.code ?? '-')}</span>
           </div>
         </div>
       ),
@@ -196,6 +234,29 @@ export default function MasterDataPage() {
       render: (_, row) => unitName(row.unit_id),
     },
     {
+      title: 'Varian',
+      key: 'variants',
+      width: 220,
+      render: (_, row) => (
+        <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 4 }}>
+          <span className="muted">{productVariantsText(row)}</span>
+          {canAddVariant && (
+            <Button
+              size="small"
+              type="link"
+              icon={<Plus size={14} />}
+              onClick={() => {
+                variantForm.resetFields()
+                setVariantProduct(row)
+              }}
+            >
+              Tambah
+            </Button>
+          )}
+        </div>
+      ),
+    },
+    {
       title: 'Bentuk & dimensi',
       key: 'shape_dimensions',
       width: 200,
@@ -206,7 +267,7 @@ export default function MasterDataPage() {
       dataIndex: 'allocation',
       key: 'allocation',
       width: 130,
-      render: (value) => value ?? '—',
+      render: (value) => value ?? '-',
     },
     {
       title: 'CBM / unit',
@@ -233,30 +294,30 @@ export default function MasterDataPage() {
       width: 240,
       render: (_, row) => (
         <div className="product-cell__text">
-          <span className="product-cell__name">{String(row.name ?? '—')}</span>
-          <span className="product-cell__meta">{String(row.code ?? '—')}</span>
+          <span className="product-cell__name">{String(row.name ?? '-')}</span>
+          <span className="product-cell__meta">{String(row.code ?? '-')}</span>
         </div>
       ),
     },
-    { title: 'Kota', dataIndex: 'city', key: 'city', width: 140, render: (value) => value ?? '—' },
+    { title: 'Kota', dataIndex: 'city', key: 'city', width: 140, render: (value) => value ?? '-' },
     {
       title: 'Mata uang',
       dataIndex: 'currency',
       key: 'currency',
       width: 100,
-      render: (value) => value ?? '—',
+      render: (value) => value ?? '-',
     },
     {
       title: 'Alamat',
       dataIndex: 'address',
       key: 'address',
-      render: (value) => value ?? '—',
+      render: (value) => value ?? '-',
     },
     {
       title: 'Deskripsi',
       dataIndex: 'description',
       key: 'description',
-      render: (value) => value ?? '—',
+      render: (value) => value ?? '-',
     },
   ]
 
@@ -266,13 +327,13 @@ export default function MasterDataPage() {
       dataIndex: 'code',
       key: 'code',
       width: 180,
-      render: (value) => value ?? '—',
+      render: (value) => value ?? '-',
     },
     {
       title: 'Nama',
       dataIndex: 'name',
       key: 'name',
-      render: (value) => value ?? '—',
+      render: (value) => value ?? '-',
     },
   ]
 
@@ -294,8 +355,8 @@ export default function MasterDataPage() {
               <div className="data-card__head">
                 <div className="data-card__identity">
                   <span className="data-card__eyebrow">Produk</span>
-                  <span className="data-card__title">{String(row.name ?? '—')}</span>
-                  <span className="data-card__subtitle">{String(row.code ?? '—')}</span>
+                  <span className="data-card__title">{String(row.name ?? '-')}</span>
+                  <span className="data-card__subtitle">{String(row.code ?? '-')}</span>
                 </div>
                 <div className="product-thumbs">
                   <ProductImage path={row.front_image_path} label="depan" />
@@ -316,6 +377,25 @@ export default function MasterDataPage() {
                 <div className="data-card__row">
                   <span className="label">Bentuk & dimensi</span>
                   <span className="value">{productShapeSummary(row)}</span>
+                </div>
+                <div className="data-card__row">
+                  <span className="label">Varian</span>
+                  <span className="value">
+                    {productVariantsText(row)}
+                    {canAddVariant && (
+                      <Button
+                        size="small"
+                        type="link"
+                        icon={<Plus size={14} />}
+                        onClick={() => {
+                          variantForm.resetFields()
+                          setVariantProduct(row)
+                        }}
+                      >
+                        Tambah varian
+                      </Button>
+                    )}
+                  </span>
                 </div>
                 <div className="data-card__row">
                   <span className="label">CBM per unit</span>
@@ -349,8 +429,8 @@ export default function MasterDataPage() {
               <div className="data-card__head">
                 <div className="data-card__identity">
                   <span className="data-card__eyebrow">Kategori produk</span>
-                  <span className="data-card__title">{String(row.name ?? '—')}</span>
-                  <span className="data-card__subtitle">{String(row.code ?? '—')}</span>
+                  <span className="data-card__title">{String(row.name ?? '-')}</span>
+                  <span className="data-card__subtitle">{String(row.code ?? '-')}</span>
                 </div>
               </div>
             </>
@@ -404,22 +484,22 @@ export default function MasterDataPage() {
               <div className="data-card__head">
                 <div className="data-card__identity">
                   <span className="data-card__eyebrow">Supplier</span>
-                  <span className="data-card__title">{String(row.name ?? '—')}</span>
-                  <span className="data-card__subtitle">{String(row.code ?? '—')}</span>
+                  <span className="data-card__title">{String(row.name ?? '-')}</span>
+                  <span className="data-card__subtitle">{String(row.code ?? '-')}</span>
                 </div>
               </div>
               <div className="data-card__body">
                 <div className="data-card__row">
                   <span className="label">Kota</span>
-                  <span className="value">{String(row.city ?? '—')}</span>
+                  <span className="value">{String(row.city ?? '-')}</span>
                 </div>
                 <div className="data-card__row">
                   <span className="label">Mata uang</span>
-                  <span className="value">{String(row.currency ?? '—')}</span>
+                  <span className="value">{String(row.currency ?? '-')}</span>
                 </div>
                 <div className="data-card__row">
                   <span className="label">Alamat</span>
-                  <span className="value">{String(row.address ?? '—')}</span>
+                  <span className="value">{String(row.address ?? '-')}</span>
                 </div>
               </div>
             </>
@@ -460,7 +540,7 @@ export default function MasterDataPage() {
     <Page
       wide
       title="Master data"
-      description="Produk, kontak supplier, lokasi, person, dan kalkulasi HPP tetap read-only. Supplier baru dapat ditambahkan langsung saat membuat pembelian. Divisi, tipe produk, satuan, dan gudang dikelola langsung di sini; perubahan master lain diajukan lewat pengajuan."
+      description="Kelola data referensi purchase. Divisi, tipe produk, satuan, dan gudang bisa diubah langsung; produk, supplier, dan referensi lain diperbarui lewat tab Pengajuan."
     >
       <FilterBar
         search={search}
@@ -497,6 +577,38 @@ export default function MasterDataPage() {
           items={tabs}
         />
       )}
+      <Modal
+        title={`Tambah varian${variantProduct ? ` - ${String(variantProduct.name ?? '')}` : ''}`}
+        open={Boolean(variantProduct)}
+        onCancel={() => setVariantProduct(null)}
+        onOk={() => variantForm.submit()}
+        okText="Simpan varian"
+        cancelText="Batal"
+        confirmLoading={createVariant.isPending}
+        destroyOnHidden
+        width={480}
+        className="app-modal"
+      >
+        <Form
+          form={variantForm}
+          layout="vertical"
+          onFinish={(values) => {
+            if (!variantProduct) return
+            createVariant.mutate({ productId: variantProduct.id, values })
+          }}
+        >
+          <Form.Item
+            name="name"
+            label="Nama varian"
+            rules={[{ required: true, message: 'Isi nama varian.' }]}
+          >
+            <Input maxLength={120} placeholder="Contoh: Merah" />
+          </Form.Item>
+          <Form.Item name="code" label="Kode varian (opsional)">
+            <Input maxLength={120} placeholder="Contoh: MERAH" />
+          </Form.Item>
+        </Form>
+      </Modal>
     </Page>
   )
 }

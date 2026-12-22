@@ -46,7 +46,7 @@ export function itemDisplayName(
 ) {
   const base = (name ?? '').trim() || 'Barang baru'
   const variant = (variantName ?? '').trim()
-  return variant ? `${base} — ${variant}` : base
+  return variant ? `${base} - ${variant}` : base
 }
 
 /**

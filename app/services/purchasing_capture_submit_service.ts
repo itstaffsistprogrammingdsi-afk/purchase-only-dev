@@ -201,18 +201,21 @@ export default class PurchasingCaptureSubmitService {
       if (!visit.supplier_id && !visit.supplier_name) {
         blockers.push({ type: 'header', message: 'Supplier wajib diisi.' })
       }
-      if (!visit.supplier_invoice_number) {
-        blockers.push({ type: 'header', message: 'Nomor invoice supplier wajib diisi.' })
+      const isImport = String(visit.purchase_type || 'local') === 'import'
+      const currency = isImport
+        ? String(visit.currency || '')
+            .trim()
+            .toUpperCase()
+        : 'IDR'
+      const exchangeRate = isImport ? number(visit.exchange_rate) : 1
+      if (isImport && !currency) {
+        blockers.push({ type: 'header', message: 'Mata uang wajib diisi untuk pembelian impor.' })
       }
-      const currency = String(visit.currency || '')
-        .trim()
-        .toUpperCase()
-      const exchangeRate = number(visit.exchange_rate)
-      if (!currency) {
-        blockers.push({ type: 'header', message: 'Mata uang wajib diisi.' })
-      }
-      if (!exchangeRate || exchangeRate <= 0) {
-        blockers.push({ type: 'header', message: 'Kurs wajib diisi dan harus lebih dari 0.' })
+      if (isImport && (!exchangeRate || exchangeRate <= 0)) {
+        blockers.push({
+          type: 'header',
+          message: 'Kurs wajib diisi dan harus lebih dari 0 untuk pembelian impor.',
+        })
       }
       if (items.length === 0) {
         blockers.push({ type: 'item', message: 'Minimal satu barang diperlukan.' })
@@ -609,17 +612,19 @@ export default class PurchasingCaptureSubmitService {
     const existing = await trx.from('purchase_batches').where('batch_number', batchNumber).first()
     if (existing) return existing
 
+    const isImport = visit.purchase_type === 'import'
     const created = await CompatibilityBridgeService.createBatch(
       actor,
       {
         batchNumber,
-        purchaseType: visit.purchase_type === 'import' ? PurchaseType.import : PurchaseType.local,
+        purchaseType: isImport ? PurchaseType.import : PurchaseType.local,
         countries: Array.isArray(visit.countries) ? visit.countries.map(String) : [],
         departureDate: dateOnly(visit.departure_date) ?? undefined,
-        exchangeRate:
-          visit.exchange_rate === null || visit.exchange_rate === undefined
+        exchangeRate: isImport
+          ? visit.exchange_rate === null || visit.exchange_rate === undefined
             ? undefined
-            : Number(visit.exchange_rate),
+            : Number(visit.exchange_rate)
+          : 1,
         targetCbm:
           visit.target_cbm === null || visit.target_cbm === undefined
             ? undefined
@@ -653,7 +658,12 @@ export default class PurchasingCaptureSubmitService {
         name,
         city: visit.supplier_city ? String(visit.supplier_city) : undefined,
         address: visit.supplier_address ? String(visit.supplier_address) : undefined,
-        currency: visit.currency ? String(visit.currency) : undefined,
+        currency:
+          visit.purchase_type === 'import'
+            ? visit.currency
+              ? String(visit.currency)
+              : undefined
+            : 'IDR',
       },
       trx
     )
@@ -666,24 +676,27 @@ export default class PurchasingCaptureSubmitService {
     trx: QueryClientContract
   ) {
     const purchaseId = crypto.randomUUID()
+    const purchaseType =
+      (batch?.purchase_type ?? visit.purchase_type) === 'import'
+        ? PurchaseType.import
+        : PurchaseType.local
+    const isImport = purchaseType === PurchaseType.import
     const [purchase] = await trx
       .table('supplier_purchases')
       .insert({
         id: purchaseId,
         internal_number: SupplierPurchaseService.generateInternalNumber(),
-        purchase_type:
-          (batch?.purchase_type ?? visit.purchase_type) === 'import'
-            ? PurchaseType.import
-            : PurchaseType.local,
+        purchase_type: purchaseType,
         purchase_batch_id: batch?.id ?? null,
         supplier_id: supplier.id,
-        supplier_invoice_number: visit.supplier_invoice_number,
+        supplier_invoice_number: visit.supplier_invoice_number || null,
         invoice_date: dateOnly(visit.invoice_date),
-        currency: String(visit.currency || 'IDR').toUpperCase(),
-        exchange_rate:
-          visit.exchange_rate === null || visit.exchange_rate === undefined
-            ? null
-            : Number(visit.exchange_rate),
+        currency: isImport ? String(visit.currency || 'IDR').toUpperCase() : 'IDR',
+        exchange_rate: isImport
+          ? visit.exchange_rate === null || visit.exchange_rate === undefined
+            ? 1
+            : Number(visit.exchange_rate)
+          : 1,
         due_date: dateOnly(visit.due_date),
         status: 'draft',
         workflow_status: 'draft',

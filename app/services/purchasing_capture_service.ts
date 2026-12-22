@@ -791,21 +791,31 @@ export default class PurchasingCaptureService {
           code: variant.code ? String(variant.code) : null,
         }
       } else if (variantNameInput && productId) {
-        // Varian baru yang diketik saat pembelian dipelajari ke master agar
-        // tersedia di dropdown perangkat lain setelah sinkronisasi.
+        // Varian yang diketik saat pembelian dipelajari ke master. Cari dulu
+        // varian yang sudah ada (nama/kode, case-insensitive) agar tidak
+        // membuat varian duplikat saat pengguna mengetik ulang varian lama.
+        const cleanName = variantNameInput.trim()
+        const cleanCode = variantCodeInput?.trim() || null
         let variant = await trx
           .from('product_variants')
           .where('product_id', productId)
-          .where('name', variantNameInput)
+          .whereRaw('lower(name) = ?', [cleanName.toLowerCase()])
           .first()
+        if (!variant && cleanCode) {
+          variant = await trx
+            .from('product_variants')
+            .where('product_id', productId)
+            .whereRaw('lower(code) = ?', [cleanCode.toLowerCase()])
+            .first()
+        }
         if (!variant) {
           const [inserted] = await trx
             .table('product_variants')
             .insert({
               id: crypto.randomUUID(),
               product_id: productId,
-              name: variantNameInput,
-              code: variantCodeInput,
+              name: cleanName,
+              code: cleanCode,
               created_at: new Date(),
               updated_at: new Date(),
             })
@@ -817,14 +827,14 @@ export default class PurchasingCaptureService {
             (await trx
               .from('product_variants')
               .where('product_id', productId)
-              .where('name', variantNameInput)
+              .whereRaw('lower(name) = ?', [cleanName.toLowerCase()])
               .first())
         }
         if (variant) {
           resolvedVariant = {
             id: String(variant.id),
-            name: variantNameInput,
-            code: variantCodeInput ?? (variant.code ? String(variant.code) : null),
+            name: String(variant.name),
+            code: variant.code ? String(variant.code) : cleanCode,
           }
         }
       }

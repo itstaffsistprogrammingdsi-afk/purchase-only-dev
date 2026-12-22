@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Alert,
   App,
@@ -16,10 +16,11 @@ import {
   Table,
 } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
+import dayjs from 'dayjs'
 import type { Dayjs } from 'dayjs'
-import { ArrowRight, Plus, Smartphone, Trash2 } from 'lucide-react'
+import { ArrowRight, Pencil, Plus, Ruler, Smartphone, Trash2 } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { usePage } from '@inertiajs/react'
+import { router, usePage } from '@inertiajs/react'
 import Page from '~/components/page'
 import AppLayout from '~/layouts/app'
 import DataTable from '~/components/data_table'
@@ -41,6 +42,7 @@ import {
 import { useDebouncedValue, useMediaQuery } from '~/lib/hooks'
 import { focusFirstError } from '~/lib/forms'
 import { localDraftSummaries, type VisitDraftSummary } from '~/offline/store'
+import { pickDefaultDivision, pickDefaultWarehouse } from '@shared/purchase_destination'
 
 type Option = {
   id: string
@@ -61,6 +63,8 @@ type SupplierPurchaseRow = {
   totalPaid: string
   supplierInvoiceNumber: string | null
   invoiceDate: string | null
+  dueDate?: string | null
+  additionalNote?: string | null
   createdAt: string
   supplier?: { name: string } | null
   batch?: { batchNumber: string } | null
@@ -71,6 +75,24 @@ type DraftItem = {
   qty: number
   pricePerUnit: string
   product?: { name: string; code: string | null } | null
+  variant?: { name: string; code?: string | null } | null
+  variantName?: string | null
+  variantCode?: string | null
+  purchaseRequestItem?: {
+    id: string
+    approvedQty?: string | null
+    fulfilledQty?: string | null
+    purchaseRequest?: { requestNumber?: string | null } | null
+  } | null
+}
+
+type DetailMeasurement = {
+  lengthMm: string | number | null
+  widthMm: string | number | null
+  heightMm: string | number | null
+  diameterMm: string | number | null
+  cbmPerUnit: string | number | null
+  method?: string | null
 }
 
 type DetailRow = {
@@ -78,7 +100,26 @@ type DetailRow = {
   qty: number
   code: string | null
   totalPrice: string | null
+  cbmPerUnit?: string | number | null
+  totalCbm?: string | number | null
+  measurementStatus?: 'pending' | 'completed' | 'not_required' | null
+  measurement?: DetailMeasurement | null
+  measurements?: DetailMeasurement[]
   product?: { name: string } | null
+  variant?: { name: string; code?: string | null } | null
+  variantName?: string | null
+  variantCode?: string | null
+}
+
+type FulfillableRequestItem = {
+  id: string
+  productId: string
+  variantId: string | null
+  approvedQty: string
+  fulfilledQty?: string | null
+  product?: { name: string; code: string | null } | null
+  variant?: { name: string; code?: string | null } | null
+  purchaseRequest?: { requestNumber?: string | null } | null
 }
 
 type SupplierPurchaseDetail = SupplierPurchaseRow & {
@@ -114,6 +155,13 @@ type CreateFormValues = {
   notes?: string
 }
 
+type InfoFormValues = {
+  supplierInvoiceNumber?: string
+  invoiceDate?: Dayjs
+  dueDate?: Dayjs
+  notes?: string
+}
+
 type SupplierFormValues = {
   name: string
   code?: string
@@ -138,6 +186,39 @@ const statusOptions = [
   { value: 'cancelled', label: 'Dibatalkan' },
 ]
 
+function variantLabel(
+  variant?: { name: string; code?: string | null } | null,
+  variantName?: string | null,
+  variantCode?: string | null
+) {
+  const name = variant?.name ?? variantName
+  if (!name) return null
+  const code = variant?.code ?? variantCode
+  return code ? `${name} (${code})` : name
+}
+
+function measurementSummary(measurement?: DetailMeasurement | null) {
+  if (!measurement) return null
+  const parts: string[] = []
+  const formatMm = (value: string | number | null) => {
+    const parsed = Number(value)
+    return Number.isFinite(parsed) && parsed > 0 ? `${Math.round(parsed * 10) / 10}` : null
+  }
+  const length = formatMm(measurement.lengthMm)
+  const width = formatMm(measurement.widthMm)
+  const height = formatMm(measurement.heightMm)
+  const diameter = formatMm(measurement.diameterMm)
+  if (length && width && height) parts.push(`${length} × ${width} × ${height} mm`)
+  else if (diameter && height) parts.push(`⌀ ${diameter} × ${height} mm`)
+  else if (diameter) parts.push(`⌀ ${diameter} mm`)
+  else if (length || width || height) {
+    parts.push([length, width, height].filter(Boolean).join(' × ') + ' mm')
+  }
+  const cbm = Number(measurement.cbmPerUnit ?? 0)
+  if (cbm > 0) parts.push(`CBM ${cbm.toFixed(6)}`)
+  return parts.join(' · ') || null
+}
+
 export default function SupplierPurchasesPage() {
   const { message } = App.useApp()
   const confirm = useConfirmAction()
@@ -153,6 +234,7 @@ export default function SupplierPurchasesPage() {
   const [supplierOpen, setSupplierOpen] = useState(false)
   const [productOpen, setProductOpen] = useState(false)
   const [variantOpen, setVariantOpen] = useState(false)
+  const [infoOpen, setInfoOpen] = useState(false)
   const [supplierSelectOpen, setSupplierSelectOpen] = useState(false)
   const [productSelectOpen, setProductSelectOpen] = useState(false)
   const productImageInputRef = useRef<HTMLInputElement>(null)
@@ -166,11 +248,17 @@ export default function SupplierPurchasesPage() {
   const debouncedSupplierSearch = useDebouncedValue(supplierSearch)
   const debouncedProductSearch = useDebouncedValue(productSearch)
   const [form] = Form.useForm<CreateFormValues>()
+  const purchaseType = Form.useWatch('purchaseType', form)
+  const [rateHint, setRateHint] = useState(
+    'Terisi otomatis saat online setelah memilih mata uang; bisa diedit manual.'
+  )
   const [supplierForm] = Form.useForm<SupplierFormValues>()
   const [productForm] = Form.useForm<ProductFormValues>()
   const [variantForm] = Form.useForm<VariantFormValues>()
+  const [infoForm] = Form.useForm<InfoFormValues>()
   const [itemForm] = Form.useForm()
   const selectedProductId = Form.useWatch('productId', itemForm) as string | undefined
+  const selectedVariantId = Form.useWatch('variantId', itemForm) as string | undefined
 
   const purchases = useQuery({
     queryKey: ['supplier-purchases'],
@@ -212,15 +300,34 @@ export default function SupplierPurchasesPage() {
     queryKey: ['master', 'divisions'],
     queryFn: () => apiGet<Option[]>('/api/master/divisions'),
   })
+  const defaultWarehouse = useMemo(
+    () => pickDefaultWarehouse(warehouses.data ?? []),
+    [warehouses.data]
+  )
+  const defaultDivision = useMemo(() => pickDefaultDivision(divisions.data ?? []), [divisions.data])
 
   const detail = useQuery({
     queryKey: ['supplier-purchase', selectedId],
     queryFn: () => apiGet<SupplierPurchaseDetail>(`/api/supplier-purchases/${selectedId}`),
     enabled: Boolean(selectedId),
   })
+  const fulfillableRequestItems = useQuery({
+    queryKey: ['purchase-request-items', 'fulfillable'],
+    queryFn: () => apiGet<FulfillableRequestItem[]>('/api/purchase-requests/items/fulfillable'),
+    enabled: Boolean(selectedId),
+  })
+  const matchingRequestItems = useMemo(() => {
+    if (!selectedProductId) return []
+    return (fulfillableRequestItems.data ?? []).filter((row) => {
+      if (row.productId !== selectedProductId) return false
+      if ((row.variantId ?? null) !== (selectedVariantId ?? null)) return false
+      return Number(row.approvedQty) - Number(row.fulfilledQty ?? 0) > 0
+    })
+  }, [fulfillableRequestItems.data, selectedProductId, selectedVariantId])
 
   const refresh = async () => {
     await queryClient.invalidateQueries({ queryKey: ['supplier-purchases'] })
+    await queryClient.invalidateQueries({ queryKey: ['purchase-request-items', 'fulfillable'] })
     if (selectedId) {
       await queryClient.invalidateQueries({ queryKey: ['supplier-purchase', selectedId] })
     }
@@ -241,6 +348,32 @@ export default function SupplierPurchasesPage() {
     },
     onError: (error: Error) => message.error(error.message),
   })
+
+  const updateInfo = useMutation({
+    mutationFn: (values: InfoFormValues) =>
+      apiSend('PUT', `/api/supplier-purchases/${selectedId}/info`, {
+        supplierInvoiceNumber: values.supplierInvoiceNumber ?? '',
+        invoiceDate: values.invoiceDate?.format('YYYY-MM-DD') ?? '',
+        dueDate: values.dueDate?.format('YYYY-MM-DD') ?? '',
+        notes: values.notes ?? '',
+      }),
+    onSuccess: async () => {
+      message.success('Invoice & catatan diperbarui')
+      setInfoOpen(false)
+      await refresh()
+    },
+    onError: (error: Error) => message.error(error.message),
+  })
+
+  useEffect(() => {
+    if (!infoOpen || !detail.data) return
+    infoForm.setFieldsValue({
+      supplierInvoiceNumber: detail.data.supplierInvoiceNumber ?? '',
+      invoiceDate: detail.data.invoiceDate ? dayjs(detail.data.invoiceDate) : undefined,
+      dueDate: detail.data.dueDate ? dayjs(detail.data.dueDate) : undefined,
+      notes: detail.data.additionalNote ?? '',
+    })
+  }, [infoOpen, detail.data, infoForm])
 
   const createSupplier = useMutation({
     mutationFn: (values: SupplierFormValues) =>
@@ -271,7 +404,11 @@ export default function SupplierPurchasesPage() {
         return next.sort((a, b) => a.name.localeCompare(b.name, 'id'))
       })
       await queryClient.invalidateQueries({ queryKey: ['master', 'products'] })
-      itemForm.setFieldsValue({ productId: product.id, variantId: product.variant?.id })
+      itemForm.setFieldsValue({
+        productId: product.id,
+        variantId: product.variant?.id,
+        purchaseRequestItemId: undefined,
+      })
       setProductOpen(false)
       productForm.resetFields()
       setProductSearch(product.name)
@@ -284,7 +421,7 @@ export default function SupplierPurchasesPage() {
     mutationFn: (values: VariantFormValues) =>
       apiSend<Option>('POST', `/api/master/products/${selectedProductId}/variants`, values),
     onSuccess: async (variant) => {
-      itemForm.setFieldValue('variantId', variant.id)
+      itemForm.setFieldsValue({ variantId: variant.id, purchaseRequestItemId: undefined })
       setVariantOpen(false)
       variantForm.resetFields()
       await queryClient.invalidateQueries({ queryKey: ['master', 'products'] })
@@ -292,6 +429,53 @@ export default function SupplierPurchasesPage() {
     },
     onError: (error: Error) => message.error(error.message),
   })
+
+  async function autoFillSupplierRate(currency: string) {
+    const code = currency.trim().toUpperCase()
+    if (code === 'IDR') {
+      setRateHint('Untuk IDR kurs = 1.')
+      return
+    }
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      setRateHint('Sedang offline. Isi kurs manual; kurs otomatis tersedia saat online.')
+      return
+    }
+    setRateHint(`Mengambil kurs ${code} → IDR otomatis…`)
+    try {
+      const response = await fetch(`/api/exchange-rate?from=${encodeURIComponent(code)}&to=IDR`, {
+        headers: { Accept: 'application/json' },
+        cache: 'no-store',
+      })
+      const payload = (await response.json().catch(() => ({}))) as {
+        rate?: unknown
+        source?: unknown
+        error?: unknown
+      }
+      if (!response.ok) {
+        throw new Error(
+          payload.error ? String(payload.error) : 'Kurs otomatis gagal diambil. Isi kurs manual.'
+        )
+      }
+      const rate = Number(payload.rate)
+      if (!Number.isFinite(rate) || rate <= 0) {
+        throw new Error('Kurs otomatis tidak valid. Isi kurs manual.')
+      }
+      form.setFieldValue('exchangeRate', Math.round(rate * 10000) / 10000)
+      setRateHint(
+        `Kurs otomatis 1 ${code} = ${new Intl.NumberFormat('id-ID', {
+          maximumFractionDigits: 4,
+        }).format(
+          rate
+        )} IDR (${payload.source ? String(payload.source) : 'online'}). Bisa diedit manual.`
+      )
+    } catch (error) {
+      setRateHint(
+        error instanceof Error && error.message
+          ? `${error.message} Isi kurs manual.`
+          : 'Kurs otomatis gagal diambil. Isi kurs manual.'
+      )
+    }
+  }
 
   async function searchProductByImage(file: File) {
     try {
@@ -310,7 +494,11 @@ export default function SupplierPurchasesPage() {
         message.info('Tidak ada produk yang mirip dengan foto tersebut.')
         return
       }
-      itemForm.setFieldsValue({ productId: match.productId, variantId: undefined })
+      itemForm.setFieldsValue({
+        productId: match.productId,
+        variantId: undefined,
+        purchaseRequestItemId: undefined,
+      })
       setProductSearch(match.name)
       setProductSelectOpen(false)
       message.success(`Produk ditemukan: ${match.name}`)
@@ -323,7 +511,11 @@ export default function SupplierPurchasesPage() {
 
   const addItem = useMutation({
     mutationFn: (values: Record<string, unknown>) =>
-      apiSend('POST', `/api/supplier-purchases/${selectedId}/items`, values),
+      apiSend('POST', `/api/supplier-purchases/${selectedId}/items`, {
+        ...values,
+        targetWarehouseId: values.targetWarehouseId ?? defaultWarehouse?.id,
+        targetDivisionId: values.targetDivisionId ?? defaultDivision?.id,
+      }),
     onSuccess: async () => {
       message.success('Item ditambahkan')
       itemForm.resetFields()
@@ -381,7 +573,7 @@ export default function SupplierPurchasesPage() {
       title: 'Batch',
       key: 'batch',
       width: 170,
-      render: (_, row) => row.batch?.batchNumber ?? <span className="muted">—</span>,
+      render: (_, row) => row.batch?.batchNumber ?? <span className="muted">Langsung</span>,
     },
     {
       title: 'Supplier',
@@ -397,7 +589,7 @@ export default function SupplierPurchasesPage() {
         value ? (
           <span className="tabular">{formatDate(value)}</span>
         ) : (
-          <span className="muted">—</span>
+          <span className="muted">-</span>
         ),
     },
     {
@@ -446,7 +638,19 @@ export default function SupplierPurchasesPage() {
     {
       title: 'Produk',
       key: 'product',
-      render: (_, row) => row.product?.name ?? '-',
+      render: (_, row) => {
+        const variant = variantLabel(row.variant, row.variantName, row.variantCode)
+        const requestNumber = row.purchaseRequestItem?.purchaseRequest?.requestNumber
+        return (
+          <div className="product-cell__text">
+            <span className="product-cell__name">{row.product?.name ?? '-'}</span>
+            {variant && <span className="product-cell__meta">Varian: {variant}</span>}
+            {requestNumber && (
+              <span className="product-cell__meta">Purchase request: {requestNumber}</span>
+            )}
+          </div>
+        )
+      },
     },
     {
       title: 'Qty',
@@ -496,7 +700,15 @@ export default function SupplierPurchasesPage() {
     {
       title: 'Produk',
       key: 'product',
-      render: (_, row) => row.product?.name ?? '-',
+      render: (_, row) => {
+        const variant = variantLabel(row.variant, row.variantName, row.variantCode)
+        return (
+          <div className="product-cell__text">
+            <span className="product-cell__name">{row.product?.name ?? '-'}</span>
+            {variant && <span className="product-cell__meta">Varian: {variant}</span>}
+          </div>
+        )
+      },
     },
     {
       title: 'Qty',
@@ -507,11 +719,34 @@ export default function SupplierPurchasesPage() {
       render: (value: number) => <span className="tabular">{formatQuantity(value)}</span>,
     },
     {
+      title: 'Pengukuran gudang',
+      key: 'measurement',
+      width: 190,
+      render: (_, row) => {
+        const measurement = row.measurement ?? row.measurements?.[0] ?? null
+        if (row.measurementStatus === 'completed' && measurement) {
+          return (
+            <div className="product-cell__text">
+              <span className="product-cell__name">Selesai</span>
+              <span className="product-cell__meta">
+                {measurementSummary(measurement) ?? 'Tersimpan'}
+              </span>
+            </div>
+          )
+        }
+        return (
+          <span className="muted">
+            {row.measurementStatus === 'not_required' ? 'Tidak perlu' : 'Belum diukur'}
+          </span>
+        )
+      },
+    },
+    {
       title: 'Kode detail',
       dataIndex: 'code',
       key: 'code',
       width: 150,
-      render: (value: string | null) => value ?? '—',
+      render: (value: string | null) => value ?? '-',
     },
     {
       title: 'Total',
@@ -543,14 +778,16 @@ export default function SupplierPurchasesPage() {
           </span>
           <h2>Pembelian tanpa jaringan</h2>
           <p>
-            Buat batch, supplier, item, dan foto barang di perangkat. Draft tetap tersimpan saat
+            Buat pembelian, supplier, item, dan foto barang di perangkat. Draft tetap tersimpan saat
             aplikasi ditutup dan bisa dilanjutkan nanti.
           </p>
         </div>
         <div className="field-purchase-actions">
-          <Button type="primary" icon={<Plus size={16} />} onClick={() => openField('/new')}>
-            Buat baru
-          </Button>
+          {draftCount > 0 && (
+            <Button type="primary" icon={<Plus size={16} />} onClick={() => openField('/new')}>
+              Buat baru
+            </Button>
+          )}
           <Button onClick={() => openField('/')}>Buka mode offline</Button>
         </div>
       </div>
@@ -584,9 +821,7 @@ export default function SupplierPurchasesPage() {
             >
               <span className="field-draft-row__main">
                 <strong>{draft.name || 'Kunjungan tanpa nama'}</strong>
-                <span>
-                  {draft.batchNumber ?? 'Batch baru'} · {draft.supplierName ?? 'Supplier baru'}
-                </span>
+                <span>{draft.supplierName ?? 'Supplier baru'}</span>
                 <span>
                   {draft.itemCount} item · {draft.photoCount} foto ·{' '}
                   {formatDateTime(new Date(draft.updatedAt).toISOString())}
@@ -671,7 +906,7 @@ export default function SupplierPurchasesPage() {
           <FilterBar
             search={search}
             onSearchChange={setSearch}
-            searchPlaceholder="Cari nomor, supplier, atau batch"
+            searchPlaceholder="Cari nomor, supplier, atau invoice"
             activeCount={(search ? 1 : 0) + (statusFilter ? 1 : 0)}
             onReset={() => setStatusFilter(undefined)}
             filters={
@@ -696,7 +931,7 @@ export default function SupplierPurchasesPage() {
             onRetry={() => purchases.refetch()}
             isFiltered={Boolean(search.trim() || statusFilter)}
             emptyTitle="Belum ada pembelian supplier"
-            emptyDescription="Mulai draft pembelian, tambahkan item, lalu finalisasi setelah destination lengkap."
+            emptyDescription="Mulai draft pembelian, tambahkan item, lalu finalisasi setelah data lengkap."
             emptyAction={
               <Button type="primary" icon={<Plus size={16} />} onClick={() => setCreateOpen(true)}>
                 Buat pembelian pertama
@@ -714,8 +949,8 @@ export default function SupplierPurchasesPage() {
                 </div>
                 <div className="data-card__body">
                   <div className="data-card__row">
-                    <span className="label">Batch</span>
-                    <span className="value">{row.batch?.batchNumber ?? '—'}</span>
+                    <span className="label">Batch / keberangkatan</span>
+                    <span className="value">{row.batch?.batchNumber ?? 'Langsung'}</span>
                   </div>
                   <div className="data-card__row">
                     <span className="label">Total</span>
@@ -724,7 +959,7 @@ export default function SupplierPurchasesPage() {
                   <div className="data-card__row">
                     <span className="label">Tgl invoice</span>
                     <span className="value">
-                      {row.invoiceDate ? formatDate(row.invoiceDate) : '—'}
+                      {row.invoiceDate ? formatDate(row.invoiceDate) : '-'}
                     </span>
                   </div>
                   <div className="data-card__row">
@@ -758,54 +993,14 @@ export default function SupplierPurchasesPage() {
         <Form
           form={form}
           layout="vertical"
-          initialValues={{ currency: 'IDR', purchaseType: 'local' }}
+          initialValues={{ currency: 'IDR', purchaseType: 'local', exchangeRate: 1 }}
           onFinish={(values) => create.mutate(values)}
           onFinishFailed={(errorInfo) => focusFirstError(form, errorInfo)}
         >
-          <FormSection title="Dokumen" description="Hubungkan pembelian ke batch dan supplier.">
-            <Form.Item
-              name="purchaseBatchId"
-              label="Batch keberangkatan (opsional)"
-              extra="Pembelian langsung boleh dibuat tanpa batch. Jika batch dipilih, tipe mengikuti batch."
-            >
-              <Select
-                showSearch
-                optionFilterProp="label"
-                allowClear
-                placeholder="Tanpa batch / pilih batch"
-                onChange={(batchId) => {
-                  const selected = (batches.data ?? []).find((row) => row.id === batchId)
-                  if (selected?.purchaseType) {
-                    form.setFieldValue('purchaseType', selected.purchaseType)
-                  }
-                }}
-                options={(batches.data ?? []).map((row) => {
-                  const type =
-                    row.purchaseType === 'import'
-                      ? 'Impor'
-                      : row.purchaseType === 'local'
-                        ? 'Lokal'
-                        : null
-                  return {
-                    value: row.id,
-                    label: `${row.batchNumber ?? row.name}${type ? ` · ${type}` : ''}`,
-                  }
-                })}
-              />
-            </Form.Item>
-            <Form.Item
-              name="purchaseType"
-              label="Tipe pembelian"
-              extra="Wajib bila pembelian tidak memakai batch."
-              rules={[{ required: true, message: 'Pilih tipe pembelian.' }]}
-            >
-              <Select
-                options={[
-                  { value: 'local', label: 'Lokal' },
-                  { value: 'import', label: 'Impor' },
-                ]}
-              />
-            </Form.Item>
+          <FormSection
+            title="Data pembelian"
+            description="Isi inti pembelian dulu; sisanya opsional dan bisa dilengkapi nanti."
+          >
             <Form.Item
               name="supplierId"
               label="Supplier / toko"
@@ -845,40 +1040,112 @@ export default function SupplierPurchasesPage() {
               />
             </Form.Item>
             <Form.Item
-              name="supplierInvoiceNumber"
-              label="Nomor invoice supplier"
-              rules={[{ required: true, message: 'Isi nomor invoice supplier.' }]}
+              name="purchaseType"
+              label="Tipe pembelian"
+              extra="Menentukan mata uang dan alur pembelian."
+              rules={[{ required: true, message: 'Pilih tipe pembelian.' }]}
             >
-              <Input maxLength={120} placeholder="Contoh: INV-2026-001" />
+              <Select
+                onChange={(value) => {
+                  if (value === 'local') {
+                    form.setFieldsValue({ currency: 'IDR', exchangeRate: 1 })
+                    setRateHint('Pembelian lokal otomatis IDR dengan kurs 1.')
+                  } else {
+                    setRateHint(
+                      'Terisi otomatis saat online setelah memilih mata uang; bisa diedit manual.'
+                    )
+                  }
+                }}
+                options={[
+                  { value: 'local', label: 'Lokal' },
+                  { value: 'import', label: 'Impor' },
+                ]}
+              />
+            </Form.Item>
+            {purchaseType === 'import' ? (
+              <>
+                <Form.Item
+                  name="currency"
+                  label="Mata uang"
+                  rules={[{ required: true, message: 'Pilih mata uang.' }]}
+                >
+                  <CurrencySelect
+                    onChange={(value) => {
+                      if (typeof value === 'string') void autoFillSupplierRate(value)
+                    }}
+                  />
+                </Form.Item>
+                <Form.Item
+                  name="exchangeRate"
+                  label="Kurs"
+                  extra={rateHint}
+                  rules={[{ required: true, message: 'Isi kurs pembelian.' }]}
+                >
+                  <InputNumber
+                    min={0.0001}
+                    precision={4}
+                    decimalSeparator=","
+                    placeholder="Contoh: 1 untuk IDR, 2180 untuk USD"
+                    style={{ width: '100%' }}
+                    onChange={() => setRateHint('Kurs diedit manual.')}
+                  />
+                </Form.Item>
+              </>
+            ) : (
+              <Form.Item label="Mata uang & kurs">
+                <span className="muted">Pembelian lokal otomatis IDR dengan kurs 1.</span>
+              </Form.Item>
+            )}
+          </FormSection>
+
+          <FormSection
+            title="Lengkapi nanti (opsional)"
+            description="Tanggal, catatan, dan invoice bisa diisi sekarang atau dilengkapi nanti di detail pembelian."
+          >
+            <Form.Item
+              name="purchaseBatchId"
+              label="Batch / keberangkatan (opsional)"
+              extra="Hanya untuk konsolidasi/pengiriman impor. Pembelian langsung boleh tanpa batch; jika batch dipilih, tipe mengikuti batch."
+            >
+              <Select
+                showSearch
+                optionFilterProp="label"
+                allowClear
+                placeholder="Tanpa batch / pilih batch"
+                onChange={(batchId) => {
+                  const selected = (batches.data ?? []).find((row) => row.id === batchId)
+                  if (selected?.purchaseType) {
+                    form.setFieldsValue({
+                      purchaseType: selected.purchaseType,
+                      ...(selected.purchaseType === 'local'
+                        ? { currency: 'IDR', exchangeRate: 1 }
+                        : {}),
+                    })
+                    setRateHint(
+                      selected.purchaseType === 'local'
+                        ? 'Pembelian lokal otomatis IDR dengan kurs 1.'
+                        : 'Terisi otomatis saat online setelah memilih mata uang; bisa diedit manual.'
+                    )
+                  }
+                }}
+                options={(batches.data ?? []).map((row) => {
+                  const type =
+                    row.purchaseType === 'import'
+                      ? 'Impor'
+                      : row.purchaseType === 'local'
+                        ? 'Lokal'
+                        : null
+                  return {
+                    value: row.id,
+                    label: `${row.batchNumber ?? row.name}${type ? ` · ${type}` : ''}`,
+                  }
+                })}
+              />
             </Form.Item>
             <Form.Item name="invoiceDate" label="Tanggal invoice (opsional)">
               <DatePicker
                 format="DD MMM YYYY"
                 placeholder="Pilih tanggal invoice"
-                style={{ width: '100%' }}
-              />
-            </Form.Item>
-            <Form.Item
-              name="currency"
-              label="Mata uang"
-              rules={[{ required: true, message: 'Pilih mata uang.' }]}
-            >
-              <CurrencySelect />
-            </Form.Item>
-          </FormSection>
-
-          <FormSection title="Nilai dan jatuh tempo">
-            <Form.Item
-              name="exchangeRate"
-              label="Kurs"
-              extra="Wajib diisi. Gunakan kurs 1 bila memakai IDR."
-              rules={[{ required: true, message: 'Isi kurs pembelian.' }]}
-            >
-              <InputNumber
-                min={0.0001}
-                precision={4}
-                decimalSeparator=","
-                placeholder="Contoh: 1 untuk IDR, 2180 untuk USD"
                 style={{ width: '100%' }}
               />
             </Form.Item>
@@ -897,6 +1164,16 @@ export default function SupplierPurchasesPage() {
                   showCount
                   placeholder="Konteks pembelian, termin, atau instruksi pengiriman"
                 />
+              </Form.Item>
+            </div>
+            <div className="form-span-2">
+              <Form.Item
+                name="supplierInvoiceNumber"
+                label="Nomor invoice supplier (opsional)"
+                extra="Boleh dikosongkan; membantu pencarian dan deteksi duplikat."
+                style={{ marginBottom: 0 }}
+              >
+                <Input maxLength={120} placeholder="Contoh: INV-2026-001" />
               </Form.Item>
             </div>
           </FormSection>
@@ -1014,6 +1291,51 @@ export default function SupplierPurchasesPage() {
         </Form>
       </Modal>
 
+      <Modal
+        title="Lengkapi invoice & catatan"
+        open={infoOpen}
+        onCancel={() => setInfoOpen(false)}
+        onOk={() => infoForm.submit()}
+        okText="Simpan"
+        cancelText="Batal"
+        confirmLoading={updateInfo.isPending}
+        destroyOnHidden
+        width={520}
+        className="app-modal"
+      >
+        <Form form={infoForm} layout="vertical" onFinish={(values) => updateInfo.mutate(values)}>
+          <Form.Item
+            name="supplierInvoiceNumber"
+            label="Nomor invoice supplier (opsional)"
+            extra="Boleh dikosongkan; bisa diisi kapan saja setelah pembelian dibuat."
+          >
+            <Input maxLength={120} placeholder="Contoh: INV-2026-001" />
+          </Form.Item>
+          <Form.Item name="invoiceDate" label="Tanggal invoice (opsional)">
+            <DatePicker
+              format="DD MMM YYYY"
+              placeholder="Pilih tanggal invoice"
+              style={{ width: '100%' }}
+            />
+          </Form.Item>
+          <Form.Item name="dueDate" label="Jatuh tempo (opsional)">
+            <DatePicker
+              format="DD MMM YYYY"
+              placeholder="Pilih tanggal"
+              style={{ width: '100%' }}
+            />
+          </Form.Item>
+          <Form.Item name="notes" label="Catatan (opsional)" style={{ marginBottom: 0 }}>
+            <Input.TextArea
+              rows={3}
+              maxLength={500}
+              showCount
+              placeholder="Konteks pembelian, termin, atau instruksi pengiriman"
+            />
+          </Form.Item>
+        </Form>
+      </Modal>
+
       <Drawer
         title={current?.internalNumber ?? 'Detail pembelian'}
         open={Boolean(selectedId)}
@@ -1025,6 +1347,11 @@ export default function SupplierPurchasesPage() {
           current && (
             <div className="drawer-sticky-footer">
               <Button onClick={() => setSelectedId(null)}>Tutup</Button>
+              {current.status !== 'cancelled' && (
+                <Button icon={<Pencil size={16} />} onClick={() => setInfoOpen(true)}>
+                  Lengkapi invoice &amp; catatan
+                </Button>
+              )}
               {current.status === 'draft' && (
                 <>
                   <ConfirmAction
@@ -1038,7 +1365,7 @@ export default function SupplierPurchasesPage() {
                   </ConfirmAction>
                   <ConfirmAction
                     title={`Finalisasi ${current.internalNumber}?`}
-                    description="Finalisasi membuat purchase detail permanen dan snapshot BOM. Pastikan gudang dan divisi tujuan setiap item sudah benar."
+                    description="Finalisasi membuat purchase detail permanen dan snapshot BOM. Tujuan barang otomatis mengikuti gudang impor."
                     okText="Finalisasi sekarang"
                     type="primary"
                     loading={action.isPending}
@@ -1076,23 +1403,25 @@ export default function SupplierPurchasesPage() {
                 </span>
               </div>
               <div className="drawer-summary__item">
-                <span className="drawer-summary__label">Batch</span>
-                <span className="drawer-summary__value">{current.batch?.batchNumber ?? '—'}</span>
+                <span className="drawer-summary__label">Batch / keberangkatan</span>
+                <span className="drawer-summary__value">
+                  {current.batch?.batchNumber ?? 'Langsung'}
+                </span>
               </div>
               <div className="drawer-summary__item">
                 <span className="drawer-summary__label">Supplier</span>
-                <span className="drawer-summary__value">{current.supplier?.name ?? '—'}</span>
+                <span className="drawer-summary__value">{current.supplier?.name ?? '-'}</span>
               </div>
               <div className="drawer-summary__item">
                 <span className="drawer-summary__label">Invoice</span>
                 <span className="drawer-summary__value">
-                  {current.supplierInvoiceNumber ?? '—'}
+                  {current.supplierInvoiceNumber ?? '-'}
                 </span>
               </div>
               <div className="drawer-summary__item">
                 <span className="drawer-summary__label">Tanggal invoice</span>
                 <span className="drawer-summary__value">
-                  {current.invoiceDate ? formatDate(current.invoiceDate) : '—'}
+                  {current.invoiceDate ? formatDate(current.invoiceDate) : '-'}
                 </span>
               </div>
               <div className="drawer-summary__item">
@@ -1114,8 +1443,8 @@ export default function SupplierPurchasesPage() {
                 <Alert
                   type="info"
                   showIcon
-                  message="Destination wajib lengkap sebelum finalisasi"
-                  description="Isi gudang dan divisi tujuan pada setiap item. Finalisasi tidak bisa dibatalkan."
+                  message="Tujuan barang otomatis"
+                  description="Semua barang diarahkan ke gudang impor. Finalisasi tidak bisa dibatalkan."
                   style={{ marginBottom: 16 }}
                 />
 
@@ -1134,6 +1463,12 @@ export default function SupplierPurchasesPage() {
                             <span className="item-row__meta">
                               {formatQuantity(row.qty)} ×{' '}
                               {formatCurrency(row.pricePerUnit, current.currency)}
+                              {variantLabel(row.variant, row.variantName, row.variantCode)
+                                ? ` · varian ${variantLabel(row.variant, row.variantName, row.variantCode)}`
+                                : ''}
+                              {row.purchaseRequestItem?.purchaseRequest?.requestNumber
+                                ? ` · PR ${row.purchaseRequestItem.purchaseRequest.requestNumber}`
+                                : ''}
                             </span>
                           </div>
                           <Button
@@ -1194,7 +1529,12 @@ export default function SupplierPurchasesPage() {
                           onOpenChange={setProductSelectOpen}
                           onSearch={setProductSearch}
                           filterOption={false}
-                          onChange={() => itemForm.setFieldValue('variantId', undefined)}
+                          onChange={() =>
+                            itemForm.setFieldsValue({
+                              variantId: undefined,
+                              purchaseRequestItemId: undefined,
+                            })
+                          }
                           options={(products.data ?? []).map((row) => ({
                             value: row.id,
                             label: `${row.name} (${row.code ?? '-'})`,
@@ -1258,6 +1598,9 @@ export default function SupplierPurchasesPage() {
                           showSearch
                           optionFilterProp="label"
                           placeholder="Pilih varian"
+                          onChange={() =>
+                            itemForm.setFieldValue('purchaseRequestItemId', undefined)
+                          }
                           options={(selectedProduct.variants ?? []).map((variant) => ({
                             value: variant.id,
                             label: `${variant.name}${variant.code ? ` (${variant.code})` : ''}`,
@@ -1265,6 +1608,33 @@ export default function SupplierPurchasesPage() {
                         />
                       </Form.Item>
                     ) : null}
+                    <Form.Item
+                      name="purchaseRequestItemId"
+                      label="Tautkan purchase request item (opsional)"
+                      extra={
+                        selectedProductId
+                          ? matchingRequestItems.length > 0
+                            ? 'Kosongkan untuk pembelian langsung tanpa purchase request.'
+                            : 'Tidak ada item purchase request approved yang cocok dengan produk/varian ini. Pembelian tetap bisa dibuat tanpa PR.'
+                          : 'Pilih produk terlebih dahulu, atau kosongkan untuk pembelian langsung.'
+                      }
+                    >
+                      <Select
+                        allowClear
+                        showSearch
+                        optionFilterProp="label"
+                        placeholder="Tanpa purchase request"
+                        disabled={matchingRequestItems.length === 0}
+                        options={matchingRequestItems.map((row) => {
+                          const remaining = Number(row.approvedQty) - Number(row.fulfilledQty ?? 0)
+                          const variant = variantLabel(row.variant)
+                          return {
+                            value: row.id,
+                            label: `${row.purchaseRequest?.requestNumber ?? 'PR'} · ${row.product?.name ?? 'Produk'}${variant ? ` - ${variant}` : ''} · sisa ${formatQuantity(remaining)}`,
+                          }
+                        })}
+                      />
+                    </Form.Item>
                     <Form.Item
                       name="qty"
                       label="Qty"
@@ -1292,34 +1662,13 @@ export default function SupplierPurchasesPage() {
                       />
                     </Form.Item>
                     <Form.Item
-                      name="targetWarehouseId"
-                      label="Gudang tujuan"
-                      rules={[{ required: true, message: 'Pilih gudang tujuan.' }]}
+                      label="Tujuan barang"
+                      extra="Otomatis - tidak perlu dipilih. Semua barang masuk ke gudang impor."
                     >
-                      <Select
-                        showSearch
-                        optionFilterProp="label"
-                        placeholder="Pilih gudang"
-                        options={(warehouses.data ?? []).map((row) => ({
-                          value: row.id,
-                          label: row.name,
-                        }))}
-                      />
-                    </Form.Item>
-                    <Form.Item
-                      name="targetDivisionId"
-                      label="Divisi tujuan"
-                      rules={[{ required: true, message: 'Pilih divisi tujuan.' }]}
-                    >
-                      <Select
-                        showSearch
-                        optionFilterProp="label"
-                        placeholder="Pilih divisi"
-                        options={(divisions.data ?? []).map((row) => ({
-                          value: row.id,
-                          label: row.name,
-                        }))}
-                      />
+                      <span className="muted">
+                        {defaultWarehouse?.name ?? 'Gudang impor belum tersedia'}
+                        {defaultDivision ? ` · ${defaultDivision.name}` : ''}
+                      </span>
                     </Form.Item>
                     <div className="form-span-2">
                       <Button
@@ -1339,7 +1688,18 @@ export default function SupplierPurchasesPage() {
               <section className="drawer-section">
                 <div className="drawer-section__heading">
                   <h3>Purchase detail</h3>
-                  <span className="muted tabular">{details.length} detail</span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <span className="muted tabular">{details.length} detail</span>
+                    {current.status === 'finalized' && (
+                      <Button
+                        size="small"
+                        icon={<Ruler size={14} />}
+                        onClick={() => router.visit(`/purchase-batches/${current.id}`)}
+                      >
+                        Pengukuran gudang
+                      </Button>
+                    )}
+                  </div>
                 </div>
 
                 {mobile ? (
@@ -1349,7 +1709,17 @@ export default function SupplierPurchasesPage() {
                         <div className="item-row__main">
                           <span className="item-row__title">{row.product?.name ?? 'Produk'}</span>
                           <span className="item-row__meta">
-                            {formatQuantity(row.qty)} unit · kode {row.code ?? '—'}
+                            {formatQuantity(row.qty)} unit · kode {row.code ?? '-'}
+                            {variantLabel(row.variant, row.variantName, row.variantCode)
+                              ? ` · varian ${variantLabel(row.variant, row.variantName, row.variantCode)}`
+                              : ''}
+                            {' · '}
+                            {row.measurementStatus === 'completed'
+                              ? (measurementSummary(row.measurement ?? row.measurements?.[0]) ??
+                                'Ukur selesai')
+                              : row.measurementStatus === 'not_required'
+                                ? 'Ukur tidak perlu'
+                                : 'Belum diukur'}
                           </span>
                         </div>
                         <span className="item-row__amount">

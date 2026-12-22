@@ -293,7 +293,7 @@ export default class PurchaseRequestService {
    */
   static list(actor: User) {
     const query = PurchaseRequest.query()
-      .preload('items', (itemsQuery) => itemsQuery.preload('product'))
+      .preload('items', (itemsQuery) => itemsQuery.preload('product').preload('variant'))
       .preload('requester')
       .preload('approver')
       .orderBy('createdAt', 'desc')
@@ -308,7 +308,7 @@ export default class PurchaseRequestService {
   static async findScoped(actor: User, requestId: string) {
     const request = await PurchaseRequest.query()
       .where('id', requestId)
-      .preload('items', (itemsQuery) => itemsQuery.preload('product'))
+      .preload('items', (itemsQuery) => itemsQuery.preload('product').preload('variant'))
       .preload('requester')
       .preload('approver')
       .firstOrFail()
@@ -327,6 +327,7 @@ export default class PurchaseRequestService {
       })
       .whereNull('fullfilledByPurchaseDetailId')
       .preload('product')
+      .preload('variant')
       .preload('purchaseRequest')
       .orderBy('createdAt', 'asc')
   }

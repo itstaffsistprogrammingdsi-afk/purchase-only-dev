@@ -7,14 +7,21 @@ const header = {
   supplierId: vine.string().uuid(),
   supplierInvoiceNumber: vine.string().trim().maxLength(120).optional(),
   invoiceDate: vine.string().trim().optional(),
-  currency: vine.string().trim().fixedLength(3),
-  exchangeRate: vine.number().positive(),
+  currency: vine.string().trim().fixedLength(3).optional(),
+  exchangeRate: vine.number().positive().optional(),
   dueDate: vine.string().trim().optional(),
   notes: vine.string().trim().maxLength(2000).optional(),
 }
 
 export const createSupplierPurchaseValidator = vine.create(header)
 export const updateSupplierPurchaseValidator = vine.create(header)
+
+export const supplierPurchaseInfoValidator = vine.create({
+  supplierInvoiceNumber: vine.string().trim().maxLength(120).optional(),
+  invoiceDate: vine.string().trim().optional(),
+  dueDate: vine.string().trim().optional(),
+  notes: vine.string().trim().maxLength(2000).optional(),
+})
 
 export const supplierPurchaseItemValidator = vine.create({
   productId: vine.string().uuid(),

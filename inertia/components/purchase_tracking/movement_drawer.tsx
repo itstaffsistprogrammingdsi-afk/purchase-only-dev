@@ -237,7 +237,7 @@ export default function MovementDrawer({
 
   const title = movement ? 'Ubah pergerakan' : 'Tambah pergerakan'
   const label = detail?.purchase?.purchaseNumber
-    ? `${detail.purchase.purchaseNumber}/${detail.code ?? '—'}`
+    ? `${detail.purchase.purchaseNumber}/${detail.code ?? '-'}`
     : (detail?.code ?? 'Detail pembelian')
 
   return (

@@ -6,13 +6,13 @@ import { createPurchaseBatchValidator } from '#validators/purchase_batch'
 
 export default class PurchaseBatchesController {
   async index({ bouncer, response }: HttpContext) {
-    await bouncer.with(PurchasePolicy).authorize('view')
+    await bouncer.with(PurchasePolicy).authorize('viewPurchaseDetail')
     const batches = await PurchaseBatch.query().orderBy('createdAt', 'desc').limit(100)
     return response.ok(batches)
   }
 
   async show({ params, bouncer, response }: HttpContext) {
-    await bouncer.with(PurchasePolicy).authorize('view')
+    await bouncer.with(PurchasePolicy).authorize('viewPurchaseDetail')
     const batch = await PurchaseBatch.query()
       .where('id', params.id)
       .preload('supplierPurchases')

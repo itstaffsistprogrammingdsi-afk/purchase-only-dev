@@ -144,7 +144,7 @@ export default function WarehousePanel({ search }: { search: string }) {
       dataIndex: 'code',
       key: 'code',
       width: 120,
-      render: (value: string | null) => value ?? '—',
+      render: (value: string | null) => value ?? '-',
     },
     {
       title: 'Tipe',
@@ -158,13 +158,13 @@ export default function WarehousePanel({ search }: { search: string }) {
       dataIndex: 'location',
       key: 'location',
       width: 160,
-      render: (value: string | null) => value ?? '—',
+      render: (value: string | null) => value ?? '-',
     },
     {
       title: 'Deskripsi',
       dataIndex: 'description',
       key: 'description',
-      render: (value: string | null) => value ?? '—',
+      render: (value: string | null) => value ?? '-',
     },
     {
       title: 'Aksi',
@@ -186,7 +186,7 @@ export default function WarehousePanel({ search }: { search: string }) {
             ]}
           />
         ) : (
-          <span className="muted">—</span>
+          <span className="muted">-</span>
         ),
     },
   ]
@@ -233,11 +233,11 @@ export default function WarehousePanel({ search }: { search: string }) {
             <div className="data-card__body">
               <div className="data-card__row">
                 <span className="label">Lokasi</span>
-                <span className="value">{row.location ?? '—'}</span>
+                <span className="value">{row.location ?? '-'}</span>
               </div>
               <div className="data-card__row">
                 <span className="label">Deskripsi</span>
-                <span className="value">{row.description ?? '—'}</span>
+                <span className="value">{row.description ?? '-'}</span>
               </div>
             </div>
             {canManage && (

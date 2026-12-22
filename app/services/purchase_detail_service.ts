@@ -73,7 +73,12 @@ export default class PurchaseDetailService {
       return {
         id: detail.id,
         product: detail.product
-          ? { id: detail.product.id, code: detail.product.code, name: detail.product.name }
+          ? {
+              id: detail.product.id,
+              code: detail.product.code,
+              name: detail.product.name,
+              shape: detail.product.shape ?? null,
+            }
           : null,
         supplier: detail.supplier ? { id: detail.supplier.id, name: detail.supplier.name } : null,
         variant: detail.variant
@@ -82,6 +87,8 @@ export default class PurchaseDetailService {
             ? { id: null, name: detail.variantName, code: detail.variantCode }
             : null,
         measurementStatus: detail.measurementStatus,
+        cbmPerUnit: numberValue(detail.cbmPerUnit),
+        totalCbm: numberValue(detail.totalCbm),
         measurement: detail.measurements[0]
           ? {
               id: detail.measurements[0].id,

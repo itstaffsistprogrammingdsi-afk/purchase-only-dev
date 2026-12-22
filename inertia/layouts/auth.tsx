@@ -12,8 +12,8 @@ const highlights = [
   },
   {
     icon: <Boxes size={18} strokeWidth={1.7} />,
-    title: 'Batch dan pembelian',
-    description: 'Susun keberangkatan dan finalisasi pembelian supplier.',
+    title: 'Pembelian dan pengiriman',
+    description: 'Kelola pembelian supplier dan pengiriman opsional.',
   },
   {
     icon: <Database size={18} strokeWidth={1.7} />,
@@ -34,9 +34,9 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
 
           <div className="auth-brand__body">
             <p className="auth-brand__eyebrow">Ruang kerja purchase</p>
-            <h1 className="auth-brand__title">
+            <p className="auth-brand__title">
               Satu alur dari permintaan sampai pembelian supplier.
-            </h1>
+            </p>
             <ul className="auth-highlights">
               {highlights.map((item) => (
                 <li key={item.title}>

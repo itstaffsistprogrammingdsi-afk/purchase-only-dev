@@ -5,6 +5,7 @@ import SupplierPurchaseService from '#services/supplier_purchase_service'
 import SupplierPurchase from '#models/supplier_purchase'
 import {
   createSupplierPurchaseValidator,
+  supplierPurchaseInfoValidator,
   supplierPurchaseItemValidator,
   updateSupplierPurchaseValidator,
 } from '#validators/supplier_purchase'
@@ -26,8 +27,15 @@ export default class SupplierPurchasesController {
       .where('id', params.id)
       .preload('supplier')
       .preload('batch')
-      .preload('draftItems', (query) => query.preload('product'))
-      .preload('details', (query) => query.preload('product'))
+      .preload('draftItems', (query) =>
+        query
+          .preload('product')
+          .preload('variant')
+          .preload('purchaseRequestItem', (requestItem) => requestItem.preload('purchaseRequest'))
+      )
+      .preload('details', (query) =>
+        query.preload('product').preload('variant').preload('measurements')
+      )
       .firstOrFail()
 
     const detailIds = (purchase.details ?? []).map((detail) => detail.id)
@@ -63,6 +71,13 @@ export default class SupplierPurchasesController {
     await bouncer.with(PurchasePolicy).authorize('edit')
     const payload = await request.validateUsing(updateSupplierPurchaseValidator)
     const purchase = await SupplierPurchaseService.updateDraft(auth.user!, params.id, payload)
+    return response.ok(purchase)
+  }
+
+  async updateInfo({ params, request, bouncer, response, auth }: HttpContext) {
+    await bouncer.with(PurchasePolicy).authorize('edit')
+    const payload = await request.validateUsing(supplierPurchaseInfoValidator)
+    const purchase = await SupplierPurchaseService.updateInfo(auth.user!, params.id, payload)
     return response.ok(purchase)
   }
 

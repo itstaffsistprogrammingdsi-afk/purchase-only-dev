@@ -401,7 +401,7 @@ export default function CameraCapture({
     liveCard.state === 'pass'
       ? 'Kartu siap difoto'
       : liveCard.state === 'warn'
-        ? 'Kartu terdeteksi — periksa posisi'
+        ? 'Kartu terdeteksi, periksa posisi'
         : liveCard.state === 'fail'
           ? 'Posisi kartu belum siap'
           : 'Mencari kartu acuan…'
@@ -637,7 +637,7 @@ export default function CameraCapture({
               </div>
               <p className="camera-guide__hint">
                 Letakkan kartu acuan <strong>sejajar/sebidang</strong> dengan sisi barang yang
-                diukur — kartu boleh mendatar atau dipegang tegak asal sejajar dan sama jauh dari
+                diukur. Kartu boleh mendatar atau dipegang tegak asal sejajar dan sama jauh dari
                 kamera. Jangan taruh kartu di depan atau di belakang barang; kartu dideteksi
                 otomatis.
               </p>

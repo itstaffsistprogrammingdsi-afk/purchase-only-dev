@@ -105,18 +105,37 @@ export default class ProductImageSearchService {
         continue
       }
 
-      if (
-        candidate.perceptualHash &&
-        hammingDistance(inputFingerprint, candidate.perceptualHash) <= nearDistance
-      ) {
+      if (candidate.perceptualHash) {
         const distance = hammingDistance(inputFingerprint, candidate.perceptualHash)
-        matches.push({
-          ...candidate,
-          score: Math.max(0.7, 1 - distance / 64),
-          matchType: 'near',
-        })
-        continue
+        if (distance <= nearDistance) {
+          matches.push({
+            ...candidate,
+            score: Math.max(0.7, 1 - distance / 64),
+            matchType: 'near',
+          })
+          continue
+        }
       }
+
+      const storedEmbedding =
+        candidate.embedding && Array.isArray(candidate.embedding)
+          ? (candidate.embedding as number[])
+          : null
+      if (inputEmbedding && storedEmbedding) {
+        const score = cosineSimilarity(inputEmbedding, storedEmbedding)
+        if (score >= visualThreshold) {
+          matches.push({ ...candidate, score, matchType: 'visual' })
+          continue
+        }
+      }
+
+      // File hanya dibaca bila metadata hash/fingerprint belum lengkap, atau
+      // provider embedding aktif dan gambar produk belum punya embedding.
+      const needsContent =
+        !candidate.contentSha256 ||
+        !candidate.perceptualHash ||
+        (Boolean(provider) && candidate.source === 'product_image' && !storedEmbedding)
+      if (!needsContent) continue
 
       const candidateContent = await this.readCandidate(candidate)
       if (!candidateContent) continue
@@ -151,13 +170,10 @@ export default class ProductImageSearchService {
         continue
       }
 
+      if (!inputEmbedding) continue
       const candidateEmbedding =
-        candidate.embedding && Array.isArray(candidate.embedding)
-          ? (candidate.embedding as number[])
-          : provider
-            ? await provider.embed(candidateContent)
-            : null
-      if (inputEmbedding && candidateEmbedding) {
+        storedEmbedding ?? (provider ? await provider.embed(candidateContent) : null)
+      if (candidateEmbedding) {
         const score = cosineSimilarity(inputEmbedding, candidateEmbedding)
         if (
           provider &&

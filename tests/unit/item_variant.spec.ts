@@ -33,9 +33,9 @@ const source: VariantCopySource = {
 
 test.group('Item variant', () => {
   test('formats product and variant names clearly', ({ assert }) => {
-    assert.equal(itemDisplayName('Tumbler', 'Merah'), 'Tumbler — Merah')
+    assert.equal(itemDisplayName('Tumbler', 'Merah'), 'Tumbler - Merah')
     assert.equal(itemDisplayName('Tumbler', null), 'Tumbler')
-    assert.equal(itemDisplayName('  ', 'Kuning'), 'Barang baru — Kuning')
+    assert.equal(itemDisplayName('  ', 'Kuning'), 'Barang baru - Kuning')
   })
 
   test('normalizes variant names for duplicate checks', ({ assert }) => {

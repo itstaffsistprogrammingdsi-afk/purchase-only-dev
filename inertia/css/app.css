@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Purchase App — ledger paper, ink, and one ink-blue stamp
+   Purchase App - ledger paper, ink, and one ink-blue stamp
    ========================================================================== */
 
 :root {
@@ -2423,7 +2423,7 @@ p {
 }
 
 /* ==========================================================================
-   Purchasing — field mode
+   Purchasing - field mode
    ========================================================================== */
 
 .purchase-mode-switch {
@@ -2648,4 +2648,403 @@ p {
   border-color: color-mix(in srgb, var(--tone-warning-fg) 26%, var(--line));
   background: var(--tone-warning-bg);
   color: var(--tone-warning-fg);
+}
+
+
+/* ==========================================================================
+   Subtle glass theme: frosted surfaces over a warm ambient backdrop.
+   Keeps forms, data tables, and status colors solid enough for daily use.
+   ========================================================================== */
+
+:root {
+  --glass-bg: linear-gradient(135deg, rgba(255, 255, 255, 0.72), rgba(255, 253, 249, 0.48));
+  --glass-bg-strong: linear-gradient(145deg, rgba(255, 255, 255, 0.88), rgba(255, 253, 249, 0.68));
+  --glass-chip: rgba(255, 253, 249, 0.56);
+  --glass-border: rgba(255, 255, 255, 0.62);
+  --glass-border-soft: rgba(215, 207, 194, 0.68);
+  --glass-highlight: rgba(255, 255, 255, 0.9);
+  --glass-shadow:
+    0 18px 46px -28px rgba(33, 27, 24, 0.36), 0 2px 8px -4px rgba(33, 27, 24, 0.12);
+  --glass-shadow-strong:
+    0 24px 56px -26px rgba(33, 27, 24, 0.42), 0 2px 10px -4px rgba(33, 27, 24, 0.14);
+}
+
+:root[data-theme='dark'] {
+  --glass-bg: linear-gradient(135deg, rgba(46, 40, 35, 0.74), rgba(29, 25, 22, 0.56));
+  --glass-bg-strong: linear-gradient(145deg, rgba(43, 37, 32, 0.9), rgba(25, 22, 20, 0.78));
+  --glass-chip: rgba(37, 32, 28, 0.66);
+  --glass-border: rgba(255, 255, 255, 0.11);
+  --glass-border-soft: rgba(255, 255, 255, 0.08);
+  --glass-highlight: rgba(255, 255, 255, 0.07);
+  --glass-shadow:
+    0 22px 52px -26px rgba(0, 0, 0, 0.8), 0 2px 10px -4px rgba(0, 0, 0, 0.5);
+  --glass-shadow-strong:
+    0 28px 64px -24px rgba(0, 0, 0, 0.86), 0 2px 12px -4px rgba(0, 0, 0, 0.55);
+}
+
+body {
+  background:
+    radial-gradient(1100px 620px at 10% -10%, rgba(47, 74, 109, 0.18), transparent 62%),
+    radial-gradient(900px 560px at 96% 0%, rgba(183, 121, 31, 0.13), transparent 58%),
+    radial-gradient(900px 700px at 85% 100%, rgba(36, 91, 110, 0.1), transparent 58%),
+    linear-gradient(160deg, #f6f3ec 0%, #ede8dd 100%);
+  background-attachment: fixed;
+}
+
+:root[data-theme='dark'] body {
+  background:
+    radial-gradient(1100px 620px at 10% -10%, rgba(76, 120, 170, 0.26), transparent 62%),
+    radial-gradient(900px 560px at 96% 0%, rgba(216, 160, 74, 0.13), transparent 58%),
+    radial-gradient(900px 700px at 84% 100%, rgba(38, 96, 120, 0.2), transparent 58%),
+    linear-gradient(160deg, #13110f 0%, #17130f 55%, #0e1320 100%);
+  background-attachment: fixed;
+}
+
+/* Shell ------------------------------------------------------------------- */
+
+.app-sidebar {
+  background: linear-gradient(180deg, rgba(20, 28, 39, 0.8), rgba(14, 20, 29, 0.7));
+  border-right: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow:
+    inset -1px 0 0 rgba(255, 255, 255, 0.04),
+    16px 0 40px -32px rgba(0, 0, 0, 0.5);
+  -webkit-backdrop-filter: blur(24px) saturate(145%);
+  backdrop-filter: blur(24px) saturate(145%);
+}
+
+:root[data-theme='dark'] .app-sidebar {
+  background: linear-gradient(180deg, rgba(11, 17, 25, 0.86), rgba(8, 13, 19, 0.78));
+}
+
+.app-header {
+  background: color-mix(in srgb, var(--card) 64%, transparent);
+  border-bottom: 1px solid var(--glass-border-soft);
+  box-shadow:
+    inset 0 -1px 0 var(--glass-highlight),
+    0 12px 30px -26px rgba(33, 27, 24, 0.32);
+  -webkit-backdrop-filter: blur(22px) saturate(155%);
+  backdrop-filter: blur(22px) saturate(155%);
+}
+
+:root[data-theme='dark'] .app-header {
+  box-shadow:
+    inset 0 -1px 0 var(--glass-highlight),
+    0 12px 30px -24px rgba(0, 0, 0, 0.7);
+}
+
+.theme-toggle,
+.user-chip {
+  background: var(--glass-chip);
+  border-color: var(--glass-border);
+  box-shadow: inset 0 1px 0 var(--glass-highlight);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  backdrop-filter: blur(14px) saturate(140%);
+}
+
+.theme-toggle:hover,
+.user-chip:hover {
+  background: color-mix(in srgb, var(--card) 72%, transparent);
+  border-color: color-mix(in srgb, var(--line-2) 72%, transparent);
+}
+
+/* Cards and tables -------------------------------------------------------- */
+
+.stat-card,
+.panel-card,
+.data-card,
+.empty-state,
+.error-state,
+.data-table .ant-table {
+  background: var(--glass-bg);
+  border-color: var(--glass-border);
+  box-shadow:
+    var(--glass-shadow),
+    inset 0 1px 0 var(--glass-highlight);
+  -webkit-backdrop-filter: blur(20px) saturate(145%);
+  backdrop-filter: blur(20px) saturate(145%);
+}
+
+.stat-card--link:hover,
+.data-card:hover {
+  border-color: color-mix(in srgb, var(--accent) 26%, var(--glass-border));
+}
+
+.stat-card--accent {
+  background: linear-gradient(135deg, rgba(31, 48, 72, 0.88), rgba(18, 28, 43, 0.72));
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow:
+    0 20px 46px -26px rgba(12, 20, 32, 0.8),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+.data-table .ant-table-container {
+  border-radius: var(--radius-lg);
+}
+
+.data-table .ant-table-thead > tr > th {
+  background: color-mix(in srgb, var(--surface-2) 68%, transparent) !important;
+  border-bottom-color: var(--glass-border-soft);
+  -webkit-backdrop-filter: blur(18px) saturate(145%);
+  backdrop-filter: blur(18px) saturate(145%);
+}
+
+.data-table .ant-table-tbody > tr > td {
+  background: transparent !important;
+}
+
+.data-table .ant-table-tbody > tr:hover > td {
+  background: color-mix(in srgb, var(--surface-2) 48%, transparent) !important;
+}
+
+.table-skeleton {
+  background: var(--glass-bg);
+  border-color: var(--glass-border);
+  box-shadow: var(--glass-shadow);
+}
+
+/* Overlays: modal, drawer, dropdowns ------------------------------------- */
+
+.ant-modal .ant-modal-content,
+.ant-drawer .ant-drawer-content {
+  background: var(--glass-bg-strong) !important;
+  border: 1px solid var(--glass-border);
+  box-shadow:
+    var(--glass-shadow-strong),
+    inset 0 1px 0 var(--glass-highlight);
+  -webkit-backdrop-filter: blur(26px) saturate(155%);
+  backdrop-filter: blur(26px) saturate(155%);
+}
+
+.ant-drawer .ant-drawer-header,
+.ant-drawer .ant-drawer-body,
+.ant-drawer .ant-drawer-footer {
+  background: transparent;
+}
+
+.ant-drawer .ant-drawer-header {
+  border-bottom-color: var(--glass-border-soft);
+}
+
+.ant-drawer .ant-drawer-footer {
+  border-top-color: var(--glass-border-soft);
+}
+
+.app-modal .ant-modal-header {
+  background: transparent;
+}
+
+.app-modal .ant-modal-footer,
+.drawer-sticky-footer {
+  background: color-mix(in srgb, var(--card) 52%, transparent);
+  border-top-color: var(--glass-border-soft);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+  backdrop-filter: blur(16px) saturate(140%);
+}
+
+.ant-modal-mask,
+.ant-drawer-mask {
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+}
+
+.ant-dropdown .ant-dropdown-menu,
+.ant-select-dropdown,
+.ant-picker-dropdown .ant-picker-panel-container,
+.ant-popover .ant-popover-inner {
+  background: var(--glass-bg-strong) !important;
+  border: 1px solid var(--glass-border);
+  box-shadow:
+    var(--glass-shadow-strong),
+    inset 0 1px 0 var(--glass-highlight);
+  -webkit-backdrop-filter: blur(22px) saturate(155%);
+  backdrop-filter: blur(22px) saturate(155%);
+}
+
+/* Drawer internals -------------------------------------------------------- */
+
+.drawer-summary__item,
+.item-row {
+  background: color-mix(in srgb, var(--surface-2) 62%, transparent);
+  border-color: var(--glass-border-soft);
+}
+
+/* Auth -------------------------------------------------------------------- */
+
+.auth-shell {
+  background: transparent;
+}
+
+.auth-brand {
+  background: linear-gradient(160deg, rgba(20, 28, 39, 0.9), rgba(14, 20, 29, 0.76));
+  -webkit-backdrop-filter: blur(24px) saturate(150%);
+  backdrop-filter: blur(24px) saturate(150%);
+}
+
+.auth-panel {
+  background: var(--glass-bg-strong);
+  border-left: 1px solid var(--glass-border);
+  box-shadow:
+    -18px 0 50px -34px rgba(33, 27, 24, 0.36),
+    inset 1px 0 0 var(--glass-highlight);
+  -webkit-backdrop-filter: blur(24px) saturate(150%);
+  backdrop-filter: blur(24px) saturate(150%);
+}
+
+/* Solid fallback if the WebView/browser does not support backdrop filters - */
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .app-header,
+  .stat-card,
+  .panel-card,
+  .data-card,
+  .empty-state,
+  .error-state,
+  .data-table .ant-table,
+  .ant-modal .ant-modal-content,
+  .ant-drawer .ant-drawer-content,
+  .ant-dropdown .ant-dropdown-menu,
+  .ant-select-dropdown,
+  .ant-picker-dropdown .ant-picker-panel-container,
+  .ant-popover .ant-popover-inner {
+    background: var(--card) !important;
+  }
+
+  .auth-panel {
+    background: var(--card);
+  }
+}
+
+/* ==========================================================================
+   UI/UX polish
+   ========================================================================== */
+
+a[href],
+button:not(:disabled),
+summary,
+select:not(:disabled),
+[role='button']:not([aria-disabled='true']) {
+  cursor: pointer;
+}
+
+button:disabled,
+[aria-disabled='true'] {
+  cursor: not-allowed;
+}
+
+.brand-mark {
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  margin: -8px;
+  padding: 8px;
+  border-radius: 12px;
+}
+
+.theme-toggle {
+  min-height: 44px;
+}
+
+.theme-toggle--compact {
+  width: 44px;
+  height: 44px;
+}
+
+.user-chip {
+  height: 44px;
+}
+
+.app-sidebar__collapse.ant-btn,
+.app-header__menu.ant-btn {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+/* Let all master-data tabs stay visible on desktop instead of hiding in an overflow menu. */
+@media (min-width: 1024px) {
+  .master-tabs .ant-tabs-nav-wrap {
+    overflow: visible;
+  }
+
+  .master-tabs .ant-tabs-nav-list {
+    flex-wrap: wrap;
+    row-gap: 2px;
+    transform: none !important;
+  }
+
+  .master-tabs .ant-tabs-nav-operations {
+    display: none !important;
+  }
+
+  .master-tabs .ant-tabs-nav::before {
+    display: none;
+  }
+}
+
+/* Flash toasts (Sonner is rendered unstyled so notifications match the app). */
+[data-sonner-toaster] {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(420px, calc(100vw - 24px));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+[data-sonner-toast] {
+  pointer-events: auto;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--glass-border);
+  border-radius: 12px;
+  background: var(--glass-bg-strong);
+  color: var(--ink);
+  box-shadow:
+    var(--glass-shadow-strong),
+    inset 0 1px 0 var(--glass-highlight);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  backdrop-filter: blur(18px) saturate(150%);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+[data-sonner-toast][data-type='error'] {
+  border-color: color-mix(in srgb, var(--tone-danger-fg) 38%, var(--glass-border));
+  color: var(--tone-danger-fg);
+}
+
+[data-sonner-toast][data-type='success'] {
+  border-color: color-mix(in srgb, var(--tone-success-fg) 38%, var(--glass-border));
+  color: var(--tone-success-fg);
+}
+
+[data-sonner-toast] [data-icon] {
+  display: flex;
+  flex: none;
+  margin-top: 1px;
+}
+
+[data-sonner-toast] [data-content] {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+[data-sonner-toast] [data-title] {
+  font-weight: 600;
+}
+
+[data-sonner-toast] [data-description] {
+  opacity: 0.85;
 }

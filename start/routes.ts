@@ -32,6 +32,9 @@ const Images = () => import('#controllers/images_controller')
 const AuditEvents = () => import('#controllers/audit_events_controller')
 const Reconciliation = () => import('#controllers/reconciliation_controller')
 const MobileAuth = () => import('#controllers/mobile_auth_controller')
+const ExchangeRates = () => import('#controllers/exchange_rates_controller')
+
+router.get('/api/exchange-rate', [ExchangeRates, 'show']).as('exchangeRate')
 
 router.on('/').redirectToPath('/login')
 
@@ -193,6 +196,7 @@ router
         router.post('/', [SupplierPurchases, 'store']).as('store')
         router.get('/:id', [SupplierPurchases, 'show']).as('show')
         router.put('/:id', [SupplierPurchases, 'update']).as('update')
+        router.put('/:id/info', [SupplierPurchases, 'updateInfo']).as('updateInfo')
         router.post('/:id/items', [SupplierPurchases, 'addItem']).as('addItem')
         router.put('/:id/items/:itemId', [SupplierPurchases, 'updateItem']).as('updateItem')
         router.delete('/:id/items/:itemId', [SupplierPurchases, 'deleteItem']).as('deleteItem')

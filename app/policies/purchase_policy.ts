@@ -12,6 +12,20 @@ export default class PurchasePolicy extends BasePolicy {
     return this.canManage(user)
   }
 
+  /**
+   * Warehouse roles need read access to purchase batches/detail to record
+   * deferred warehouse measurements. Write actions stay limited to managers.
+   */
+  viewPurchaseDetail(user: User): AuthorizerResponse {
+    return [
+      UserRole.superadmin,
+      UserRole.procurement,
+      UserRole.main_warehouse_staff,
+      UserRole.main_warehouse_supervisor,
+      UserRole.branch_warehouse_staff,
+    ].includes(user.role as UserRole)
+  }
+
   create(user: User): AuthorizerResponse {
     return this.canManage(user)
   }

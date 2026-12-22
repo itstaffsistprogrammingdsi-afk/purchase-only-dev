@@ -121,10 +121,14 @@ export async function assessVisitCompleteness(
   const issues: CompletenessIssue[] = []
 
   const missingVisitFields: string[] = []
+  const isImport = visit.purchaseType === 'import'
   if (!visit.supplierName) missingVisitFields.push('nama supplier')
-  if (!visit.supplierInvoiceNumber) missingVisitFields.push('nomor invoice')
-  if (!visit.currency || !visit.currency.trim()) missingVisitFields.push('mata uang')
-  if (!visit.exchangeRate || visit.exchangeRate <= 0) missingVisitFields.push('kurs')
+  if (isImport && (!visit.currency || !visit.currency.trim())) {
+    missingVisitFields.push('mata uang')
+  }
+  if (isImport && (!visit.exchangeRate || visit.exchangeRate <= 0)) {
+    missingVisitFields.push('kurs')
+  }
   if (!visit.warehouseId || !visit.divisionId) missingVisitFields.push('tujuan default')
   if (missingVisitFields.length > 0) {
     issues.push({
@@ -253,17 +257,13 @@ export async function assessVisitCompleteness(
   }
 
   const checks: CompletenessCheck[] = [
-    { id: 'visit:batch', label: 'Batch (opsional)', ready: true },
     { id: 'visit:supplier', label: 'Supplier terisi', ready: Boolean(visit.supplierName) },
     {
-      id: 'visit:invoice',
-      label: 'Nomor invoice supplier terisi',
-      ready: Boolean(visit.supplierInvoiceNumber),
-    },
-    {
       id: 'visit:exchange',
-      label: 'Mata uang dan kurs terisi',
-      ready: Boolean(visit.currency?.trim() && visit.exchangeRate && visit.exchangeRate > 0),
+      label: isImport ? 'Mata uang dan kurs impor terisi' : 'Lokal otomatis IDR (kurs 1)',
+      ready:
+        !isImport ||
+        Boolean(visit.currency?.trim() && visit.exchangeRate && visit.exchangeRate > 0),
     },
     {
       id: 'visit:destination',

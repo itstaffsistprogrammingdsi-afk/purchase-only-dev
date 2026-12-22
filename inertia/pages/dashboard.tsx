@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Button, Skeleton } from 'antd'
+import { Alert, Button, Skeleton } from 'antd'
 import { Link } from '@adonisjs/inertia/react'
 import { router, usePage } from '@inertiajs/react'
 import { Boxes, ClipboardCheck, Database, Plus, ShoppingBasket, ShoppingCart } from 'lucide-react'
@@ -33,6 +33,8 @@ type SupplierPurchase = {
   currency: string
   totalAmount: string
   createdAt: string
+  purchaseBatchId?: string | null
+  batch?: { batchNumber: string } | null
   supplier?: { name: string } | null
 }
 
@@ -76,6 +78,7 @@ export default function Dashboard() {
   const pendingRequests = requestRows.filter((row) => row.status === 'submitted')
   const draftPurchases = purchaseRows.filter((row) => row.status === 'draft')
   const finalizedPurchases = purchaseRows.filter((row) => row.status === 'finalized')
+  const directPurchases = purchaseRows.filter((row) => !row.purchaseBatchId && !row.batch)
   const importBatches = batchRows.filter((row) => row.purchaseType === 'import')
 
   const recentRequests = [...requestRows]
@@ -89,7 +92,19 @@ export default function Dashboard() {
     (hasRequests && requests.isLoading) ||
     (hasBatches && batches.isLoading) ||
     (hasPurchases && purchases.isLoading) ||
-    products.isLoading
+    products.isLoading ||
+    suppliers.isLoading
+  const dashboardError =
+    [requests.error, batches.error, purchases.error, products.error, suppliers.error].find(
+      Boolean
+    ) ?? null
+  const retryDashboard = () => {
+    if (hasRequests) void requests.refetch()
+    if (hasBatches) void batches.refetch()
+    if (hasPurchases) void purchases.refetch()
+    void products.refetch()
+    void suppliers.refetch()
+  }
 
   const today = new Intl.DateTimeFormat('id-ID', {
     weekday: 'long',
@@ -128,6 +143,25 @@ export default function Dashboard() {
         </div>
       }
     >
+      {dashboardError && (
+        <Alert
+          type="error"
+          showIcon
+          message="Sebagian data dashboard gagal dimuat"
+          description={
+            dashboardError instanceof Error
+              ? dashboardError.message
+              : 'Periksa koneksi lalu coba lagi.'
+          }
+          action={
+            <Button size="small" onClick={retryDashboard}>
+              Coba lagi
+            </Button>
+          }
+          style={{ marginBottom: 16 }}
+        />
+      )}
+
       <div className="stats-grid" aria-busy={loading}>
         {hasRequests ? (
           <StatCard
@@ -158,9 +192,13 @@ export default function Dashboard() {
 
         {hasBatches ? (
           <StatCard
-            label="Purchase batch"
+            label="Batch / keberangkatan"
             value={batches.isLoading ? <Skeleton.Input active size="small" /> : batchRows.length}
-            hint={batches.isLoading ? 'Memuat data' : `${importBatches.length} batch import`}
+            hint={
+              batches.isLoading
+                ? 'Memuat data'
+                : `${importBatches.length} import · ${batchRows.length - importBatches.length} lokal · opsional`
+            }
             icon={<Boxes size={18} />}
             href="/purchase-batches"
           />
@@ -189,7 +227,7 @@ export default function Dashboard() {
             hint={
               purchases.isLoading
                 ? 'Memuat data'
-                : `${draftPurchases.length} draft · ${finalizedPurchases.length} final`
+                : `${draftPurchases.length} draft · ${finalizedPurchases.length} final · ${directPurchases.length} langsung`
             }
             icon={<ShoppingBasket size={18} />}
             href="/supplier-purchases"
@@ -353,7 +391,9 @@ export default function Dashboard() {
                   <div className="list-row__main">
                     <span className="list-row__title">{row.internalNumber}</span>
                     <span className="list-row__meta">
-                      {row.supplier?.name ?? 'Supplier'} · {formatDateTime(row.createdAt)}
+                      {row.supplier?.name ?? 'Supplier'} ·{' '}
+                      {row.batch?.batchNumber ? `Batch ${row.batch.batchNumber}` : 'Langsung'} ·{' '}
+                      {formatDateTime(row.createdAt)}
                     </span>
                   </div>
                   <div className="list-row__side">

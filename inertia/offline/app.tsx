@@ -246,9 +246,7 @@ function VisitCard({
     <button type="button" className="field-visit-card" onClick={onClick}>
       <span className="field-visit-card__main">
         <strong>{visit.name}</strong>
-        <span>
-          {visit.batchNumber ?? 'Batch baru'} · {visit.supplierName ?? 'Supplier baru'}
-        </span>
+        <span>{visit.supplierName ?? 'Supplier baru'}</span>
         <span className="field-visit-card__meta">
           {visit.itemCount} item · {visit.photoCount} foto · {formatDateTime(visit.updatedAt)}
         </span>
@@ -460,7 +458,7 @@ export default function OfflineApp() {
         setSummary(nextSummary)
         await refreshHome()
         setNotice(
-          `Data master siap. ${payload.counts.products.toLocaleString('id-ID')} produk, ${payload.counts.suppliers.toLocaleString('id-ID')} supplier, ${payload.counts.batches.toLocaleString('id-ID')} batch tersimpan di perangkat.`
+          `Data master siap. ${payload.counts.products.toLocaleString('id-ID')} produk, ${payload.counts.suppliers.toLocaleString('id-ID')} supplier tersimpan di perangkat.`
         )
       } catch (caught) {
         if (caught instanceof AuthExpiredError && NATIVE_APP) {
@@ -1222,14 +1220,14 @@ export default function OfflineApp() {
               <span className="field-howto__num">1</span>
               <div>
                 <strong>Isi data pembelian</strong>
-                <span>Pilih batch &amp; supplier, lalu isi nomor invoice.</span>
+                <span>Pilih supplier dan isi data pembelian.</span>
               </div>
             </li>
             <li>
               <span className="field-howto__num">2</span>
               <div>
-                <strong>Tambah barang &amp; foto</strong>
-                <span>Isi jumlah, harga, foto barang, dan ukurannya.</span>
+                <strong>Tambah barang</strong>
+                <span>Isi jumlah dan harga. Foto serta ukuran bisa ditambahkan bila perlu.</span>
               </div>
             </li>
             <li>
@@ -1260,7 +1258,7 @@ export default function OfflineApp() {
                 type="search"
                 value={searchQuery}
                 onChange={(event) => setSearchQuery(event.target.value)}
-                placeholder="Cari supplier, barang, invoice, catatan"
+                placeholder="Cari supplier, barang, catatan"
                 aria-label="Cari pembelian"
               />
             </label>
@@ -1505,7 +1503,7 @@ export default function OfflineApp() {
             </span>
           </div>
           <p className="field-muted-copy">
-            Perbarui produk, supplier, batch, gudang, dan satuan saat perangkat online.
+            Perbarui produk, supplier, gudang, dan satuan saat perangkat online.
           </p>
           <button
             type="button"
@@ -1621,7 +1619,7 @@ export default function OfflineApp() {
           </div>
           <div>
             <dt>Ruang terpakai</dt>
-            <dd>{storage ? formatBytes(storage.usage) : '—'}</dd>
+            <dd>{storage ? formatBytes(storage.usage) : '-'}</dd>
           </div>
           <div>
             <dt>ID perangkat</dt>

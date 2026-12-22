@@ -41,7 +41,13 @@ export const navigation: NavItem[] = [
     href: '/purchase-batches',
     label: 'Purchase Batch',
     group: 'Operasional',
-    roles: ['superadmin', 'procurement'],
+    roles: [
+      'superadmin',
+      'procurement',
+      'main_warehouse_staff',
+      'main_warehouse_supervisor',
+      'branch_warehouse_staff',
+    ],
   },
   {
     href: '/supplier-purchases',

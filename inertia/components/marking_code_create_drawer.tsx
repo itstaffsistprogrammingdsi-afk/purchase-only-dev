@@ -222,7 +222,7 @@ export default function MarkingCodeCreateDrawer({ open, onClose, onCreated }: Pr
       title: 'Satuan',
       key: 'unit',
       width: 70,
-      render: (_, row) => row.product?.unit?.name ?? '—',
+      render: (_, row) => row.product?.unit?.name ?? '-',
     },
     {
       title: 'CBM',
@@ -282,7 +282,7 @@ export default function MarkingCodeCreateDrawer({ open, onClose, onCreated }: Pr
               loading={purchases.isFetching}
               options={purchaseOptions.map((purchase) => ({
                 value: purchase.id,
-                label: `${purchase.internalNumber} — ${purchase.supplier?.name ?? 'Supplier'}`,
+                label: `${purchase.internalNumber} - ${purchase.supplier?.name ?? 'Supplier'}`,
               }))}
               notFoundContent="Pembelian tidak ditemukan"
               style={{ width: '100%' }}
@@ -346,7 +346,7 @@ export default function MarkingCodeCreateDrawer({ open, onClose, onCreated }: Pr
             <div className="drawer-summary__item">
               <span className="drawer-summary__label">Batch</span>
               <span className="drawer-summary__value">
-                {selectedPurchase?.batch?.batchNumber ?? '—'}
+                {selectedPurchase?.batch?.batchNumber ?? '-'}
               </span>
             </div>
           </div>

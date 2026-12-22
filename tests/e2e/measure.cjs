@@ -365,6 +365,11 @@ async function main() {
     await page.reload()
     await page.waitForSelector('.field-app')
     await page.waitForTimeout(900)
+    await page.evaluate(() => {
+      const details = document.querySelector('details.field-later')
+      if (details && !details.open) details.querySelector('summary')?.click()
+    })
+    await page.waitForTimeout(250)
   }
 
   // Bagian foto: tanda wajib / opsional dan bentuk
@@ -374,13 +379,10 @@ async function main() {
   const photoShapeValue = await page.locator('.photo-shape-row select').inputValue()
   const photoTileLabels = await page.locator('.field-photo-tile__body strong').allTextContents()
   check(
-    'Bagian foto menandai patokan wajib dengan jelas',
-    (photoRequirementHead.includes('Foto lengkap') ||
-      photoRequirementHead.includes('Perlu Atas + Depan')) &&
-      (photoRequirementHead.includes('Semua foto wajib') ||
-        photoRequirementHead.includes('Ambil foto')) &&
-      photoBadges.length <= 2 &&
-      photoBadges.every((text) => text.includes('Wajib')),
+    'Bagian foto menjelaskan bahwa semua sisi bersifat opsional',
+    photoRequirementHead.includes('Foto opsional') &&
+      photoRequirementHead.includes('Tidak ada sisi foto yang wajib') &&
+      photoBadges.length === 0,
     `${photoRequirementHead} | ${photoBadges.join(', ')}`
   )
   check(

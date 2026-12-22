@@ -516,13 +516,11 @@ async function main() {
       .filter(Boolean)
   )
   check(
-    'Urutan utama produk → jumlah → harga → foto → ukuran → lengkapi nanti',
+    'Urutan utama produk → jumlah → harga → lengkapi nanti',
     sectionOrder[0] === 'Produk' &&
       sectionOrder[1] === 'Jumlah' &&
       sectionOrder[2] === 'Harga' &&
-      sectionOrder[3] === 'Foto barang' &&
-      sectionOrder[4] === 'Ukuran (cm)' &&
-      sectionOrder[5] === 'Lengkapi nanti',
+      sectionOrder[3] === 'Lengkapi nanti',
     sectionOrder.join(' | ')
   )
   const laterOpen = await page.locator('details.field-later').evaluate((el) => el.open)
@@ -532,13 +530,14 @@ async function main() {
     .innerText()
     .catch(() => '')
   check(
-    'Checklist progres barang tampil jelas',
+    'Checklist progres barang fokus ke produk, harga, dan opsional',
     progressText.includes('Produk') &&
       progressText.includes('Harga') &&
-      progressText.includes('Foto') &&
-      progressText.includes('Ukuran 0/3'),
+      progressText.includes('Opsional'),
     progressText.replace(/\n/g, ' | ')
   )
+  await page.locator('details.field-later summary').first().click()
+  await page.waitForTimeout(250)
   await page.waitForTimeout(300)
   const measureDisabled = await page
     .getByRole('button', { name: 'Ukur dari foto' })
@@ -549,8 +548,8 @@ async function main() {
     .innerText()
     .catch(() => '')
   check(
-    'Tombol ukur menuntun ambil foto wajib dulu sebelum foto lengkap',
-    measureDisabled && measureNote.includes('Ambil foto wajib dulu'),
+    'Tombol ukur menuntun ambil foto dulu sebelum mulai mengukur',
+    measureDisabled && measureNote.includes('Ambil minimal satu foto'),
     `disabled=${measureDisabled} note=${measureNote}`
   )
   const photoTileText = await page.locator('.field-photo-tile__body').first().innerText()
@@ -620,8 +619,8 @@ async function main() {
     .innerText()
     .catch(() => '')
   check(
-    'Peringatan foto ukur minimum jelas saat simpan cepat',
-    noticeText.includes('foto ukur wajib belum lengkap'),
+    'Simpan cepat memberi konfirmasi barang tersimpan',
+    noticeText.includes('Siap menambah barang berikutnya'),
     noticeText
   )
   const freshItemForm = await page.evaluate(() => {
@@ -715,22 +714,18 @@ async function main() {
     .locator('.field-form__field', { hasText: 'Varian barang' })
     .locator('select')
     .count()
-  const variantSelectOptions = variantControl
-    ? await page
-        .locator('.field-form__field', { hasText: 'Varian barang' })
-        .locator('select option')
-        .allTextContents()
-    : []
   check(
-    'Pilihan varian tersedia dengan opsi Tanpa varian dan Tambah varian baru',
-    variantControl === 1 &&
-      variantSelectOptions.some((label) => label.includes('Tanpa varian')) &&
-      variantSelectOptions.some((label) => label.includes('Tambah varian baru')),
-    variantSelectOptions.join(' | ')
+    'Varian tidak dipilih di awal saat memilih produk',
+    variantControl === 0,
+    `variantControl=${variantControl}`
   )
 
   await page.getByRole('button', { name: 'Duplikat sebagai varian lain' }).click()
   await page.waitForSelector('.field-duplicate-panel')
+  const duplicateSearchField = page
+    .locator('.field-duplicate-panel .field-form__field', { hasText: 'Cari varian' })
+    .locator('input')
+  check('Panel duplikat menyediakan pencarian varian', await duplicateSearchField.count())
   await page
     .locator('.field-duplicate-panel .field-form__field', { hasText: 'Varian tujuan' })
     .locator('select')
@@ -921,8 +916,15 @@ async function main() {
   })
   await page.waitForSelector('.field-screen')
   await page.waitForTimeout(400)
-  await page.locator('details.field-later summary').click()
-  await page.waitForTimeout(200)
+  if (
+    !(await page
+      .locator('details.field-later summary')
+      .first()
+      .evaluate((el) => el.parentElement?.open))
+  ) {
+    await page.locator('details.field-later summary').first().click()
+    await page.waitForTimeout(200)
+  }
   await page.getByRole('button', { name: 'Ukur dari foto' }).click()
   await page.waitForSelector('.measure-screen')
   await page.waitForTimeout(1200)
@@ -1161,7 +1163,7 @@ async function main() {
   await page.waitForTimeout(700)
   const applied = await page.evaluate(() => ({
     measureOpen: Boolean(document.querySelector('.measure-screen')),
-    progress: document.querySelector('.item-progress')?.innerText ?? '',
+    summary: document.querySelector('.field-later__state')?.textContent ?? '',
     values: [...document.querySelectorAll('.item-dimension-grid input')].map((input) =>
       Number(input.value.replace(',', '.'))
     ),
@@ -1169,7 +1171,7 @@ async function main() {
   check(
     'Terapkan ke barang mengisi semua ukuran dan menutup layar ukur',
     !applied.measureOpen &&
-      applied.progress.includes('Ukuran 3/3') &&
+      applied.summary.includes('ukuran 3/3') &&
       applied.values.length === 3 &&
       applied.values.every((value) => value > 0),
     JSON.stringify(applied)
@@ -1619,7 +1621,7 @@ async function main() {
     docPhotoState.docs === 1 &&
       docPhotoState.blobs === 1 &&
       docPhotoState.tiles === 1 &&
-      docPhotoState.requirement.includes('Perlu'),
+      docPhotoState.requirement.includes('opsional'),
     JSON.stringify(docPhotoState)
   )
 
@@ -1643,8 +1645,8 @@ async function main() {
     manualModeState.active.includes('Manual') &&
       manualModeState.requirement.includes('opsional') &&
       manualModeState.requiredBadges === 0 &&
-      manualModeState.note.includes('wajib diisi manual') &&
-      manualModeState.progress.includes('Foto (manual)'),
+      manualModeState.note.includes('foto ukur tidak wajib') &&
+      manualModeState.progress.includes('Opsional'),
     JSON.stringify(manualModeState)
   )
   const manualInputs = page.locator('.item-dimension-grid input')
@@ -2140,9 +2142,12 @@ async function main() {
   await page.waitForTimeout(250)
 
   // Negara dipilih lewat nama, bukan kode ISO manual
+  await page.locator('details.field-later summary').first().click()
+  await page.waitForTimeout(150)
   await page.getByRole('button', { name: 'Batch baru' }).click()
   await page
     .locator('.field-form__field', { hasText: 'Tipe pembelian' })
+    .first()
     .locator('select')
     .selectOption('import')
   await page.waitForTimeout(150)
@@ -2182,24 +2187,43 @@ async function main() {
   await page.getByRole('button', { name: 'Buang draft' }).click()
   await page.waitForTimeout(250)
 
+  const localCurrencyState = await page.evaluate(() => {
+    const fields = [...document.querySelectorAll('.field-form__field')]
+    const currencyField = fields.find((field) => field.textContent?.includes('Mata uang'))
+    const rateField = fields.find((field) => field.textContent?.includes('Kurs'))
+    return {
+      hasCurrencySelect: Boolean(currencyField?.querySelector('select')),
+      hasRateInput: Boolean(rateField?.querySelector('input')),
+      localNotice: document.body.textContent?.includes(
+        'Pembelian lokal otomatis memakai Rupiah (IDR) dengan kurs 1.'
+      ),
+    }
+  })
+  check(
+    'Pembelian lokal otomatis IDR tanpa input mata uang & kurs',
+    !localCurrencyState.hasCurrencySelect &&
+      !localCurrencyState.hasRateInput &&
+      localCurrencyState.localNotice === true,
+    JSON.stringify(localCurrencyState)
+  )
+  await page
+    .locator('.field-form__field', { hasText: 'Tipe pembelian' })
+    .locator('select')
+    .selectOption('import')
+  await page.waitForTimeout(150)
   const currencyVisibility = await page.evaluate(() => {
     const fields = [...document.querySelectorAll('.field-form__field')]
     const currencyField = fields.find((field) => field.textContent?.includes('Mata uang'))
     const rateField = fields.find((field) => field.textContent?.includes('Kurs'))
     const rateInput = rateField?.querySelector('input')
     return {
-      currencyInOptionalDetails: Boolean(currencyField?.closest('details.field-later')),
-      rateInOptionalDetails: Boolean(rateField?.closest('details.field-later')),
       currencyValue: currencyField?.querySelector('select')?.value ?? '',
       rateValue: rateInput ? rateInput.value : null,
     }
   })
   check(
-    'Mata uang dan kurs berada di bagian utama dengan kurs awal IDR 1',
-    currencyVisibility.currencyInOptionalDetails === false &&
-      currencyVisibility.rateInOptionalDetails === false &&
-      currencyVisibility.currencyValue === 'IDR' &&
-      currencyVisibility.rateValue === '1',
+    'Pembelian impor menampilkan mata uang dan kurs dengan awal IDR 1',
+    currencyVisibility.currencyValue === 'IDR' && currencyVisibility.rateValue === '1',
     JSON.stringify(currencyVisibility)
   )
   await page
@@ -2265,6 +2289,9 @@ async function main() {
     .locator('.field-form__field', { hasText: 'Judul pembelian' })
     .locator('input')
     .fill('Duplikat uji')
+  await page.locator('details.field-later summary').first().click()
+  await page.waitForTimeout(150)
+  await page.getByRole('button', { name: 'Batch baru' }).click()
   await page.locator('.field-form__field', { hasText: 'Nomor batch' }).locator('input').fill('B-1')
   await page
     .locator('.field-form__field', { hasText: 'Nama supplier / toko' })
@@ -2274,7 +2301,14 @@ async function main() {
     .locator('.field-form__field', { hasText: 'Nomor invoice supplier' })
     .locator('input')
     .fill('INV-1')
-  await page.locator('details.field-later summary').first().click()
+  if (
+    !(await page
+      .locator('details.field-later summary')
+      .first()
+      .evaluate((el) => el.parentElement?.open))
+  ) {
+    await page.locator('details.field-later summary').first().click()
+  }
   await page
     .locator('.field-form__field', { hasText: 'Tanggal invoice' })
     .locator('input')

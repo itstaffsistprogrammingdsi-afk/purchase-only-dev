@@ -188,7 +188,7 @@ export default function ReconciliationPage() {
       title: 'Oleh',
       key: 'starter',
       width: 160,
-      render: (_, row) => row.starter?.fullName ?? row.starter?.username ?? '—',
+      render: (_, row) => row.starter?.fullName ?? row.starter?.username ?? '-',
     },
     {
       title: 'Aksi',
@@ -238,7 +238,7 @@ export default function ReconciliationPage() {
         />
         <StatCard
           label="Terakhir"
-          value={runs.data?.[0]?.startedAt ? formatDate(runs.data[0].startedAt) : '—'}
+          value={runs.data?.[0]?.startedAt ? formatDate(runs.data[0].startedAt) : '-'}
           hint={
             runs.data?.[0]?.startedAt
               ? formatDateTime(runs.data[0].startedAt)
@@ -317,7 +317,7 @@ export default function ReconciliationPage() {
               <div className="data-card__row">
                 <span className="label">Oleh</span>
                 <span className="value">
-                  {row.starter?.fullName ?? row.starter?.username ?? '—'}
+                  {row.starter?.fullName ?? row.starter?.username ?? '-'}
                 </span>
               </div>
             </div>

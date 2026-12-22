@@ -126,13 +126,13 @@ export default function MarkingCodesPage() {
       dataIndex: 'purchaseBatch',
       key: 'purchaseBatch',
       width: 190,
-      render: (value: string | null) => value ?? '—',
+      render: (value: string | null) => value ?? '-',
     },
     {
       title: 'Supplier',
       key: 'supplier',
       width: 170,
-      render: (_, row) => row.supplier?.name ?? '—',
+      render: (_, row) => row.supplier?.name ?? '-',
     },
     {
       title: 'Total CBM',
@@ -240,11 +240,11 @@ export default function MarkingCodesPage() {
             <div className="data-card__body">
               <div className="data-card__row">
                 <span className="label">Batch</span>
-                <span className="value">{row.purchaseBatch ?? '—'}</span>
+                <span className="value">{row.purchaseBatch ?? '-'}</span>
               </div>
               <div className="data-card__row">
                 <span className="label">Supplier</span>
-                <span className="value">{row.supplier?.name ?? '—'}</span>
+                <span className="value">{row.supplier?.name ?? '-'}</span>
               </div>
               <div className="data-card__row">
                 <span className="label">Total CBM</span>
@@ -292,11 +292,11 @@ export default function MarkingCodesPage() {
             <div className="drawer-summary">
               <div className="drawer-summary__item">
                 <span className="drawer-summary__label">Batch</span>
-                <span className="drawer-summary__value">{selected.purchaseBatch ?? '—'}</span>
+                <span className="drawer-summary__value">{selected.purchaseBatch ?? '-'}</span>
               </div>
               <div className="drawer-summary__item">
                 <span className="drawer-summary__label">Supplier</span>
-                <span className="drawer-summary__value">{selected.supplier?.name ?? '—'}</span>
+                <span className="drawer-summary__value">{selected.supplier?.name ?? '-'}</span>
               </div>
               <div className="drawer-summary__item">
                 <span className="drawer-summary__label">Total CBM</span>
@@ -331,7 +331,7 @@ export default function MarkingCodesPage() {
                         {detail.product?.name ?? `Baris ${detail.lineNo}`}
                       </span>
                       <span className="item-row__meta">
-                        {detail.product?.code ?? '—'} · baris {detail.lineNo} · qty{' '}
+                        {detail.product?.code ?? '-'} · baris {detail.lineNo} · qty{' '}
                         {formatQuantity(detail.qty)}
                       </span>
                     </div>

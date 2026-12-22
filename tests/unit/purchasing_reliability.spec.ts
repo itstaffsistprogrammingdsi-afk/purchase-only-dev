@@ -47,15 +47,33 @@ const baseVisit = {
 const baseVisitOptions = { hasWarehouseOptions: true, hasDivisionOptions: true }
 
 test.group('Purchase validation', () => {
-  test('requires currency and exchange rate for every visit', ({ assert }) => {
-    const missingRate = validateVisitForm({ ...baseVisit, exchangeRate: '' }, baseVisitOptions)
+  test('requires currency and exchange rate only for import purchases', ({ assert }) => {
+    const local = validateVisitForm(
+      { ...baseVisit, currency: '', exchangeRate: '' },
+      baseVisitOptions
+    )
+    assert.deepEqual(local, [])
+
+    const missingRate = validateVisitForm(
+      { ...baseVisit, purchaseType: 'import', countries: 'CHN', exchangeRate: '' },
+      baseVisitOptions
+    )
     assert.deepEqual(
       missingRate.map((issue) => issue.field),
       ['exchangeRate']
     )
     assert.equal(missingRate[0].message, 'Kurs wajib diisi.')
 
-    const missingCurrency = validateVisitForm({ ...baseVisit, currency: '  ' }, baseVisitOptions)
+    const missingCurrency = validateVisitForm(
+      {
+        ...baseVisit,
+        purchaseType: 'import',
+        countries: 'CHN',
+        currency: '  ',
+        exchangeRate: '1',
+      },
+      baseVisitOptions
+    )
     assert.deepEqual(
       missingCurrency.map((issue) => issue.field),
       ['currency']
@@ -70,6 +88,8 @@ test.group('Purchase validation', () => {
     const issues = validateVisitForm(
       {
         ...baseVisit,
+        purchaseType: 'import',
+        countries: 'CHN',
         name: '  ',
         batchId: '',
         supplierId: '',

@@ -30,6 +30,12 @@ export default class Product extends ReadOnlyModel {
   @column()
   declare basePrice: string | null
 
+  @column()
+  declare shape: string | null
+
+  @column()
+  declare diameterCm: string | null
+
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
 

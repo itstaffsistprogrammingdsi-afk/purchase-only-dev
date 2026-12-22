@@ -16,7 +16,7 @@ export default function RowActions({
   items: RowAction[]
   label?: string
 }) {
-  if (items.length === 0) return <span className="muted">—</span>
+  if (items.length === 0) return <span className="muted">-</span>
 
   const menu: MenuProps = {
     items: items.map((item) => ({

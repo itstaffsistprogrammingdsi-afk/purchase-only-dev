@@ -45,6 +45,7 @@ import {
   type MeasureTargetKind,
 } from '@shared/measure/workflow'
 import MeasureGuide, { ShapePreview } from './measure_guide'
+import { SearchSelect } from './search_select'
 import {
   groupMeasurementSets,
   setActiveTargetKey,
@@ -1921,12 +1922,18 @@ export default function MeasureScreen({
                   <label className="field-label" htmlFor="measure-card">
                     Kartu
                   </label>
-                  <select
+                  <SearchSelect
                     id="measure-card"
-                    className="field-input"
                     value={cardId}
-                    onChange={(event) => {
-                      setCardId(event.target.value)
+                    options={[
+                      ...CARD_PRESETS.map((preset) => ({
+                        value: preset.id,
+                        label: `${preset.name} (${cardCmLabel(preset.widthMm)} x ${cardCmLabel(preset.heightMm)} cm)`,
+                      })),
+                      { value: 'custom', label: 'Kustom' },
+                    ]}
+                    onChange={(value) => {
+                      setCardId(value)
                       setCorners([])
                       setCardLine(null)
                       setObjectLine(null)
@@ -1939,15 +1946,9 @@ export default function MeasureScreen({
                       changeDrag(null)
                       setMessage(null)
                     }}
-                  >
-                    {CARD_PRESETS.map((preset) => (
-                      <option key={preset.id} value={preset.id}>
-                        {preset.name} ({cardCmLabel(preset.widthMm)} x{' '}
-                        {cardCmLabel(preset.heightMm)} cm)
-                      </option>
-                    ))}
-                    <option value="custom">Kustom</option>
-                  </select>
+                    ariaLabel="Kartu"
+                    searchPlaceholder="Cari kartu…"
+                  />
                 </div>
 
                 {cardId === 'custom' && (
@@ -2187,8 +2188,8 @@ export default function MeasureScreen({
             <div className="measure-plane-warning" role="note">
               <strong>Penting:</strong> letakkan kartu <strong>sejajar dan sebidang</strong> dengan
               sisi barang yang diukur, serta <strong>sama jauh dari kamera</strong>. Kartu boleh
-              mendatar atau dipegang tegak selama sejajar dengan sisi yang diukur — jangan
-              menaruhnya di depan atau di belakang barang. Untuk barang panjang, pakai kertas A4.
+              mendatar atau dipegang tegak selama sejajar dengan sisi yang diukur. Jangan menaruhnya
+              di depan atau di belakang barang. Untuk barang panjang, pakai kertas A4.
             </div>
           )}
 
@@ -2552,7 +2553,7 @@ export default function MeasureScreen({
 
                 <p className="field-note">
                   Perkiraan CBM:{' '}
-                  {cbmPreview === null ? 'lengkapi angka' : `${cbmPreview.toFixed(6)} m3`} — Bukan
+                  {cbmPreview === null ? 'lengkapi angka' : `${cbmPreview.toFixed(6)} m3`}. Bukan
                   angka final untuk data produk.
                 </p>
                 {mode === 'line' && (

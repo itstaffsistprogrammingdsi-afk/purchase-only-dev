@@ -238,7 +238,7 @@ test.group('Supplier purchase draft and finalization', (group) => {
     assert.lengthOf(details, 1)
   })
 
-  test('finalization without a supplier invoice number is rejected', async ({ client }) => {
+  test('finalization without a supplier invoice number succeeds', async ({ client, assert }) => {
     const purchase = await createPurchase(client, { invoice: '' })
     await addItem(client, purchase.id)
 
@@ -248,7 +248,40 @@ test.group('Supplier purchase draft and finalization', (group) => {
       .withCsrfToken()
       .json({})
 
-    response.assertStatus(422)
+    response.assertStatus(200)
+    assert.equal(response.body().status, 'finalized')
+    assert.isNull(response.body().supplierInvoiceNumber)
+  })
+
+  test('finalized purchase invoice and notes can be completed later', async ({
+    client,
+    assert,
+  }) => {
+    const purchase = await createPurchase(client, { invoice: '' })
+    await addItem(client, purchase.id)
+
+    await client
+      .post(`/api/supplier-purchases/${purchase.id}/finalize`)
+      .loginAs(procurementUser)
+      .withCsrfToken()
+      .json({})
+
+    const response = await client
+      .put(`/api/supplier-purchases/${purchase.id}/info`)
+      .loginAs(procurementUser)
+      .withCsrfToken()
+      .json({
+        supplierInvoiceNumber: 'INV-LATE-001',
+        invoiceDate: '2026-12-20',
+        dueDate: '2026-12-31',
+        notes: 'Dilengkapi di website',
+      })
+
+    response.assertStatus(200)
+    assert.equal(response.body().supplierInvoiceNumber, 'INV-LATE-001')
+    assert.equal(response.body().invoiceDate, '2026-12-20')
+    assert.equal(response.body().dueDate, '2026-12-31')
+    assert.equal(response.body().additionalNote, 'Dilengkapi di website')
   })
 
   test('an item without destination is rejected', async ({ client }) => {

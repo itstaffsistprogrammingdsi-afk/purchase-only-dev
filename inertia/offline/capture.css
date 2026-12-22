@@ -3430,3 +3430,138 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
+
+/* Modern searchable select / combobox for offline forms */
+.field-select {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+
+.field-select__control {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.field-select__input {
+  padding-right: 36px;
+  text-overflow: ellipsis;
+}
+
+.field-select__input::placeholder {
+  color: var(--muted);
+}
+
+.field-select__chevron,
+.field-select__clear {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  color: var(--muted);
+}
+
+.field-select__chevron {
+  pointer-events: none;
+  transition: transform 160ms ease;
+}
+
+.field-select.is-open .field-select__chevron {
+  transform: translateY(-50%) rotate(180deg);
+  color: var(--accent);
+}
+
+.field-select__clear {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.field-select__clear:hover {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+.field-select__menu {
+  position: absolute;
+  z-index: 80;
+  top: calc(100% + 5px);
+  left: 0;
+  right: 0;
+  margin: 0;
+  padding: 5px;
+  list-style: none;
+  border: 1px solid var(--line-2);
+  border-radius: 12px;
+  background: var(--card);
+  box-shadow: 0 16px 34px color-mix(in srgb, var(--ink) 20%, transparent);
+  max-height: 264px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.field-select__option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.field-select__option:hover,
+.field-select__option.is-active {
+  background: var(--accent-soft);
+}
+
+.field-select__option.is-selected {
+  color: var(--accent-strong);
+  font-weight: 650;
+}
+
+.field-select__option-copy {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.field-select__option-copy strong {
+  font-weight: 650;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.field-select__option-copy small {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.field-select__empty {
+  padding: 10px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.field-select__option--create {
+  margin-top: 3px;
+  border-top: 1px solid var(--line);
+  border-radius: 0 0 8px 8px;
+  color: var(--accent-strong);
+  font-weight: 650;
+}

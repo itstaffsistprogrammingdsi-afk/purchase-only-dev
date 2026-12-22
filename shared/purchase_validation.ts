@@ -102,7 +102,7 @@ export function validateVisitForm(
   if (input.purchaseType === 'import' && parseCountryCodes(input.countries).length === 0) {
     issues.push({
       field: 'countries',
-      message: 'Batch impor membutuhkan minimal satu negara asal.',
+      message: 'Pembelian impor membutuhkan minimal satu negara asal.',
     })
   }
   if (input.supplierMode === 'existing' && !input.supplierId.trim()) {
@@ -123,15 +123,17 @@ export function validateVisitForm(
       issues.push({ field: 'targetCbm', message: 'Target CBM harus angka 0 atau lebih.' })
     }
   }
-  if (!input.currency.trim()) {
-    issues.push({ field: 'currency', message: 'Mata uang wajib diisi.' })
-  }
-  if (!input.exchangeRate.trim()) {
-    issues.push({ field: 'exchangeRate', message: 'Kurs wajib diisi.' })
-  } else {
-    const rate = parseDecimal(input.exchangeRate)
-    if (rate === null || rate <= 0) {
-      issues.push({ field: 'exchangeRate', message: 'Kurs harus angka lebih dari 0.' })
+  if (input.purchaseType === 'import') {
+    if (!input.currency.trim()) {
+      issues.push({ field: 'currency', message: 'Mata uang wajib diisi.' })
+    }
+    if (!input.exchangeRate.trim()) {
+      issues.push({ field: 'exchangeRate', message: 'Kurs wajib diisi.' })
+    } else {
+      const rate = parseDecimal(input.exchangeRate)
+      if (rate === null || rate <= 0) {
+        issues.push({ field: 'exchangeRate', message: 'Kurs harus angka lebih dari 0.' })
+      }
     }
   }
   checkOptionalDate(issues, 'departureDate', input.departureDate, 'Tanggal keberangkatan')

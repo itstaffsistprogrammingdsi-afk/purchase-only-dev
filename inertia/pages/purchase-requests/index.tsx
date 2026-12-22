@@ -17,11 +17,13 @@ type Person = { username: string; fullName?: string | null }
 type PurchaseRequestItem = {
   id?: string
   productId?: string
+  variantId?: string | null
   requestedQty: string
   approvedQty: string
   fulfilledQty?: string
   notes?: string | null
   product?: { name: string; code: string | null } | null
+  variant?: { name: string; code?: string | null } | null
 }
 
 type PurchaseRequestRow = {
@@ -38,11 +40,18 @@ type PurchaseRequestRow = {
   items?: PurchaseRequestItem[]
 }
 
-type Option = { id: string; name: string; code?: string | null; type?: string | null }
+type Option = {
+  id: string
+  name: string
+  code?: string | null
+  type?: string | null
+  variants?: { id: string; name: string; code?: string | null }[]
+}
 
 type FormItem = {
   id?: string
   productId: string
+  variantId?: string
   requestedQty: number
   approvedQty: number
   notes?: string
@@ -80,6 +89,7 @@ function toFormValues(row: PurchaseRequestRow, mirrorApproved = false): FormValu
   const items = (row.items ?? []).map((item) => ({
     id: item.id,
     productId: item.productId ?? '',
+    variantId: item.variantId ?? undefined,
     requestedQty: Number(item.requestedQty),
     approvedQty: mirrorApproved ? Number(item.requestedQty) : Number(item.approvedQty),
     notes: item.notes ?? undefined,
@@ -131,6 +141,7 @@ export default function PurchaseRequestsPage() {
     queryKey: ['master', 'products'],
     queryFn: () => apiGet<Option[]>('/api/master/products'),
   })
+  const masterError = warehouses.error ?? divisions.error ?? products.error
 
   const defaultSourceWarehouseId = useMemo(() => {
     const rows = warehouses.data ?? []
@@ -195,6 +206,7 @@ export default function PurchaseRequestsPage() {
         notes: values.notes,
         items: values.items.map((item) => ({
           productId: item.productId,
+          variantId: item.variantId || undefined,
           requestedQty: item.requestedQty,
           notes: item.notes || undefined,
         })),
@@ -366,11 +378,11 @@ export default function PurchaseRequestsPage() {
       render: (_, row) => row.items?.length ?? 0,
     },
     {
-      title: 'Requested By',
+      title: 'Pemohon',
       render: (_, row) => personName(row.requester),
     },
     {
-      title: 'Approved By',
+      title: 'Penyetuju',
       render: (_, row) => (row.approver ? personName(row.approver) : '-'),
     },
     {
@@ -396,7 +408,7 @@ export default function PurchaseRequestsPage() {
   return (
     <Page
       title="Purchase Request"
-      description="PR oleh gudang cabang"
+      description="Buat, tinjau, dan setujui permintaan pembelian dari gudang cabang."
       wide
       actions={
         <Button icon={<FilePlus2 size={16} />} onClick={startNew}>
@@ -425,11 +437,36 @@ export default function PurchaseRequestsPage() {
               />
             )}
 
-            {!defaultSourceWarehouseId && !selected?.sourceWarehouseId && (
+            {!warehouses.isLoading &&
+              !warehouses.error &&
+              !defaultSourceWarehouseId &&
+              !selected?.sourceWarehouseId && (
+                <Alert
+                  type="warning"
+                  showIcon
+                  title="Gudang sumber belum tersedia. Tambahkan gudang utama terlebih dahulu."
+                  style={{ marginBottom: 16 }}
+                />
+              )}
+
+            {masterError && (
               <Alert
-                type="warning"
+                type="error"
                 showIcon
-                title="Gudang sumber belum tersedia. Tambahkan gudang utama terlebih dahulu."
+                message="Data master gagal dimuat"
+                description={masterError.message}
+                action={
+                  <Button
+                    size="small"
+                    onClick={() => {
+                      void warehouses.refetch()
+                      void divisions.refetch()
+                      void products.refetch()
+                    }}
+                  >
+                    Coba lagi
+                  </Button>
+                }
                 style={{ marginBottom: 16 }}
               />
             )}
@@ -525,11 +562,51 @@ export default function PurchaseRequestsPage() {
                               optionFilterProp="label"
                               placeholder="Cari produk"
                               disabled={!canEdit}
+                              onChange={() =>
+                                form.setFieldValue(['items', field.name, 'variantId'], undefined)
+                              }
                               options={(products.data ?? []).map((row) => ({
                                 value: row.id,
                                 label: `${row.name} (${row.code ?? '-'})`,
                               }))}
                             />
+                          </Form.Item>
+
+                          <Form.Item noStyle dependencies={[['items', field.name, 'productId']]}>
+                            {({ getFieldValue }) => {
+                              const productId = getFieldValue(['items', field.name, 'productId'])
+                              const product = (products.data ?? []).find(
+                                (row) => row.id === productId
+                              )
+                              const variants = product?.variants ?? []
+                              return (
+                                <Form.Item
+                                  name={[field.name, 'variantId']}
+                                  label="Varian (opsional)"
+                                  extra={
+                                    product
+                                      ? variants.length > 0
+                                        ? 'Pilih varian warna/atribut untuk SKU ini.'
+                                        : 'SKU ini belum memiliki varian.'
+                                      : undefined
+                                  }
+                                >
+                                  <Select
+                                    allowClear
+                                    showSearch
+                                    optionFilterProp="label"
+                                    placeholder={
+                                      variants.length > 0 ? 'Pilih varian' : 'Belum ada varian'
+                                    }
+                                    disabled={!canEdit || variants.length === 0}
+                                    options={variants.map((variant) => ({
+                                      value: variant.id,
+                                      label: `${variant.name}${variant.code ? ` (${variant.code})` : ''}`,
+                                    }))}
+                                  />
+                                </Form.Item>
+                              )
+                            }}
                           </Form.Item>
 
                           <Row gutter={12}>
@@ -616,7 +693,7 @@ export default function PurchaseRequestsPage() {
                     loading={saving}
                     onClick={() => void saveDraft(false)}
                   >
-                    Simpan Draft
+                    Simpan draft
                   </Button>
                 )}
                 {canEdit && (
@@ -626,7 +703,7 @@ export default function PurchaseRequestsPage() {
                     loading={saving}
                     onClick={() => void saveDraft(true)}
                   >
-                    Submit
+                    Ajukan
                   </Button>
                 )}
                 {selected?.status === 'submitted' && canApprove && (
@@ -636,7 +713,7 @@ export default function PurchaseRequestsPage() {
                     loading={saving}
                     onClick={() => void approveRequest()}
                   >
-                    Approve
+                    Setujui
                   </Button>
                 )}
                 {selected?.status === 'submitted' && canApprove && (
@@ -740,11 +817,11 @@ export default function PurchaseRequestsPage() {
                         <span className="value">{row.items?.length ?? 0} item</span>
                       </div>
                       <div className="data-card__row">
-                        <span className="label">Requested by</span>
+                        <span className="label">Pemohon</span>
                         <span className="value">{personName(row.requester)}</span>
                       </div>
                       <div className="data-card__row">
-                        <span className="label">Approved by</span>
+                        <span className="label">Penyetuju</span>
                         <span className="value">
                           {row.approver ? personName(row.approver) : '-'}
                         </span>
