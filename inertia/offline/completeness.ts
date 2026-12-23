@@ -122,6 +122,7 @@ export async function assessVisitCompleteness(
 
   const missingVisitFields: string[] = []
   const isImport = visit.purchaseType === 'import'
+  if (!visit.name || !visit.name.trim()) missingVisitFields.push('judul pembelian')
   if (!visit.supplierName) missingVisitFields.push('nama supplier')
   if (isImport && (!visit.currency || !visit.currency.trim())) {
     missingVisitFields.push('mata uang')
@@ -149,7 +150,9 @@ export async function assessVisitCompleteness(
 
   const results: Record<string, ItemCompletenessResult> = {}
   const itemWarehouseReady = items.every((item) =>
-    Boolean(item.targetWarehouseId && item.targetDivisionId)
+    Boolean(
+      (item.targetWarehouseId || visit.warehouseId) && (item.targetDivisionId || visit.divisionId)
+    )
   )
 
   for (const item of items) {
@@ -198,16 +201,6 @@ export async function assessVisitCompleteness(
     }
     const itemName = itemDisplayName(item.name, item.variantName)
 
-    if (!item.targetWarehouseId || !item.targetDivisionId) {
-      issues.push({
-        id: `item:${item.id}:destination`,
-        kind: 'destination',
-        itemId: item.id,
-        focus: 'details',
-        label: `${itemName}: gudang/divisi tujuan belum lengkap`,
-        action: { type: 'item', itemId: item.id, focus: 'details' },
-      })
-    }
     if (staleCount > 0) {
       issues.push({
         id: `item:${item.id}:stale`,

@@ -554,3 +554,11 @@ Implementasi enam tahap tanpa approval workflow pembelian. Alur `pending_review`
 - **Paritas web:** detail pembelian supplier kini menampilkan foto lapangan termasuk dokumentasi; purchase batch detail memberi label Dokumentasi; payload sync membawa shape/measureMethod.
 - **Verifikasi:** `npm run typecheck` lulus; `npm run lint` 0 error (4 warning lama); `npm test` 271 test lulus; `npm run build:native` lulus; E2E `field_flow.cjs` 117/117 check lulus; `native/index.html` diberi favicon data URI agar tidak ada 404 favicon.
 - **Deploy & perangkat:** migrasi aditif diterapkan ke `dsi_purchase_dev` (backup `/root/backup-dsi_purchase_dev-before-manual-photo-20261221.dump`); build Sumopod dideploy ulang dan `purchase-only.service` aktif (`login_http=200`). Modal "Buat produk" untuk pengajuan `Botol milky candy` di demo menampilkan `Diameter (cm)` 1.71 dan `Tinggi (cm)` 9.92 tanpa Panjang/Lebar. APK debug **2.6 / versionCode 17** (`sha256 BDE9F419A25FD3B788BBD6FE74197E69DBAD6C62B42B9BC90F9CDF074A7E2B4D`) dipasang `adb install -r` di Infinix X6532 tanpa menghapus data.
+
+
+## Efisiensi alur finalisasi APK (22 Des 2026)
+
+- **Sinkronisasi terisolasi:** `Selesaikan Pembelian` hanya menyinkronkan pembelian aktif (`visitIds: [currentVisit.id]`), sehingga draft lain yang gagal/konflik tidak memblokir finalisasi. Antrean `syncLocalDrafts` dibuat serial per akun agar sinkronisasi latar dan finalisasi tidak saling menimpa.
+- **Kelengkapan lebih akurat:** tujuan barang memakai fallback gudang/divisi pembelian (sesuai kontrak server), judul pembelian ikut dicek, dan issue tujuan per barang yang tidak punya kontrol UI dihapus.
+- **Urutan finalisasi:** cek kelengkapan dijalankan sebelum peringatan duplikat, sehingga draft belum lengkap langsung menampilkan kekurangan tanpa langkah konfirmasi duplikat yang sia-sia.
+- **Verifikasi:** `npm run typecheck` lulus; `npm run lint` 0 error (2 warning asset Android generated); `npm test` **272 test lulus**; `npm run build` dan `npm run build:native` lulus.

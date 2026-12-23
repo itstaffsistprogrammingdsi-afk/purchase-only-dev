@@ -252,21 +252,23 @@ function emptyJob(visitId: string, ownerId: string): SyncJobRecord {
   }
 }
 
-let activeSync: { ownerId: string; promise: Promise<SyncResult> } | null = null
+const syncQueues = new Map<string, Promise<SyncResult>>()
 
 export function syncLocalDrafts(
   ownerId: string,
   onProgress?: (progress: SyncProgress) => void,
   options: SyncOptions = {}
 ): Promise<SyncResult> {
-  if (activeSync && activeSync.ownerId === ownerId) return activeSync.promise
-  const run = runSync(ownerId, onProgress, options)
-  let wrapped: Promise<SyncResult>
-  wrapped = run.finally(() => {
-    if (activeSync?.promise === wrapped) activeSync = null
+  const previous = syncQueues.get(ownerId)
+  const run = async () => {
+    if (previous) await previous.catch(() => undefined)
+    return runSync(ownerId, onProgress, options)
+  }
+  const promise = run()
+  syncQueues.set(ownerId, promise)
+  return promise.finally(() => {
+    if (syncQueues.get(ownerId) === promise) syncQueues.delete(ownerId)
   })
-  activeSync = { ownerId, promise: wrapped }
-  return wrapped
 }
 
 async function runSync(

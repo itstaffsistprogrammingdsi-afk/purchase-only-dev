@@ -871,34 +871,6 @@ export default function OfflineApp() {
 
     const currentItems = await listItems(currentVisit.id)
 
-    if (!submitOptions.skipDuplicateCheck && currentVisit.submitStatus !== 'pending_review') {
-      const allLocalVisits = await listLocalVisits()
-      const others = allLocalVisits.filter(
-        (row) => row.ownerId === user.id && row.id !== currentVisit.id
-      )
-      const withItems = await Promise.all(
-        others.map(async (row) => ({ ...row, items: await listItems(row.id) }))
-      )
-      const matches = findDuplicateVisits(
-        {
-          supplierId: currentVisit.supplierId,
-          supplierName: currentVisit.supplierName,
-          supplierInvoiceNumber: currentVisit.supplierInvoiceNumber,
-          invoiceDate: currentVisit.invoiceDate,
-          purchaseBatchId: currentVisit.purchaseBatchId,
-          batchNumber: currentVisit.batchNumber,
-          items: currentItems,
-        },
-        withItems,
-        { excludeId: currentVisit.id, limit: 3 }
-      )
-      if (matches.length > 0) {
-        setDuplicateWarning({ visitId: currentVisit.id, matches })
-        return
-      }
-    }
-    setDuplicateWarning(null)
-
     if (currentVisit.submitStatus !== 'pending_review') {
       const assessment = await assessVisitCompleteness(currentVisit, currentItems)
       if (!assessment.ready) {
@@ -907,7 +879,35 @@ export default function OfflineApp() {
         )
         return
       }
+
+      if (!submitOptions.skipDuplicateCheck) {
+        const allLocalVisits = await listLocalVisits()
+        const others = allLocalVisits.filter(
+          (row) => row.ownerId === user.id && row.id !== currentVisit.id
+        )
+        const withItems = await Promise.all(
+          others.map(async (row) => ({ ...row, items: await listItems(row.id) }))
+        )
+        const matches = findDuplicateVisits(
+          {
+            supplierId: currentVisit.supplierId,
+            supplierName: currentVisit.supplierName,
+            supplierInvoiceNumber: currentVisit.supplierInvoiceNumber,
+            invoiceDate: currentVisit.invoiceDate,
+            purchaseBatchId: currentVisit.purchaseBatchId,
+            batchNumber: currentVisit.batchNumber,
+            items: currentItems,
+          },
+          withItems,
+          { excludeId: currentVisit.id, limit: 3 }
+        )
+        if (matches.length > 0) {
+          setDuplicateWarning({ visitId: currentVisit.id, matches })
+          return
+        }
+      }
     }
+    setDuplicateWarning(null)
 
     setSubmitting(true)
     setError(null)
@@ -915,7 +915,9 @@ export default function OfflineApp() {
     setSyncProgress(null)
 
     try {
-      const sync = await syncLocalDrafts(user.id, (progress) => setSyncProgress(progress))
+      const sync = await syncLocalDrafts(user.id, (progress) => setSyncProgress(progress), {
+        visitIds: [currentVisit.id],
+      })
       if (sync.conflicts > 0 || sync.failed > 0 || sync.skipped > 0) {
         await refreshHome().catch(() => undefined)
         setError(
