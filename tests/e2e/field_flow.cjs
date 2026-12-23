@@ -60,6 +60,16 @@ function check(name, ok, detail = '') {
   console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${detail ? ` — ${detail}` : ''}`)
 }
 
+async function chooseSearchOption(page, label, optionText) {
+  await page.getByRole('combobox', { name: label }).click()
+  await page
+    .locator('.field-select__menu [role="option"]')
+    .filter({ hasText: optionText })
+    .first()
+    .click()
+  await page.waitForTimeout(150)
+}
+
 async function pointer(page, type, nx, ny) {
   await page.evaluate(
     ({ type, nx, ny }) => {
@@ -135,6 +145,16 @@ async function seed(page) {
     const visits = [
       { ...visitBase, id: 'visit-1', name: 'Kunjungan Uji' },
       { ...visitBase, id: 'visit-ready', name: 'Kunjungan Siap' },
+      {
+        ...visitBase,
+        id: 'visit-incomplete',
+        name: '',
+        supplierName: '',
+        warehouseId: null,
+        warehouseName: null,
+        divisionId: null,
+        divisionName: null,
+      },
     ]
     const makeItem = (overrides) => ({
       id: crypto.randomUUID(),
@@ -548,8 +568,8 @@ async function main() {
     .innerText()
     .catch(() => '')
   check(
-    'Tombol ukur menuntun ambil foto dulu sebelum mulai mengukur',
-    measureDisabled && measureNote.includes('Ambil minimal satu foto'),
+    'Tombol ukur aktif setelah foto tersedia dan menjelaskan cakupan pengukuran',
+    !measureDisabled && measureNote.includes('Semua sisi bisa diukur'),
     `disabled=${measureDisabled} note=${measureNote}`
   )
   const photoTileText = await page.locator('.field-photo-tile__body').first().innerText()
@@ -646,7 +666,7 @@ async function main() {
   // Offline interaction
   await context.setOffline(true)
   await page.evaluate(() => {
-    window.location.hash = '#/visit/visit-1'
+    window.location.hash = '#/visit/visit-incomplete'
   })
   await page.waitForSelector('.field-issue-card', { timeout: 5000 }).catch(() => undefined)
   const offlineText = await page.locator('.field-app').innerText()
@@ -659,29 +679,26 @@ async function main() {
   await page.waitForSelector('.field-issue-card')
   const issueText = await page.locator('.field-issue-card').innerText()
   check(
-    'Antrean Perlu dilengkapi menampilkan foto & dimensi yang kurang',
-    issueText.includes('foto ukur') && issueText.includes('dimensi'),
+    'Antrean Perlu dilengkapi menampilkan data pembelian yang kurang',
+    issueText.includes('judul pembelian') &&
+      issueText.includes('nama supplier') &&
+      issueText.includes('tujuan default') &&
+      issueText.includes('Ubah pembelian'),
     issueText.slice(0, 200).replace(/\n/g, ' | ')
   )
   const submitDisabled = await page
     .getByRole('button', { name: 'Selesaikan Pembelian' })
     .isDisabled()
   check('Finalisasi lokal terkunci saat checklist belum siap', submitDisabled)
-  const photoAction = page.locator('.field-issue-item.is-photos .field-button').first()
-  await photoAction.click()
+  await page.locator('.field-issue-item.is-visit .field-button').first().click()
   await page.waitForTimeout(500)
-  check('Aksi masalah foto menuju bagian foto item', page.url().includes('/photos'))
-  await page.evaluate(() => {
-    window.location.hash = '#/visit/visit-1'
-  })
-  await page.waitForSelector('.field-issue-card')
-  const dimAction = page.locator('.field-issue-item.is-dimensions .field-button').first()
-  await dimAction.click()
-  await page.waitForTimeout(500)
-  const measureSectionVisible = await page.locator('.item-measure-section').isVisible()
+  const editVisitVisible = await page
+    .locator('.field-screen-head h2', { hasText: 'Ubah pembelian' })
+    .isVisible()
+    .catch(() => false)
   check(
-    'Aksi masalah dimensi langsung menuju bagian Ukuran',
-    measureSectionVisible && page.url().includes('/dimensions')
+    'Aksi data pembelian membuka form Ubah pembelian',
+    editVisitVisible && page.url().includes('/visit/visit-incomplete/edit')
   )
 
   // Visit ready
@@ -722,14 +739,12 @@ async function main() {
 
   await page.getByRole('button', { name: 'Duplikat sebagai varian lain' }).click()
   await page.waitForSelector('.field-duplicate-panel')
-  const duplicateSearchField = page
-    .locator('.field-duplicate-panel .field-form__field', { hasText: 'Cari varian' })
-    .locator('input')
+  const duplicateSearchField = page.getByRole('combobox', { name: 'Cari varian' })
   check('Panel duplikat menyediakan pencarian varian', await duplicateSearchField.count())
+  await duplicateSearchField.click()
   await page
-    .locator('.field-duplicate-panel .field-form__field', { hasText: 'Varian tujuan' })
-    .locator('select')
-    .selectOption('__new__')
+    .locator('.field-duplicate-panel [role="option"]', { hasText: 'Tambah varian baru' })
+    .click()
   await page
     .locator('.field-duplicate-panel .field-form__field', { hasText: 'Nama varian baru' })
     .locator('input')
@@ -813,7 +828,7 @@ async function main() {
   )
   check(
     'Judul item menampilkan produk dan varian',
-    duplicateSnapshot.title.includes('Barang siap — Merah'),
+    duplicateSnapshot.title.includes('Barang siap - Merah'),
     duplicateSnapshot.title
   )
 
@@ -845,10 +860,19 @@ async function main() {
     'Reload tidak menghilangkan varian barang',
     reloadedVariant.variantName === 'Merah' &&
       reloadedVariant.variantCode === 'MERAH-1' &&
-      reloadedVariant.title.includes('Barang siap — Merah'),
+      reloadedVariant.title.includes('Barang siap - Merah'),
     JSON.stringify(reloadedVariant)
   )
 
+  if (
+    !(await page
+      .locator('details.field-later summary')
+      .first()
+      .evaluate((el) => el.parentElement?.open))
+  ) {
+    await page.locator('details.field-later summary').first().click()
+    await page.waitForTimeout(200)
+  }
   await page
     .locator('.field-photo-tile')
     .first()
@@ -899,15 +923,16 @@ async function main() {
   await page.waitForTimeout(300)
   await page.getByRole('button', { name: 'Duplikat sebagai varian lain' }).click()
   await page.waitForSelector('.field-duplicate-panel')
+  await page.getByRole('combobox', { name: 'Cari varian' }).click()
   const siblingVariantOptions = await page
-    .locator('.field-duplicate-panel .field-form__field', { hasText: 'Varian tujuan' })
-    .locator('select option')
-    .allTextContents()
+    .locator('.field-duplicate-panel [role="option"]')
+    .allInnerTexts()
   check(
     'Varian yang sudah dibuat muncul sebagai pilihan duplikat',
     siblingVariantOptions.some((label) => label.includes('Merah')),
     siblingVariantOptions.join(' | ')
   )
+  await page.keyboard.press('Escape')
   await page.locator('.field-duplicate-panel').getByRole('button', { name: 'Batal' }).click()
 
   // Measure auto-detection in browser
@@ -1242,6 +1267,15 @@ async function main() {
   })
   await page.waitForSelector('.field-screen')
   await page.waitForTimeout(500)
+  if (
+    !(await page
+      .locator('details.field-later summary')
+      .first()
+      .evaluate((el) => el.parentElement?.open))
+  ) {
+    await page.locator('details.field-later summary').first().click()
+    await page.waitForTimeout(200)
+  }
   const captureButton = page
     .locator('.field-photo-tile')
     .first()
@@ -1730,7 +1764,7 @@ async function main() {
         const details = page.locator('details.field-later')
         if (await details.count()) {
           const open = await details.evaluate((el) => el.open)
-          if (!open) await details.locator('summary').click()
+          if (!open) await details.locator('summary').first().click()
         }
         const button = page.getByRole('button', { name: 'Ukur dari foto' })
         if (await button.count()) {
@@ -2142,17 +2176,12 @@ async function main() {
   await page.waitForTimeout(250)
 
   // Negara dipilih lewat nama, bukan kode ISO manual
-  await page.locator('details.field-later summary').first().click()
+  await chooseSearchOption(page, 'Tipe pembelian', 'Impor')
   await page.waitForTimeout(150)
-  await page.getByRole('button', { name: 'Batch baru' }).click()
-  await page
-    .locator('.field-form__field', { hasText: 'Tipe pembelian' })
-    .first()
-    .locator('select')
-    .selectOption('import')
-  await page.waitForTimeout(150)
-  const countrySelect = page.getByLabel('Tambah negara')
-  const countryOptionLabels = await countrySelect.locator('option').allTextContents()
+  await page.getByRole('combobox', { name: 'Cari negara' }).click()
+  const countryOptionLabels = await page
+    .locator('.field-select__menu [role="option"]')
+    .allInnerTexts()
   check(
     'Pilihan negara memakai nama negara, bukan kode ISO',
     countryOptionLabels.includes('China') &&
@@ -2160,7 +2189,7 @@ async function main() {
       !countryOptionLabels.some((label) => label.startsWith('CN ')),
     countryOptionLabels.slice(0, 5).join(' | ')
   )
-  await countrySelect.selectOption('CHN')
+  await page.locator('.field-select__menu [role="option"]', { hasText: /^China$/ }).click()
   await page.waitForTimeout(250)
   const countryChips = await page.locator('.field-country-chips').innerText()
   check(
@@ -2187,37 +2216,34 @@ async function main() {
   await page.getByRole('button', { name: 'Buang draft' }).click()
   await page.waitForTimeout(250)
 
-  const localCurrencyState = await page.evaluate(() => {
-    const fields = [...document.querySelectorAll('.field-form__field')]
-    const currencyField = fields.find((field) => field.textContent?.includes('Mata uang'))
-    const rateField = fields.find((field) => field.textContent?.includes('Kurs'))
-    return {
-      hasCurrencySelect: Boolean(currencyField?.querySelector('select')),
-      hasRateInput: Boolean(rateField?.querySelector('input')),
-      localNotice: document.body.textContent?.includes(
-        'Pembelian lokal otomatis memakai Rupiah (IDR) dengan kurs 1.'
-      ),
-    }
-  })
+  const localCurrencyState = await page.evaluate(() => ({
+    hasCurrencyControl: Boolean(
+      document.querySelector('.field-select__input[aria-label="Mata uang"]')
+    ),
+    hasRateInput: [...document.querySelectorAll('.field-form__field')].some(
+      (field) => field.textContent?.includes('Kurs') && Boolean(field.querySelector('input'))
+    ),
+    localNotice: document.body.textContent?.includes(
+      'Pembelian lokal otomatis memakai Rupiah (IDR) dengan kurs 1.'
+    ),
+  }))
   check(
     'Pembelian lokal otomatis IDR tanpa input mata uang & kurs',
-    !localCurrencyState.hasCurrencySelect &&
+    !localCurrencyState.hasCurrencyControl &&
       !localCurrencyState.hasRateInput &&
       localCurrencyState.localNotice === true,
     JSON.stringify(localCurrencyState)
   )
-  await page
-    .locator('.field-form__field', { hasText: 'Tipe pembelian' })
-    .locator('select')
-    .selectOption('import')
+  await chooseSearchOption(page, 'Tipe pembelian', 'Impor')
   await page.waitForTimeout(150)
   const currencyVisibility = await page.evaluate(() => {
-    const fields = [...document.querySelectorAll('.field-form__field')]
-    const currencyField = fields.find((field) => field.textContent?.includes('Mata uang'))
-    const rateField = fields.find((field) => field.textContent?.includes('Kurs'))
+    const currencyInput = document.querySelector('.field-select__input[aria-label="Mata uang"]')
+    const rateField = [...document.querySelectorAll('.field-form__field')].find((field) =>
+      field.textContent?.includes('Kurs')
+    )
     const rateInput = rateField?.querySelector('input')
     return {
-      currencyValue: currencyField?.querySelector('select')?.value ?? '',
+      currencyValue: currencyInput?.value ?? '',
       rateValue: rateInput ? rateInput.value : null,
     }
   })
@@ -2226,19 +2252,13 @@ async function main() {
     currencyVisibility.currencyValue === 'IDR' && currencyVisibility.rateValue === '1',
     JSON.stringify(currencyVisibility)
   )
-  await page
-    .locator('.field-form__field', { hasText: 'Mata uang' })
-    .locator('select')
-    .selectOption('USD')
-  await page.waitForTimeout(150)
+  await chooseSearchOption(page, 'Mata uang', 'USD')
+  await page.waitForTimeout(200)
   const rateAfterUsd = await page
     .locator('.field-form__field', { hasText: 'Kurs' })
     .locator('input')
     .inputValue()
-  await page
-    .locator('.field-form__field', { hasText: 'Mata uang' })
-    .locator('select')
-    .selectOption('IDR')
+  await chooseSearchOption(page, 'Mata uang', 'IDR')
   await page.waitForTimeout(150)
   const rateAfterIdr = await page
     .locator('.field-form__field', { hasText: 'Kurs' })
@@ -2280,39 +2300,14 @@ async function main() {
   )
 
   await page.evaluate(() => {
-    window.location.hash = '#/new'
+    window.location.hash = '#/visit/visit-1/edit'
   })
   await page.waitForSelector('.field-screen')
   await page.waitForTimeout(350)
   const visitsBeforeDuplicate = (await idbReadAll(page, 'visits')).length
-  await page
-    .locator('.field-form__field', { hasText: 'Judul pembelian' })
-    .locator('input')
-    .fill('Duplikat uji')
-  await page.locator('details.field-later summary').first().click()
-  await page.waitForTimeout(150)
-  await page.getByRole('button', { name: 'Batch baru' }).click()
-  await page.locator('.field-form__field', { hasText: 'Nomor batch' }).locator('input').fill('B-1')
-  await page
-    .locator('.field-form__field', { hasText: 'Nama supplier / toko' })
-    .locator('input')
-    .fill('Supplier Uji')
-  await page
-    .locator('.field-form__field', { hasText: 'Nomor invoice supplier' })
-    .locator('input')
-    .fill('INV-1')
-  if (
-    !(await page
-      .locator('details.field-later summary')
-      .first()
-      .evaluate((el) => el.parentElement?.open))
-  ) {
-    await page.locator('details.field-later summary').first().click()
-  }
-  await page
-    .locator('.field-form__field', { hasText: 'Tanggal invoice' })
-    .locator('input')
-    .fill('2026-12-16')
+  const visitBeforeDuplicate = (await idbReadAll(page, 'visits')).find(
+    (visit) => visit.id === 'visit-1'
+  )
   await page.getByRole('button', { name: 'Simpan & lanjut ke barang' }).click()
   await page.waitForSelector('.field-duplicate-panel')
   const duplicateWarningText = await page.locator('.field-duplicate-panel').innerText()
@@ -2335,16 +2330,17 @@ async function main() {
   await page.getByRole('button', { name: 'Simpan & lanjut ke barang' }).click()
   await page.waitForSelector('.field-duplicate-panel')
   await page.getByRole('button', { name: 'Tetap simpan' }).click()
-  await page.waitForFunction(() => window.location.hash.includes('/item/'))
+  await page.waitForFunction(() => window.location.hash === '#/visit/visit-1')
   await page.waitForTimeout(550)
   const visitsAfterDuplicate = await idbReadAll(page, 'visits')
-  const duplicateCreated = visitsAfterDuplicate.find((visit) => visit.name === 'Duplikat uji')
+  const updatedVisit = visitsAfterDuplicate.find((visit) => visit.id === 'visit-1')
   check(
-    'Konfirmasi tetap simpan tidak memblokir pembelian yang mirip',
-    Boolean(duplicateCreated) && visitsAfterDuplicate.length === visitsBeforeDuplicate + 1,
+    'Konfirmasi tetap simpan memperbarui pembelian mirip tanpa membuat duplikat baru',
+    Boolean(updatedVisit) &&
+      visitsAfterDuplicate.length === visitsBeforeDuplicate &&
+      updatedVisit.version === (visitBeforeDuplicate?.version ?? 0) + 1,
     `count=${visitsAfterDuplicate.length}`
   )
-  if (duplicateCreated) await cleanupVisit(page, duplicateCreated.id)
 
   // ===== Tahap 5: Pencarian dan filter offline =====
   const failedVisitId = 'visit-gagal'
