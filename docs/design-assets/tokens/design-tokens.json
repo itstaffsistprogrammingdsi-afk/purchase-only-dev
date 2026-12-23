@@ -1,0 +1,632 @@
+{
+  "Core": {
+    "space": {
+      "1": {
+        "$value": "4px",
+        "$type": "dimension",
+        "$description": "Skala spacing 4px"
+      },
+      "2": {
+        "$value": "8px",
+        "$type": "dimension",
+        "$description": "Skala spacing 8px"
+      },
+      "3": {
+        "$value": "12px",
+        "$type": "dimension",
+        "$description": "Skala spacing 12px"
+      },
+      "4": {
+        "$value": "16px",
+        "$type": "dimension",
+        "$description": "Skala spacing 16px"
+      },
+      "5": {
+        "$value": "20px",
+        "$type": "dimension",
+        "$description": "Skala spacing 20px"
+      },
+      "6": {
+        "$value": "24px",
+        "$type": "dimension",
+        "$description": "Skala spacing 24px"
+      },
+      "7": {
+        "$value": "32px",
+        "$type": "dimension",
+        "$description": "Skala spacing 32px"
+      },
+      "8": {
+        "$value": "40px",
+        "$type": "dimension",
+        "$description": "Skala spacing 40px"
+      },
+      "9": {
+        "$value": "48px",
+        "$type": "dimension",
+        "$description": "Skala spacing 48px"
+      },
+      "10": {
+        "$value": "64px",
+        "$type": "dimension",
+        "$description": "Skala spacing 64px"
+      }
+    },
+    "radius": {
+      "sm": {
+        "$value": "8px",
+        "$type": "dimension",
+        "$description": "Radius kontrol kecil"
+      },
+      "md": {
+        "$value": "10px",
+        "$type": "dimension",
+        "$description": "Radius tombol/input"
+      },
+      "lg": {
+        "$value": "16px",
+        "$type": "dimension",
+        "$description": "Radius card/modal"
+      },
+      "full": {
+        "$value": "999px",
+        "$type": "dimension",
+        "$description": "Pill chip/badge"
+      }
+    },
+    "font": {
+      "family": {
+        "sans": {
+          "$value": "-apple-system, BlinkMacSystemFont, Segoe UI, Roboto, Helvetica Neue, Arial, sans-serif",
+          "$type": "fontFamily",
+          "$description": "Font UI sistem"
+        },
+        "serif": {
+          "$value": "ui-serif, Georgia, Cambria, Times New Roman, serif",
+          "$type": "fontFamily",
+          "$description": "Judul halaman/seksi"
+        },
+        "mono": {
+          "$value": "ui-monospace, SFMono-Regular, Menlo, Consolas, Liberation Mono, monospace",
+          "$type": "fontFamily",
+          "$description": "Angka, kode, nominal"
+        },
+        "penpotSans": {
+          "$value": "Work Sans",
+          "$type": "fontFamily",
+          "$description": "Padanan Penpot untuk font sans sistem"
+        },
+        "penpotSerif": {
+          "$value": "Lora",
+          "$type": "fontFamily",
+          "$description": "Padanan Penpot untuk font serif sistem"
+        },
+        "penpotMono": {
+          "$value": "JetBrains Mono",
+          "$type": "fontFamily",
+          "$description": "Padanan Penpot untuk font mono sistem"
+        }
+      },
+      "size": {
+        "xs": {
+          "$value": "12px",
+          "$type": "dimension",
+          "$description": "Caption/meta minimum"
+        },
+        "sm": {
+          "$value": "13px",
+          "$type": "dimension",
+          "$description": "Teks sekunder/kontrol"
+        },
+        "base": {
+          "$value": "14px",
+          "$type": "dimension",
+          "$description": "Body"
+        },
+        "md": {
+          "$value": "16px",
+          "$type": "dimension",
+          "$description": "Judul card"
+        },
+        "lg": {
+          "$value": "20px",
+          "$type": "dimension",
+          "$description": "Judul seksi"
+        },
+        "xl": {
+          "$value": "24px",
+          "$type": "dimension",
+          "$description": "Judul halaman"
+        },
+        "2xl": {
+          "$value": "30px",
+          "$type": "dimension",
+          "$description": "Hero title"
+        }
+      },
+      "weight": {
+        "regular": {
+          "$value": "400",
+          "$type": "fontWeight",
+          "$description": "Regular"
+        },
+        "medium": {
+          "$value": "500",
+          "$type": "fontWeight",
+          "$description": "Medium"
+        },
+        "semibold": {
+          "$value": "600",
+          "$type": "fontWeight",
+          "$description": "Semibold"
+        },
+        "bold": {
+          "$value": "700",
+          "$type": "fontWeight",
+          "$description": "Bold"
+        }
+      },
+      "lineHeight": {
+        "tight": {
+          "$value": "1.15",
+          "$type": "number",
+          "$description": "Judul rapat"
+        },
+        "normal": {
+          "$value": "1.35",
+          "$type": "number",
+          "$description": "Body kontrol"
+        },
+        "relaxed": {
+          "$value": "1.5",
+          "$type": "number",
+          "$description": "Paragraf"
+        }
+      }
+    }
+  },
+  "Light": {
+    "color": {
+      "primary": {
+        "$value": "#2F4A6D",
+        "$type": "color",
+        "$description": "CTA utama, fokus, tab aktif"
+      },
+      "primaryStrong": {
+        "$value": "#223A59",
+        "$type": "color",
+        "$description": "Hover/pressed primary"
+      },
+      "primarySoft": {
+        "$value": "#E6EDF5",
+        "$type": "color",
+        "$description": "Latar aktif/terpilih"
+      },
+      "accent": {
+        "$value": "#7A4E12",
+        "$type": "color",
+        "$description": "Teks aksen brass non-status"
+      },
+      "accentDecorative": {
+        "$value": "#B7791F",
+        "$type": "color",
+        "$description": "Garis/ikon dekoratif brass"
+      },
+      "accentSoft": {
+        "$value": "#F7EEDF",
+        "$type": "color",
+        "$description": "Latar aksen halus"
+      },
+      "paper": {
+        "$value": "#F4F1E9",
+        "$type": "color",
+        "$description": "Background halaman"
+      },
+      "paperMuted": {
+        "$value": "#EFEBE0",
+        "$type": "color",
+        "$description": "Paper sekunder"
+      },
+      "surface": {
+        "$value": "#FFFDF9",
+        "$type": "color",
+        "$description": "Card/input"
+      },
+      "surfaceMuted": {
+        "$value": "#F0ECE3",
+        "$type": "color",
+        "$description": "Surface sekunder"
+      },
+      "ink": {
+        "$value": "#211B18",
+        "$type": "color",
+        "$description": "Teks utama"
+      },
+      "inkSecondary": {
+        "$value": "#463D36",
+        "$type": "color",
+        "$description": "Teks sekunder"
+      },
+      "muted": {
+        "$value": "#6B625A",
+        "$type": "color",
+        "$description": "Meta/caption"
+      },
+      "subtle": {
+        "$value": "#6F665D",
+        "$type": "color",
+        "$description": "Teks subtle"
+      },
+      "border": {
+        "$value": "#D7CFC2",
+        "$type": "color",
+        "$description": "Border kuat/input"
+      },
+      "borderSecondary": {
+        "$value": "#E5DED3",
+        "$type": "color",
+        "$description": "Hairline divider"
+      },
+      "sidebar": {
+        "$value": "#141C27",
+        "$type": "color",
+        "$description": "Sidebar, hero login, kartu aksen"
+      },
+      "sidebarSecondary": {
+        "$value": "#0E141D",
+        "$type": "color",
+        "$description": "Sidebar pressed/deep"
+      },
+      "onAccent": {
+        "$value": "#FFFDF9",
+        "$type": "color",
+        "$description": "Teks di atas primary/aksen"
+      },
+      "onDanger": {
+        "$value": "#FFFDF9",
+        "$type": "color",
+        "$description": "Teks di atas tombol bahaya"
+      },
+      "success": {
+        "$value": "#1C6B44",
+        "$type": "color",
+        "$description": "Semantik sukses"
+      },
+      "warning": {
+        "$value": "#8A4B05",
+        "$type": "color",
+        "$description": "Semantik peringatan"
+      },
+      "danger": {
+        "$value": "#9B2C22",
+        "$type": "color",
+        "$description": "Semantik bahaya/error"
+      },
+      "info": {
+        "$value": "#245B6E",
+        "$type": "color",
+        "$description": "Semantik informasi"
+      },
+      "focus": {
+        "$value": "rgba(47, 74, 109, 0.35)",
+        "$type": "color",
+        "$description": "Ring fokus keyboard"
+      },
+      "tone": {
+        "neutral": {
+          "bg": {
+            "$value": "#F0ECE3",
+            "$type": "color",
+            "$description": "Latar netral"
+          },
+          "fg": {
+            "$value": "#5E554D",
+            "$type": "color",
+            "$description": "Teks netral"
+          }
+        },
+        "info": {
+          "bg": {
+            "$value": "#E3EEF2",
+            "$type": "color",
+            "$description": "Latar status info"
+          },
+          "fg": {
+            "$value": "#245B6E",
+            "$type": "color",
+            "$description": "Teks status info"
+          }
+        },
+        "success": {
+          "bg": {
+            "$value": "#E6F2EA",
+            "$type": "color",
+            "$description": "Latar status sukses"
+          },
+          "fg": {
+            "$value": "#1C6B44",
+            "$type": "color",
+            "$description": "Teks status sukses"
+          }
+        },
+        "warning": {
+          "bg": {
+            "$value": "#FBF0DC",
+            "$type": "color",
+            "$description": "Latar status peringatan"
+          },
+          "fg": {
+            "$value": "#8A4B05",
+            "$type": "color",
+            "$description": "Teks status peringatan"
+          }
+        },
+        "danger": {
+          "bg": {
+            "$value": "#FBE9E6",
+            "$type": "color",
+            "$description": "Latar status bahaya"
+          },
+          "fg": {
+            "$value": "#9B2C22",
+            "$type": "color",
+            "$description": "Teks status bahaya"
+          }
+        },
+        "accent": {
+          "bg": {
+            "$value": "#E6EDF5",
+            "$type": "color",
+            "$description": "Latar status aksen"
+          },
+          "fg": {
+            "$value": "#2F4A6D",
+            "$type": "color",
+            "$description": "Teks status aksen"
+          }
+        }
+      }
+    }
+  },
+  "Dark": {
+    "color": {
+      "primary": {
+        "$value": "#A7C0E0",
+        "$type": "color",
+        "$description": "CTA utama, fokus, tab aktif (dark)"
+      },
+      "primaryStrong": {
+        "$value": "#C2D6EF",
+        "$type": "color",
+        "$description": "Hover/pressed primary (dark)"
+      },
+      "primarySoft": {
+        "$value": "#1C2A3A",
+        "$type": "color",
+        "$description": "Latar aktif/terpilih (dark)"
+      },
+      "accent": {
+        "$value": "#D8A04A",
+        "$type": "color",
+        "$description": "Teks aksen brass non-status (dark)"
+      },
+      "accentDecorative": {
+        "$value": "#D8A04A",
+        "$type": "color",
+        "$description": "Garis/ikon dekoratif brass (dark)"
+      },
+      "accentSoft": {
+        "$value": "#2B2113",
+        "$type": "color",
+        "$description": "Latar aksen halus (dark)"
+      },
+      "paper": {
+        "$value": "#14110F",
+        "$type": "color",
+        "$description": "Background halaman (dark)"
+      },
+      "paperMuted": {
+        "$value": "#181512",
+        "$type": "color",
+        "$description": "Paper sekunder (dark)"
+      },
+      "surface": {
+        "$value": "#1D1916",
+        "$type": "color",
+        "$description": "Card/input (dark)"
+      },
+      "surfaceMuted": {
+        "$value": "#25201C",
+        "$type": "color",
+        "$description": "Surface sekunder (dark)"
+      },
+      "ink": {
+        "$value": "#ECE6DF",
+        "$type": "color",
+        "$description": "Teks utama (dark)"
+      },
+      "inkSecondary": {
+        "$value": "#CFC6BC",
+        "$type": "color",
+        "$description": "Teks sekunder (dark)"
+      },
+      "muted": {
+        "$value": "#A89F96",
+        "$type": "color",
+        "$description": "Meta/caption (dark)"
+      },
+      "subtle": {
+        "$value": "#948A81",
+        "$type": "color",
+        "$description": "Teks subtle (dark)"
+      },
+      "border": {
+        "$value": "#3B332D",
+        "$type": "color",
+        "$description": "Border kuat/input (dark)"
+      },
+      "borderSecondary": {
+        "$value": "#302A25",
+        "$type": "color",
+        "$description": "Hairline divider (dark)"
+      },
+      "sidebar": {
+        "$value": "#0B1119",
+        "$type": "color",
+        "$description": "Sidebar, hero login, kartu aksen (dark)"
+      },
+      "sidebarSecondary": {
+        "$value": "#080D13",
+        "$type": "color",
+        "$description": "Sidebar pressed/deep (dark)"
+      },
+      "onAccent": {
+        "$value": "#101823",
+        "$type": "color",
+        "$description": "Teks di atas primary/aksen (dark)"
+      },
+      "onDanger": {
+        "$value": "#2B0B08",
+        "$type": "color",
+        "$description": "Teks di atas tombol bahaya (dark)"
+      },
+      "success": {
+        "$value": "#8BD3AA",
+        "$type": "color",
+        "$description": "Semantik sukses (dark)"
+      },
+      "warning": {
+        "$value": "#E5B773",
+        "$type": "color",
+        "$description": "Semantik peringatan (dark)"
+      },
+      "danger": {
+        "$value": "#F0A198",
+        "$type": "color",
+        "$description": "Semantik bahaya/error (dark)"
+      },
+      "info": {
+        "$value": "#8FC4DC",
+        "$type": "color",
+        "$description": "Semantik informasi (dark)"
+      },
+      "focus": {
+        "$value": "rgba(167, 192, 224, 0.40)",
+        "$type": "color",
+        "$description": "Ring fokus keyboard (dark)"
+      },
+      "tone": {
+        "neutral": {
+          "bg": {
+            "$value": "#26211D",
+            "$type": "color",
+            "$description": "Latar netral (dark)"
+          },
+          "fg": {
+            "$value": "#B8AFA5",
+            "$type": "color",
+            "$description": "Teks netral (dark)"
+          }
+        },
+        "info": {
+          "bg": {
+            "$value": "#16252B",
+            "$type": "color",
+            "$description": "Latar status info (dark)"
+          },
+          "fg": {
+            "$value": "#8FC4DC",
+            "$type": "color",
+            "$description": "Teks status info (dark)"
+          }
+        },
+        "success": {
+          "bg": {
+            "$value": "#14271E",
+            "$type": "color",
+            "$description": "Latar status sukses (dark)"
+          },
+          "fg": {
+            "$value": "#8BD3AA",
+            "$type": "color",
+            "$description": "Teks status sukses (dark)"
+          }
+        },
+        "warning": {
+          "bg": {
+            "$value": "#2B2113",
+            "$type": "color",
+            "$description": "Latar status peringatan (dark)"
+          },
+          "fg": {
+            "$value": "#E5B773",
+            "$type": "color",
+            "$description": "Teks status peringatan (dark)"
+          }
+        },
+        "danger": {
+          "bg": {
+            "$value": "#2B1715",
+            "$type": "color",
+            "$description": "Latar status bahaya (dark)"
+          },
+          "fg": {
+            "$value": "#F0A198",
+            "$type": "color",
+            "$description": "Teks status bahaya (dark)"
+          }
+        },
+        "accent": {
+          "bg": {
+            "$value": "#1C2A3A",
+            "$type": "color",
+            "$description": "Latar status aksen (dark)"
+          },
+          "fg": {
+            "$value": "#A7C0E0",
+            "$type": "color",
+            "$description": "Teks status aksen (dark)"
+          }
+        }
+      }
+    }
+  },
+  "$themes": [
+    {
+      "id": "e7d20d23-4a10-4f6e-9e19-6b0b0f8c1a01",
+      "name": "Light",
+      "group": "Mode",
+      "description": "Tema terang default (paper + ink blue).",
+      "isSource": false,
+      "selectedTokenSets": {
+        "Core": "enabled",
+        "Light": "enabled"
+      }
+    },
+    {
+      "id": "e7d20d23-4a10-4f6e-9e19-6b0b0f8c1a02",
+      "name": "Dark",
+      "group": "Mode",
+      "description": "Tema gelap (paper gelap + ink blue terang).",
+      "isSource": false,
+      "selectedTokenSets": {
+        "Core": "enabled",
+        "Dark": "enabled"
+      }
+    }
+  ],
+  "$metadata": {
+    "tokenSetOrder": [
+      "Core",
+      "Light",
+      "Dark"
+    ],
+    "activeThemes": [
+      "Mode/Light"
+    ],
+    "activeSets": [
+      "Core",
+      "Light"
+    ]
+  }
+}

@@ -1,0 +1,325 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1104" height="926" viewBox="0 0 1104 926">
+  <rect width="1104" height="926" fill="#F4F1E9"/>
+  <text x="24" y="34" font-family="Lora, Georgia, serif" font-size="24" font-weight="600" fill="#211B18">DSI Purchase — Icon Set</text>
+  <text x="24" y="58" font-family="Work Sans, Arial, sans-serif" font-size="12" fill="#6B625A">64 ikon Lucide yang dipakai frontend · grid 24×24 · stroke 2px · mode terang</text>
+    <g>
+      <rect x="29" y="70" width="122" height="94" rx="12" fill="#FFFDF9" stroke="#E5DED3"/>
+      <g transform="translate(82,88) scale(1.25)" fill="none" stroke="#211B18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" x2="12" y1="8" y2="12"></line><line x1="12" x2="12.01" y1="16" y2="16"></line></g>
+      <text x="90" y="138" text-anchor="middle" font-family="Work Sans, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#211B18">circle-exclamation-point</text>
+    </g>
+    <g>
+      <rect x="161" y="70" width="122" height="94" rx="12" fill="#FFFDF9" stroke="#E5DED3"/>
+      <g transform="translate(214,88) scale(1.25)" fill="none" stroke="#211B18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"></path><path d="M12 9v4"></path><path d="M12 17h.01"></path></g>
+      <text x="222" y="138" text-anchor="middle" font-family="Work Sans, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#211B18">triangle-exclamation-point</text>
+    </g>
+    <g>
+      <rect x="293" y="70" width="122" height="94" rx="12" fill="#FFFDF9" stroke="#E5DED3"/>
+      <g transform="translate(346,88) scale(1.25)" fill="none" stroke="#211B18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7"></path><path d="M19 12H5"></path></g>
+      <text x="354" y="138" text-anchor="middle" font-family="Work Sans, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#211B18">arrow-left</text>
+    </g>
+    <g>
+      <rect x="425" y="70" width="122" height="94" rx="12" fill="#FFFDF9" stroke="#E5DED3"/>
+      <g transform="translate(478,88) scale(1.25)" fill="none" stroke="#211B18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"></path><path d="m12 5 7 7-7 7"></path></g>
+      <text x="486" y="138" text-anchor="middle" font-family="Work Sans, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#211B18">arrow-right</text>
+    </g>
+    <g>
+      <rect x="557" y="70" width="122" height="94" rx="12" fill="#FFFDF9" stroke="#E5DED3"/>
+      <g transform="translate(610,88) scale(1.25)" fill="none" stroke="#211B18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10v10"></path><path d="M7 17 17 7"></path></g>
+      <text x="618" y="138" text-anchor="middle" font-family="Work Sans, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#211B18">arrow-up-right</text>
+    </g>
+    <g>
+      <rect x="689" y="70" width="122" height="94" rx="12" fill="#FFFDF9" stroke="#E5DED3"/>
+      <g transform="translate(742,88) scale(1.25)" fill="none" stroke="#211B18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M4.929 4.929 19.07 19.071"></path></g>
+      <text x="750" y="138" text-anchor="middle" font-family="Work Sans, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#211B18">ban</text>
+    </g>
+    <g>
+      <rect x="821" y="70" width="122" height="94" rx="12" fill="#FFFDF9" stroke="#E5DED3"/>
+      <g transform="translate(874,88) scale(1.25)" fill="none" stroke="#211B18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.97 12.92A2 2 0 0 0 2 14.63v3.24a2 2 0 0 0 .97 1.71l3 1.8a2 2 0 0 0 2.06 0L12 19v-5.5l-5-3z"></path><path d="m7 16.5-4.74-2.85"></path><path d="m7 16.5 5-3"></path><path d="M7 16.5v5.17"></path><path d="M12 13.5V19l3.97 2.38a2 2 0 0 0 2.06 0l3-1.8a2 2 0 0 0 .97-1.71v-3.24a2 2 0 0 0-.97-1.71L17 10.5z"></path><path d="m17 16.5-5-3"></path><path d="m17 16.5 4.74-2.85"></path><path d="M17 16.5v5.17"></path><path d="M7.97 4.42A2 2 0 0 0 7 6.13v4.37l5 3 5-3V6.13a2 2 0 0 0-.97-1.71l-3-1.8a2 2 0 0 0-2.06 0z"></path><path d="M12 8 7.26 5.15"></path><path d="m12 8 4.74-2.85"></path><path d="M12 13.5V8"></path></g>
+      <text x="882" y="138" text-anchor="middle" font-family="Work Sans, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#211B18">boxes</text>
+    </g>
+    <g>
+      <rect x="953" y="70" width="122" height="94" rx="12" fill="#FFFDF9" stroke="#E5DED3"/>
+      <g transform="translate(1006,88) scale(1.25)" fill="none" stroke="#211B18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z"></path><circle cx="12" cy="13" r="3"></circle></g>
+      <text x="1014" y="138" text-anchor="middle" font-family="Work Sans, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#211B18">camera</text>
+    </g>
+    <g>
+      <rect x="29" y="174" width="122" height="94" rx="12" fill="#FFFDF9" stroke="#E5DED3"/>
+      <g transform="translate(82,192) scale(1.25)" fill="none" stroke="#211B18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"></path></g>
+      <text x="90" y="242" text-anchor="middle" font-family="Work Sans, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#211B18">check</text>
+    </g>
+    <g>
+      <rect x="161" y="174" width="122" height="94" rx="12" fill="#FFFDF9" stroke="#E5DED3"/>
+      <g transform="translate(214,192) scale(1.25)" fill="none" stroke="#211B18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="m16 9-5.5 5.5L8 12"></path></g>
+      <text x="222" y="242" text-anchor="middle" font-family="Work Sans, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#211B18">circle-check</text>
+    </g>
+    <g>
+      <rect x="293" y="174" width="122" height="94" rx="12" fill="#FFFDF9" stroke="#E5DED3"/>
+      <g transform="translate(346,192) scale(1.25)" fill="none" stroke="#211B18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"></path></g>
+      <text x="354" y="242" text-anchor="middle" font-family="Work Sans, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#211B18">chevron-down</text>
+    </g>
+    <g>
+      <rect x="425" y="174" width="122" height="94" rx="12" fill="#FFFDF9" stroke="#E5DED3"/>
+      <g transform="translate(478,192) scale(1.25)" fill="none" stroke="#211B18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"></path></g>
+      <text x="486" y="242" text-anchor="middle" font-family="Work Sans, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#211B18">chevron-left</text>
+    </g>
+    <g>
+      <rect x="557" y="174" width="122" height="94" rx="12" fill="#FFFDF9" stroke="#E5DED3"/>
+      <g transform="translate(610,192) scale(1.25)" fill="none" stroke="#211B18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"></path></g>
+      <text x="618" y="242" text-anchor="middle" font-family="Work Sans, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#211B18">chevron-right</text>
+    </g>
+    <g>
+      <rect x="689" y="174" width="122" height="94" rx="12" fill="#FFFDF9" stroke="#E5DED3"/>
+      <g transform="translate(742,192) scale(1.25)" fill="none" stroke="#211B18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"></rect><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><path d="m9 14 2 2 4-4"></path></g>
+      <text x="750" y="242" text-anchor="middle" font-family="Work Sans, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#211B18">clipboard-check</text>
+    </g>
+    <g>
+      <rect x="821" y="174" width="122" height="94" rx="12" fill="#FFFDF9" stroke="#E5DED3"/>
+      <g transform="translate(874,192) scale(1.25)" fill="none" stroke="#211B18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M12 6v6l4 2"></path></g>
+      <text x="882" y="242" text-anchor="middle" font-family="Work Sans, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#211B18">clock</text>
+    </g>
+    <g>
+      <rect x="953" y="174" width="122" height="94" rx="12" fill="#FFFDF9" stroke="#E5DED3"/>
+      <g transform="translate(1006,192) scale(1.25)" fill="none" stroke="#211B18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.94 5.274A7 7 0 0 1 15.71 10h1.79a4.5 4.5 0 0 1 4.222 6.057"></path><path d="M18.796 18.81A4.5 4.5 0 0 1 17.5 19H9A7 7 0 0 1 5.79 5.78"></path><path d="m2 2 20 20"></path></g>
+      <text x="1014" y="242" text-anchor="middle" font-family="Work Sans, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#211B18">cloud-off</text>
+    </g>
+    <g>
+      <rect x="29" y="278" width="122" height="94" rx="12" fill="#FFFDF9" stroke="#E5DED3"/>
+      <g transform="translate(82,296) scale(1.25)" fill="none" stroke="#211B18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 13v8"></path><path d="M5 16.75A7 7 0 1 1 15.71 9h1.79a4.5 4.5 0 0 1 1.5 8.742"></path><path d="m9 16 3-3 3 3"></path></g>
+      <text x="90" y="346" text-anchor="middle" font-family="Work Sans, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#211B18">cloud-upload</text>
+    </g>
+    <g>
+      <rect x="161" y="278" width="122" height="94" rx="12" fill="#FFFDF9" stroke="#E5DED3"/>
+      <g transform="translate(214,296) scale(1.25)" fill="none" stroke="#211B18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"></rect><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path></g>
+      <text x="222" y="346" text-anchor="middle" font-family="Work Sans, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#211B18">copy</text>
+    </g>
+    <g>
+      <rect x="293" y="278" width="122" height="94" rx="12" fill="#FFFDF9" stroke="#E5DED3"/>
+      <g transform="translate(346,296) scale(1.25)" fill="none" stroke="#211B18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"></ellipse><path d="M3 5v14a9 3 0 0 0 18 0V5"></path><path d="M3 12a9 3 0 0 0 18 0"></path></g>
+      <text x="354" y="346" text-anchor="middle" font-family="Work Sans, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#211B18">database</text>
+    </g>
+    <g>
+      <rect x="425" y="278" width="122" height="94" rx="12" fill="#FFFDF9" stroke="#E5DED3"/>
+      <g transform="translate(478,296) scale(1.25)" fill="none" stroke="#211B18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"></path><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><path d="m7 10 5 5 5-5"></path></g>
+      <text x="486" y="346" text-anchor="middle" font-family="Work Sans, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#211B18">download</text>
+    </g>
+    <g>
+      <rect x="557" y="278" width="122" height="94" rx="12" fill="#FFFDF9" stroke="#E5DED3"/>
+      <g transform="translate(610,296) scale(1.25)" fill="none" stroke="#211B18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11.35 22H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.706.706l3.588 3.588A2.4 2.4 0 0 1 20 8v5.35"></path><path d="M14 2v5a1 1 0 0 0 1 1h5"></path><path d="M14 19h6"></path><path d="M17 16v6"></path></g>
+      <text x="618" y="346" text-anchor="middle" font-family="Work Sans, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#211B18">file-plus-corner</text>
+    </g>
+    <g>
+      <rect x="689" y="278" width="122" height="94" rx="12" fill="#FFFDF9" stroke="#E5DED3"/>
+      <g transform="translate(742,296) scale(1.25)" fill="none" stroke="#211B18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5"></path><path d="M12 17h.01"></path></g>
+      <text x="750" y="346" text-anchor="middle" font-family="Work Sans, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#211B18">circle-question-mark</text>
+    </g>
+    <g>
+      <rect x="821" y="278" width="122" height="94" rx="12" fill="#FFFDF9" stroke="#E5DED3"/>
+      <g transform="translate(874,296) scale(1.25)" fill="none" stroke="#211B18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"></path><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></g>
+      <text x="882" y="346" text-anchor="middle" font-family="Work Sans, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#211B18">house</text>
+    </g>
+    <g>
+      <rect x="953" y="278" width="122" height="94" rx="12" fill="#FFFDF9" stroke="#E5DED3"/>
+      <g transform="translate(1006,296) scale(1.25)" fill="none" stroke="#211B18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"></rect><circle cx="9" cy="9" r="2"></circle><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"></path></g>
+      <text x="1014" y="346" text-anchor="middle" font-family="Work Sans, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#211B18">image</text>
+    </g>
+    <g>
+      <rect x="29" y="382" width="122" height="94" rx="12" fill="#FFFDF9" stroke="#E5DED3"/>
+      <g transform="translate(82,400) scale(1.25)" fill="none" stroke="#211B18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"></polyline><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11"></path></g>
+      <text x="90" y="450" text-anchor="middle" font-family="Work Sans, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#211B18">inbox</text>
+    </g>
+    <g>
+      <rect x="161" y="382" width="122" height="94" rx="12" fill="#FFFDF9" stroke="#E5DED3"/>
+      <g transform="translate(214,400) scale(1.25)" fill="none" stroke="#211B18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="16" r="1"></circle><rect x="3" y="10" width="18" height="12" rx="2"></rect><path d="M7 10V7a5 5 0 0 1 10 0v3"></path></g>
+      <text x="222" y="450" text-anchor="middle" font-family="Work Sans, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#211B18">lock-keyhole</text>
+    </g>
+    <g>
+      <rect x="293" y="382" width="122" height="94" rx="12" fill="#FFFDF9" stroke="#E5DED3"/>
+      <g transform="translate(346,400) scale(1.25)" fill="none" stroke="#211B18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m10 17 5-5-5-5"></path><path d="M15 12H3"></path><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path></g>
+      <text x="354" y="450" text-anchor="middle" font-family="Work Sans, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#211B18">log-in</text>
+    </g>
+    <g>
+      <rect x="425" y="382" width="122" height="94" rx="12" fill="#FFFDF9" stroke="#E5DED3"/>
+      <g transform="translate(478,400) scale(1.25)" fill="none" stroke="#211B18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 17 5-5-5-5"></path><path d="M21 12H9"></path><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path></g>
+      <text x="486" y="450" text-anchor="middle" font-family="Work Sans, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#211B18">log-out</text>
+    </g>
+    <g>
+      <rect x="557" y="382" width="122" height="94" rx="12" fill="#FFFDF9" stroke="#E5DED3"/>
+      <g transform="translate(610,400) scale(1.25)" fill="none" stroke="#211B18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"></path><circle cx="12" cy="10" r="3"></circle></g>
+      <text x="618" y="450" text-anchor="middle" font-family="Work Sans, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#211B18">map-pin</text>
+    </g>
+    <g>
+      <rect x="689" y="382" width="122" height="94" rx="12" fill="#FFFDF9" stroke="#E5DED3"/>
+      <g transform="translate(742,400) scale(1.25)" fill="none" stroke="#211B18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19.914 11.105A7 7 0 0 0 20 10a8 8 0 0 0-16 0c0 4.993 5.539 10.193 7.399 11.799a1 1 0 0 0 1.202 0 32 32 0 0 0 .824-.738"></path><circle cx="12" cy="10" r="3"></circle><path d="M16 18h6"></path><path d="M19 15v6"></path></g>
+      <text x="750" y="450" text-anchor="middle" font-family="Work Sans, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#211B18">map-pin-plus</text>
+    </g>
+    <g>
+      <rect x="821" y="382" width="122" height="94" rx="12" fill="#FFFDF9" stroke="#E5DED3"/>
+      <g transform="translate(874,400) scale(1.25)" fill="none" stroke="#211B18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16"></path><path d="M4 12h16"></path><path d="M4 19h16"></path></g>
+      <text x="882" y="450" text-anchor="middle" font-family="Work Sans, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#211B18">menu</text>
+    </g>
+    <g>
+      <rect x="953" y="382" width="122" height="94" rx="12" fill="#FFFDF9" stroke="#E5DED3"/>
+      <g transform="translate(1006,400) scale(1.25)" fill="none" stroke="#211B18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"></path></g>
+      <text x="1014" y="450" text-anchor="middle" font-family="Work Sans, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#211B18">moon</text>
+    </g>
+    <g>
+      <rect x="29" y="486" width="122" height="94" rx="12" fill="#FFFDF9" stroke="#E5DED3"/>
+      <g transform="translate(82,504) scale(1.25)" fill="none" stroke="#211B18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle><circle cx="5" cy="12" r="1"></circle></g>
+      <text x="90" y="554" text-anchor="middle" font-family="Work Sans, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#211B18">ellipsis</text>
+    </g>
+    <g>
+      <rect x="161" y="486" width="122" height="94" rx="12" fill="#FFFDF9" stroke="#E5DED3"/>
+      <g transform="translate(214,504) scale(1.25)" fill="none" stroke="#211B18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20"></path><path d="m15 19-3 3-3-3"></path><path d="m19 9 3 3-3 3"></path><path d="M2 12h20"></path><path d="m5 9-3 3 3 3"></path><path d="m9 5 3-3 3 3"></path></g>
+      <text x="222" y="554" text-anchor="middle" font-family="Work Sans, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#211B18">move</text>
+    </g>
+    <g>
+      <rect x="293" y="486" width="122" height="94" rx="12" fill="#FFFDF9" stroke="#E5DED3"/>
+      <g transform="translate(346,504) scale(1.25)" fill="none" stroke="#211B18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"></path><path d="M12 22V12"></path><polyline points="3.29 7 12 12 20.71 7"></polyline><path d="m7.5 4.27 9 5.15"></path></g>
+      <text x="354" y="554" text-anchor="middle" font-family="Work Sans, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#211B18">package</text>
+    </g>
+    <g>
+      <rect x="425" y="486" width="122" height="94" rx="12" fill="#FFFDF9" stroke="#E5DED3"/>
+      <g transform="translate(478,504) scale(1.25)" fill="none" stroke="#211B18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="14" y="3" width="5" height="18" rx="1"></rect><rect x="5" y="3" width="5" height="18" rx="1"></rect></g>
+      <text x="486" y="554" text-anchor="middle" font-family="Work Sans, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#211B18">pause</text>
+    </g>
+    <g>
+      <rect x="557" y="486" width="122" height="94" rx="12" fill="#FFFDF9" stroke="#E5DED3"/>
+      <g transform="translate(610,504) scale(1.25)" fill="none" stroke="#211B18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"></path><path d="m15 5 4 4"></path></g>
+      <text x="618" y="554" text-anchor="middle" font-family="Work Sans, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#211B18">pencil</text>
+    </g>
+    <g>
+      <rect x="689" y="486" width="122" height="94" rx="12" fill="#FFFDF9" stroke="#E5DED3"/>
+      <g transform="translate(742,504) scale(1.25)" fill="none" stroke="#211B18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"></path></g>
+      <text x="750" y="554" text-anchor="middle" font-family="Work Sans, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#211B18">play</text>
+    </g>
+    <g>
+      <rect x="821" y="486" width="122" height="94" rx="12" fill="#FFFDF9" stroke="#E5DED3"/>
+      <g transform="translate(874,504) scale(1.25)" fill="none" stroke="#211B18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"></path><path d="M12 5v14"></path></g>
+      <text x="882" y="554" text-anchor="middle" font-family="Work Sans, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#211B18">plus</text>
+    </g>
+    <g>
+      <rect x="953" y="486" width="122" height="94" rx="12" fill="#FFFDF9" stroke="#E5DED3"/>
+      <g transform="translate(1006,504) scale(1.25)" fill="none" stroke="#211B18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"></path><path d="M21 3v5h-5"></path><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"></path><path d="M8 16H3v5"></path></g>
+      <text x="1014" y="554" text-anchor="middle" font-family="Work Sans, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#211B18">refresh-cw</text>
+    </g>
+    <g>
+      <rect x="29" y="590" width="122" height="94" rx="12" fill="#FFFDF9" stroke="#E5DED3"/>
+      <g transform="translate(82,608) scale(1.25)" fill="none" stroke="#211B18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path></g>
+      <text x="90" y="658" text-anchor="middle" font-family="Work Sans, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#211B18">rotate-ccw</text>
+    </g>
+    <g>
+      <rect x="161" y="590" width="122" height="94" rx="12" fill="#FFFDF9" stroke="#E5DED3"/>
+      <g transform="translate(214,608) scale(1.25)" fill="none" stroke="#211B18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5h8.5a1 1 0 0 1 0 7h-11a1 1 0 0 0 0 7H15"></path><circle cx="18" cy="19" r="3"></circle><circle cx="6" cy="5" r="3"></circle></g>
+      <text x="222" y="658" text-anchor="middle" font-family="Work Sans, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#211B18">route</text>
+    </g>
+    <g>
+      <rect x="293" y="590" width="122" height="94" rx="12" fill="#FFFDF9" stroke="#E5DED3"/>
+      <g transform="translate(346,608) scale(1.25)" fill="none" stroke="#211B18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z"></path><path d="m14.5 12.5 2-2"></path><path d="m11.5 9.5 2-2"></path><path d="m8.5 6.5 2-2"></path><path d="m17.5 15.5 2-2"></path></g>
+      <text x="354" y="658" text-anchor="middle" font-family="Work Sans, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#211B18">ruler</text>
+    </g>
+    <g>
+      <rect x="425" y="590" width="122" height="94" rx="12" fill="#FFFDF9" stroke="#E5DED3"/>
+      <g transform="translate(478,608) scale(1.25)" fill="none" stroke="#211B18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"></path><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"></path><path d="M7 3v4a1 1 0 0 0 1 1h7"></path></g>
+      <text x="486" y="658" text-anchor="middle" font-family="Work Sans, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#211B18">save</text>
+    </g>
+    <g>
+      <rect x="557" y="590" width="122" height="94" rx="12" fill="#FFFDF9" stroke="#E5DED3"/>
+      <g transform="translate(610,608) scale(1.25)" fill="none" stroke="#211B18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18"></path><path d="m19 8 3 8a5 5 0 0 1-6 0zV7"></path><path d="M3 7h1a17 17 0 0 0 8-2 17 17 0 0 0 8 2h1"></path><path d="m5 8 3 8a5 5 0 0 1-6 0zV7"></path><path d="M7 21h10"></path></g>
+      <text x="618" y="658" text-anchor="middle" font-family="Work Sans, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#211B18">scale</text>
+    </g>
+    <g>
+      <rect x="689" y="590" width="122" height="94" rx="12" fill="#FFFDF9" stroke="#E5DED3"/>
+      <g transform="translate(742,608) scale(1.25)" fill="none" stroke="#211B18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 12h-5"></path><path d="M15 8h-5"></path><path d="M19 17V5a2 2 0 0 0-2-2H4"></path><path d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3"></path></g>
+      <text x="750" y="658" text-anchor="middle" font-family="Work Sans, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#211B18">scroll-text</text>
+    </g>
+    <g>
+      <rect x="821" y="590" width="122" height="94" rx="12" fill="#FFFDF9" stroke="#E5DED3"/>
+      <g transform="translate(874,608) scale(1.25)" fill="none" stroke="#211B18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21 21-4.34-4.34"></path><circle cx="11" cy="11" r="8"></circle></g>
+      <text x="882" y="658" text-anchor="middle" font-family="Work Sans, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#211B18">search</text>
+    </g>
+    <g>
+      <rect x="953" y="590" width="122" height="94" rx="12" fill="#FFFDF9" stroke="#E5DED3"/>
+      <g transform="translate(1006,608) scale(1.25)" fill="none" stroke="#211B18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.03 15.76a3 3 0 0 0-1.8-1.8l-5.71-2.08a1 1 0 0 1 .1-1.8l17-7a1 1 0 0 1 1.3 1.3l-7 17a1 1 0 0 1-1.86-.04z"></path><path d="M20.7 3.3 9.34 14.66"></path></g>
+      <text x="1014" y="658" text-anchor="middle" font-family="Work Sans, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#211B18">send</text>
+    </g>
+    <g>
+      <rect x="29" y="694" width="122" height="94" rx="12" fill="#FFFDF9" stroke="#E5DED3"/>
+      <g transform="translate(82,712) scale(1.25)" fill="none" stroke="#211B18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"></path><path d="m9 12 2 2 4-4"></path></g>
+      <text x="90" y="762" text-anchor="middle" font-family="Work Sans, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#211B18">shield-check</text>
+    </g>
+    <g>
+      <rect x="161" y="694" width="122" height="94" rx="12" fill="#FFFDF9" stroke="#E5DED3"/>
+      <g transform="translate(214,712) scale(1.25)" fill="none" stroke="#211B18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 11-1 9"></path><path d="m19 11-4-7"></path><path d="M2 11h20"></path><path d="m3.5 11 1.6 7.4a2 2 0 0 0 2 1.6h9.8a2 2 0 0 0 2-1.6l1.7-7.4"></path><path d="M4.5 15.5h15"></path><path d="m5 11 4-7"></path><path d="m9 11 1 9"></path></g>
+      <text x="222" y="762" text-anchor="middle" font-family="Work Sans, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#211B18">shopping-basket</text>
+    </g>
+    <g>
+      <rect x="293" y="694" width="122" height="94" rx="12" fill="#FFFDF9" stroke="#E5DED3"/>
+      <g transform="translate(346,712) scale(1.25)" fill="none" stroke="#211B18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m2.05 2.05 1.099-.028a1 1 0 0 1 1.008.815l2.69 14.347A1 1 0 0 0 7.83 18H18"></path><path d="M4.563 5h16.435a1 1 0 0 1 .981 1.204l-1.026 6.226A2 2 0 0 1 18.962 14H6.25"></path><circle cx="18" cy="20" r="2"></circle><circle cx="8" cy="20" r="2"></circle></g>
+      <text x="354" y="762" text-anchor="middle" font-family="Work Sans, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#211B18">shopping-cart</text>
+    </g>
+    <g>
+      <rect x="425" y="694" width="122" height="94" rx="12" fill="#FFFDF9" stroke="#E5DED3"/>
+      <g transform="translate(478,712) scale(1.25)" fill="none" stroke="#211B18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 5H3"></path><path d="M12 19H3"></path><path d="M14 3v4"></path><path d="M16 17v4"></path><path d="M21 12h-9"></path><path d="M21 19h-5"></path><path d="M21 5h-7"></path><path d="M8 10v4"></path><path d="M8 12H3"></path></g>
+      <text x="486" y="762" text-anchor="middle" font-family="Work Sans, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#211B18">sliders-horizontal</text>
+    </g>
+    <g>
+      <rect x="557" y="694" width="122" height="94" rx="12" fill="#FFFDF9" stroke="#E5DED3"/>
+      <g transform="translate(610,712) scale(1.25)" fill="none" stroke="#211B18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2" ry="2"></rect><path d="M12 18h.01"></path></g>
+      <text x="618" y="762" text-anchor="middle" font-family="Work Sans, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#211B18">smartphone</text>
+    </g>
+    <g>
+      <rect x="689" y="694" width="122" height="94" rx="12" fill="#FFFDF9" stroke="#E5DED3"/>
+      <g transform="translate(742,712) scale(1.25)" fill="none" stroke="#211B18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2"></path><path d="M12 20v2"></path><path d="m4.93 4.93 1.41 1.41"></path><path d="m17.66 17.66 1.41 1.41"></path><path d="M2 12h2"></path><path d="M20 12h2"></path><path d="m6.34 17.66-1.41 1.41"></path><path d="m19.07 4.93-1.41 1.41"></path></g>
+      <text x="750" y="762" text-anchor="middle" font-family="Work Sans, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#211B18">sun</text>
+    </g>
+    <g>
+      <rect x="821" y="694" width="122" height="94" rx="12" fill="#FFFDF9" stroke="#E5DED3"/>
+      <g transform="translate(874,712) scale(1.25)" fill="none" stroke="#211B18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13.172 2a2 2 0 0 1 1.414.586l6.71 6.71a2.4 2.4 0 0 1 0 3.408l-4.592 4.592a2.4 2.4 0 0 1-3.408 0l-6.71-6.71A2 2 0 0 1 6 9.172V3a1 1 0 0 1 1-1z"></path><path d="M2 7v6.172a2 2 0 0 0 .586 1.414l6.71 6.71a2.4 2.4 0 0 0 3.191.193"></path><circle cx="10.5" cy="6.5" r=".5" fill="currentColor"></circle></g>
+      <text x="882" y="762" text-anchor="middle" font-family="Work Sans, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#211B18">tags</text>
+    </g>
+    <g>
+      <rect x="953" y="694" width="122" height="94" rx="12" fill="#FFFDF9" stroke="#E5DED3"/>
+      <g transform="translate(1006,712) scale(1.25)" fill="none" stroke="#211B18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path><path d="M3 6h18"></path><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></g>
+      <text x="1014" y="762" text-anchor="middle" font-family="Work Sans, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#211B18">trash</text>
+    </g>
+    <g>
+      <rect x="29" y="798" width="122" height="94" rx="12" fill="#FFFDF9" stroke="#E5DED3"/>
+      <g transform="translate(82,816) scale(1.25)" fill="none" stroke="#211B18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="5"></circle><path d="M20 21a8 8 0 0 0-16 0"></path></g>
+      <text x="90" y="866" text-anchor="middle" font-family="Work Sans, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#211B18">user-round</text>
+    </g>
+    <g>
+      <rect x="161" y="798" width="122" height="94" rx="12" fill="#FFFDF9" stroke="#E5DED3"/>
+      <g transform="translate(214,816) scale(1.25)" fill="none" stroke="#211B18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"></path><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"></path></g>
+      <text x="222" y="866" text-anchor="middle" font-family="Work Sans, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#211B18">wallet</text>
+    </g>
+    <g>
+      <rect x="293" y="798" width="122" height="94" rx="12" fill="#FFFDF9" stroke="#E5DED3"/>
+      <g transform="translate(346,816) scale(1.25)" fill="none" stroke="#211B18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h.01"></path><path d="M2 8.82a15 15 0 0 1 20 0"></path><path d="M5 12.859a10 10 0 0 1 14 0"></path><path d="M8.5 16.429a5 5 0 0 1 7 0"></path></g>
+      <text x="354" y="866" text-anchor="middle" font-family="Work Sans, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#211B18">wifi</text>
+    </g>
+    <g>
+      <rect x="425" y="798" width="122" height="94" rx="12" fill="#FFFDF9" stroke="#E5DED3"/>
+      <g transform="translate(478,816) scale(1.25)" fill="none" stroke="#211B18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h.01"></path><path d="M8.5 16.429a5 5 0 0 1 7 0"></path><path d="M5 12.859a10 10 0 0 1 5.17-2.69"></path><path d="M19 12.859a10 10 0 0 0-2.007-1.523"></path><path d="M2 8.82a15 15 0 0 1 4.177-2.643"></path><path d="M22 8.82a15 15 0 0 0-11.288-3.764"></path><path d="m2 2 20 20"></path></g>
+      <text x="486" y="866" text-anchor="middle" font-family="Work Sans, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#211B18">wifi-off</text>
+    </g>
+    <g>
+      <rect x="557" y="798" width="122" height="94" rx="12" fill="#FFFDF9" stroke="#E5DED3"/>
+      <g transform="translate(610,816) scale(1.25)" fill="none" stroke="#211B18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></g>
+      <text x="618" y="866" text-anchor="middle" font-family="Work Sans, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#211B18">x</text>
+    </g>
+    <g>
+      <rect x="689" y="798" width="122" height="94" rx="12" fill="#FFFDF9" stroke="#E5DED3"/>
+      <g transform="translate(742,816) scale(1.25)" fill="none" stroke="#211B18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><path d="m15 9-6 6"></path><path d="m9 9 6 6"></path></g>
+      <text x="750" y="866" text-anchor="middle" font-family="Work Sans, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#211B18">circle-x</text>
+    </g>
+    <g>
+      <rect x="821" y="798" width="122" height="94" rx="12" fill="#FFFDF9" stroke="#E5DED3"/>
+      <g transform="translate(874,816) scale(1.25)" fill="none" stroke="#211B18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" x2="16.65" y1="21" y2="16.65"></line><line x1="11" x2="11" y1="8" y2="14"></line><line x1="8" x2="14" y1="11" y2="11"></line></g>
+      <text x="882" y="866" text-anchor="middle" font-family="Work Sans, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#211B18">zoom-in</text>
+    </g>
+    <g>
+      <rect x="953" y="798" width="122" height="94" rx="12" fill="#FFFDF9" stroke="#E5DED3"/>
+      <g transform="translate(1006,816) scale(1.25)" fill="none" stroke="#211B18" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" x2="16.65" y1="21" y2="16.65"></line><line x1="8" x2="14" y1="11" y2="11"></line></g>
+      <text x="1014" y="866" text-anchor="middle" font-family="Work Sans, Arial, sans-serif" font-size="9.5" font-weight="600" fill="#211B18">zoom-out</text>
+    </g>
+</svg>

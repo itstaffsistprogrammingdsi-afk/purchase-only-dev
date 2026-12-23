@@ -10,3 +10,4 @@ migration, schema CI, dan test.
 - `docs/progress.md` — status milestone dan gate proyek.
 - `docs/business-logic.md` — aturan bisnis dan batas sistem.
 - `docs/schema-baseline.md` — hasil audit schema dan kompatibilitas.
+- `docs/design-assets/README.md` — paket token, ikon, dan brand frontend untuk desain di Penpot.

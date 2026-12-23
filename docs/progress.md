@@ -572,3 +572,10 @@ Implementasi enam tahap tanpa approval workflow pembelian. Alur `pending_review`
 - **Perbaikan CSS dari temuan E2E:** `backdrop-filter` pada `.field-form__section` menciptakan containing block/stacking context yang membuat modal kamera tidak menutup viewport dan menu `SearchSelect` tertimpa section berikutnya. `.field-form__section` kini tetap memakai latar/shadow kaca tanpa `backdrop-filter`; `.field-card:focus-within` dinaikkan (`z-index: 60`) agar menu di dalam kartu tetap di atas. Layout kamera lulus di 7 viewport (320×568 s.d. 1024×768).
 - **Verifikasi:** `npm run typecheck` lulus; `npm run lint` 0 error (2 warning asset Android generated); `npm test` **272 test lulus**; `npm run build` dan `npm run build:native` lulus; E2E `field_flow.cjs` **118/118 check lulus**.
 - **Deploy & perangkat:** build Sumopod dideploy ulang, `purchase-only.service` aktif (`ActiveEnterTimestamp` 23 Des 2026 16:43 UTC), `login_http=200`, `https_login=200`, log tanpa warning/error. APK debug **4.1 / versionCode 32** (`sha256 f5301954e0edf82ad704356ece36d29308c90cac311fab8a18b47dbc0aa245c0`) dipasang `adb install -r` di Infinix X6532 tanpa menghapus data; terverifikasi versi `4.1`/`32`, aplikasi terbuka normal, data lokal tetap **5 pembelian** (`2` belum terkirim).
+
+
+## Aset desain frontend untuk Penpot (24 Des 2026)
+
+- **Paket aset:** menambahkan `docs/design-assets/` berisi 64 SVG ikon Lucide unik yang benar-benar diimpor frontend (versi terang `#211B18` dan gelap `#ECE6DF`, plus `index.json` dan lisensi ISC), logo mark/favicon/ikon PWA, lembar kontak `preview/icon-sheet-*.svg`, serta token W3C DTCG `tokens/design-tokens.json` (set `Core`, `Light`, `Dark`; tema `Mode/Light` dan `Mode/Dark`).
+- **Penpot:** token berhasil diimpor ke file `DSI Purchase — APK Field App` melalui panel Tokens → Peralatan → Impor (tema `Mode / Light` aktif; set `Core`, `Light`, `Dark` tersedia). Panduan impor ikon/brand/token ada di `docs/design-assets/README.md`.
+- **Verifikasi:** seluruh 128 SVG ikon (64 terang + 64 gelap) valid, `icons/index.json` memetakan 67 nama import ke 64 file unik, dan JSON token berhasil diimpor tanpa error oleh Penpot.

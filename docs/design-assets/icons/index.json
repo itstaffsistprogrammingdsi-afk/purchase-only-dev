@@ -1,0 +1,279 @@
+{
+  "source": "lucide-react@1.89.0",
+  "license": "ISC",
+  "grid": "24x24",
+  "strokeWidth": 2,
+  "lightStroke": "#211B18",
+  "darkStroke": "#ECE6DF",
+  "uniqueFiles": 64,
+  "icons": [
+    {
+      "name": "AlertCircle",
+      "file": "circle-exclamation-point.svg"
+    },
+    {
+      "name": "AlertTriangle",
+      "file": "triangle-exclamation-point.svg"
+    },
+    {
+      "name": "ArrowLeft",
+      "file": "arrow-left.svg"
+    },
+    {
+      "name": "ArrowRight",
+      "file": "arrow-right.svg"
+    },
+    {
+      "name": "ArrowUpRight",
+      "file": "arrow-up-right.svg"
+    },
+    {
+      "name": "Ban",
+      "file": "ban.svg"
+    },
+    {
+      "name": "Boxes",
+      "file": "boxes.svg"
+    },
+    {
+      "name": "Camera",
+      "file": "camera.svg"
+    },
+    {
+      "name": "Check",
+      "file": "check.svg"
+    },
+    {
+      "name": "CheckCircle2",
+      "file": "circle-check.svg"
+    },
+    {
+      "name": "ChevronDown",
+      "file": "chevron-down.svg"
+    },
+    {
+      "name": "ChevronLeft",
+      "file": "chevron-left.svg"
+    },
+    {
+      "name": "ChevronRight",
+      "file": "chevron-right.svg"
+    },
+    {
+      "name": "CircleAlert",
+      "file": "circle-exclamation-point.svg"
+    },
+    {
+      "name": "CircleCheck",
+      "file": "circle-check.svg"
+    },
+    {
+      "name": "ClipboardCheck",
+      "file": "clipboard-check.svg"
+    },
+    {
+      "name": "Clock",
+      "file": "clock.svg"
+    },
+    {
+      "name": "CloudOff",
+      "file": "cloud-off.svg"
+    },
+    {
+      "name": "CloudUpload",
+      "file": "cloud-upload.svg"
+    },
+    {
+      "name": "Copy",
+      "file": "copy.svg"
+    },
+    {
+      "name": "Database",
+      "file": "database.svg"
+    },
+    {
+      "name": "Download",
+      "file": "download.svg"
+    },
+    {
+      "name": "FilePlus2",
+      "file": "file-plus-corner.svg"
+    },
+    {
+      "name": "HelpCircle",
+      "file": "circle-question-mark.svg"
+    },
+    {
+      "name": "House",
+      "file": "house.svg"
+    },
+    {
+      "name": "Image",
+      "file": "image.svg"
+    },
+    {
+      "name": "ImageIcon",
+      "file": "image.svg"
+    },
+    {
+      "name": "Inbox",
+      "file": "inbox.svg"
+    },
+    {
+      "name": "LockKeyhole",
+      "file": "lock-keyhole.svg"
+    },
+    {
+      "name": "LogIn",
+      "file": "log-in.svg"
+    },
+    {
+      "name": "LogOut",
+      "file": "log-out.svg"
+    },
+    {
+      "name": "MapPin",
+      "file": "map-pin.svg"
+    },
+    {
+      "name": "MapPinPlus",
+      "file": "map-pin-plus.svg"
+    },
+    {
+      "name": "Menu",
+      "file": "menu.svg"
+    },
+    {
+      "name": "Moon",
+      "file": "moon.svg"
+    },
+    {
+      "name": "MoreHorizontal",
+      "file": "ellipsis.svg"
+    },
+    {
+      "name": "Move",
+      "file": "move.svg"
+    },
+    {
+      "name": "Package",
+      "file": "package.svg"
+    },
+    {
+      "name": "Pause",
+      "file": "pause.svg"
+    },
+    {
+      "name": "Pencil",
+      "file": "pencil.svg"
+    },
+    {
+      "name": "Play",
+      "file": "play.svg"
+    },
+    {
+      "name": "Plus",
+      "file": "plus.svg"
+    },
+    {
+      "name": "RefreshCw",
+      "file": "refresh-cw.svg"
+    },
+    {
+      "name": "RotateCcw",
+      "file": "rotate-ccw.svg"
+    },
+    {
+      "name": "Route",
+      "file": "route.svg"
+    },
+    {
+      "name": "Ruler",
+      "file": "ruler.svg"
+    },
+    {
+      "name": "Save",
+      "file": "save.svg"
+    },
+    {
+      "name": "Scale",
+      "file": "scale.svg"
+    },
+    {
+      "name": "ScrollText",
+      "file": "scroll-text.svg"
+    },
+    {
+      "name": "Search",
+      "file": "search.svg"
+    },
+    {
+      "name": "Send",
+      "file": "send.svg"
+    },
+    {
+      "name": "ShieldCheck",
+      "file": "shield-check.svg"
+    },
+    {
+      "name": "ShoppingBasket",
+      "file": "shopping-basket.svg"
+    },
+    {
+      "name": "ShoppingCart",
+      "file": "shopping-cart.svg"
+    },
+    {
+      "name": "SlidersHorizontal",
+      "file": "sliders-horizontal.svg"
+    },
+    {
+      "name": "Smartphone",
+      "file": "smartphone.svg"
+    },
+    {
+      "name": "Sun",
+      "file": "sun.svg"
+    },
+    {
+      "name": "Tags",
+      "file": "tags.svg"
+    },
+    {
+      "name": "Trash2",
+      "file": "trash.svg"
+    },
+    {
+      "name": "UserRound",
+      "file": "user-round.svg"
+    },
+    {
+      "name": "Wallet",
+      "file": "wallet.svg"
+    },
+    {
+      "name": "Wifi",
+      "file": "wifi.svg"
+    },
+    {
+      "name": "WifiOff",
+      "file": "wifi-off.svg"
+    },
+    {
+      "name": "X",
+      "file": "x.svg"
+    },
+    {
+      "name": "XCircle",
+      "file": "circle-x.svg"
+    },
+    {
+      "name": "ZoomIn",
+      "file": "zoom-in.svg"
+    },
+    {
+      "name": "ZoomOut",
+      "file": "zoom-out.svg"
+    }
+  ]
+}
