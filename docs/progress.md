@@ -579,3 +579,10 @@ Implementasi enam tahap tanpa approval workflow pembelian. Alur `pending_review`
 - **Paket aset:** menambahkan `docs/design-assets/` berisi 64 SVG ikon Lucide unik yang benar-benar diimpor frontend (versi terang `#211B18` dan gelap `#ECE6DF`, plus `index.json` dan lisensi ISC), logo mark/favicon/ikon PWA, lembar kontak `preview/icon-sheet-*.svg`, serta token W3C DTCG `tokens/design-tokens.json` (set `Core`, `Light`, `Dark`; tema `Mode/Light` dan `Mode/Dark`).
 - **Penpot:** token berhasil diimpor ke file `DSI Purchase — APK Field App` melalui panel Tokens → Peralatan → Impor (tema `Mode / Light` aktif; set `Core`, `Light`, `Dark` tersedia). Panduan impor ikon/brand/token ada di `docs/design-assets/README.md`.
 - **Verifikasi:** seluruh 128 SVG ikon (64 terang + 64 gelap) valid, `icons/index.json` memetakan 67 nama import ke 64 file unik, dan JSON token berhasil diimpor tanpa error oleh Penpot.
+
+
+## Aset ikon frontend diperluas untuk Penpot (25 Des 2026)
+
+- **Referensi tambahan:** menambahkan 142 ikon Lucide tambahan untuk kebutuhan UI umum (`docs/design-assets/icons/lucide-extra/{light,dark}`, termasuk `funnel`/filter, kalender, tag, pengguna, file, sort, upload, paket, grafik) dan 171 ikon sistem Ant Design (`docs/design-assets/icons/antd/{light,dark}`, termasuk `filter` dan `filter-filled`) dari `@ant-design/icons-svg` 4.6.0. Lisensi MIT Ant Design ditambahkan di `icons/LICENSE-ant-design.txt`; `icons/index.json` dan lembar kontak `preview/icon-sheet-*.svg` diperbarui.
+- **Penpot:** keempat set baru diimpor ke halaman `Aset Frontend` sebagai board `Ikon Lucide Tambahan — Terang`, `Ikon Lucide Tambahan — Gelap`, `Ikon Ant Design — Terang`, dan `Ikon Ant Design — Gelap`; ikon masuk sebagai path vektor native yang bisa diedit, lengkap dengan tile dan label nama.
+- **Verifikasi:** seluruh file SVG baru valid, 142 ikon Lucide tambahan & 171 ikon Ant Design berhasil dibuat, halaman `Aset Frontend` tersimpan (`Disimpan`) dengan 7 board total.

@@ -8,11 +8,16 @@ Paket aset ini diambil langsung dari frontend **DSI Purchase** supaya desain UI/
 | --- | --- | --- |
 | `icons/light/` | 64 file SVG ikon Lucide untuk kanvas terang (`stroke #211B18`) | Import `lucide-react` di seluruh `inertia/**` (67 nama import menjadi 64 ikon unik; alias seperti `AlertCircle`/`CircleAlert` dan `Image`/`ImageIcon` berbagi file) |
 | `icons/dark/` | 64 file SVG ikon yang sama untuk kanvas gelap (`stroke #ECE6DF`) | Sama, warna mengikuti token `dark.ink` |
-| `icons/index.json` | Daftar nama komponen → nama file + versi `lucide-react` | `node_modules/lucide-react/package.json` |
+| `icons/lucide-extra/light/` & `dark/` | 142 ikon Lucide tambahan untuk UI umum: **filter/funnel**, kalender, tag, pengguna, file, sort, upload, paket, grafik, dll. | Referensi Lucide `lucide-react` 1.89.0 |
+| `icons/antd/light/` & `dark/` | 171 ikon sistem Ant Design (`Outlined` + `Filled`) yang dipakai/kompatibel dengan komponen web Ant Design, termasuk `filter` & `filter-filled` | `@ant-design/icons-svg` 4.6.0 |
+| `icons/index.json` | Daftar nama komponen → nama file + versi untuk set utama, Lucide tambahan, dan Ant Design | `node_modules/lucide-react`, `node_modules/@ant-design/icons-svg` |
 | `icons/LICENSE-lucide.txt` | Lisensi ISC ikon Lucide | `node_modules/lucide-react/LICENSE` |
+| `icons/LICENSE-ant-design.txt` | Lisensi MIT ikon Ant Design | `node_modules/@ant-design/icons/LICENSE` |
 | `brand/` | Favicon, logo mark (ink/light/currentColor), ikon PWA 192 & 512 | `public/favicon.svg`, `inertia/components/logo.tsx`, `public/offline-icon-*.png` |
 | `tokens/design-tokens.json` | Design token W3C DTCG siap impor Penpot: set `Core`, `Light`, `Dark`, tema `Mode/Light` & `Mode/Dark` | `inertia/lib/design_tokens.ts`, `inertia/css/app.css`, `DESIGN.md` |
-| `preview/icon-sheet-light.svg` dan `icon-sheet-dark.svg` | Lembar kontak semua ikon + namanya untuk referensi cepat | Dihasilkan dari `icons/` |
+| `preview/icon-sheet-light.svg` & `icon-sheet-dark.svg` | Lembar kontak 64 ikon Lucide yang benar-benar dipakai frontend | Dihasilkan dari `icons/light` & `icons/dark` |
+| `preview/icon-sheet-lucide-extra-light.svg` & `-dark.svg` | Lembar kontak 142 ikon Lucide tambahan | Dihasilkan dari `icons/lucide-extra` |
+| `preview/icon-sheet-antd-light.svg` & `-dark.svg` | Lembar kontak 171 ikon Ant Design | Dihasilkan dari `icons/antd` |
 
 ## Cara pakai di Penpot
 
@@ -30,9 +35,16 @@ Paket aset ini diambil langsung dari frontend **DSI Purchase** supaya desain UI/
 ### 2. Impor ikon
 - Buka kanvas desain → tekan **Image** (`Shift+K`) atau seret file `.svg` ke kanvas.
 - Gunakan `icons/light/*.svg` untuk tema terang atau `icons/dark/*.svg` untuk tema gelap.
-- Ukuran asli grid **24×24**, stroke **2 px**, ujung bulat. Ukuran UI umum: `16`, `20`, atau `24`.
+- Untuk kebutuhan UI umum (filter, kalender, tag, sort, file, pengguna, upload, dll.) gunakan `icons/lucide-extra/{light,dark}`.
+- Untuk komponen web Ant Design gunakan `icons/antd/{light,dark}`.
+- Semua ikon sudah diimpor ke halaman Penpot **Aset Frontend** di file `DSI Purchase — APK Field App`:
+  - `Brand & Logo`
+  - `Ikon Lucide — Terang` / `Ikon Lucide — Gelap`
+  - `Ikon Lucide Tambahan — Terang` / `Ikon Lucide Tambahan — Gelap`
+  - `Ikon Ant Design — Terang` / `Ikon Ant Design — Gelap`
+- Ukuran grid asli **24×24**; ikon Lucide memakai stroke **2 px** ujung bulat, ikon Ant Design berupa path isian (`fill`). Ukuran UI umum: `16`, `20`, atau `24`.
 - Setelah masuk Penpot, ikon berupa vektor yang bisa diubah warna, ukuran, dan ketebalan stroke-nya.
-- Jika butuh satu lembar referensi, impor `preview/icon-sheet-light.svg` atau `icon-sheet-dark.svg`.
+- Jika butuh satu lembar referensi, impor file di `preview/`.
 
 ### 3. Brand & ikon aplikasi
 - `brand/logo-mark-ink.svg` — logo mark `#141C27`, untuk latar terang/kertas.
@@ -54,6 +66,8 @@ Frontend memakai font sistem (tidak ada file font yang dibundel):
 Skala utama: `12 / 13 / 14 / 16 / 20 / 24 / 30 px`; weight `400 / 500 / 600 / 700`. Detail lengkap ada di [`DESIGN.md`](../DESIGN.md).
 
 ## Catatan
-- Ikon dihasilkan dari daftar import `lucide-react` yang benar-benar dipakai di `inertia/` (bukan seluruh koleksi Lucide).
+- `icons/light` & `icons/dark` dihasilkan dari daftar import `lucide-react` yang benar-benar dipakai di `inertia/`.
+- `icons/lucide-extra` adalah referensi Lucide tambahan untuk kebutuhan desain UI/UX umum (termasuk `funnel`/filter, kalender, tag, pengguna, file, sort, upload).
+- `icons/antd` adalah referensi ikon Ant Design untuk komponen web (termasuk `filter` dan `filter-filled`, kalender, sort, modal, select, alert).
 - Foto produk di `public/uploads/products/` adalah data pengguna/demo, bukan aset UI—jangan dimasukkan ke library desain.
 - Jika ada ikon baru di frontend, tambahkan juga ke folder `icons/light/` dan `icons/dark/` dengan nama kebab-case.

@@ -275,5 +275,2219 @@
       "name": "ZoomOut",
       "file": "zoom-out.svg"
     }
-  ]
+  ],
+  "supplements": {
+    "lucideExtra": {
+      "source": "lucide-react@1.89.0",
+      "license": "ISC",
+      "count": 142,
+      "importNames": [
+        "Archive",
+        "ArrowDown",
+        "ArrowDownUp",
+        "ArrowRightLeft",
+        "ArrowUp",
+        "ArrowUpDown",
+        "BadgeAlert",
+        "BadgeCheck",
+        "BadgeInfo",
+        "Banknote",
+        "BarChart3",
+        "Barcode",
+        "BatteryCharging",
+        "Bell",
+        "BellRing",
+        "Box",
+        "Building2",
+        "Calculator",
+        "Calendar",
+        "CalendarCheck",
+        "CalendarClock",
+        "CalendarDays",
+        "CalendarRange",
+        "CameraOff",
+        "CheckCheck",
+        "CircleDollarSign",
+        "CircleMinus",
+        "CirclePlus",
+        "CircleQuestionMark",
+        "Clipboard",
+        "ClipboardList",
+        "ClipboardPlus",
+        "Clock4",
+        "Coins",
+        "Compass",
+        "Component",
+        "CreditCard",
+        "DownloadCloud",
+        "EllipsisVertical",
+        "ExternalLink",
+        "Eye",
+        "EyeOff",
+        "File",
+        "FileCheck",
+        "FileDown",
+        "FileImage",
+        "FilePen",
+        "FileSearch",
+        "FileText",
+        "FileUp",
+        "Filter",
+        "FilterX",
+        "Fingerprint",
+        "Funnel",
+        "Globe",
+        "Grid3x3",
+        "GripVertical",
+        "HardDrive",
+        "Hourglass",
+        "IdCard",
+        "ImageDown",
+        "ImagePlus",
+        "Images",
+        "Info",
+        "KeyRound",
+        "Layers",
+        "LayoutDashboard",
+        "LayoutGrid",
+        "LayoutList",
+        "LineChart",
+        "Link",
+        "Link2",
+        "List",
+        "ListChecks",
+        "ListFilter",
+        "ListTodo",
+        "LoaderCircle",
+        "LocateFixed",
+        "Lock",
+        "Mail",
+        "Map",
+        "MapPinned",
+        "Maximize2",
+        "MessageSquare",
+        "Minimize2",
+        "Navigation",
+        "PackageCheck",
+        "PackageMinus",
+        "PackagePlus",
+        "PackageSearch",
+        "PackageX",
+        "Palette",
+        "PanelLeft",
+        "PanelRight",
+        "Paperclip",
+        "PauseCircle",
+        "Percent",
+        "Phone",
+        "PieChart",
+        "Pipette",
+        "PlayCircle",
+        "Printer",
+        "QrCode",
+        "Receipt",
+        "ReceiptText",
+        "RefreshCcw",
+        "RotateCw",
+        "Rows3",
+        "Scan",
+        "ScanLine",
+        "Settings",
+        "Shapes",
+        "Share2",
+        "Shield",
+        "ShieldAlert",
+        "ShieldOff",
+        "Smartphone",
+        "SortAsc",
+        "SortDesc",
+        "SquareMinus",
+        "SquarePen",
+        "SquarePlus",
+        "StickyNote",
+        "Store",
+        "Table2",
+        "Tag",
+        "Timer",
+        "TrendingDown",
+        "TrendingUp",
+        "Truck",
+        "Unlink",
+        "Unlock",
+        "Upload",
+        "User",
+        "UserCheck",
+        "UserCog",
+        "UserPlus",
+        "Users",
+        "UsersRound",
+        "Video",
+        "Warehouse",
+        "Wifi",
+        "WifiOff"
+      ],
+      "icons": [
+        {
+          "file": "archive.svg",
+          "names": [
+            "Archive"
+          ]
+        },
+        {
+          "file": "arrow-down.svg",
+          "names": [
+            "ArrowDown"
+          ]
+        },
+        {
+          "file": "arrow-down-up.svg",
+          "names": [
+            "ArrowDownUp"
+          ]
+        },
+        {
+          "file": "arrow-right-left.svg",
+          "names": [
+            "ArrowRightLeft"
+          ]
+        },
+        {
+          "file": "arrow-up.svg",
+          "names": [
+            "ArrowUp"
+          ]
+        },
+        {
+          "file": "arrow-up-down.svg",
+          "names": [
+            "ArrowUpDown"
+          ]
+        },
+        {
+          "file": "badge-exclamation-point.svg",
+          "names": [
+            "BadgeAlert"
+          ]
+        },
+        {
+          "file": "badge-check.svg",
+          "names": [
+            "BadgeCheck"
+          ]
+        },
+        {
+          "file": "badge-info.svg",
+          "names": [
+            "BadgeInfo"
+          ]
+        },
+        {
+          "file": "banknote.svg",
+          "names": [
+            "Banknote"
+          ]
+        },
+        {
+          "file": "chart-column.svg",
+          "names": [
+            "BarChart3"
+          ]
+        },
+        {
+          "file": "barcode.svg",
+          "names": [
+            "Barcode"
+          ]
+        },
+        {
+          "file": "battery-charging.svg",
+          "names": [
+            "BatteryCharging"
+          ]
+        },
+        {
+          "file": "bell.svg",
+          "names": [
+            "Bell"
+          ]
+        },
+        {
+          "file": "bell-ring.svg",
+          "names": [
+            "BellRing"
+          ]
+        },
+        {
+          "file": "box.svg",
+          "names": [
+            "Box"
+          ]
+        },
+        {
+          "file": "building-complex.svg",
+          "names": [
+            "Building2"
+          ]
+        },
+        {
+          "file": "calculator.svg",
+          "names": [
+            "Calculator"
+          ]
+        },
+        {
+          "file": "calendar.svg",
+          "names": [
+            "Calendar"
+          ]
+        },
+        {
+          "file": "calendar-check.svg",
+          "names": [
+            "CalendarCheck"
+          ]
+        },
+        {
+          "file": "calendar-clock.svg",
+          "names": [
+            "CalendarClock"
+          ]
+        },
+        {
+          "file": "calendar-days.svg",
+          "names": [
+            "CalendarDays"
+          ]
+        },
+        {
+          "file": "calendar-range.svg",
+          "names": [
+            "CalendarRange"
+          ]
+        },
+        {
+          "file": "camera-off.svg",
+          "names": [
+            "CameraOff"
+          ]
+        },
+        {
+          "file": "check-check.svg",
+          "names": [
+            "CheckCheck"
+          ]
+        },
+        {
+          "file": "circle-dollar-sign.svg",
+          "names": [
+            "CircleDollarSign"
+          ]
+        },
+        {
+          "file": "circle-minus.svg",
+          "names": [
+            "CircleMinus"
+          ]
+        },
+        {
+          "file": "circle-plus.svg",
+          "names": [
+            "CirclePlus"
+          ]
+        },
+        {
+          "file": "circle-question-mark.svg",
+          "names": [
+            "CircleQuestionMark"
+          ]
+        },
+        {
+          "file": "clipboard.svg",
+          "names": [
+            "Clipboard"
+          ]
+        },
+        {
+          "file": "clipboard-list.svg",
+          "names": [
+            "ClipboardList"
+          ]
+        },
+        {
+          "file": "clipboard-plus.svg",
+          "names": [
+            "ClipboardPlus"
+          ]
+        },
+        {
+          "file": "clock-4.svg",
+          "names": [
+            "Clock4"
+          ]
+        },
+        {
+          "file": "coins.svg",
+          "names": [
+            "Coins"
+          ]
+        },
+        {
+          "file": "compass.svg",
+          "names": [
+            "Compass"
+          ]
+        },
+        {
+          "file": "component.svg",
+          "names": [
+            "Component"
+          ]
+        },
+        {
+          "file": "credit-card.svg",
+          "names": [
+            "CreditCard"
+          ]
+        },
+        {
+          "file": "cloud-download.svg",
+          "names": [
+            "DownloadCloud"
+          ]
+        },
+        {
+          "file": "ellipsis-vertical.svg",
+          "names": [
+            "EllipsisVertical"
+          ]
+        },
+        {
+          "file": "external-link.svg",
+          "names": [
+            "ExternalLink"
+          ]
+        },
+        {
+          "file": "eye.svg",
+          "names": [
+            "Eye"
+          ]
+        },
+        {
+          "file": "eye-off.svg",
+          "names": [
+            "EyeOff"
+          ]
+        },
+        {
+          "file": "file.svg",
+          "names": [
+            "File"
+          ]
+        },
+        {
+          "file": "file-check.svg",
+          "names": [
+            "FileCheck"
+          ]
+        },
+        {
+          "file": "file-down.svg",
+          "names": [
+            "FileDown"
+          ]
+        },
+        {
+          "file": "file-image.svg",
+          "names": [
+            "FileImage"
+          ]
+        },
+        {
+          "file": "file-pen.svg",
+          "names": [
+            "FilePen"
+          ]
+        },
+        {
+          "file": "file-search.svg",
+          "names": [
+            "FileSearch"
+          ]
+        },
+        {
+          "file": "file-text.svg",
+          "names": [
+            "FileText"
+          ]
+        },
+        {
+          "file": "file-up.svg",
+          "names": [
+            "FileUp"
+          ]
+        },
+        {
+          "file": "funnel.svg",
+          "names": [
+            "Filter",
+            "Funnel"
+          ]
+        },
+        {
+          "file": "funnel-x.svg",
+          "names": [
+            "FilterX"
+          ]
+        },
+        {
+          "file": "fingerprint-pattern.svg",
+          "names": [
+            "Fingerprint"
+          ]
+        },
+        {
+          "file": "globe.svg",
+          "names": [
+            "Globe"
+          ]
+        },
+        {
+          "file": "grid-3x3.svg",
+          "names": [
+            "Grid3x3"
+          ]
+        },
+        {
+          "file": "grip-vertical.svg",
+          "names": [
+            "GripVertical"
+          ]
+        },
+        {
+          "file": "hard-drive.svg",
+          "names": [
+            "HardDrive"
+          ]
+        },
+        {
+          "file": "hourglass.svg",
+          "names": [
+            "Hourglass"
+          ]
+        },
+        {
+          "file": "id-card.svg",
+          "names": [
+            "IdCard"
+          ]
+        },
+        {
+          "file": "image-down.svg",
+          "names": [
+            "ImageDown"
+          ]
+        },
+        {
+          "file": "image-plus.svg",
+          "names": [
+            "ImagePlus"
+          ]
+        },
+        {
+          "file": "images.svg",
+          "names": [
+            "Images"
+          ]
+        },
+        {
+          "file": "info.svg",
+          "names": [
+            "Info"
+          ]
+        },
+        {
+          "file": "key-round.svg",
+          "names": [
+            "KeyRound"
+          ]
+        },
+        {
+          "file": "layers.svg",
+          "names": [
+            "Layers"
+          ]
+        },
+        {
+          "file": "layout-dashboard.svg",
+          "names": [
+            "LayoutDashboard"
+          ]
+        },
+        {
+          "file": "layout-grid.svg",
+          "names": [
+            "LayoutGrid"
+          ]
+        },
+        {
+          "file": "layout-list.svg",
+          "names": [
+            "LayoutList"
+          ]
+        },
+        {
+          "file": "chart-line.svg",
+          "names": [
+            "LineChart"
+          ]
+        },
+        {
+          "file": "link.svg",
+          "names": [
+            "Link"
+          ]
+        },
+        {
+          "file": "link-horizontal.svg",
+          "names": [
+            "Link2"
+          ]
+        },
+        {
+          "file": "list.svg",
+          "names": [
+            "List"
+          ]
+        },
+        {
+          "file": "list-checks.svg",
+          "names": [
+            "ListChecks"
+          ]
+        },
+        {
+          "file": "list-filter.svg",
+          "names": [
+            "ListFilter"
+          ]
+        },
+        {
+          "file": "list-todo.svg",
+          "names": [
+            "ListTodo"
+          ]
+        },
+        {
+          "file": "loader-circle.svg",
+          "names": [
+            "LoaderCircle"
+          ]
+        },
+        {
+          "file": "locate-fixed.svg",
+          "names": [
+            "LocateFixed"
+          ]
+        },
+        {
+          "file": "lock.svg",
+          "names": [
+            "Lock"
+          ]
+        },
+        {
+          "file": "mail.svg",
+          "names": [
+            "Mail"
+          ]
+        },
+        {
+          "file": "map.svg",
+          "names": [
+            "Map"
+          ]
+        },
+        {
+          "file": "map-pinned.svg",
+          "names": [
+            "MapPinned"
+          ]
+        },
+        {
+          "file": "maximize-2.svg",
+          "names": [
+            "Maximize2"
+          ]
+        },
+        {
+          "file": "message-square.svg",
+          "names": [
+            "MessageSquare"
+          ]
+        },
+        {
+          "file": "minimize-2.svg",
+          "names": [
+            "Minimize2"
+          ]
+        },
+        {
+          "file": "navigation.svg",
+          "names": [
+            "Navigation"
+          ]
+        },
+        {
+          "file": "package-check.svg",
+          "names": [
+            "PackageCheck"
+          ]
+        },
+        {
+          "file": "package-minus.svg",
+          "names": [
+            "PackageMinus"
+          ]
+        },
+        {
+          "file": "package-plus.svg",
+          "names": [
+            "PackagePlus"
+          ]
+        },
+        {
+          "file": "package-search.svg",
+          "names": [
+            "PackageSearch"
+          ]
+        },
+        {
+          "file": "package-x.svg",
+          "names": [
+            "PackageX"
+          ]
+        },
+        {
+          "file": "palette.svg",
+          "names": [
+            "Palette"
+          ]
+        },
+        {
+          "file": "panel-left.svg",
+          "names": [
+            "PanelLeft"
+          ]
+        },
+        {
+          "file": "panel-right.svg",
+          "names": [
+            "PanelRight"
+          ]
+        },
+        {
+          "file": "paperclip.svg",
+          "names": [
+            "Paperclip"
+          ]
+        },
+        {
+          "file": "circle-pause.svg",
+          "names": [
+            "PauseCircle"
+          ]
+        },
+        {
+          "file": "percent.svg",
+          "names": [
+            "Percent"
+          ]
+        },
+        {
+          "file": "phone.svg",
+          "names": [
+            "Phone"
+          ]
+        },
+        {
+          "file": "chart-pie.svg",
+          "names": [
+            "PieChart"
+          ]
+        },
+        {
+          "file": "pipette.svg",
+          "names": [
+            "Pipette"
+          ]
+        },
+        {
+          "file": "circle-play.svg",
+          "names": [
+            "PlayCircle"
+          ]
+        },
+        {
+          "file": "printer.svg",
+          "names": [
+            "Printer"
+          ]
+        },
+        {
+          "file": "qr-code.svg",
+          "names": [
+            "QrCode"
+          ]
+        },
+        {
+          "file": "receipt.svg",
+          "names": [
+            "Receipt"
+          ]
+        },
+        {
+          "file": "receipt-text.svg",
+          "names": [
+            "ReceiptText"
+          ]
+        },
+        {
+          "file": "refresh-ccw.svg",
+          "names": [
+            "RefreshCcw"
+          ]
+        },
+        {
+          "file": "rotate-cw.svg",
+          "names": [
+            "RotateCw"
+          ]
+        },
+        {
+          "file": "rows-3.svg",
+          "names": [
+            "Rows3"
+          ]
+        },
+        {
+          "file": "scan.svg",
+          "names": [
+            "Scan"
+          ]
+        },
+        {
+          "file": "scan-line.svg",
+          "names": [
+            "ScanLine"
+          ]
+        },
+        {
+          "file": "settings.svg",
+          "names": [
+            "Settings"
+          ]
+        },
+        {
+          "file": "shapes.svg",
+          "names": [
+            "Shapes"
+          ]
+        },
+        {
+          "file": "share-2.svg",
+          "names": [
+            "Share2"
+          ]
+        },
+        {
+          "file": "shield.svg",
+          "names": [
+            "Shield"
+          ]
+        },
+        {
+          "file": "shield-exclamation-point.svg",
+          "names": [
+            "ShieldAlert"
+          ]
+        },
+        {
+          "file": "shield-off.svg",
+          "names": [
+            "ShieldOff"
+          ]
+        },
+        {
+          "file": "smartphone.svg",
+          "names": [
+            "Smartphone"
+          ]
+        },
+        {
+          "file": "arrow-up-narrow-wide.svg",
+          "names": [
+            "SortAsc"
+          ]
+        },
+        {
+          "file": "arrow-down-wide-narrow.svg",
+          "names": [
+            "SortDesc"
+          ]
+        },
+        {
+          "file": "square-minus.svg",
+          "names": [
+            "SquareMinus"
+          ]
+        },
+        {
+          "file": "square-pen.svg",
+          "names": [
+            "SquarePen"
+          ]
+        },
+        {
+          "file": "square-plus.svg",
+          "names": [
+            "SquarePlus"
+          ]
+        },
+        {
+          "file": "sticky-note.svg",
+          "names": [
+            "StickyNote"
+          ]
+        },
+        {
+          "file": "store.svg",
+          "names": [
+            "Store"
+          ]
+        },
+        {
+          "file": "table-2.svg",
+          "names": [
+            "Table2"
+          ]
+        },
+        {
+          "file": "tag.svg",
+          "names": [
+            "Tag"
+          ]
+        },
+        {
+          "file": "timer.svg",
+          "names": [
+            "Timer"
+          ]
+        },
+        {
+          "file": "trending-down.svg",
+          "names": [
+            "TrendingDown"
+          ]
+        },
+        {
+          "file": "trending-up.svg",
+          "names": [
+            "TrendingUp"
+          ]
+        },
+        {
+          "file": "truck.svg",
+          "names": [
+            "Truck"
+          ]
+        },
+        {
+          "file": "link-broken.svg",
+          "names": [
+            "Unlink"
+          ]
+        },
+        {
+          "file": "lock-open.svg",
+          "names": [
+            "Unlock"
+          ]
+        },
+        {
+          "file": "upload.svg",
+          "names": [
+            "Upload"
+          ]
+        },
+        {
+          "file": "user.svg",
+          "names": [
+            "User"
+          ]
+        },
+        {
+          "file": "user-check.svg",
+          "names": [
+            "UserCheck"
+          ]
+        },
+        {
+          "file": "user-cog.svg",
+          "names": [
+            "UserCog"
+          ]
+        },
+        {
+          "file": "user-plus.svg",
+          "names": [
+            "UserPlus"
+          ]
+        },
+        {
+          "file": "users.svg",
+          "names": [
+            "Users"
+          ]
+        },
+        {
+          "file": "users-round.svg",
+          "names": [
+            "UsersRound"
+          ]
+        },
+        {
+          "file": "video.svg",
+          "names": [
+            "Video"
+          ]
+        },
+        {
+          "file": "warehouse.svg",
+          "names": [
+            "Warehouse"
+          ]
+        },
+        {
+          "file": "wifi.svg",
+          "names": [
+            "Wifi"
+          ]
+        },
+        {
+          "file": "wifi-off.svg",
+          "names": [
+            "WifiOff"
+          ]
+        }
+      ]
+    },
+    "antd": {
+      "source": "@ant-design/icons-svg@4.6.0",
+      "license": "MIT",
+      "grid": "viewBox 64 64 896 896, fill only",
+      "count": 171,
+      "importNames": [
+        "AlignCenterOutlined",
+        "AlignLeftOutlined",
+        "AlignRightOutlined",
+        "ApartmentOutlined",
+        "AppstoreOutlined",
+        "ArrowDownOutlined",
+        "ArrowLeftOutlined",
+        "ArrowRightOutlined",
+        "ArrowUpOutlined",
+        "AuditOutlined",
+        "BarChartOutlined",
+        "BarcodeOutlined",
+        "BellOutlined",
+        "BlockOutlined",
+        "BorderHorizontalOutlined",
+        "BorderInnerOutlined",
+        "BorderOuterOutlined",
+        "BorderOutlined",
+        "BuildOutlined",
+        "BulbOutlined",
+        "CalendarOutlined",
+        "CameraOutlined",
+        "CaretDownOutlined",
+        "CaretLeftOutlined",
+        "CaretRightOutlined",
+        "CaretUpOutlined",
+        "CarryOutOutlined",
+        "CheckCircleFilled",
+        "CheckCircleOutlined",
+        "CheckOutlined",
+        "CheckSquareOutlined",
+        "ClearOutlined",
+        "ClockCircleOutlined",
+        "CloseCircleFilled",
+        "CloseCircleOutlined",
+        "CloseOutlined",
+        "CloudDownloadOutlined",
+        "CloudOutlined",
+        "CloudUploadOutlined",
+        "ClusterOutlined",
+        "ColumnHeightOutlined",
+        "CompressOutlined",
+        "ContainerOutlined",
+        "ControlOutlined",
+        "CopyOutlined",
+        "CreditCardOutlined",
+        "DashboardOutlined",
+        "DatabaseOutlined",
+        "DeleteColumnOutlined",
+        "DeleteOutlined",
+        "DeleteRowOutlined",
+        "DesktopOutlined",
+        "DisconnectOutlined",
+        "DislikeOutlined",
+        "DollarOutlined",
+        "DoubleLeftOutlined",
+        "DoubleRightOutlined",
+        "DownloadOutlined",
+        "DownOutlined",
+        "DragOutlined",
+        "EditOutlined",
+        "EllipsisOutlined",
+        "ExclamationCircleFilled",
+        "ExclamationCircleOutlined",
+        "ExpandOutlined",
+        "ExperimentOutlined",
+        "ExportOutlined",
+        "EyeInvisibleOutlined",
+        "EyeOutlined",
+        "FileAddOutlined",
+        "FileSearchOutlined",
+        "FileTextOutlined",
+        "FilterFilled",
+        "FilterOutlined",
+        "FireOutlined",
+        "FolderOpenOutlined",
+        "FormOutlined",
+        "FrownOutlined",
+        "FullscreenExitOutlined",
+        "FullscreenOutlined",
+        "GiftOutlined",
+        "GroupOutlined",
+        "HeartFilled",
+        "HeartOutlined",
+        "HighlightOutlined",
+        "HistoryOutlined",
+        "HomeOutlined",
+        "ImportOutlined",
+        "InboxOutlined",
+        "InfoCircleFilled",
+        "InfoCircleOutlined",
+        "InsertRowAboveOutlined",
+        "InsertRowBelowOutlined",
+        "InsertRowLeftOutlined",
+        "InsertRowRightOutlined",
+        "LeftOutlined",
+        "LikeOutlined",
+        "LineChartOutlined",
+        "LinkOutlined",
+        "Loading3QuartersOutlined",
+        "LoadingOutlined",
+        "LockOutlined",
+        "LogoutOutlined",
+        "MailOutlined",
+        "MehOutlined",
+        "MenuOutlined",
+        "MergeCellsOutlined",
+        "MinusOutlined",
+        "MobileOutlined",
+        "MoneyCollectOutlined",
+        "MoreOutlined",
+        "OrderedListOutlined",
+        "PaperClipOutlined",
+        "PercentageOutlined",
+        "PictureOutlined",
+        "PieChartOutlined",
+        "PlusOutlined",
+        "PrinterOutlined",
+        "ProfileOutlined",
+        "ProjectOutlined",
+        "QrcodeOutlined",
+        "QuestionCircleFilled",
+        "QuestionCircleOutlined",
+        "RadiusSettingOutlined",
+        "ReconciliationOutlined",
+        "ReloadOutlined",
+        "RightOutlined",
+        "RocketOutlined",
+        "RotateLeftOutlined",
+        "RotateRightOutlined",
+        "SafetyCertificateOutlined",
+        "ScanOutlined",
+        "ScheduleOutlined",
+        "SearchOutlined",
+        "SettingOutlined",
+        "ShareAltOutlined",
+        "ShopOutlined",
+        "ShoppingCartOutlined",
+        "ShoppingOutlined",
+        "SlidersOutlined",
+        "SmileOutlined",
+        "SnippetsOutlined",
+        "SolutionOutlined",
+        "SortAscendingOutlined",
+        "SortDescendingOutlined",
+        "SplitCellsOutlined",
+        "StarFilled",
+        "StarOutlined",
+        "SwapOutlined",
+        "SyncOutlined",
+        "TableOutlined",
+        "TagOutlined",
+        "TagsOutlined",
+        "TeamOutlined",
+        "ThunderboltOutlined",
+        "ToolOutlined",
+        "TransactionOutlined",
+        "TruckOutlined",
+        "UngroupOutlined",
+        "UnlockOutlined",
+        "UnorderedListOutlined",
+        "UploadOutlined",
+        "UpOutlined",
+        "UserOutlined",
+        "VideoCameraOutlined",
+        "WalletOutlined",
+        "WarningFilled",
+        "WarningOutlined",
+        "WifiOutlined",
+        "ZoomInOutlined",
+        "ZoomOutOutlined"
+      ],
+      "icons": [
+        {
+          "file": "align-center.svg",
+          "names": [
+            "AlignCenterOutlined"
+          ]
+        },
+        {
+          "file": "align-left.svg",
+          "names": [
+            "AlignLeftOutlined"
+          ]
+        },
+        {
+          "file": "align-right.svg",
+          "names": [
+            "AlignRightOutlined"
+          ]
+        },
+        {
+          "file": "apartment.svg",
+          "names": [
+            "ApartmentOutlined"
+          ]
+        },
+        {
+          "file": "appstore.svg",
+          "names": [
+            "AppstoreOutlined"
+          ]
+        },
+        {
+          "file": "arrow-down.svg",
+          "names": [
+            "ArrowDownOutlined"
+          ]
+        },
+        {
+          "file": "arrow-left.svg",
+          "names": [
+            "ArrowLeftOutlined"
+          ]
+        },
+        {
+          "file": "arrow-right.svg",
+          "names": [
+            "ArrowRightOutlined"
+          ]
+        },
+        {
+          "file": "arrow-up.svg",
+          "names": [
+            "ArrowUpOutlined"
+          ]
+        },
+        {
+          "file": "audit.svg",
+          "names": [
+            "AuditOutlined"
+          ]
+        },
+        {
+          "file": "bar-chart.svg",
+          "names": [
+            "BarChartOutlined"
+          ]
+        },
+        {
+          "file": "barcode.svg",
+          "names": [
+            "BarcodeOutlined"
+          ]
+        },
+        {
+          "file": "bell.svg",
+          "names": [
+            "BellOutlined"
+          ]
+        },
+        {
+          "file": "block.svg",
+          "names": [
+            "BlockOutlined"
+          ]
+        },
+        {
+          "file": "border-horizontal.svg",
+          "names": [
+            "BorderHorizontalOutlined"
+          ]
+        },
+        {
+          "file": "border-inner.svg",
+          "names": [
+            "BorderInnerOutlined"
+          ]
+        },
+        {
+          "file": "border-outer.svg",
+          "names": [
+            "BorderOuterOutlined"
+          ]
+        },
+        {
+          "file": "border.svg",
+          "names": [
+            "BorderOutlined"
+          ]
+        },
+        {
+          "file": "build.svg",
+          "names": [
+            "BuildOutlined"
+          ]
+        },
+        {
+          "file": "bulb.svg",
+          "names": [
+            "BulbOutlined"
+          ]
+        },
+        {
+          "file": "calendar.svg",
+          "names": [
+            "CalendarOutlined"
+          ]
+        },
+        {
+          "file": "camera.svg",
+          "names": [
+            "CameraOutlined"
+          ]
+        },
+        {
+          "file": "caret-down.svg",
+          "names": [
+            "CaretDownOutlined"
+          ]
+        },
+        {
+          "file": "caret-left.svg",
+          "names": [
+            "CaretLeftOutlined"
+          ]
+        },
+        {
+          "file": "caret-right.svg",
+          "names": [
+            "CaretRightOutlined"
+          ]
+        },
+        {
+          "file": "caret-up.svg",
+          "names": [
+            "CaretUpOutlined"
+          ]
+        },
+        {
+          "file": "carry-out.svg",
+          "names": [
+            "CarryOutOutlined"
+          ]
+        },
+        {
+          "file": "check-circle-filled.svg",
+          "names": [
+            "CheckCircleFilled"
+          ]
+        },
+        {
+          "file": "check-circle.svg",
+          "names": [
+            "CheckCircleOutlined"
+          ]
+        },
+        {
+          "file": "check.svg",
+          "names": [
+            "CheckOutlined"
+          ]
+        },
+        {
+          "file": "check-square.svg",
+          "names": [
+            "CheckSquareOutlined"
+          ]
+        },
+        {
+          "file": "clear.svg",
+          "names": [
+            "ClearOutlined"
+          ]
+        },
+        {
+          "file": "clock-circle.svg",
+          "names": [
+            "ClockCircleOutlined"
+          ]
+        },
+        {
+          "file": "close-circle-filled.svg",
+          "names": [
+            "CloseCircleFilled"
+          ]
+        },
+        {
+          "file": "close-circle.svg",
+          "names": [
+            "CloseCircleOutlined"
+          ]
+        },
+        {
+          "file": "close.svg",
+          "names": [
+            "CloseOutlined"
+          ]
+        },
+        {
+          "file": "cloud-download.svg",
+          "names": [
+            "CloudDownloadOutlined"
+          ]
+        },
+        {
+          "file": "cloud.svg",
+          "names": [
+            "CloudOutlined"
+          ]
+        },
+        {
+          "file": "cloud-upload.svg",
+          "names": [
+            "CloudUploadOutlined"
+          ]
+        },
+        {
+          "file": "cluster.svg",
+          "names": [
+            "ClusterOutlined"
+          ]
+        },
+        {
+          "file": "column-height.svg",
+          "names": [
+            "ColumnHeightOutlined"
+          ]
+        },
+        {
+          "file": "compress.svg",
+          "names": [
+            "CompressOutlined"
+          ]
+        },
+        {
+          "file": "container.svg",
+          "names": [
+            "ContainerOutlined"
+          ]
+        },
+        {
+          "file": "control.svg",
+          "names": [
+            "ControlOutlined"
+          ]
+        },
+        {
+          "file": "copy.svg",
+          "names": [
+            "CopyOutlined"
+          ]
+        },
+        {
+          "file": "credit-card.svg",
+          "names": [
+            "CreditCardOutlined"
+          ]
+        },
+        {
+          "file": "dashboard.svg",
+          "names": [
+            "DashboardOutlined"
+          ]
+        },
+        {
+          "file": "database.svg",
+          "names": [
+            "DatabaseOutlined"
+          ]
+        },
+        {
+          "file": "delete-column.svg",
+          "names": [
+            "DeleteColumnOutlined"
+          ]
+        },
+        {
+          "file": "delete.svg",
+          "names": [
+            "DeleteOutlined"
+          ]
+        },
+        {
+          "file": "delete-row.svg",
+          "names": [
+            "DeleteRowOutlined"
+          ]
+        },
+        {
+          "file": "desktop.svg",
+          "names": [
+            "DesktopOutlined"
+          ]
+        },
+        {
+          "file": "disconnect.svg",
+          "names": [
+            "DisconnectOutlined"
+          ]
+        },
+        {
+          "file": "dislike.svg",
+          "names": [
+            "DislikeOutlined"
+          ]
+        },
+        {
+          "file": "dollar.svg",
+          "names": [
+            "DollarOutlined"
+          ]
+        },
+        {
+          "file": "double-left.svg",
+          "names": [
+            "DoubleLeftOutlined"
+          ]
+        },
+        {
+          "file": "double-right.svg",
+          "names": [
+            "DoubleRightOutlined"
+          ]
+        },
+        {
+          "file": "download.svg",
+          "names": [
+            "DownloadOutlined"
+          ]
+        },
+        {
+          "file": "down.svg",
+          "names": [
+            "DownOutlined"
+          ]
+        },
+        {
+          "file": "drag.svg",
+          "names": [
+            "DragOutlined"
+          ]
+        },
+        {
+          "file": "edit.svg",
+          "names": [
+            "EditOutlined"
+          ]
+        },
+        {
+          "file": "ellipsis.svg",
+          "names": [
+            "EllipsisOutlined"
+          ]
+        },
+        {
+          "file": "exclamation-circle-filled.svg",
+          "names": [
+            "ExclamationCircleFilled"
+          ]
+        },
+        {
+          "file": "exclamation-circle.svg",
+          "names": [
+            "ExclamationCircleOutlined"
+          ]
+        },
+        {
+          "file": "expand.svg",
+          "names": [
+            "ExpandOutlined"
+          ]
+        },
+        {
+          "file": "experiment.svg",
+          "names": [
+            "ExperimentOutlined"
+          ]
+        },
+        {
+          "file": "export.svg",
+          "names": [
+            "ExportOutlined"
+          ]
+        },
+        {
+          "file": "eye-invisible.svg",
+          "names": [
+            "EyeInvisibleOutlined"
+          ]
+        },
+        {
+          "file": "eye.svg",
+          "names": [
+            "EyeOutlined"
+          ]
+        },
+        {
+          "file": "file-add.svg",
+          "names": [
+            "FileAddOutlined"
+          ]
+        },
+        {
+          "file": "file-search.svg",
+          "names": [
+            "FileSearchOutlined"
+          ]
+        },
+        {
+          "file": "file-text.svg",
+          "names": [
+            "FileTextOutlined"
+          ]
+        },
+        {
+          "file": "filter-filled.svg",
+          "names": [
+            "FilterFilled"
+          ]
+        },
+        {
+          "file": "filter.svg",
+          "names": [
+            "FilterOutlined"
+          ]
+        },
+        {
+          "file": "fire.svg",
+          "names": [
+            "FireOutlined"
+          ]
+        },
+        {
+          "file": "folder-open.svg",
+          "names": [
+            "FolderOpenOutlined"
+          ]
+        },
+        {
+          "file": "form.svg",
+          "names": [
+            "FormOutlined"
+          ]
+        },
+        {
+          "file": "frown.svg",
+          "names": [
+            "FrownOutlined"
+          ]
+        },
+        {
+          "file": "fullscreen-exit.svg",
+          "names": [
+            "FullscreenExitOutlined"
+          ]
+        },
+        {
+          "file": "fullscreen.svg",
+          "names": [
+            "FullscreenOutlined"
+          ]
+        },
+        {
+          "file": "gift.svg",
+          "names": [
+            "GiftOutlined"
+          ]
+        },
+        {
+          "file": "group.svg",
+          "names": [
+            "GroupOutlined"
+          ]
+        },
+        {
+          "file": "heart-filled.svg",
+          "names": [
+            "HeartFilled"
+          ]
+        },
+        {
+          "file": "heart.svg",
+          "names": [
+            "HeartOutlined"
+          ]
+        },
+        {
+          "file": "highlight.svg",
+          "names": [
+            "HighlightOutlined"
+          ]
+        },
+        {
+          "file": "history.svg",
+          "names": [
+            "HistoryOutlined"
+          ]
+        },
+        {
+          "file": "home.svg",
+          "names": [
+            "HomeOutlined"
+          ]
+        },
+        {
+          "file": "import.svg",
+          "names": [
+            "ImportOutlined"
+          ]
+        },
+        {
+          "file": "inbox.svg",
+          "names": [
+            "InboxOutlined"
+          ]
+        },
+        {
+          "file": "info-circle-filled.svg",
+          "names": [
+            "InfoCircleFilled"
+          ]
+        },
+        {
+          "file": "info-circle.svg",
+          "names": [
+            "InfoCircleOutlined"
+          ]
+        },
+        {
+          "file": "insert-row-above.svg",
+          "names": [
+            "InsertRowAboveOutlined"
+          ]
+        },
+        {
+          "file": "insert-row-below.svg",
+          "names": [
+            "InsertRowBelowOutlined"
+          ]
+        },
+        {
+          "file": "insert-row-left.svg",
+          "names": [
+            "InsertRowLeftOutlined"
+          ]
+        },
+        {
+          "file": "insert-row-right.svg",
+          "names": [
+            "InsertRowRightOutlined"
+          ]
+        },
+        {
+          "file": "left.svg",
+          "names": [
+            "LeftOutlined"
+          ]
+        },
+        {
+          "file": "like.svg",
+          "names": [
+            "LikeOutlined"
+          ]
+        },
+        {
+          "file": "line-chart.svg",
+          "names": [
+            "LineChartOutlined"
+          ]
+        },
+        {
+          "file": "link.svg",
+          "names": [
+            "LinkOutlined"
+          ]
+        },
+        {
+          "file": "loading3-quarters.svg",
+          "names": [
+            "Loading3QuartersOutlined"
+          ]
+        },
+        {
+          "file": "loading.svg",
+          "names": [
+            "LoadingOutlined"
+          ]
+        },
+        {
+          "file": "lock.svg",
+          "names": [
+            "LockOutlined"
+          ]
+        },
+        {
+          "file": "logout.svg",
+          "names": [
+            "LogoutOutlined"
+          ]
+        },
+        {
+          "file": "mail.svg",
+          "names": [
+            "MailOutlined"
+          ]
+        },
+        {
+          "file": "meh.svg",
+          "names": [
+            "MehOutlined"
+          ]
+        },
+        {
+          "file": "menu.svg",
+          "names": [
+            "MenuOutlined"
+          ]
+        },
+        {
+          "file": "merge-cells.svg",
+          "names": [
+            "MergeCellsOutlined"
+          ]
+        },
+        {
+          "file": "minus.svg",
+          "names": [
+            "MinusOutlined"
+          ]
+        },
+        {
+          "file": "mobile.svg",
+          "names": [
+            "MobileOutlined"
+          ]
+        },
+        {
+          "file": "money-collect.svg",
+          "names": [
+            "MoneyCollectOutlined"
+          ]
+        },
+        {
+          "file": "more.svg",
+          "names": [
+            "MoreOutlined"
+          ]
+        },
+        {
+          "file": "ordered-list.svg",
+          "names": [
+            "OrderedListOutlined"
+          ]
+        },
+        {
+          "file": "paper-clip.svg",
+          "names": [
+            "PaperClipOutlined"
+          ]
+        },
+        {
+          "file": "percentage.svg",
+          "names": [
+            "PercentageOutlined"
+          ]
+        },
+        {
+          "file": "picture.svg",
+          "names": [
+            "PictureOutlined"
+          ]
+        },
+        {
+          "file": "pie-chart.svg",
+          "names": [
+            "PieChartOutlined"
+          ]
+        },
+        {
+          "file": "plus.svg",
+          "names": [
+            "PlusOutlined"
+          ]
+        },
+        {
+          "file": "printer.svg",
+          "names": [
+            "PrinterOutlined"
+          ]
+        },
+        {
+          "file": "profile.svg",
+          "names": [
+            "ProfileOutlined"
+          ]
+        },
+        {
+          "file": "project.svg",
+          "names": [
+            "ProjectOutlined"
+          ]
+        },
+        {
+          "file": "qrcode.svg",
+          "names": [
+            "QrcodeOutlined"
+          ]
+        },
+        {
+          "file": "question-circle-filled.svg",
+          "names": [
+            "QuestionCircleFilled"
+          ]
+        },
+        {
+          "file": "question-circle.svg",
+          "names": [
+            "QuestionCircleOutlined"
+          ]
+        },
+        {
+          "file": "radius-setting.svg",
+          "names": [
+            "RadiusSettingOutlined"
+          ]
+        },
+        {
+          "file": "reconciliation.svg",
+          "names": [
+            "ReconciliationOutlined"
+          ]
+        },
+        {
+          "file": "reload.svg",
+          "names": [
+            "ReloadOutlined"
+          ]
+        },
+        {
+          "file": "right.svg",
+          "names": [
+            "RightOutlined"
+          ]
+        },
+        {
+          "file": "rocket.svg",
+          "names": [
+            "RocketOutlined"
+          ]
+        },
+        {
+          "file": "rotate-left.svg",
+          "names": [
+            "RotateLeftOutlined"
+          ]
+        },
+        {
+          "file": "rotate-right.svg",
+          "names": [
+            "RotateRightOutlined"
+          ]
+        },
+        {
+          "file": "safety-certificate.svg",
+          "names": [
+            "SafetyCertificateOutlined"
+          ]
+        },
+        {
+          "file": "scan.svg",
+          "names": [
+            "ScanOutlined"
+          ]
+        },
+        {
+          "file": "schedule.svg",
+          "names": [
+            "ScheduleOutlined"
+          ]
+        },
+        {
+          "file": "search.svg",
+          "names": [
+            "SearchOutlined"
+          ]
+        },
+        {
+          "file": "setting.svg",
+          "names": [
+            "SettingOutlined"
+          ]
+        },
+        {
+          "file": "share-alt.svg",
+          "names": [
+            "ShareAltOutlined"
+          ]
+        },
+        {
+          "file": "shop.svg",
+          "names": [
+            "ShopOutlined"
+          ]
+        },
+        {
+          "file": "shopping-cart.svg",
+          "names": [
+            "ShoppingCartOutlined"
+          ]
+        },
+        {
+          "file": "shopping.svg",
+          "names": [
+            "ShoppingOutlined"
+          ]
+        },
+        {
+          "file": "sliders.svg",
+          "names": [
+            "SlidersOutlined"
+          ]
+        },
+        {
+          "file": "smile.svg",
+          "names": [
+            "SmileOutlined"
+          ]
+        },
+        {
+          "file": "snippets.svg",
+          "names": [
+            "SnippetsOutlined"
+          ]
+        },
+        {
+          "file": "solution.svg",
+          "names": [
+            "SolutionOutlined"
+          ]
+        },
+        {
+          "file": "sort-ascending.svg",
+          "names": [
+            "SortAscendingOutlined"
+          ]
+        },
+        {
+          "file": "sort-descending.svg",
+          "names": [
+            "SortDescendingOutlined"
+          ]
+        },
+        {
+          "file": "split-cells.svg",
+          "names": [
+            "SplitCellsOutlined"
+          ]
+        },
+        {
+          "file": "star-filled.svg",
+          "names": [
+            "StarFilled"
+          ]
+        },
+        {
+          "file": "star.svg",
+          "names": [
+            "StarOutlined"
+          ]
+        },
+        {
+          "file": "swap.svg",
+          "names": [
+            "SwapOutlined"
+          ]
+        },
+        {
+          "file": "sync.svg",
+          "names": [
+            "SyncOutlined"
+          ]
+        },
+        {
+          "file": "table.svg",
+          "names": [
+            "TableOutlined"
+          ]
+        },
+        {
+          "file": "tag.svg",
+          "names": [
+            "TagOutlined"
+          ]
+        },
+        {
+          "file": "tags.svg",
+          "names": [
+            "TagsOutlined"
+          ]
+        },
+        {
+          "file": "team.svg",
+          "names": [
+            "TeamOutlined"
+          ]
+        },
+        {
+          "file": "thunderbolt.svg",
+          "names": [
+            "ThunderboltOutlined"
+          ]
+        },
+        {
+          "file": "tool.svg",
+          "names": [
+            "ToolOutlined"
+          ]
+        },
+        {
+          "file": "transaction.svg",
+          "names": [
+            "TransactionOutlined"
+          ]
+        },
+        {
+          "file": "truck.svg",
+          "names": [
+            "TruckOutlined"
+          ]
+        },
+        {
+          "file": "ungroup.svg",
+          "names": [
+            "UngroupOutlined"
+          ]
+        },
+        {
+          "file": "unlock.svg",
+          "names": [
+            "UnlockOutlined"
+          ]
+        },
+        {
+          "file": "unordered-list.svg",
+          "names": [
+            "UnorderedListOutlined"
+          ]
+        },
+        {
+          "file": "upload.svg",
+          "names": [
+            "UploadOutlined"
+          ]
+        },
+        {
+          "file": "up.svg",
+          "names": [
+            "UpOutlined"
+          ]
+        },
+        {
+          "file": "user.svg",
+          "names": [
+            "UserOutlined"
+          ]
+        },
+        {
+          "file": "video-camera.svg",
+          "names": [
+            "VideoCameraOutlined"
+          ]
+        },
+        {
+          "file": "wallet.svg",
+          "names": [
+            "WalletOutlined"
+          ]
+        },
+        {
+          "file": "warning-filled.svg",
+          "names": [
+            "WarningFilled"
+          ]
+        },
+        {
+          "file": "warning.svg",
+          "names": [
+            "WarningOutlined"
+          ]
+        },
+        {
+          "file": "wifi.svg",
+          "names": [
+            "WifiOutlined"
+          ]
+        },
+        {
+          "file": "zoom-in.svg",
+          "names": [
+            "ZoomInOutlined"
+          ]
+        },
+        {
+          "file": "zoom-out.svg",
+          "names": [
+            "ZoomOutOutlined"
+          ]
+        }
+      ]
+    }
+  }
 }
