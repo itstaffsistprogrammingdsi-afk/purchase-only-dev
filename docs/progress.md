@@ -601,3 +601,12 @@ Implementasi enam tahap tanpa approval workflow pembelian. Alur `pending_review`
 - **Varian baru ditambahkan:** `02 · Login APK — Offline`, `03 · Beranda — Siapkan Mode Offline`, `06 · Form Pembelian — Lokal · Pilih Supplier`, `09 · Form Pembelian — Impor · Supplier Baru`, `10 · Form Pembelian — Peringatan Pembelian Mirip`, `12 · Editor Barang — Pilih Produk Terdaftar`, `14 · Editor Barang — Bentuk Tabung & Manual`, `24 · Detail Pembelian — Gagal Diperbaiki`, `26 · Detail Pembelian — Pembelian Mirip`, `30 · Sinkronisasi — Semua Terkirim`.
 - **Penataan ulang:** seluruh 23 board lama di-rename dan dipindahkan ke grid 4 kolom berurutan; caption lama dibuat ulang untuk 33 board; cover `00 · DSI Purchase — Design System` tetap di atas.
 - **Verifikasi:** 33 nama board baru & caption terverifikasi ada dan tersimpan (`Disimpan`) di file `DSI Purchase — APK Field App`.
+
+
+## Ganti logo aplikasi & header ke PT Derma Sembilan Indonesia (25 Des 2026)
+
+- **Sumber logo:** logo perusahaan PT Derma Sembilan Indonesia dari halaman lowongan Glints (`company-logo/17db308bf6b800b1adeb9e9c84fb23d5.jpg`, 512×512 diskalakan 1024×1024).
+- **Aset:** emblem lingkaran emas transparan (`logo-mark.png`), logo lengkap transparan/latar putih, tile navy header, favicon, ikon PWA 192/512, ikon launcher Android adaptif + legacy + round untuk semua densitas, dan splash screen semua orientasi/densitas dibuat ulang dari logo yang sama.
+- **Header:** komponen `Logo` (sidebar web, login/auth, halaman error) dan header APK (`field-header` di `inertia/offline/{app,login}.tsx`) memakai emblem emas pada tile navy; README aset desain diperbarui.
+- **Penpot:** 28 logo header/cover di halaman `APK · Field Purchase` dan board `Brand & Logo` di halaman `Aset Frontend` diperbarui ke logo Derma Sembilan Indonesia; file tersimpan (`Disimpan`).
+- **Verifikasi:** `npm run typecheck` lulus; `npm run lint` 0 error (2 warning lama aset Android generated); `npm run build:native` lulus; header APK terverifikasi via Playwright lokal memuat `logo-mark` 256×256.

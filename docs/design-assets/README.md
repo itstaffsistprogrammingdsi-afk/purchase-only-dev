@@ -13,7 +13,7 @@ Paket aset ini diambil langsung dari frontend **DSI Purchase** supaya desain UI/
 | `icons/index.json` | Daftar nama komponen → nama file + versi untuk set utama, Lucide tambahan, dan Ant Design | `node_modules/lucide-react`, `node_modules/@ant-design/icons-svg` |
 | `icons/LICENSE-lucide.txt` | Lisensi ISC ikon Lucide | `node_modules/lucide-react/LICENSE` |
 | `icons/LICENSE-ant-design.txt` | Lisensi MIT ikon Ant Design | `node_modules/@ant-design/icons/LICENSE` |
-| `brand/` | Favicon, logo mark (ink/light/currentColor), ikon PWA 192 & 512 | `public/favicon.svg`, `inertia/components/logo.tsx`, `public/offline-icon-*.png` |
+| `brand/` | Logo PT Derma Sembilan Indonesia (emblem, logo lengkap, tile header), favicon, ikon PWA 192 & 512 | `public/favicon.svg`, `inertia/components/logo.tsx`, `inertia/offline/{app,login}.tsx`, `public/offline-icon-*.png`, `android/app/src/main/res/*` |
 | `tokens/design-tokens.json` | Design token W3C DTCG siap impor Penpot: set `Core`, `Light`, `Dark`, tema `Mode/Light` & `Mode/Dark` | `inertia/lib/design_tokens.ts`, `inertia/css/app.css`, `DESIGN.md` |
 | `preview/icon-sheet-light.svg` & `icon-sheet-dark.svg` | Lembar kontak 64 ikon Lucide yang benar-benar dipakai frontend | Dihasilkan dari `icons/light` & `icons/dark` |
 | `preview/icon-sheet-lucide-extra-light.svg` & `-dark.svg` | Lembar kontak 142 ikon Lucide tambahan | Dihasilkan dari `icons/lucide-extra` |
@@ -47,11 +47,14 @@ Paket aset ini diambil langsung dari frontend **DSI Purchase** supaya desain UI/
 - Jika butuh satu lembar referensi, impor file di `preview/`.
 
 ### 3. Brand & ikon aplikasi
-- `brand/logo-mark-ink.svg` — logo mark `#141C27`, untuk latar terang/kertas.
-- `brand/logo-mark-light.svg` — logo mark `#FFFDF9`, untuk latar gelap/sidebar.
-- `brand/logo-mark-currentcolor.svg` — versi asli `currentColor` dari komponen `Logo`.
-- `brand/favicon.svg` — favicon aktif.
-- `brand/offline-icon-192.png` & `offline-icon-512.png` — ikon PWA/offline yang dipakai `offline.webmanifest`.
+- `brand/company-logo-source.jpg` — sumber logo PT Derma Sembilan Indonesia (1024×1024, dari logo perusahaan di Glints).
+- `brand/logo-mark.png` & `brand/logo-mark.svg` — emblem lingkaran emas transparan untuk header, favicon, dan ikon aplikasi.
+- `brand/logo-full.png` — logo lengkap (emblem + tulisan “DERMA SEMBILAN INDONESIA”) transparan.
+- `brand/logo-full-white.png` — logo lengkap di latar putih untuk pratinjau/splash.
+- `brand/logo-tile.png` — tile navy header dengan emblem emas, sinkron dengan `.field-brand__mark` di APK.
+- `brand/favicon.svg` — favicon aktif (tile putih + emblem).
+- `brand/offline-icon-192.png` & `offline-icon-512.png` — ikon PWA/offline dan launcher Android yang dipakai `offline.webmanifest`.
+- Ikon launcher adaptif & legacy (`android/app/src/main/res/mipmap-*`) serta splash screen (`drawable-*/splash.png`) dibuat dari logo yang sama.
 
 ## Tipografi
 

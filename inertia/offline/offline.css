@@ -40,6 +40,13 @@
   flex: none;
 }
 
+.field-brand__mark img {
+  display: block;
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+}
+
 .field-eyebrow,
 .field-hero__eyebrow {
   display: block;

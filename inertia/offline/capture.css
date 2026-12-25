@@ -1024,6 +1024,11 @@
     height: 34px;
   }
 
+  .field-brand__mark img {
+    width: 27px;
+    height: 27px;
+  }
+
   .field-brand h1 {
     font-size: 18px;
   }

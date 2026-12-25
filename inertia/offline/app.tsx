@@ -27,6 +27,7 @@ import {
 import LoginScreen from './login'
 import { NATIVE_APP, readToken, webUrl, writeToken } from './runtime'
 import { roleLabels, type AppRole } from '~/lib/navigation'
+import logoMark from '~/assets/brand/logo-mark.png'
 import {
   deleteFormDraft,
   deleteVisitWithChildren,
@@ -1747,7 +1748,7 @@ export default function OfflineApp() {
       <header className="field-header">
         <div className="field-brand">
           <span className="field-brand__mark" aria-hidden="true">
-            <Smartphone size={19} />
+            <img src={logoMark} alt="" />
           </span>
           <h1>DSI Purchase</h1>
         </div>
