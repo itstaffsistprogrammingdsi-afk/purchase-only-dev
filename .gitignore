@@ -37,6 +37,7 @@ yarn-error.log
 
 # Capacitor / Android build output
 dist-native
+dist-native-online
 android/.gradle
 android/build
 android/app/build

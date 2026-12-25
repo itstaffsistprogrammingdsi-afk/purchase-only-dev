@@ -8,6 +8,7 @@ import {
 } from './photo_backup'
 import { listPhotosForItems, type LocalItem, type LocalPhoto, type LocalVisit } from './store'
 import { DOCUMENTATION_SIDE, sideLabel } from './photos'
+import { ONLINE_MODE } from './runtime'
 
 export type ItemFocus = 'photos' | 'details'
 
@@ -59,7 +60,9 @@ export async function assessVisitCompleteness(
   let photoStatuses = options?.backupStatuses
   if (!photoStatuses) {
     photoStatuses =
-      photoIds.length > 0 ? await verifyPhotoCopies(photoIds, Math.min(4, photoIds.length)) : []
+      !ONLINE_MODE && photoIds.length > 0
+        ? await verifyPhotoCopies(photoIds, Math.min(4, photoIds.length))
+        : []
   }
   const backupSummary = summarizePhotoCopyStatuses(photoStatuses)
   const nativeBackup = isNativePhotoBackupAvailable()

@@ -11,15 +11,25 @@ android {
     namespace = "id.dsi.purchaseoffline"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "id.dsi.purchaseoffline"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 34
-        versionName "4.3"
+        versionCode 35
+        versionName "5.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
              // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    flavorDimensions "mode"
+    productFlavors {
+        online {
+            dimension "mode"
+            applicationId "id.dsi.purchaseonline"
+        }
+        offline {
+            dimension "mode"
+            applicationId "id.dsi.purchaseoffline"
         }
     }
     signingConfigs {

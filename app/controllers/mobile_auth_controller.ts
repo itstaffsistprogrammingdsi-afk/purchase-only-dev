@@ -69,7 +69,7 @@ export default class MobileAuthController {
 
       if (!allowedRoles.includes(user.role)) {
         return response.forbidden({
-          error: 'Akun ini tidak punya akses ke pembelian offline.',
+          error: 'Akun ini tidak punya akses ke aplikasi pembelian lapangan.',
         })
       }
 

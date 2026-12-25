@@ -7,6 +7,7 @@ import { defineConfig } from 'vite'
  * origin absolut. URL server bisa diganti lewat VITE_API_BASE saat build.
  */
 const apiBase = process.env.VITE_API_BASE ?? 'https://purchase-only.103-42-244-197.sslip.io'
+const appMode = process.env.VITE_APP_MODE === 'online' ? 'online' : 'offline'
 
 export default defineConfig({
   root: 'native',
@@ -20,9 +21,10 @@ export default defineConfig({
   define: {
     'import.meta.env.VITE_API_BASE': JSON.stringify(apiBase.replace(/\/$/, '')),
     'import.meta.env.VITE_NATIVE_APP': JSON.stringify('true'),
+    'import.meta.env.VITE_APP_MODE': JSON.stringify(appMode),
   },
   build: {
-    outDir: '../dist-native',
+    outDir: appMode === 'online' ? '../dist-native-online' : '../dist-native',
     emptyOutDir: true,
     target: 'es2020',
   },

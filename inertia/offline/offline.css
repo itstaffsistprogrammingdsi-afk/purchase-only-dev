@@ -1097,3 +1097,100 @@
     animation: none;
   }
 }
+
+/* Mode APK: online langsung ke server vs offline cadangan lokal ---------- */
+
+.field-brand__copy {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.field-mode-chip {
+  display: block;
+  width: fit-content;
+  font-size: 9px;
+  font-weight: 750;
+  letter-spacing: 0.1em;
+  line-height: 1.2;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.field-mode-chip.is-online {
+  color: var(--tone-success-fg);
+}
+
+.field-mode-chip.is-offline {
+  color: var(--tone-warning-fg);
+}
+
+.field-bottom-nav ul.is-two-tabs {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-width: 360px;
+}
+
+.field-mode-card.is-online {
+  border-color: color-mix(in srgb, var(--tone-success-fg) 28%, var(--line));
+  background: color-mix(in srgb, var(--tone-success-bg) 62%, var(--card));
+}
+
+.field-mode-card.is-offline {
+  border-color: color-mix(in srgb, var(--tone-warning-fg) 28%, var(--line));
+  background: color-mix(in srgb, var(--tone-warning-bg) 50%, var(--card));
+}
+
+.field-connection-gate {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: grid;
+  place-items: center;
+  padding: 22px;
+  background: color-mix(in srgb, var(--paper) 88%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  backdrop-filter: blur(18px) saturate(140%);
+}
+
+.field-connection-gate__card {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  width: min(360px, 100%);
+  padding: 26px 22px;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-lg);
+  background: var(--glass-bg-strong);
+  box-shadow: var(--glass-shadow-strong);
+  text-align: center;
+}
+
+.field-connection-gate__icon {
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  border-radius: 18px;
+  background: var(--tone-warning-bg);
+  color: var(--tone-warning-fg);
+}
+
+.field-connection-gate__card h2 {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+.field-connection-gate__card p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.field-connection-gate__card .field-button {
+  width: 100%;
+  margin-top: 6px;
+}

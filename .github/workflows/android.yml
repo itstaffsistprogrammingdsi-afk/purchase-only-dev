@@ -1,4 +1,4 @@
-name: Android APK
+name: Android APK (Online & Offline)
 
 on:
   workflow_dispatch:
@@ -35,30 +35,40 @@ jobs:
 
       - run: npm ci
 
-      - name: Build bundled web assets
-        run: npm run build:native
+      - name: Build online APK
         env:
           VITE_API_BASE: ${{ vars.API_BASE_URL || 'https://purchase-only.103-42-244-197.sslip.io' }}
-
-      - name: Sync Capacitor project
-        run: npx cap sync android
-
-      - name: Build debug APK
-        working-directory: android
         run: |
-          chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          npm run build:native:online
+          VITE_APP_MODE=online npx cap sync android
+          chmod +x android/gradlew
+          cd android
+          ./gradlew assembleOnlineDebug --no-daemon
+
+      - name: Build offline APK
+        env:
+          VITE_API_BASE: ${{ vars.API_BASE_URL || 'https://purchase-only.103-42-244-197.sslip.io' }}
+        run: |
+          npm run build:native:offline
+          VITE_APP_MODE=offline npx cap sync android
+          chmod +x android/gradlew
+          cd android
+          ./gradlew assembleOfflineDebug --no-daemon
 
       - uses: actions/upload-artifact@v4
         with:
-          name: purchase-offline-debug-apk
-          path: android/app/build/outputs/apk/debug/*.apk
+          name: purchase-apk-debug-online-offline
+          path: |
+            android/app/build/outputs/apk/online/debug/*.apk
+            android/app/build/outputs/apk/offline/debug/*.apk
           if-no-files-found: error
 
-      - name: Publish APK to release
+      - name: Publish APKs to release
         if: startsWith(github.ref, 'refs/tags/android-')
         uses: softprops/action-gh-release@v2
         with:
-          files: android/app/build/outputs/apk/debug/app-debug.apk
-          name: APK ${{ github.ref_name }}
+          files: |
+            android/app/build/outputs/apk/online/debug/app-online-debug.apk
+            android/app/build/outputs/apk/offline/debug/app-offline-debug.apk
+          name: APK Online & Offline ${{ github.ref_name }}
           generate_release_notes: true

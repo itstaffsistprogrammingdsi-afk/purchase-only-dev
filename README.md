@@ -4,7 +4,7 @@ Aplikasi Purchase terpisah berbasis AdonisJS 7, PostgreSQL, Inertia React, React
 
 ## Status
 
-Aplikasi Purchase untuk mengelola purchase request, batch, pembelian supplier, master data, marking code, tracking, rekonsiliasi, audit, dan pembelian lapangan offline (PWA/APK). **Penjelasan aturan bisnis per fitur ada di [`docs/business-logic.md`](docs/business-logic.md).** Belum siap acceptance test atau production; database development/staging anonim, account uji, dan storage produksi masih menunggu penyediaan environment.
+Aplikasi Purchase untuk mengelola purchase request, batch, pembelian supplier, master data, marking code, tracking, rekonsiliasi, audit, dan pembelian lapangan (PWA + APK Online & APK Offline). **Penjelasan aturan bisnis per fitur ada di [`docs/business-logic.md`](docs/business-logic.md).** Belum siap acceptance test atau production; database development/staging anonim, account uji, dan storage produksi masih menunggu penyediaan environment.
 
 Instance debug HTTPS sudah berjalan di `https://purchase-only.103-42-244-197.sslip.io` memakai database seed CI. Ini bukan production dan tidak memakai data `dsi_purchase`. Detail operasional ada di `docs/deployment-sumopod.md`. Ringkasan pekerjaan dan langkah lanjutan ada di `docs/handoff-2026-12-14-offline-purchasing.md`.
 
@@ -30,17 +30,21 @@ npm run test:db:down   # hentikan container (data dev tetap tersimpan)
 
 `npm run test:db:up` bersifat destruktif untuk `purchase_test` saja; script menolak database lain. Schema/seed yang dipakai sama dengan CI (`database/ci/`).
 
-## Pembelian lapangan (offline)
+## Pembelian lapangan (APK Online & Offline)
 
-Mode lapangan tersedia dari tab **Lapangan** di halaman **Pembelian**, dan route `/purchasing/offline` untuk `superadmin` dan `procurement`. Panduan pengguna versi mobile ada di [`docs/manual-pembelian-offline-mobile.md`](docs/manual-pembelian-offline-mobile.md) (PDF: [`docs/manual-pembelian-offline-mobile.pdf`](docs/manual-pembelian-offline-mobile.pdf)). Tersedia form kunjungan/batch/supplier, editor item, dimensi mm, dan foto enam sisi; draft disimpan di perangkat.
+Mode lapangan tersedia dari tab **Lapangan** di halaman **Pembelian**, route `/purchasing/offline` (PWA), serta dua APK Android terpisah untuk `superadmin` dan `procurement`:
 
-- Buka halaman saat online, lalu tekan **Siapkan mode offline** untuk mengunduh master data ke perangkat.
-- Master dan draft disimpan di IndexedDB `purchase-field-v1`; API bootstrap ada di `GET /api/purchasing/capture/bootstrap`.
-- Service worker hanya didaftarkan pada build production/HTTPS, supaya cache tidak mengganggu HMR. Untuk menguji mode offline, jalankan `npm run build`, lalu server production dan buka halaman sekali saat online.
-- Shell dan aset di-cache oleh `public/offline-sw.js`; respons `/api/*` tidak pernah di-cache.
-- Foto bersifat kondisional dan tidak memblokir submit. Batas awal: 6 foto/item dan 60 item/kunjungan.
-- Foto item disimpan lokal di IndexedDB lalu diunggah ke server saat **Sinkronkan draft**. File disimpan di `UPLOAD_PATH` privat dan disajikan lewat endpoint terautentikasi.
-- Di halaman Pembelian, tab **Lapangan** membaca draft dari IndexedDB di browser yang sama. Setelah sync, buka kunjungan dan tekan **Selesaikan di lapangan**. Produk existing langsung menjadi pembelian final; produk baru masuk `pending_review` dan dilanjutkan otomatis setelah reviewer membuat produk di panel Master Data. Foto lapangan tampil di tab **Foto lapangan** pada detail pembelian.
+- **APK Online (`id.dsi.purchaseonline`)** — langsung terhubung ke server; koneksi internet wajib, tanpa draft/antrean/backup lokal.
+- **APK Offline (`id.dsi.purchaseoffline`)** — cadangan lokal (IndexedDB) + sinkron otomatis saat online, dengan draft dan backup/pulihkan.
+
+Panduan pengguna versi mobile ada di [`docs/manual-pembelian-offline-mobile.md`](docs/manual-pembelian-offline-mobile.md) (PDF: [`docs/manual-pembelian-offline-mobile.pdf`](docs/manual-pembelian-offline-mobile.pdf)); detail teknis APK ada di [`docs/mobile-apk.md`](docs/mobile-apk.md). Tersedia form kunjungan/batch/supplier, editor barang dengan varian, tujuh format foto opsional + dokumentasi, pencarian produk dari foto, dan SLA 30–60 detik/SKU.
+
+- Login pertama membutuhkan internet untuk mengunduh master data ke perangkat (`GET /api/purchasing/capture/bootstrap`).
+- Master dan data lapangan tersimpan di IndexedDB `purchase-field-v1` untuk APK Offline/PWA; APK Online mengirim setiap simpan langsung ke server.
+- Service worker hanya didaftarkan pada build production/HTTPS halaman web, supaya cache tidak mengganggu HMR. Untuk menguji mode offline web, jalankan `npm run build`, lalu server production dan buka halaman sekali saat online.
+- Shell dan aset web di-cache oleh `public/offline-sw.js`; respons `/api/*` tidak pernah di-cache.
+- Foto bersifat opsional dan tidak memblokir submit. File disimpan di `UPLOAD_PATH` privat dan disajikan lewat endpoint terautentikasi.
+- Build APK: `npm run apk:online` dan `npm run apk:offline` (lihat `docs/mobile-apk.md`).
 
 ## Mode data development
 

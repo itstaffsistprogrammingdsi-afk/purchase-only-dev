@@ -3,9 +3,21 @@
  * (bundled assets, origin lokal, bearer token).
  */
 const configuredBase = (import.meta.env.VITE_API_BASE as string | undefined) ?? ''
+const configuredMode = (import.meta.env.VITE_APP_MODE as string | undefined) ?? ''
 
 export const API_BASE = configuredBase.replace(/\/$/, '')
 export const NATIVE_APP = import.meta.env.VITE_NATIVE_APP === 'true'
+
+/**
+ * Dua APK dibangun dari kode yang sama dengan mode berbeda:
+ * - online: langsung ke server, tanpa penyimpanan/antrean offline.
+ * - offline: cadangan lokal + sinkronisasi saat online.
+ */
+export type AppMode = 'online' | 'offline'
+export const APP_MODE: AppMode = configuredMode === 'online' ? 'online' : 'offline'
+export const ONLINE_MODE = APP_MODE === 'online'
+export const OFFLINE_MODE = APP_MODE === 'offline'
+export const MODE_LABEL = ONLINE_MODE ? 'APK Online' : 'APK Offline'
 
 const TOKEN_KEY = 'purchase-field-api-token'
 const DEVICE_KEY = 'purchase-field-device-name'

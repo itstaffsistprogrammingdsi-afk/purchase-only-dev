@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { LogIn, Wifi, WifiOff } from 'lucide-react'
 import logoMark from '~/assets/brand/logo-mark.png?inline'
 import { BootstrapError, mobileLogin } from './api'
-import { writeDeviceName, writeToken } from './runtime'
+import { APP_MODE, MODE_LABEL, ONLINE_MODE, writeDeviceName, writeToken } from './runtime'
 import type { BootstrapUser } from './types'
 import { Field, InlineNotice } from './ui'
 
@@ -50,7 +50,10 @@ export default function LoginScreen({ onLoggedIn }: { onLoggedIn: (user: Bootstr
           <span className="field-brand__mark" aria-hidden="true">
             <img src={logoMark} alt="" />
           </span>
-          <h1>DSI Purchase</h1>
+          <div className="field-brand__copy">
+            <h1>DSI Purchase</h1>
+            <span className={`field-mode-chip is-${APP_MODE}`}>{MODE_LABEL}</span>
+          </div>
         </div>
         <div className={`field-network${online ? ' is-online' : ''}`}>
           {online ? <Wifi size={14} /> : <WifiOff size={14} />}
@@ -63,9 +66,9 @@ export default function LoginScreen({ onLoggedIn }: { onLoggedIn: (user: Bootstr
           <span className="field-eyebrow">Masuk perangkat</span>
           <h2>Masuk ke akun Anda</h2>
           <p className="field-note">
-            Mode utama aplikasi ini online: perubahan dikirim langsung ke server. Bila koneksi
-            terputus, data disimpan sementara sebagai cadangan lokal dan dikirim otomatis saat
-            online kembali.
+            {ONLINE_MODE
+              ? 'APK Online langsung terhubung ke server. Koneksi internet wajib selama login dan pengisian; tidak ada penyimpanan atau antrean offline.'
+              : 'APK Offline menyimpan pembelian sebagai cadangan lokal saat perangkat tidak terhubung, lalu mengirimkannya otomatis ke server saat online. Login pertama membutuhkan internet.'}
           </p>
 
           <form onSubmit={submit}>

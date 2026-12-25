@@ -21,6 +21,7 @@ import {
 } from './photo_backup'
 import CameraCapture, { type CapturedImage } from './camera_capture'
 import { useConfirmDialog } from './confirm_dialog'
+import { ONLINE_MODE } from './runtime'
 
 function useObjectUrl(blob?: Blob) {
   const url = useMemo(() => (blob ? URL.createObjectURL(blob) : ''), [blob])
@@ -35,6 +36,7 @@ function useObjectUrl(blob?: Blob) {
 }
 
 export function backupStatusLabel(status?: PhotoBackupStatus) {
+  if (ONLINE_MODE) return status?.status === 'verified' ? 'Tersimpan di server' : 'Tersimpan'
   if (!status) return 'Memeriksa salinan…'
   if (status.status === 'verified') return 'Foto aman di HP'
   if (status.status === 'local-only') return 'Tersimpan di perangkat (PWA)'
@@ -233,7 +235,7 @@ export default function PhotoGrid({
   }, [])
 
   const refreshBackupStatuses = useCallback(async (rows: LocalPhoto[]) => {
-    if (rows.length === 0) {
+    if (ONLINE_MODE || rows.length === 0) {
       setBackupStatuses({})
       return
     }
@@ -427,6 +429,14 @@ export default function PhotoGrid({
       // tidak menghilangkan foto dari draft.
       await Promise.all([savePhoto(photo), touchVisit(visitId)])
 
+      if (ONLINE_MODE) {
+        const label = isDocumentation ? 'Foto dokumentasi' : `Foto ${sideLabel(side).toLowerCase()}`
+        setNotice(`${label} tersimpan dan dikirim ke server.`)
+        await refresh(undefined, undefined, photo.id)
+        void onPersisted?.()
+        return
+      }
+
       const nativeBackup = isNativePhotoBackupAvailable()
       if (nativeBackup) {
         const label = isDocumentation ? 'Foto dokumentasi' : `Foto ${sideLabel(side).toLowerCase()}`
@@ -500,8 +510,9 @@ export default function PhotoGrid({
   function remove(photo: LocalPhoto) {
     confirm({
       title: `Hapus foto ${sideLabel(photo.side).toLowerCase()}?`,
-      description:
-        'Foto akan dihapus dari perangkat. Salinan foto di Galeri tetap disimpan sebagai arsip.',
+      description: ONLINE_MODE
+        ? 'Foto akan dihapus dari perangkat ini.'
+        : 'Foto akan dihapus dari perangkat. Salinan foto di Galeri tetap disimpan sebagai arsip.',
       confirmLabel: 'Hapus foto',
       danger: true,
       onConfirm: async () => {
@@ -510,7 +521,11 @@ export default function PhotoGrid({
           await deletePhoto(photo.id)
           await touchVisit(visitId)
           await refresh(undefined, photo.id)
-          setNotice('Foto dihapus dari perangkat. Salinan di Galeri tidak dihapus otomatis.')
+          setNotice(
+            ONLINE_MODE
+              ? 'Foto dihapus dari perangkat ini.'
+              : 'Foto dihapus dari perangkat. Salinan di Galeri tidak dihapus otomatis.'
+          )
         } catch {
           setError('Foto gagal dihapus.')
         } finally {
@@ -533,7 +548,7 @@ export default function PhotoGrid({
         <span className="field-count">{photos.length} foto</span>
       </div>
 
-      {photos.length > 0 && (
+      {!ONLINE_MODE && photos.length > 0 && (
         <div
           className={`field-photo-backup-summary${
             backupSummary.needsBackup > 0 ? ' is-warning' : ''
@@ -660,7 +675,9 @@ export default function PhotoGrid({
       )}
 
       <p className="field-photo-hint">
-        Foto disimpan otomatis di HP. Di aplikasi Android, salinan juga disimpan ke Galeri.
+        {ONLINE_MODE
+          ? 'Foto dikirim ke server saat disimpan. Semua format foto opsional.'
+          : 'Foto disimpan otomatis di HP. Di aplikasi Android, salinan juga disimpan ke Galeri.'}
       </p>
 
       {cameraSide && (

@@ -12,6 +12,7 @@ import {
   type PhotoBackupSummary,
 } from '@shared/photo_backup'
 import { fieldDb, getMeta, setMeta, type LocalPhoto } from './store'
+import { ONLINE_MODE } from './runtime'
 import {
   isNativeAndroid,
   nativePhotoBackupAdapter,
@@ -73,5 +74,6 @@ export async function attemptWebDownloadCopy(photo: LocalPhoto) {
 }
 
 export function isNativePhotoBackupAvailable() {
-  return isNativeAndroid()
+  // APK Online mengunggah foto langsung ke server; salinan Galeri hanya untuk APK Offline.
+  return !ONLINE_MODE && isNativeAndroid()
 }

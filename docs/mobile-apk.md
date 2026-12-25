@@ -1,8 +1,26 @@
-# Aplikasi lapangan (APK)
+# Aplikasi lapangan (APK Online & APK Offline)
 
-Aplikasi offline bisa dibangun sebagai APK Android dengan membungkus kode yang
-sama (`inertia/offline`) memakai Capacitor. Web/PWA tetap berjalan seperti
-biasa; APK adalah target tambahan, bukan pengganti.
+Aplikasi lapangan Android dibangun sebagai **dua APK terpisah** dari basis kode
+yang sama (`inertia/offline`) memakai Capacitor dan Gradle product flavor.
+Web/PWA `/purchasing/offline` tetap tersedia sebagai target tambahan.
+
+| | **APK Online** | **APK Offline** |
+| --- | --- | --- |
+| Nama aplikasi | DSI Purchase Online | DSI Purchase Offline |
+| Application ID | `id.dsi.purchaseonline` | `id.dsi.purchaseoffline` |
+| Mode build | `VITE_APP_MODE=online` | `VITE_APP_MODE=offline` |
+| Ikon | tile navy + emblem emas + status hijau | tile kertas + emblem emas + status amber |
+| Sumber data | langsung ke server, wajib internet | cadangan lokal (IndexedDB), sinkron otomatis saat online |
+| Login | online saja | online sekali, sesi/token tersimpan untuk mode cadangan |
+| Tab bawah | Beranda, Perangkat | Beranda, Sinkron, Perangkat |
+| Draft form lokal | tidak dipakai | tersimpan di perangkat |
+| Antrean sinkron | tidak ada | ada, dengan retry/backoff dan status per transaksi |
+| Backup/pulihkan | tidak ada | ada di tab Perangkat |
+| Salinan foto ke Galeri | tidak dipakai (foto langsung diunggah ke server) | tersedia dan diverifikasi |
+| Saat perangkat offline | gerbang “Butuh koneksi internet” memblokir aplikasi | banner cadangan lokal + data tetap bisa dibuka/diisi |
+
+Keduanya memakai server API mobile yang sama dan data akun yang sama; token
+login disimpan per aplikasi karena application ID berbeda.
 
 ## Kenapa perlu token
 
@@ -40,33 +58,50 @@ mengizinkan origin WebView Capacitor (`https://localhost`,
 
 ## Build lokal
 
+Butuh JDK 21 dan Android SDK. `VITE_API_BASE` menentukan server yang dipakai
+(default instance debug Sumopod). `capacitor.config.ts` membaca
+`VITE_APP_MODE` untuk memilih appId, nama, dan folder aset web.
+
 ```bash
 npm ci
-npm run build:native          # hasil: dist-native/
-npx cap sync android
-cd android
-gradlew.bat assembleDebug     # Windows
-# atau
-./gradlew assembleDebug       # Linux/macOS/CI
+export VITE_API_BASE=https://purchase-only.103-42-244-197.sslip.io
+
+# APK Online → android/app/build/outputs/apk/online/debug/app-online-debug.apk
+npm run apk:online
+
+# APK Offline → android/app/build/outputs/apk/offline/debug/app-offline-debug.apk
+npm run apk:offline
+
+# Keduanya berurutan
+npm run apk:all
 ```
 
-APK debug: `android/app/build/outputs/apk/debug/app-debug.apk`.
-
-Butuh JDK 21 dan Android SDK. `VITE_API_BASE` menentukan server yang dipakai:
+Script setara secara manual:
 
 ```bash
-set VITE_API_BASE=https://purchase-only.103-42-244-197.sslip.io
-npm run build:native
+# Online
+npm run build:native:online     # hasil: dist-native-online/
+VITE_APP_MODE=online npx cap sync android
+cd android && ./gradlew assembleOnlineDebug
+
+# Offline
+npm run build:native:offline    # hasil: dist-native/
+VITE_APP_MODE=offline npx cap sync android
+cd android && ./gradlew assembleOfflineDebug
 ```
+
+Di Windows gunakan `gradlew.bat`. Kedua flavor berbagi `android/app/src/main/assets/public`
+sebagai folder hasil `cap sync`, jadi jalankan build satu per satu (script
+`apk:online` / `apk:offline` sudah melakukannya). Output tiap flavor disimpan
+terpisah di `android/app/build/outputs/apk/<flavor>/debug/`.
 
 ## Build lewat GitHub Actions
 
-Workflow `.github/workflows/android.yml` membangun debug APK pada
-`workflow_dispatch` atau tag `android-*`. Unduh dari tab Actions → artifact
-`purchase-offline-debug-apk`.
-
-Variabel repo `API_BASE_URL` bisa diisi untuk mengganti server tanpa mengubah
-kode; defaultnya instance debug Sumopod.
+Workflow `.github/workflows/android.yml` membangun **kedua** debug APK pada
+`workflow_dispatch` atau tag `android-*`. Unduh artifact
+`purchase-apk-debug-online-offline` yang berisi `app-online-debug.apk` dan
+`app-offline-debug.apk`. Variabel repo `API_BASE_URL` bisa diisi untuk
+mengganti server tanpa mengubah kode; defaultnya instance debug Sumopod.
 
 ## Distribusi dan signing
 
@@ -75,29 +110,35 @@ APK debug cukup untuk uji lapangan (ditandatangani debug key). Untuk rilis:
 1. Buat keystore: `keytool -genkey -v -keystore release.jks -alias purchase -keyalg RSA -keysize 2048 -validity 10000`.
 2. Simpan keystore + password sebagai secret CI, jangan di repo.
 3. Tambahkan `signingConfigs.release` di `android/app/build.gradle` dan build
-   `assembleRelease`.
+   `assembleOnlineRelease` / `assembleOfflineRelease`.
 4. Bagikan lewat Play Store internal testing atau hosting internal; sertakan
-   nomor versi agar pembaruan bisa dilacak.
+   nomor versi agar pembaruan bisa dilacak. Karena application ID berbeda,
+   APK Online dan Offline bisa terpasang berdampingan di satu perangkat.
 
-## Batasan yang tetap berlaku
+## Batasan yang tetap berlaku (dua mode)
 
-- **Skema utama online, offline hanya cadangan:** saat online, simpan pembelian/barang/foto langsung dikirim ke server; IndexedDB menyimpan salinan cadangan lokal dan otomatis disinkronkan saat koneksi kembali. Login pertama tetap butuh internet.
+- **APK Online = langsung ke server:** login, data master, pencarian, simpan,
+  dan finalisasi membutuhkan koneksi internet. Tidak ada draft, antrean,
+  backup, atau pemulihan lokal; setiap simpan mengirim `PUT` ke server.
+- **APK Offline = cadangan lokal + sinkron:** data master, pembelian, barang,
+  foto, dan draft disimpan di IndexedDB. Saat online, perubahan dikirim
+  otomatis ke server; saat offline data tetap aman di perangkat dan dikirim
+  saat koneksi kembali. Backup/pulihkan JSON tersedia di tab Perangkat.
 - **Sinkron master data wajib** sebelum mencatat pembelian; supplier/toko,
   produk/SKU, gudang, dan satuan diunduh dari `GET /api/mobile/capture/bootstrap`.
   Supplier/toko dan produk tetap bisa dicari, dipilih, atau ditambahkan dari
-  form (kandidat baru tersinkron saat finalisasi).
+  form.
 - **Satu produk satu SKU dengan varian:** produk/SKU terdaftar maupun produk
   baru dapat diberi varian (warna/atribut). Duplikat sebagai varian lain
   menyalin data produk/harga/qty tetapi mengosongkan foto untuk varian baru.
-- **Pembelian lokal dan impor** didukung; purchase request tidak wajib (jalur
-  langsung tanpa PR diperbolehkan, atau tautkan item PR yang sudah approved).
+- **Pembelian lokal dan impor** didukung; purchase request tidak wajib.
 - **Pengukuran tidak ada di APK:** pengukuran dilakukan saat barang masuk
   gudang. Foto APK tersedia untuk 7 format (depan, belakang, kanan, kiri,
   atas, bawah, dengan penggaris) plus dokumentasi; semuanya opsional.
 - **SLA alur APK:** target 30–60 detik per SKU, ditampilkan sebagai timer dan
-  dicatat pada audit lokal saat item disimpan.
-- **Pencarian gambar** produk membutuhkan koneksi internet (foto dikirim ke
-  endpoint image-search); pencarian nama/kode/SKU serta tambah produk tetap
-  berjalan offline.
-- Pembersihan data aplikasi di Android akan menghapus draft lokal. Backup/
-  sinkronkan sebelum menghapus data aplikasi.
+  dicatat pada audit saat item disimpan.
+- **Pencarian gambar** produk membutuhkan koneksi internet; pencarian
+  nama/kode/SKU serta tambah produk di APK Offline tetap berjalan dari master
+  lokal.
+- Pembersihan data aplikasi di Android akan menghapus data/draft lokal APK
+  Offline. Backup/sinkronkan sebelum menghapus data aplikasi.

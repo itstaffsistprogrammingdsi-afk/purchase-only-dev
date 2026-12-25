@@ -1,21 +1,26 @@
 ﻿# E2E lokal APK / PWA lapangan
 
-Skrip Playwright mandiri (tanpa dependency baru) untuk memverifikasi alur
-pembelian lapangan pada build native: skema utama online (simpan langsung ke
-server) dengan cadangan lokal otomatis saat offline.
+Skrip Playwright mandiri (tanpa dependency baru) untuk memverifikasi dua build
+native: APK Offline (cadangan lokal + sinkron otomatis) dan APK Online
+(langsung ke server, tanpa fitur offline).
 
 ## Menjalankan
 
 ```bash
-npm run build:native
+# APK Offline / PWA — alur lengkap + backup/restore
+npm run build:native:offline
 node tests/e2e/field_flow.cjs
+
+# APK Online — tanpa tab Sinkron/draft/backup, langsung PUT ke server
+npm run build:native:online
+node tests/e2e/online_mode.cjs
 ```
 
 Variabel opsional: `FIELD_E2E_CHROME` untuk menunjuk executable Chrome/Chromium.
 
 ## Perilaku
 
-- Menyajikan `dist-native/` secara lokal lewat HTTP.
+- Menyajikan `dist-native/` (offline) atau `dist-native-online/` (online) secara lokal lewat HTTP.
 - Mengisi IndexedDB browser uji dan memalsukan API mobile; tidak memerlukan
   kredensial dan tidak mengubah database.
 - Exit code 1 bila ada check gagal; ringkasan `n/n checks lulus` dicetak.
@@ -35,3 +40,5 @@ Variabel opsional: `FIELD_E2E_CHROME` untuk menunjuk executable Chrome/Chromium.
 - Pencarian supplier/toko dan produk dengan aksi tambah baru, tombol cari
   produk dari foto, validasi form, peringatan duplikat, antrean sinkronisasi,
   retry idempoten, audit, dan tanpa overflow horizontal.
+
+- **Khusus APK Online (`online_mode.cjs`):** badge mode “APK Online”, hanya 2 tab bawah (tanpa Sinkron), Perangkat tanpa backup/pulihkan/penyimpanan, form tanpa draft lokal, simpan pembelian + barang langsung `PUT` ke server, dan gerbang “Butuh koneksi internet” saat offline.

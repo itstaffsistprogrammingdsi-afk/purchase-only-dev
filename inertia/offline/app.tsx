@@ -25,7 +25,15 @@ import {
   type VisitSyncFilter,
 } from '@shared/visit_search'
 import LoginScreen from './login'
-import { NATIVE_APP, readToken, webUrl, writeToken } from './runtime'
+import {
+  APP_MODE,
+  MODE_LABEL,
+  NATIVE_APP,
+  ONLINE_MODE,
+  readToken,
+  webUrl,
+  writeToken,
+} from './runtime'
 import { roleLabels, type AppRole } from '~/lib/navigation'
 import logoMark from '~/assets/brand/logo-mark.png?inline'
 import {
@@ -145,7 +153,7 @@ function parseRoute(hash: string): Route {
   const parts = path.split('/').filter(Boolean)
 
   if (parts[0] === 'new') return { name: 'new' }
-  if (parts[0] === 'sync') return { name: 'sync' }
+  if (parts[0] === 'sync') return ONLINE_MODE ? { name: 'home' } : { name: 'sync' }
   if (parts[0] === 'device') return { name: 'device' }
   if (parts[0] === 'visit' && parts[1]) {
     if (parts[2] === 'edit') return { name: 'editVisit', visitId: parts[1] }
@@ -198,13 +206,23 @@ function BottomNav({ active, pendingSync }: { active: PrimaryTab; pendingSync: n
     badge?: number
   }[] = [
     { id: 'home', href: '#/', label: 'Beranda', icon: House },
-    { id: 'sync', href: '#/sync', label: 'Sinkron', icon: CloudUpload, badge: pendingSync },
+    ...(ONLINE_MODE
+      ? []
+      : [
+          {
+            id: 'sync' as const,
+            href: '#/sync',
+            label: 'Sinkron',
+            icon: CloudUpload,
+            badge: pendingSync,
+          },
+        ]),
     { id: 'device', href: '#/device', label: 'Perangkat', icon: Smartphone },
   ]
 
   return (
     <nav className="field-bottom-nav" aria-label="Navigasi utama">
-      <ul>
+      <ul className={ONLINE_MODE ? 'is-two-tabs' : undefined}>
         {tabs.map((tab) => {
           const Icon = tab.icon
           const badge = tab.badge && tab.badge > 0 ? tab.badge : null
@@ -229,6 +247,36 @@ function BottomNav({ active, pendingSync }: { active: PrimaryTab; pendingSync: n
         })}
       </ul>
     </nav>
+  )
+}
+
+function OnlineConnectionGate() {
+  return (
+    <div
+      className="field-connection-gate"
+      role="alertdialog"
+      aria-modal="true"
+      aria-labelledby="connection-gate-title"
+    >
+      <div className="field-connection-gate__card">
+        <span className={`field-mode-chip is-${APP_MODE}`}>{MODE_LABEL}</span>
+        <span className="field-connection-gate__icon" aria-hidden="true">
+          <WifiOff size={28} />
+        </span>
+        <h2 id="connection-gate-title">Butuh koneksi internet</h2>
+        <p>
+          APK Online langsung terhubung ke server dan tidak menyimpan antrean offline. Sambungkan
+          perangkat ke internet, lalu coba lagi.
+        </p>
+        <button
+          type="button"
+          className="field-button field-button--primary"
+          onClick={() => window.location.reload()}
+        >
+          <RefreshCw size={16} /> Periksa koneksi
+        </button>
+      </div>
+    </div>
   )
 }
 
@@ -420,9 +468,11 @@ export default function OfflineApp() {
       const quiet = config?.quiet ?? false
 
       if (!navigator.onLine) {
-        if (quiet) {
+        if (ONLINE_MODE) {
+          if (!quiet) setError('APK Online membutuhkan koneksi internet untuk memuat data master.')
+        } else if (quiet) {
           setNotice(
-            'Data master belum bisa diunduh tanpa koneksi. Sambungkan internet untuk menyiapkan mode online & cadangan lokal.'
+            'Data master belum bisa diunduh tanpa koneksi. Sambungkan internet untuk menyiapkan cadangan lokal.'
           )
         } else {
           setError('Perangkat sedang offline. Sambungkan ke internet untuk menyiapkan data master.')
@@ -457,7 +507,9 @@ export default function OfflineApp() {
         setSummary(nextSummary)
         await refreshHome()
         setNotice(
-          `Data master siap. ${payload.counts.products.toLocaleString('id-ID')} produk, ${payload.counts.suppliers.toLocaleString('id-ID')} supplier tersimpan di perangkat.`
+          ONLINE_MODE
+            ? `Data master siap. ${payload.counts.products.toLocaleString('id-ID')} produk, ${payload.counts.suppliers.toLocaleString('id-ID')} supplier dimuat dari server.`
+            : `Data master siap. ${payload.counts.products.toLocaleString('id-ID')} produk, ${payload.counts.suppliers.toLocaleString('id-ID')} supplier tersimpan di perangkat.`
         )
       } catch (caught) {
         if (caught instanceof AuthExpiredError && NATIVE_APP) {
@@ -470,11 +522,15 @@ export default function OfflineApp() {
             ? caught.message
             : caught instanceof Error
               ? caught.message
-              : 'Gagal menyiapkan mode offline.'
+              : ONLINE_MODE
+                ? 'Gagal memuat data master dari server.'
+                : 'Gagal menyiapkan cadangan lokal.'
 
         if (quiet) {
           setNotice(
-            `Data master belum bisa diunduh. ${message} Sambungkan internet untuk menyiapkan mode online & cadangan lokal.`
+            ONLINE_MODE
+              ? `Data master belum bisa dimuat. ${message}`
+              : `Data master belum bisa diunduh. ${message} Sambungkan internet untuk menyiapkan cadangan lokal.`
           )
         } else {
           setError(message)
@@ -545,7 +601,7 @@ export default function OfflineApp() {
       if (
         active &&
         navigator.onLine &&
-        !(nextUser && cachedSummary) &&
+        (ONLINE_MODE || !(nextUser && cachedSummary)) &&
         (!NATIVE_APP || readToken())
       ) {
         void prime({ quiet: true })
@@ -574,6 +630,10 @@ export default function OfflineApp() {
       setOnline(true)
       setSyncTick((value) => value + 1)
       if (NATIVE_APP && !readToken()) return
+      if (ONLINE_MODE) {
+        void prime({ quiet: true })
+        return
+      }
       isPrimed()
         .then((ready) => {
           if (!ready) void prime({ quiet: true })
@@ -1011,7 +1071,7 @@ export default function OfflineApp() {
       await refreshHome()
 
       if (result.status === 'finalized') {
-        setNotice('Pembelian selesai. Buka tab Online untuk melihat detailnya.')
+        setNotice('Pembelian selesai. Buka halaman Pembelian di web untuk melihat detailnya.')
       } else if (result.status === 'pending_review') {
         setNotice('Menunggu persetujuan produk. Tekan Periksa status setelah admin menyetujui.')
       } else {
@@ -1060,7 +1120,7 @@ export default function OfflineApp() {
   }, [])
 
   useEffect(() => {
-    if (!user || !online) return
+    if (ONLINE_MODE || !user || !online) return
     let cancelled = false
     let retryTimer: number | undefined
     const handle = window.setTimeout(() => {
@@ -1097,7 +1157,7 @@ export default function OfflineApp() {
   const usagePercent = storage?.quota ? Math.min(100, (storage.usage / storage.quota) * 100) : 0
   const storageReady = Boolean(storage?.supported && storage.quota > 0 && usagePercent < 80)
   const sessionReady = Boolean(user)
-  const ready = appReady && masterReady && storageReady && sessionReady
+  const ready = appReady && masterReady && (ONLINE_MODE || storageReady) && sessionReady
   const canCapture = Boolean(user && masterReady)
   const lastSync = summary?.syncedAt ?? null
   const draftVisit = useMemo(
@@ -1160,12 +1220,16 @@ export default function OfflineApp() {
     <>
       <section className={`field-hero${myDrafts.length > 0 ? ' field-hero--compact' : ''}`}>
         <div>
-          <span className="field-hero__eyebrow">Mode utama online</span>
+          <span className="field-hero__eyebrow">
+            {ONLINE_MODE ? 'APK Online · langsung ke server' : 'APK Offline · cadangan lokal'}
+          </span>
           <h2>{canCapture ? 'Catat pembelian di lokasi' : 'Siapkan akses sebelum ke lokasi'}</h2>
           <p>
-            {online
-              ? 'Mode online aktif: data pembelian langsung dikirim ke server. Salinan lokal tetap disimpan sebagai cadangan.'
-              : 'Koneksi terputus — mode cadangan lokal aktif. Data disimpan di perangkat dan dikirim otomatis ke server saat online.'}
+            {ONLINE_MODE
+              ? 'Setiap pembelian, barang, dan foto dikirim langsung ke server saat disimpan. APK Online membutuhkan koneksi internet.'
+              : online
+                ? 'Terhubung — perubahan dikirim ke server saat online; cadangan lokal tetap tersimpan di perangkat.'
+                : 'Koneksi terputus — cadangan lokal aktif. Data disimpan di perangkat dan dikirim otomatis ke server saat online kembali.'}
           </p>
         </div>
         <div className="field-hero__actions">
@@ -1192,7 +1256,7 @@ export default function OfflineApp() {
         </div>
       </section>
 
-      {canCapture && newDraft && (
+      {!ONLINE_MODE && canCapture && newDraft && (
         <section className="field-card field-new-draft" aria-labelledby="new-draft-title">
           <div className="field-card__head">
             <div>
@@ -1258,10 +1322,13 @@ export default function OfflineApp() {
             <li>
               <span className="field-howto__num">3</span>
               <div>
-                <strong>Simpan ke server saat online</strong>
+                <strong>
+                  {ONLINE_MODE ? 'Simpan langsung ke server' : 'Simpan lalu sinkronkan'}
+                </strong>
                 <span>
-                  Perubahan terkirim otomatis ke server. Bila koneksi terputus, data disimpan
-                  sebagai cadangan lokal dan dikirim saat online kembali.
+                  {ONLINE_MODE
+                    ? 'Setiap perubahan dikirim langsung ke server. APK Online membutuhkan koneksi internet.'
+                    : 'Data tersimpan sebagai cadangan lokal di perangkat dan dikirim otomatis ke server saat online.'}
                 </span>
               </div>
             </li>
@@ -1272,7 +1339,9 @@ export default function OfflineApp() {
       <section className="field-card" aria-labelledby="visits-title">
         <div className="field-card__head">
           <div>
-            <span className="field-eyebrow">Tersimpan di HP</span>
+            <span className="field-eyebrow">
+              {ONLINE_MODE ? 'Tersinkron dengan server' : 'Cadangan lokal di perangkat'}
+            </span>
             <h3 id="visits-title">Daftar pembelian</h3>
           </div>
           <span className="field-count">{myDrafts.length}</span>
@@ -1297,7 +1366,10 @@ export default function OfflineApp() {
             >
               {(
                 [
-                  { id: 'unsent', label: `Belum terkirim (${filterCounts.unsent})` },
+                  {
+                    id: 'unsent',
+                    label: `${ONLINE_MODE ? 'Tertunda' : 'Belum terkirim'} (${filterCounts.unsent})`,
+                  },
                   { id: 'all', label: `Semua (${filterCounts.all})` },
                   { id: 'failed', label: 'Gagal' },
                   { id: 'sent', label: 'Terkirim' },
@@ -1347,7 +1419,11 @@ export default function OfflineApp() {
             <strong>Belum ada pembelian tersimpan</strong>
             <span>Tekan tombol di atas untuk mulai mencatat pembelian.</span>
             {!canCapture && (
-              <span className="field-empty__hint">Siapkan mode offline terlebih dahulu.</span>
+              <span className="field-empty__hint">
+                {ONLINE_MODE
+                  ? 'Muat data master dari server terlebih dahulu.'
+                  : 'Muat data master terlebih dahulu.'}
+              </span>
             )}
           </div>
         ) : visibleDrafts.length === 0 ? (
@@ -1389,10 +1465,10 @@ export default function OfflineApp() {
     <>
       <header className="field-tab-head">
         <span className="field-eyebrow">Sinkronisasi</span>
-        <h2>Data online &amp; cadangan lokal</h2>
+        <h2>Cadangan lokal &amp; sinkronisasi</h2>
         <p>
-          Mode utama online: perubahan dikirim otomatis ke server. Penyimpanan lokal hanya berfungsi
-          sebagai cadangan saat koneksi terputus.
+          APK Offline menyimpan pembelian sebagai cadangan lokal di perangkat, lalu mengirimkannya
+          otomatis ke server saat online. Status antrean tampil di sini.
         </p>
       </header>
 
@@ -1519,8 +1595,29 @@ export default function OfflineApp() {
       <header className="field-tab-head">
         <span className="field-eyebrow">Perangkat</span>
         <h2>Data master &amp; sesi</h2>
-        <p>Periksa status aplikasi, data master, ruang penyimpanan, dan akun di HP ini.</p>
+        <p>
+          {ONLINE_MODE
+            ? 'Periksa status APK Online, data master, dan akun di HP ini.'
+            : 'Periksa status APK Offline, data master, cadangan lokal, dan akun di HP ini.'}
+        </p>
       </header>
+
+      <section className={`field-card field-mode-card is-${APP_MODE}`}>
+        <div className="field-card__head">
+          <div>
+            <span className="field-eyebrow">Mode aplikasi</span>
+            <h3>
+              {ONLINE_MODE ? 'Online · langsung ke server' : 'Offline · cadangan lokal + sinkron'}
+            </h3>
+          </div>
+          <span className={`field-state${ONLINE_MODE ? ' is-ready' : ''}`}>{MODE_LABEL}</span>
+        </div>
+        <p className="field-muted-copy">
+          {ONLINE_MODE
+            ? 'APK Online membutuhkan koneksi internet. Tidak ada antrean, draft, atau backup offline di perangkat ini.'
+            : 'APK Offline menyimpan pembelian di perangkat sebagai cadangan lokal, lalu mengirimkannya otomatis ke server saat online.'}
+        </p>
+      </section>
 
       {canCapture && (
         <section className="field-card" aria-labelledby="master-refresh-title">
@@ -1534,8 +1631,9 @@ export default function OfflineApp() {
             </span>
           </div>
           <p className="field-muted-copy">
-            Data utama diambil dari server saat online. Master disimpan di perangkat sebagai
-            cadangan agar pencarian tetap berjalan saat koneksi terputus.
+            {ONLINE_MODE
+              ? 'Data master diambil langsung dari server. Pencarian produk/supplier di APK Online membutuhkan koneksi internet.'
+              : 'Data master disimpan di perangkat sebagai cadangan pencarian. Saat online, data master diperbarui dari server.'}
           </p>
           <button
             type="button"
@@ -1563,13 +1661,17 @@ export default function OfflineApp() {
         <div className="field-readiness">
           <ReadinessRow
             ready={appReady}
-            title="Aplikasi tersimpan"
+            title={ONLINE_MODE ? 'Aplikasi online' : 'Aplikasi tersimpan'}
             description={
-              NATIVE_APP
-                ? 'Aplikasi tersedia di perangkat; data utama tersimpan di server saat online.'
-                : serviceWorkerReady
-                  ? 'Aplikasi bisa dibuka saat online maupun offline.'
-                  : 'Aktif setelah aplikasi dibuka sekali saat online.'
+              ONLINE_MODE
+                ? NATIVE_APP
+                  ? 'APK Online langsung terhubung ke server; tidak ada penyimpanan offline.'
+                  : 'Mode online langsung terhubung ke server.'
+                : NATIVE_APP
+                  ? 'APK Offline tersedia di perangkat; data dikirim ke server saat online.'
+                  : serviceWorkerReady
+                    ? 'APK Offline/PWA bisa dibuka saat online maupun offline.'
+                    : 'Aktif setelah aplikasi dibuka sekali saat online.'
             }
           />
           <ReadinessRow
@@ -1582,38 +1684,46 @@ export default function OfflineApp() {
             title="Data master"
             description={
               summary
-                ? `${masterTotal.toLocaleString('id-ID')} data · cadangan ${formatDateTime(lastSync)}`
-                : 'Belum diunduh. Sinkronkan saat online untuk pencarian produk/supplier.'
+                ? ONLINE_MODE
+                  ? `${masterTotal.toLocaleString('id-ID')} data · dimuat dari server ${formatDateTime(lastSync)}`
+                  : `${masterTotal.toLocaleString('id-ID')} data · cadangan ${formatDateTime(lastSync)}`
+                : ONLINE_MODE
+                  ? 'Belum dimuat. Sambungkan ke internet untuk mengambil data master.'
+                  : 'Belum diunduh. Sinkronkan saat online untuk pencarian produk/supplier.'
             }
           />
-          <ReadinessRow
-            ready={storageReady}
-            title="Ruang penyimpanan"
-            description={
-              storage
-                ? `${formatBytes(storage.usage)} terpakai dari ${formatBytes(storage.quota)}`
-                : 'Memeriksa ruang penyimpanan…'
-            }
-            action={
-              storage?.supported && !storage.persisted ? (
-                <button
-                  type="button"
-                  className="field-link-button"
-                  onClick={makePersistent}
-                  disabled={busy}
-                >
-                  Aktifkan
-                </button>
-              ) : undefined
-            }
-          />
+          {!ONLINE_MODE && (
+            <ReadinessRow
+              ready={storageReady}
+              title="Ruang penyimpanan"
+              description={
+                storage
+                  ? `${formatBytes(storage.usage)} terpakai dari ${formatBytes(storage.quota)}`
+                  : 'Memeriksa ruang penyimpanan…'
+              }
+              action={
+                storage?.supported && !storage.persisted ? (
+                  <button
+                    type="button"
+                    className="field-link-button"
+                    onClick={makePersistent}
+                    disabled={busy}
+                  >
+                    Aktifkan
+                  </button>
+                ) : undefined
+              }
+            />
+          )}
           <ReadinessRow
             ready={sessionReady}
             title="Pengguna"
             description={
               user
                 ? `${user.fullName ?? user.username} · ${roleLabels[user.role as AppRole] ?? user.role}`
-                : 'Masuk saat online agar sesi tersimpan.'
+                : ONLINE_MODE
+                  ? 'Masuk dengan koneksi internet agar sesi aktif.'
+                  : 'Masuk saat online agar sesi tersimpan.'
             }
             action={
               NATIVE_APP && user ? (
@@ -1649,10 +1759,12 @@ export default function OfflineApp() {
             <dt>Terakhir diperbarui</dt>
             <dd>{formatDateTime(lastSync)}</dd>
           </div>
-          <div>
-            <dt>Ruang terpakai</dt>
-            <dd>{storage ? formatBytes(storage.usage) : '-'}</dd>
-          </div>
+          {!ONLINE_MODE && (
+            <div>
+              <dt>Ruang terpakai</dt>
+              <dd>{storage ? formatBytes(storage.usage) : '-'}</dd>
+            </div>
+          )}
           <div>
             <dt>ID perangkat</dt>
             <dd className="field-mono">{deviceId.slice(0, 18)}…</dd>
@@ -1660,97 +1772,99 @@ export default function OfflineApp() {
         </dl>
       </section>
 
-      <section className="field-card" aria-labelledby="backup-title">
-        <div className="field-card__head">
-          <div>
-            <span className="field-eyebrow">Backup lokal</span>
-            <h3 id="backup-title">Cadangkan &amp; pulihkan data</h3>
-          </div>
-        </div>
-        <p className="field-muted-copy">
-          Data lokal saat ini: {local.visits} pembelian, {local.items} barang, {local.photos} foto.
-          Backup menyertakan foto dan data ukur lama bila ada. Password dan token tidak pernah ikut
-          diekspor.
-        </p>
-        <div className="field-backup-actions">
-          <button
-            type="button"
-            className="field-button field-button--primary"
-            onClick={() => void handleExportBackup()}
-            disabled={backupBusy}
-          >
-            {backupBusy && !backupPreview ? 'Memproses…' : 'Ekspor backup'}
-          </button>
-          <button
-            type="button"
-            className="field-button"
-            onClick={() => backupInputRef.current?.click()}
-            disabled={backupBusy}
-          >
-            Pulihkan backup
-          </button>
-          <input
-            ref={backupInputRef}
-            type="file"
-            accept="application/json,.json"
-            className="field-backup-input"
-            aria-label="Pilih file backup"
-            onChange={(event) => void handleBackupFilePicked(event)}
-          />
-        </div>
-        {backupPreview && (
-          <div className="field-backup-preview" role="region" aria-label="Ringkasan backup">
-            <strong>Backup siap dipulihkan</strong>
-            <span>
-              {backupFileName} · {formatBytes(backupPreview.textBytes)} · versi{' '}
-              {backupPreview.envelope.version}
-            </span>
-            <dl className="field-meta">
-              <div>
-                <dt>Pembelian</dt>
-                <dd>{backupPreview.envelope.summary.visits.toLocaleString('id-ID')}</dd>
-              </div>
-              <div>
-                <dt>Barang</dt>
-                <dd>{backupPreview.envelope.summary.items.toLocaleString('id-ID')}</dd>
-              </div>
-              <div>
-                <dt>Foto</dt>
-                <dd>{backupPreview.envelope.summary.photos.toLocaleString('id-ID')}</dd>
-              </div>
-              <div>
-                <dt>Data ukur lama</dt>
-                <dd>{backupPreview.envelope.summary.measurements.toLocaleString('id-ID')}</dd>
-              </div>
-            </dl>
-            <p className="field-muted-copy">
-              Memulihkan backup akan mengganti seluruh data lokal akun ini dengan isi backup. Data
-              yang sekarang ada di perangkat akan hilang.
-            </p>
-            <div className="field-backup-actions">
-              <button
-                type="button"
-                className="field-button field-button--primary"
-                onClick={() => void confirmRestoreBackup()}
-                disabled={backupBusy}
-              >
-                {backupBusy ? 'Memulihkan…' : 'Konfirmasi pulihkan'}
-              </button>
-              <button
-                type="button"
-                className="field-button"
-                onClick={() => {
-                  setBackupPreview(null)
-                  setBackupFileName('')
-                }}
-                disabled={backupBusy}
-              >
-                Batal
-              </button>
+      {!ONLINE_MODE && (
+        <section className="field-card" aria-labelledby="backup-title">
+          <div className="field-card__head">
+            <div>
+              <span className="field-eyebrow">Backup lokal</span>
+              <h3 id="backup-title">Cadangkan &amp; pulihkan data</h3>
             </div>
           </div>
-        )}
-      </section>
+          <p className="field-muted-copy">
+            Data lokal saat ini: {local.visits} pembelian, {local.items} barang, {local.photos}{' '}
+            foto. Backup menyertakan foto dan data ukur lama bila ada. Password dan token tidak
+            pernah ikut diekspor.
+          </p>
+          <div className="field-backup-actions">
+            <button
+              type="button"
+              className="field-button field-button--primary"
+              onClick={() => void handleExportBackup()}
+              disabled={backupBusy}
+            >
+              {backupBusy && !backupPreview ? 'Memproses…' : 'Ekspor backup'}
+            </button>
+            <button
+              type="button"
+              className="field-button"
+              onClick={() => backupInputRef.current?.click()}
+              disabled={backupBusy}
+            >
+              Pulihkan backup
+            </button>
+            <input
+              ref={backupInputRef}
+              type="file"
+              accept="application/json,.json"
+              className="field-backup-input"
+              aria-label="Pilih file backup"
+              onChange={(event) => void handleBackupFilePicked(event)}
+            />
+          </div>
+          {backupPreview && (
+            <div className="field-backup-preview" role="region" aria-label="Ringkasan backup">
+              <strong>Backup siap dipulihkan</strong>
+              <span>
+                {backupFileName} · {formatBytes(backupPreview.textBytes)} · versi{' '}
+                {backupPreview.envelope.version}
+              </span>
+              <dl className="field-meta">
+                <div>
+                  <dt>Pembelian</dt>
+                  <dd>{backupPreview.envelope.summary.visits.toLocaleString('id-ID')}</dd>
+                </div>
+                <div>
+                  <dt>Barang</dt>
+                  <dd>{backupPreview.envelope.summary.items.toLocaleString('id-ID')}</dd>
+                </div>
+                <div>
+                  <dt>Foto</dt>
+                  <dd>{backupPreview.envelope.summary.photos.toLocaleString('id-ID')}</dd>
+                </div>
+                <div>
+                  <dt>Data ukur lama</dt>
+                  <dd>{backupPreview.envelope.summary.measurements.toLocaleString('id-ID')}</dd>
+                </div>
+              </dl>
+              <p className="field-muted-copy">
+                Memulihkan backup akan mengganti seluruh data lokal akun ini dengan isi backup. Data
+                yang sekarang ada di perangkat akan hilang.
+              </p>
+              <div className="field-backup-actions">
+                <button
+                  type="button"
+                  className="field-button field-button--primary"
+                  onClick={() => void confirmRestoreBackup()}
+                  disabled={backupBusy}
+                >
+                  {backupBusy ? 'Memulihkan…' : 'Konfirmasi pulihkan'}
+                </button>
+                <button
+                  type="button"
+                  className="field-button"
+                  onClick={() => {
+                    setBackupPreview(null)
+                    setBackupFileName('')
+                  }}
+                  disabled={backupBusy}
+                >
+                  Batal
+                </button>
+              </div>
+            </div>
+          )}
+        </section>
+      )}
 
       <footer className="field-footer">
         {online ? (
@@ -1762,250 +1876,283 @@ export default function OfflineApp() {
             <ArrowLeft size={15} /> Kembali saat online
           </span>
         )}
-        <span>Pembelian Lapangan</span>
+        <span>
+          {ONLINE_MODE ? 'Pembelian Lapangan · APK Online' : 'Pembelian Lapangan · APK Offline'}
+        </span>
       </footer>
     </>
   )
 
   if (!authenticated) {
-    return <LoginScreen onLoggedIn={handleLoggedIn} />
+    return (
+      <>
+        <LoginScreen onLoggedIn={handleLoggedIn} />
+        {ONLINE_MODE && !online && <OnlineConnectionGate />}
+      </>
+    )
   }
 
   const showBottomNav = route.name === 'home' || route.name === 'sync' || route.name === 'device'
 
   return (
-    <div className={`field-app${showBottomNav ? ' has-bottom-nav' : ''}`}>
-      <header className="field-header">
-        <div className="field-brand">
-          <span className="field-brand__mark" aria-hidden="true">
-            <img src={logoMark} alt="" />
-          </span>
-          <h1>DSI Purchase</h1>
-        </div>
-        <div className="field-header__actions">
-          <button
-            type="button"
-            className="field-theme-toggle"
-            onClick={() => {
-              const next: AppTheme = theme === 'dark' ? 'light' : 'dark'
-              storeTheme(next)
-              setTheme(next)
-            }}
-            aria-label={theme === 'dark' ? 'Aktifkan tema terang' : 'Aktifkan tema gelap'}
-            title={theme === 'dark' ? 'Tema terang' : 'Tema gelap'}
-          >
-            {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
-          </button>
-          <div className={`field-network${online ? ' is-online' : ''}`}>
-            {online ? <Wifi size={14} /> : <WifiOff size={14} />}
-            {online ? 'Online' : 'Offline'}
-          </div>
-        </div>
-      </header>
-
-      {!online && (
-        <div className="field-banner field-banner--offline" role="status">
-          <CloudOff size={17} />
-          <span>
-            Mode cadangan offline. Data tetap tersimpan di perangkat dan dikirim otomatis ke server
-            saat online kembali.
-          </span>
-        </div>
-      )}
-
-      {error && (
-        <div className="field-banner field-banner--error" role="alert">
-          <AlertTriangle size={17} />
-          <span>{error}</span>
-          <button type="button" onClick={() => setError(null)} aria-label="Tutup pesan">
-            ×
-          </button>
-        </div>
-      )}
-
-      {notice && (
-        <div className="field-banner field-banner--success" role="status">
-          <Check size={17} />
-          <span>{notice}</span>
-          <button type="button" onClick={() => setNotice(null)} aria-label="Tutup pesan">
-            ×
-          </button>
-        </div>
-      )}
-
-      <main className="field-main">
-        {route.name === 'home' && home}
-        {route.name === 'sync' && syncTab}
-        {route.name === 'device' && deviceTab}
-
-        {route.name === 'new' && draftVisit && (
-          <VisitForm
-            key={draftVisit.id}
-            visit={draftVisit}
-            options={options}
-            isNew
-            onSaved={(next) => {
-              setVisit(next)
-              setNotice(
-                online
-                  ? 'Pembelian tersimpan. Mengirim ke server…'
-                  : 'Pembelian tersimpan sebagai cadangan lokal.'
-              )
-              void (async () => {
-                await syncVisitNow(next.id)
-                const added = await addItemToVisit(next)
-                if (!added) navigate(`/visit/${next.id}`)
-              })()
-            }}
-            onCancel={() => navigate('/')}
-            onOpenVisit={(visitId) => navigate(`/visit/${visitId}`)}
-            setError={setError}
-          />
-        )}
-
-        {route.name === 'editVisit' && visit && (
-          <VisitForm
-            key={visit.id}
-            visit={visit}
-            options={options}
-            isNew={false}
-            onSaved={(next) => {
-              setVisit(next)
-              setNotice('Pembelian diperbarui.')
-              void syncVisitNow(next.id)
-              navigate(`/visit/${next.id}`)
-            }}
-            onCancel={() => navigate(`/visit/${visit.id}`)}
-            onOpenVisit={(visitId) => navigate(`/visit/${visitId}`)}
-            setError={setError}
-          />
-        )}
-
-        {route.name === 'visit' && visit && (
-          <VisitDetail
-            visit={visit}
-            items={items}
-            onEditVisit={() => navigate(`/visit/${visit.id}/edit`)}
-            onAddItem={() => void addItemToVisit(visit)}
-            onEditItem={(itemId, focus) =>
-              navigate(`/visit/${visit.id}/item/${itemId}${focus ? `/${focus}` : ''}`)
-            }
-            onBack={() => navigate('/')}
-            onSubmit={() => void submitVisit(visit)}
-            submitting={submitting}
-            syncStatus={displaySyncStatus(visit, jobByVisit.get(visit.id))}
-            syncError={jobByVisit.get(visit.id)?.lastError ?? visit.syncError ?? null}
-            onRetrySync={() => void retryVisitSync(visit.id)}
-            retryingSync={retryingVisitId === visit.id}
-            duplicateMatches={
-              duplicateWarning?.visitId === visit.id ? duplicateWarning.matches : []
-            }
-            onConfirmDuplicate={() => {
-              const current = visit
-              setDuplicateWarning(null)
-              void submitVisit(current, { skipDuplicateCheck: true })
-            }}
-            onCancelDuplicate={() => setDuplicateWarning(null)}
-            onOpenDuplicate={(visitId) => {
-              setDuplicateWarning(null)
-              navigate(`/visit/${visitId}`)
-            }}
-            onDeleteVisit={async () => {
-              try {
-                await deleteVisitWithChildren(visit.id)
-                await deleteFormDraft(editVisitDraftId(visit.id)).catch(() => undefined)
-                await recordAudit({
-                  ownerId: visit.ownerId,
-                  visitId: visit.id,
-                  type: 'visit_deleted',
-                  summary: `Pembelian "${visit.name}" dihapus dari perangkat.`,
-                })
-                setVisit(null)
-                setDuplicateWarning(null)
-                await refreshHome()
-                setNotice('Pembelian dihapus dari perangkat.')
-                navigate('/')
-              } catch {
-                setError('Pembelian gagal dihapus.')
-              }
-            }}
-            setError={setError}
-            setNotice={setNotice}
-          />
-        )}
-
-        {route.name === 'item' && visit && currentItem && (
-          <ItemEditor
-            key={currentItem.id}
-            visit={visit}
-            item={currentItem}
-            items={items}
-            options={options}
-            focus={route.focus}
-            onSaved={(next) => {
-              setCurrentItem(next)
-              setNotice('Barang tersimpan.')
-              navigate(`/visit/${visit.id}`)
-            }}
-            onPersisted={(saved) => syncVisitNow(saved.visitId)}
-            onAddAnother={() => addItemToVisit(visit)}
-            onDuplicated={(next) => {
-              setCurrentItem(next)
-              navigate(`/visit/${visit.id}/item/${next.id}`)
-            }}
-            onDeleted={() => navigate(`/visit/${visit.id}`)}
-            onBack={() => navigate(`/visit/${visit.id}`)}
-            setError={setError}
-            setNotice={setNotice}
-          />
-        )}
-
-        {route.name !== 'home' &&
-          route.name !== 'sync' &&
-          route.name !== 'device' &&
-          !canCapture && (
-            <div className="field-empty">
-              {!user ? (
-                <>
-                  <AlertTriangle size={26} />
-                  <strong>{online ? 'Muat sesi akun sekarang' : 'Butuh internet sekali'}</strong>
-                  <span>
-                    {online
-                      ? 'Masuk dan sinkronkan data master untuk memakai mode online; data lokal menjadi cadangan saat koneksi terputus.'
-                      : 'Buka halaman ini sekali saat online dengan akun Anda. Setelah itu aplikasi tetap dapat dibuka dalam mode cadangan lokal.'}
-                  </span>
-                </>
-              ) : (
-                <>
-                  <AlertTriangle size={26} />
-                  <strong>
-                    {online ? 'Data master belum siap' : 'Butuh internet untuk data master'}
-                  </strong>
-                  <span>
-                    {online
-                      ? 'Sinkronkan data master untuk memakai pencarian produk/supplier online dan cadangan offline.'
-                      : 'Sambungkan ke internet untuk sinkronisasi data master.'}
-                  </span>
-                </>
-              )}
-              <button
-                type="button"
-                className="field-button field-button--primary"
-                onClick={() => void prime()}
-                disabled={!online}
-              >
-                <RefreshCw size={16} />
-                {online
-                  ? user
-                    ? 'Unduh data master'
-                    : 'Muat sesi sekarang'
-                  : 'Menunggu koneksi internet'}
-              </button>
+    <>
+      <div className={`field-app${showBottomNav ? ' has-bottom-nav' : ''}`}>
+        <header className="field-header">
+          <div className="field-brand">
+            <span className="field-brand__mark" aria-hidden="true">
+              <img src={logoMark} alt="" />
+            </span>
+            <div className="field-brand__copy">
+              <h1>DSI Purchase</h1>
+              <span className={`field-mode-chip is-${APP_MODE}`}>{MODE_LABEL}</span>
             </div>
-          )}
-      </main>
+          </div>
+          <div className="field-header__actions">
+            <button
+              type="button"
+              className="field-theme-toggle"
+              onClick={() => {
+                const next: AppTheme = theme === 'dark' ? 'light' : 'dark'
+                storeTheme(next)
+                setTheme(next)
+              }}
+              aria-label={theme === 'dark' ? 'Aktifkan tema terang' : 'Aktifkan tema gelap'}
+              title={theme === 'dark' ? 'Tema terang' : 'Tema gelap'}
+            >
+              {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
+            </button>
+            <div className={`field-network${online ? ' is-online' : ''}`}>
+              {online ? <Wifi size={14} /> : <WifiOff size={14} />}
+              {online ? 'Online' : 'Offline'}
+            </div>
+          </div>
+        </header>
 
-      {showBottomNav && <BottomNav active={route.name} pendingSync={filterCounts.unsent} />}
-    </div>
+        {!online && !ONLINE_MODE && (
+          <div className="field-banner field-banner--offline" role="status">
+            <CloudOff size={17} />
+            <span>
+              Mode cadangan lokal. Data tetap tersimpan di perangkat dan dikirim otomatis ke server
+              saat online kembali.
+            </span>
+          </div>
+        )}
+
+        {error && (
+          <div className="field-banner field-banner--error" role="alert">
+            <AlertTriangle size={17} />
+            <span>{error}</span>
+            <button type="button" onClick={() => setError(null)} aria-label="Tutup pesan">
+              ×
+            </button>
+          </div>
+        )}
+
+        {notice && (
+          <div className="field-banner field-banner--success" role="status">
+            <Check size={17} />
+            <span>{notice}</span>
+            <button type="button" onClick={() => setNotice(null)} aria-label="Tutup pesan">
+              ×
+            </button>
+          </div>
+        )}
+
+        <main className="field-main">
+          {route.name === 'home' && home}
+          {route.name === 'sync' && syncTab}
+          {route.name === 'device' && deviceTab}
+
+          {route.name === 'new' && draftVisit && (
+            <VisitForm
+              key={draftVisit.id}
+              visit={draftVisit}
+              options={options}
+              isNew
+              onSaved={(next) => {
+                setVisit(next)
+                setNotice(
+                  ONLINE_MODE
+                    ? 'Pembelian dikirim ke server…'
+                    : online
+                      ? 'Pembelian tersimpan. Mengirim ke server…'
+                      : 'Pembelian tersimpan sebagai cadangan lokal.'
+                )
+                void (async () => {
+                  await syncVisitNow(next.id)
+                  const added = await addItemToVisit(next)
+                  if (!added) navigate(`/visit/${next.id}`)
+                })()
+              }}
+              onCancel={() => navigate('/')}
+              onOpenVisit={(visitId) => navigate(`/visit/${visitId}`)}
+              setError={setError}
+            />
+          )}
+
+          {route.name === 'editVisit' && visit && (
+            <VisitForm
+              key={visit.id}
+              visit={visit}
+              options={options}
+              isNew={false}
+              onSaved={(next) => {
+                setVisit(next)
+                setNotice('Pembelian diperbarui.')
+                void syncVisitNow(next.id)
+                navigate(`/visit/${next.id}`)
+              }}
+              onCancel={() => navigate(`/visit/${visit.id}`)}
+              onOpenVisit={(visitId) => navigate(`/visit/${visitId}`)}
+              setError={setError}
+            />
+          )}
+
+          {route.name === 'visit' && visit && (
+            <VisitDetail
+              visit={visit}
+              items={items}
+              onEditVisit={() => navigate(`/visit/${visit.id}/edit`)}
+              onAddItem={() => void addItemToVisit(visit)}
+              onEditItem={(itemId, focus) =>
+                navigate(`/visit/${visit.id}/item/${itemId}${focus ? `/${focus}` : ''}`)
+              }
+              onBack={() => navigate('/')}
+              onSubmit={() => void submitVisit(visit)}
+              submitting={submitting}
+              syncStatus={displaySyncStatus(visit, jobByVisit.get(visit.id))}
+              syncError={jobByVisit.get(visit.id)?.lastError ?? visit.syncError ?? null}
+              onRetrySync={() => void retryVisitSync(visit.id)}
+              retryingSync={retryingVisitId === visit.id}
+              duplicateMatches={
+                duplicateWarning?.visitId === visit.id ? duplicateWarning.matches : []
+              }
+              onConfirmDuplicate={() => {
+                const current = visit
+                setDuplicateWarning(null)
+                void submitVisit(current, { skipDuplicateCheck: true })
+              }}
+              onCancelDuplicate={() => setDuplicateWarning(null)}
+              onOpenDuplicate={(visitId) => {
+                setDuplicateWarning(null)
+                navigate(`/visit/${visitId}`)
+              }}
+              onDeleteVisit={async () => {
+                try {
+                  await deleteVisitWithChildren(visit.id)
+                  await deleteFormDraft(editVisitDraftId(visit.id)).catch(() => undefined)
+                  await recordAudit({
+                    ownerId: visit.ownerId,
+                    visitId: visit.id,
+                    type: 'visit_deleted',
+                    summary: `Pembelian "${visit.name}" dihapus dari perangkat.`,
+                  })
+                  setVisit(null)
+                  setDuplicateWarning(null)
+                  await refreshHome()
+                  setNotice('Pembelian dihapus dari perangkat.')
+                  navigate('/')
+                } catch {
+                  setError('Pembelian gagal dihapus.')
+                }
+              }}
+              setError={setError}
+              setNotice={setNotice}
+            />
+          )}
+
+          {route.name === 'item' && visit && currentItem && (
+            <ItemEditor
+              key={currentItem.id}
+              visit={visit}
+              item={currentItem}
+              items={items}
+              options={options}
+              focus={route.focus}
+              onSaved={(next) => {
+                setCurrentItem(next)
+                setNotice('Barang tersimpan.')
+                navigate(`/visit/${visit.id}`)
+              }}
+              onPersisted={(saved) => syncVisitNow(saved.visitId)}
+              onAddAnother={() => addItemToVisit(visit)}
+              onDuplicated={(next) => {
+                setCurrentItem(next)
+                navigate(`/visit/${visit.id}/item/${next.id}`)
+              }}
+              onDeleted={() => navigate(`/visit/${visit.id}`)}
+              onBack={() => navigate(`/visit/${visit.id}`)}
+              setError={setError}
+              setNotice={setNotice}
+            />
+          )}
+
+          {route.name !== 'home' &&
+            route.name !== 'sync' &&
+            route.name !== 'device' &&
+            !canCapture && (
+              <div className="field-empty">
+                {!user ? (
+                  <>
+                    <AlertTriangle size={26} />
+                    <strong>
+                      {ONLINE_MODE
+                        ? 'Muat sesi akun sekarang'
+                        : online
+                          ? 'Muat sesi akun sekarang'
+                          : 'Butuh internet sekali'}
+                    </strong>
+                    <span>
+                      {ONLINE_MODE
+                        ? 'Masuk dengan koneksi internet untuk memakai APK Online yang langsung terhubung ke server.'
+                        : online
+                          ? 'Masuk dan muat data master untuk memakai mode lapangan; cadangan lokal aktif saat koneksi terputus.'
+                          : 'Buka halaman ini sekali saat online dengan akun Anda. Setelah itu aplikasi tetap dapat dibuka dalam mode cadangan lokal.'}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <AlertTriangle size={26} />
+                    <strong>
+                      {ONLINE_MODE
+                        ? 'Data master belum siap'
+                        : online
+                          ? 'Data master belum siap'
+                          : 'Butuh internet untuk data master'}
+                    </strong>
+                    <span>
+                      {ONLINE_MODE
+                        ? 'Muat data master dari server untuk memakai pencarian produk/supplier.'
+                        : online
+                          ? 'Sinkronkan data master untuk memakai pencarian produk/supplier dan cadangan lokal.'
+                          : 'Sambungkan ke internet untuk sinkronisasi data master.'}
+                    </span>
+                  </>
+                )}
+                <button
+                  type="button"
+                  className="field-button field-button--primary"
+                  onClick={() => void prime()}
+                  disabled={!online}
+                >
+                  <RefreshCw size={16} />
+                  {ONLINE_MODE
+                    ? user
+                      ? 'Muat data master'
+                      : 'Muat sesi sekarang'
+                    : online
+                      ? user
+                        ? 'Unduh data master'
+                        : 'Muat sesi sekarang'
+                      : 'Menunggu koneksi internet'}
+                </button>
+              </div>
+            )}
+        </main>
+
+        {showBottomNav && <BottomNav active={route.name} pendingSync={filterCounts.unsent} />}
+      </div>
+      {ONLINE_MODE && !online && <OnlineConnectionGate />}
+    </>
   )
 }

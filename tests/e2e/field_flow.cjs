@@ -1673,7 +1673,7 @@ async function main() {
     'Tab Sinkron membuka halaman sinkronisasi yang nyata dari posisi atas',
     syncTab.hash === '#/sync' &&
       syncTab.scrollY === 0 &&
-      syncTab.heading === 'Data online & cadangan lokal' &&
+      syncTab.heading === 'Cadangan lokal & sinkronisasi' &&
       syncTab.active.includes('Sinkron') &&
       syncTab.hasNav &&
       syncTab.overflow === 0,

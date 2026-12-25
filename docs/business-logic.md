@@ -402,18 +402,18 @@ Sumber: `app/services/reconciliation_service.ts`, `app/controllers/reconciliatio
 
 ---
 
-## 10. Pembelian Lapangan Offline (PWA/APK)
+## 10. Pembelian Lapangan (PWA/APK Online & Offline)
 
 Sumber utama: `inertia/offline/*`, `shared/*`, `app/services/purchasing_capture_service.ts`, `app/services/purchasing_capture_submit_service.ts`, `app/services/capture_photo_service.ts`, `app/controllers/purchasing_capture_controller.ts`, `app/controllers/mobile_auth_controller.ts`, `docs/handoff-2026-12-14-offline-purchasing.md`, `docs/manual-pembelian-offline-mobile.md`, `docs/progress.md`.
 
 ### 10.1 Prinsip dan batas
 
-- **Online-first, local backup:** skema utama adalah online; saat terhubung, penyimpanan pembelian/barang/foto langsung dikirim ke server. IndexedDB menyimpan salinan cadangan lokal agar perubahan tidak hilang saat koneksi terputus dan disinkronkan otomatis ketika online kembali. Server tetap pemilik validasi akhir, ID resmi, kode detail, dan record kanonik.
+- **Dua APK terpisah:** **APK Online** (`id.dsi.purchaseonline`, `VITE_APP_MODE=online`) langsung terhubung ke server, wajib internet, tanpa draft/antrean/backup lokal (gerbang koneksi memblokir saat offline). **APK Offline** (`id.dsi.purchaseoffline`, `VITE_APP_MODE=offline`) memakai cadangan lokal IndexedDB: saat terhubung, pembelian/barang/foto tetap dikirim langsung ke server; saat koneksi terputus perubahan disimpan lokal dan disinkronkan otomatis saat online kembali, dengan draft dan backup/pulihkan. Server tetap pemilik validasi akhir, ID resmi, kode detail, dan record kanonik.
 - **Satu pembelian lapangan = satu supplier purchase** saat finalisasi.
 - **Idempoten:** UUID dari client untuk visit, item, foto, measurement; `purchase_capture_links` unik per `visit_id`; `clientMutationId` disimpan untuk retry submit.
 - **Konflik terlihat:** versi optimistic; server mengembalikan 409 + snapshot `current`; tidak ada overwrite diam-diam.
 - **Pemisahan data per pemilik:** semua record punya `ownerId`; bootstrap hanya mengembalikan data capture milik user yang login; akses record user lain → 404.
-- **Dua runtime:** PWA web memakai cookie sesi + `X-XSRF-TOKEN`; APK memakai bearer token dan path `/api/mobile/...` (`inertia/offline/api.ts`, `runtime.ts`).
+- **Dua runtime:** PWA web memakai cookie sesi + `X-XSRF-TOKEN`; APK (Online & Offline) memakai bearer token dan path `/api/mobile/...` (`inertia/offline/api.ts`, `runtime.ts`).
 - **Service worker** hanya di build produksi/HTTPS; meng-cache shell dan aset, tidak pernah meng-cache `/api/*` (`public/offline-sw.js`, `docs/handoff-2026-12-14-offline-purchasing.md`).
 
 ### 10.2 Penyimpanan lokal (IndexedDB `purchase-field-v1`)

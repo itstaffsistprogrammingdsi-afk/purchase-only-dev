@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">DSI Purchase Offline</string>
+    <string name="title_activity_main">DSI Purchase Offline</string>
+    <string name="package_name">id.dsi.purchaseoffline</string>
+    <string name="custom_url_scheme">id.dsi.purchaseoffline</string>
+</resources>

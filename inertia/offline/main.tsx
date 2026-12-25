@@ -4,9 +4,11 @@ import './offline.css'
 import './capture.css'
 import './glass.css'
 import OfflineApp from './app'
-import { NATIVE_APP } from './runtime'
+import { APP_MODE, NATIVE_APP, ONLINE_MODE } from './runtime'
 import { applyTheme, resolveInitialTheme } from './theme'
 
+document.documentElement.dataset.appMode = APP_MODE
+if (ONLINE_MODE) document.title = 'DSI Purchase Online'
 applyTheme(resolveInitialTheme())
 
 function assetUrls() {

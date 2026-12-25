@@ -19,9 +19,16 @@
     "format": "prettier --write .",
     "typecheck": "tsc --noEmit && tsc --noEmit --project inertia/tsconfig.json",
     "build:native": "vite build --config vite.native.config.ts",
-    "cap:sync": "npm run build:native && cap sync android",
+    "cap:sync": "npm run build:native:offline && VITE_APP_MODE=offline cap sync android",
     "cap:open": "cap open android",
-    "android:debug": "npm run cap:sync && cd android && gradlew.bat assembleDebug"
+    "android:debug": "npm run cap:sync:offline && cd android && gradlew.bat assembleOfflineDebug",
+    "build:native:online": "VITE_APP_MODE=online vite build --config vite.native.config.ts",
+    "build:native:offline": "VITE_APP_MODE=offline vite build --config vite.native.config.ts",
+    "cap:sync:online": "npm run build:native:online && VITE_APP_MODE=online cap sync android",
+    "cap:sync:offline": "npm run build:native:offline && VITE_APP_MODE=offline cap sync android",
+    "apk:online": "npm run cap:sync:online && cd android && ./gradlew assembleOnlineDebug",
+    "apk:offline": "npm run cap:sync:offline && cd android && ./gradlew assembleOfflineDebug",
+    "apk:all": "npm run apk:online && npm run apk:offline"
   },
   "imports": {
     "#controllers/*": "./app/controllers/*.js",

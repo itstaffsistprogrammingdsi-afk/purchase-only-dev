@@ -15,7 +15,7 @@ import {
 } from './completeness'
 import { backfillPhotoCopies, ensurePhotoCopy, summarizePhotoCopyStatuses } from './photo_backup'
 import { sideLabel } from './photos'
-import { webUrl } from './runtime'
+import { ONLINE_MODE, webUrl } from './runtime'
 import { listPhotosForItems, type LocalItem, type LocalVisit } from './store'
 import { ScreenHeader, formatDateTime, formatMoney } from './ui'
 
@@ -388,7 +388,7 @@ export default function VisitDetail({
         )}
       </section>
 
-      {photos.length > 0 && (
+      {!ONLINE_MODE && photos.length > 0 && (
         <section
           className={`field-card field-photo-backup-card${
             nativeBackup && backupSummary.needsBackup > 0 ? ' is-warning' : ''
@@ -536,8 +536,9 @@ export default function VisitDetail({
             ))}
           </ul>
           <p className="field-photo-hint">
-            Data tetap aman di HP. Draft bisa dikirim lebih awal lewat tombol Kirim sekarang di
-            halaman utama.
+            {ONLINE_MODE
+              ? 'Data dikirim langsung ke server saat disimpan; APK Online membutuhkan koneksi internet.'
+              : 'Data tetap aman di HP. Cadangan lokal bisa dikirim lebih awal lewat tab Sinkron.'}
           </p>
         </div>
       </details>

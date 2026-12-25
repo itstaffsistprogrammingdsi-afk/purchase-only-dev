@@ -25,6 +25,7 @@ import {
 import { Field, InlineNotice, ScreenHeader, Section } from './ui'
 import { SearchSelect } from './search_select'
 import { fetchExchangeRate } from './api'
+import { ONLINE_MODE } from './runtime'
 
 type BatchMode = 'existing' | 'new' | 'none'
 type SupplierMode = 'existing' | 'new'
@@ -234,7 +235,7 @@ export default function VisitForm({
   const [formError, setFormError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [touched, setTouched] = useState(false)
-  const [draftLoaded, setDraftLoaded] = useState(false)
+  const [draftLoaded, setDraftLoaded] = useState(ONLINE_MODE)
   const [draftStatus, setDraftStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
   const [draftSavedAt, setDraftSavedAt] = useState<number | null>(null)
   const [draftMessage, setDraftMessage] = useState<string | null>(null)
@@ -282,6 +283,7 @@ export default function VisitForm({
   }, [form.countries])
 
   useEffect(() => {
+    if (ONLINE_MODE) return
     let active = true
     getFormDraft(draftId)
       .then((draft) => {
@@ -329,6 +331,7 @@ export default function VisitForm({
 
   const writeDraft = useCallback(
     async (current: FormState) => {
+      if (ONLINE_MODE) return Date.now()
       const visitId = isNew ? (draftVisitIdRef.current ?? crypto.randomUUID()) : visit.id
       if (isNew) draftVisitIdRef.current = visitId
       const now = Date.now()
@@ -704,7 +707,7 @@ export default function VisitForm({
 
       <div className="field-step-banner">Langkah 1 dari 3 · Isi data pembelian</div>
 
-      {(draftStatus !== 'idle' || draftLoaded) && (
+      {!ONLINE_MODE && (draftStatus !== 'idle' || draftLoaded) && (
         <div className="field-draft-bar" role="status" aria-live="polite">
           <span className="field-draft-bar__status" data-draft-status={draftStatus}>
             {draftStatus === 'saving'
@@ -728,7 +731,7 @@ export default function VisitForm({
         </div>
       )}
 
-      {draftMessage && <InlineNotice tone="info">{draftMessage}</InlineNotice>}
+      {!ONLINE_MODE && draftMessage && <InlineNotice tone="info">{draftMessage}</InlineNotice>}
 
       {duplicateMatches.length > 0 && (
         <section className="field-form__section field-duplicate-panel" aria-label="Pembelian mirip">
