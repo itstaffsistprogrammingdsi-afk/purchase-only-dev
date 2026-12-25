@@ -610,3 +610,19 @@ Implementasi enam tahap tanpa approval workflow pembelian. Alur `pending_review`
 - **Header:** komponen `Logo` (sidebar web, login/auth, halaman error) dan header APK (`field-header` di `inertia/offline/{app,login}.tsx`) memakai emblem emas pada tile navy; README aset desain diperbarui.
 - **Penpot:** 28 logo header/cover di halaman `APK · Field Purchase` dan board `Brand & Logo` di halaman `Aset Frontend` diperbarui ke logo Derma Sembilan Indonesia; file tersimpan (`Disimpan`).
 - **Verifikasi:** `npm run typecheck` lulus; `npm run lint` 0 error (2 warning lama aset Android generated); `npm run build:native` lulus; header APK terverifikasi via Playwright lokal memuat `logo-mark` 256×256.
+
+
+## Perubahan sistem & build APK 4.2 (25 Des 2026)
+
+- **1) Purchase request opsional:** jalur pembelian langsung tanpa PR tetap berlaku (dan web/APK dapat menautkan item PR approved bila ada). Diverifikasi test existing.
+- **2) Sinkron master data wajib:** APK hanya mengizinkan pencatatan setelah sesi + `bootstrapSummary`/master tersedia; teks setup diperbarui dan tombol unduh data master tersedia.
+- **3) Satu produk satu SKU + varian:** editor barang kini punya pencarian/pilihan varian dari master + varian lokal dan opsi tambah varian baru pada SKU yang sama; duplikat varian tetap satu produk.
+- **4) Lokal & impor:** form pembelian APK tetap mendukung lokal (IDR kurs 1) dan impor (negara, mata uang, kurs otomatis/manual).
+- **5) Duplikat varian:** `Duplikat sebagai varian lain` menyalin produk/SKU, harga, qty, catatan; foto dikosongkan agar diambil ulang untuk varian baru.
+- **6) SLA 30–60 detik/SKU:** `shared/item_sla.ts` + timer berjalan di editor barang dan ringkasan audit durasi simpan.
+- **7) Pengukuran dihapus dari APK:** bagian Ukuran, tombol `Ukur dari foto`, `measure_screen.tsx`, `measure_guide.tsx`, `measure_sets.ts`, serta deteksi kartu di kamera APK dihapus. Pengukuran tetap di web/gudang; data ukur lama tetap didukung untuk backup/sinkron.
+- **8) Tujuh format foto opsional:** depan, belakang, kanan, kiri, atas, bawah, dengan penggaris + dokumentasi; semuanya tanpa badge wajib dan kamera APK mode foto biasa (tetap cek kualitas buram/gelap).
+- **9) Pencarian gambar:** tombol `Cari produk dari foto` di editor barang APK memakai endpoint baru `POST /api/mobile/products/image-search` (bearer token); web tetap memakai `/api/master/products/image-search`.
+- **10) Search-find-add:** `SearchSelect` supplier/toko dan produk/SKU menampilkan opsi tambah baru dari kata kunci yang diketik; varian juga bisa dicari/ditambah.
+- **Verifikasi otomatis:** `npm run typecheck` lulus; `npm run lint` 0 error (2 warning lama aset Android generated); `npm test` **275 test lulus**; `npm run build` & `npm run build:native` lulus; E2E `field_flow.cjs` **110/110 check lulus** (termasuk tanpa menu ukur, 7 foto opsional, SLA, varian, search-find-add, kamera, sinkron, backup).
+- **APK:** debug **4.2 / versionCode 33** (`android/app/build/outputs/apk/debug/app-debug.apk`, 5.4 MB, sha256 `610bc7e4f369c1e116d670a16d974a7b102eda7af3942def6d9f2d5beb721011`) dibangun via `cap sync android` + Gradle `assembleDebug`; terpasang di Infinix X6532 dengan `adb install -r` tanpa menghapus data (5 pembelian tersimpan tetap ada). Ikon launcher/splash & logo header Derma Sembilan Indonesia terverifikasi di perangkat.

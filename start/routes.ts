@@ -266,6 +266,7 @@ router
     router.post('/logout', [MobileAuth, 'logout']).as('logout')
 
     router.get('/capture/bootstrap', [PurchasingCapture, 'bootstrap']).as('capture.bootstrap')
+    router.post('/products/image-search', [MasterData, 'imageSearch']).as('products.imageSearch')
     router.put('/capture/visits/:id', [PurchasingCapture, 'visit']).as('capture.visit')
     router.put('/capture/items/:id', [PurchasingCapture, 'item']).as('capture.item')
     router

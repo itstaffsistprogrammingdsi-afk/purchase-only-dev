@@ -1,14 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Camera, Image as ImageIcon, RefreshCw, Trash2 } from 'lucide-react'
-import { shapeLabels, type ShapeKind } from '@shared/measure/shapes'
-import {
-  orderedPhotoSides,
-  targetKey,
-  targetLabel,
-  type MeasureMethod,
-  type MeasureTargetKind,
-  type PhotoSideRequirement,
-} from '@shared/measure/workflow'
 import {
   DOCUMENTATION_SIDE,
   PHOTO_SIDES,
@@ -19,15 +10,7 @@ import {
   type PhotoSide,
   type UploadSide,
 } from './photos'
-import {
-  deletePhoto,
-  getMeta,
-  listPhotos,
-  savePhoto,
-  setMeta,
-  touchVisit,
-  type LocalPhoto,
-} from './store'
+import { deletePhoto, listPhotos, savePhoto, touchVisit, type LocalPhoto } from './store'
 import {
   attemptWebDownloadCopy,
   ensurePhotoCopy,
@@ -38,27 +21,6 @@ import {
 } from './photo_backup'
 import CameraCapture, { type CapturedImage } from './camera_capture'
 import { useConfirmDialog } from './confirm_dialog'
-import { SearchSelect } from './search_select'
-
-const SHAPES: ShapeKind[] = ['box', 'cylinder', 'sphere', 'irregular']
-const requirementLabels: Record<PhotoSideRequirement, string> = {
-  required: 'Wajib',
-  satisfied: 'Wajib ✓',
-  optional: '',
-}
-
-const TARGET_OPTIONS: { id: MeasureTargetKind; label: string }[] = [
-  { id: 'item', label: 'Barang' },
-  { id: 'package', label: 'Kemasan' },
-  { id: 'part', label: 'Bagian set' },
-]
-
-function photoTarget(photo: LocalPhoto) {
-  const kind: MeasureTargetKind =
-    photo.targetKind === 'package' || photo.targetKind === 'part' ? photo.targetKind : 'item'
-  const name = kind === 'part' ? (photo.targetName ?? '').trim() || null : null
-  return { kind, name, key: targetKey(kind, name) }
-}
 
 function useObjectUrl(blob?: Blob) {
   const url = useMemo(() => (blob ? URL.createObjectURL(blob) : ''), [blob])
@@ -84,7 +46,6 @@ function PhotoTile({
   side,
   busy,
   count,
-  requirement,
   backup,
   retrying,
   onCapture,
@@ -95,7 +56,6 @@ function PhotoTile({
   side: PhotoSide
   busy: boolean
   count: number
-  requirement: PhotoSideRequirement
   backup?: PhotoBackupStatus
   retrying: boolean
   onCapture: () => void
@@ -109,8 +69,8 @@ function PhotoTile({
   return (
     <div
       className={`field-photo-tile${photo ? ' has-photo' : ''}${
-        requirement === 'required' ? ' is-required' : ''
-      }${photo && backup?.status === 'incomplete' ? ' is-backup-warning' : ''}`}
+        photo && backup?.status === 'incomplete' ? ' is-backup-warning' : ''
+      }`}
     >
       <div className="field-photo-tile__preview">
         {url ? (
@@ -119,11 +79,6 @@ function PhotoTile({
           <span className="field-photo-tile__placeholder">
             <ImageIcon size={20} />
             {label}
-          </span>
-        )}
-        {requirement !== 'optional' && (
-          <span className={`field-photo-required is-${requirement}`}>
-            {requirementLabels[requirement]}
           </span>
         )}
         {count > 1 && <span className="field-photo-tile__count">{count} foto</span>}
@@ -248,29 +203,18 @@ export default function PhotoGrid({
   itemId,
   visitId,
   ownerId,
-  initialShape,
   onPhotosChanged,
-  onPhotoCaptured,
   setError,
   setNotice,
 }: {
   itemId: string
   visitId: string
   ownerId: string
-  measureMethod?: MeasureMethod
-  initialShape?: ShapeKind
-  onPhotosChanged?: (count: number, ready?: boolean, shape?: ShapeKind) => void
-  onPhotoCaptured?: (readyForMeasure: boolean) => void
+  onPhotosChanged?: (count: number) => void
   setError: (message: string | null) => void
   setNotice: (message: string | null) => void
 }) {
-  const resolvedInitialShape: ShapeKind =
-    initialShape && SHAPES.includes(initialShape) ? initialShape : 'box'
-  const initialShapeRef = useRef<ShapeKind>(resolvedInitialShape)
   const [photos, setPhotos] = useState<LocalPhoto[]>([])
-  const [target, setTarget] = useState<MeasureTargetKind>('item')
-  const [partName, setPartName] = useState('')
-  const [shape, setShape] = useState<ShapeKind>(() => resolvedInitialShape)
   const [busySide, setBusySide] = useState<UploadSide | null>(null)
   const [cameraSide, setCameraSide] = useState<UploadSide | null>(null)
   const [retryingPhotoId, setRetryingPhotoId] = useState<string | null>(null)
@@ -278,9 +222,7 @@ export default function PhotoGrid({
   const { confirm, dialog: confirmDialog } = useConfirmDialog()
   const mountedRef = useRef(true)
   const inputRef = useRef<HTMLInputElement>(null)
-  const pendingSide = useRef<UploadSide>('top')
-  const currentKey = targetKey(target, target === 'part' ? partName : null)
-  const activeLabel = targetLabel(target, target === 'part' ? partName : null)
+  const pendingSide = useRef<UploadSide>('front')
 
   useEffect(() => {
     return () => {
@@ -304,7 +246,7 @@ export default function PhotoGrid({
     async (knownStatus?: PhotoBackupStatus, removedPhotoId?: string, pendingPhotoId?: string) => {
       const rows = await listPhotos(itemId)
       setPhotos(rows)
-      onPhotosChanged?.(rows.length, rows.length > 0, shape)
+      onPhotosChanged?.(rows.length)
       if (knownStatus) {
         setBackupStatuses((current) => ({ ...current, [knownStatus.photoId]: knownStatus }))
       } else if (removedPhotoId) {
@@ -324,7 +266,7 @@ export default function PhotoGrid({
       }
       return false
     },
-    [itemId, onPhotosChanged, refreshBackupStatuses, shape]
+    [itemId, onPhotosChanged, refreshBackupStatuses]
   )
 
   async function finishBackgroundBackup(photoId: string, label: string) {
@@ -373,14 +315,11 @@ export default function PhotoGrid({
 
   useEffect(() => {
     let active = true
-    Promise.all([listPhotos(itemId), getMeta<ShapeKind>(`measureShape:${itemId}`)])
-      .then(([rows, savedShape]) => {
+    listPhotos(itemId)
+      .then((rows) => {
         if (!active) return
-        const effectiveShape =
-          savedShape && SHAPES.includes(savedShape) ? savedShape : initialShapeRef.current
         setPhotos(rows)
-        if (savedShape && SHAPES.includes(savedShape)) setShape(savedShape)
-        onPhotosChanged?.(rows.length, rows.length > 0, effectiveShape)
+        onPhotosChanged?.(rows.length)
         void refreshBackupStatuses(rows).catch(() => undefined)
       })
       .catch(() => setError('Foto lokal tidak dapat dibaca.'))
@@ -389,12 +328,9 @@ export default function PhotoGrid({
     }
   }, [itemId, onPhotosChanged, refreshBackupStatuses, setError])
 
-  const targetPhotos = useMemo(
-    () =>
-      photos.filter(
-        (photo) => photo.side !== DOCUMENTATION_SIDE && photoTarget(photo).key === currentKey
-      ),
-    [photos, currentKey]
+  const sidePhotos = useMemo(
+    () => photos.filter((photo) => photo.side !== DOCUMENTATION_SIDE),
+    [photos]
   )
   const documentationPhotos = useMemo(
     () =>
@@ -403,13 +339,6 @@ export default function PhotoGrid({
         .sort((left, right) => right.updatedAt - left.updatedAt),
     [photos]
   )
-  const orderedSides = useMemo(
-    () =>
-      [...orderedPhotoSides(shape), 'ruler']
-        .map((side) => PHOTO_SIDES.find((entry) => entry.id === side))
-        .filter((entry): entry is (typeof PHOTO_SIDES)[number] => Boolean(entry)),
-    [shape]
-  )
   const backupSummary = useMemo(
     () => summarizePhotoCopyStatuses(Object.values(backupStatuses)),
     [backupStatuses]
@@ -417,37 +346,24 @@ export default function PhotoGrid({
   const backupsLoading = photos.length > 0 && photos.some((photo) => !backupStatuses[photo.id])
 
   useEffect(() => {
-    onPhotosChanged?.(photos.length, photos.length > 0, shape)
-  }, [onPhotosChanged, photos.length, shape])
-
-  function changeShape(next: ShapeKind) {
-    setShape(next)
-    setMeta(`measureShape:${itemId}`, next).catch(() => undefined)
-  }
+    onPhotosChanged?.(photos.length)
+  }, [onPhotosChanged, photos.length])
 
   function latestForSide(side: string) {
-    return targetPhotos
+    return sidePhotos
       .filter((photo) => photo.side === side)
       .sort((left, right) => right.updatedAt - left.updatedAt)[0]
   }
 
-  const primarySideCount = Math.min(orderedSides.length, Math.max(2, 1))
-  const primarySides = orderedSides.slice(0, primarySideCount)
-  const extraSides = orderedSides.slice(primarySideCount)
-  const extraPhotoCount = extraSides.reduce(
-    (total, side) => total + targetPhotos.filter((row) => row.side === side.id).length,
-    0
-  )
-  const renderPhotoTile = (side: (typeof orderedSides)[number]) => {
+  const renderPhotoTile = (side: (typeof PHOTO_SIDES)[number]) => {
     const photo = latestForSide(side.id)
-    const count = targetPhotos.filter((row) => row.side === side.id).length
+    const count = sidePhotos.filter((row) => row.side === side.id).length
     return (
       <PhotoTile
         key={side.id}
         side={side.id}
         photo={photo}
         count={count}
-        requirement="optional"
         backup={photo ? backupStatuses[photo.id] : undefined}
         retrying={photo ? retryingPhotoId === photo.id : false}
         busy={busySide === side.id}
@@ -490,8 +406,8 @@ export default function PhotoGrid({
         ownerId,
         itemId,
         side,
-        targetKind: isDocumentation ? 'item' : target,
-        targetName: isDocumentation ? null : target === 'part' ? partName.trim() || null : null,
+        targetKind: 'item',
+        targetName: null,
         path: '',
         sha256: digest,
         blob: compressed.blob,
@@ -511,14 +427,11 @@ export default function PhotoGrid({
 
       const nativeBackup = isNativePhotoBackupAvailable()
       if (nativeBackup) {
-        const label = isDocumentation
-          ? 'Foto dokumentasi'
-          : `Foto ${sideLabel(side).toLowerCase()} (${activeLabel})`
+        const label = isDocumentation ? 'Foto dokumentasi' : `Foto ${sideLabel(side).toLowerCase()}`
         // Simpan lokal dulu dan tampilkan foto segera; penyalinan ke Galeri
         // diverifikasi di latar belakang agar pengambilan foto tidak menunggu.
         setNotice(`${label} tersimpan. Menyalin ke Galeri…`)
         await refresh(undefined, undefined, photo.id)
-        onPhotoCaptured?.(false)
         void finishBackgroundBackup(photo.id, label)
         return
       }
@@ -528,11 +441,10 @@ export default function PhotoGrid({
       setNotice(
         isDocumentation
           ? 'Foto dokumentasi tersimpan di perangkat. Di PWA, file unduhan ada di folder Download dan tidak dapat diverifikasi otomatis.'
-          : `Foto ${sideLabel(side).toLowerCase()} (${activeLabel}) tersimpan di perangkat. Di PWA, file unduhan ada di folder Download dan tidak dapat diverifikasi otomatis.`
+          : `Foto ${sideLabel(side).toLowerCase()} tersimpan di perangkat. Di PWA, file unduhan ada di folder Download dan tidak dapat diverifikasi otomatis.`
       )
 
       await refresh(status)
-      onPhotoCaptured?.(false)
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Foto gagal disimpan.')
     } finally {
@@ -582,11 +494,10 @@ export default function PhotoGrid({
   }
 
   function remove(photo: LocalPhoto) {
-    const targetInfo = photoTarget(photo)
-    const label = targetLabel(targetInfo.kind, targetInfo.name)
     confirm({
       title: `Hapus foto ${sideLabel(photo.side).toLowerCase()}?`,
-      description: `Foto untuk ${label} akan dihapus dari perangkat. Hasil ukur yang memakai foto ini ditandai perlu diukur ulang. Salinan foto di Galeri tetap disimpan sebagai arsip.`,
+      description:
+        'Foto akan dihapus dari perangkat. Salinan foto di Galeri tetap disimpan sebagai arsip.',
       confirmLabel: 'Hapus foto',
       danger: true,
       onConfirm: async () => {
@@ -611,8 +522,8 @@ export default function PhotoGrid({
         <div>
           <h3>Foto barang</h3>
           <p>
-            Semua foto bersifat opsional. Ambil sisi yang membantu identifikasi, termasuk foto
-            dengan penggaris bila tersedia.
+            Format tersedia: depan, belakang, kanan, kiri, atas, bawah, dan foto dengan penggaris.
+            Semua foto opsional.
           </p>
         </div>
         <span className="field-count">{photos.length} foto</span>
@@ -640,54 +551,10 @@ export default function PhotoGrid({
         </div>
       )}
 
-      <div className="field-photo-settings">
-        <div className="field-label photo-shape-row">
-          <span>Bentuk barang</span>
-          <SearchSelect
-            id={`photo-shape-${itemId}`}
-            value={shape}
-            options={SHAPES.map((option) => ({ value: option, label: shapeLabels[option] }))}
-            onChange={(value) => changeShape(value as ShapeKind)}
-            ariaLabel="Bentuk barang"
-          />
-        </div>
-
-        <details className="field-photo-more field-photo-target">
-          <summary>Target ukur: {activeLabel} (ubah)</summary>
-          <div className="field-choice-row photo-target-row" role="group" aria-label="Target foto">
-            {TARGET_OPTIONS.map((option) => (
-              <button
-                key={option.id}
-                type="button"
-                className={`field-choice${target === option.id ? ' is-active' : ''}`}
-                onClick={() => setTarget(option.id)}
-              >
-                {option.label}
-              </button>
-            ))}
-          </div>
-          {target === 'part' && (
-            <label className="field-label photo-part-name">
-              Nama bagian
-              <input
-                className="field-input"
-                value={partName}
-                onChange={(event) => setPartName(event.target.value)}
-                placeholder="Contoh: Tutup botol"
-              />
-            </label>
-          )}
-        </details>
-      </div>
-
       <div className="field-photo-requirement-head is-ready" role="status">
         <span className="field-required-badge">Foto opsional</span>
-        <span>Tidak ada sisi foto yang wajib untuk menyelesaikan purchase.</span>
+        <span>Tidak ada format foto yang wajib. Pengukuran barang dilakukan di gudang.</span>
       </div>
-
-      <p className="field-photo-requirement-note">
-        Foto penggaris hanya menjadi bukti tambahan dan tidak menggantikan proses ukur di gudang.
-      </p>
 
       <input
         ref={inputRef}
@@ -698,24 +565,15 @@ export default function PhotoGrid({
         onChange={(event) => handleFile(event.target.files?.[0])}
       />
 
-      <div className="field-photo-grid">{primarySides.map(renderPhotoTile)}</div>
-
-      {extraSides.length > 0 && (
-        <details className="field-photo-more">
-          <summary>
-            Sisi foto lain (opsional){extraPhotoCount > 0 ? ` · ${extraPhotoCount} foto` : ''}
-          </summary>
-          <div className="field-photo-grid">{extraSides.map(renderPhotoTile)}</div>
-        </details>
-      )}
+      <div className="field-photo-grid">{PHOTO_SIDES.map(renderPhotoTile)}</div>
 
       <section className="field-photo-docs" aria-label="Foto dokumentasi">
         <div className="field-photo-grid-head">
           <div>
             <h3>Foto dokumentasi (opsional)</h3>
             <p>
-              Foto bersih tanpa kartu acuan untuk promosi, katalog, atau laporan. Tidak dihitung
-              sebagai syarat foto ukur dan tetap ikut sinkron.
+              Foto tambahan tanpa kartu acuan untuk promosi, katalog, atau laporan; tetap ikut
+              sinkron ke pembelian.
             </p>
           </div>
           <span className="field-count">{documentationPhotos.length} foto</span>
@@ -755,13 +613,11 @@ export default function PhotoGrid({
         )}
       </section>
 
-      {targetPhotos.length > 0 && (
+      {sidePhotos.length > 0 && (
         <details className="field-photo-history">
-          <summary>
-            Daftar foto {activeLabel} ({targetPhotos.length})
-          </summary>
+          <summary>Daftar semua foto barang ({sidePhotos.length})</summary>
           <ul>
-            {[...targetPhotos]
+            {[...sidePhotos]
               .sort((left, right) => right.updatedAt - left.updatedAt)
               .map((photo) => {
                 const backup = backupStatuses[photo.id]
@@ -806,7 +662,7 @@ export default function PhotoGrid({
       {cameraSide && (
         <CameraCapture
           sideLabel={sideLabel(cameraSide)}
-          mode={cameraSide === DOCUMENTATION_SIDE ? 'documentation' : 'measurement'}
+          mode={cameraSide === DOCUMENTATION_SIDE ? 'documentation' : 'photo'}
           onCapture={(image) => {
             const side = cameraSide
             setCameraSide(null)

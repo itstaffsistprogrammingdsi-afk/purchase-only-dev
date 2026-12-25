@@ -1,12 +1,4 @@
-import { type ShapeKind } from '@shared/measure/shapes'
 import { itemDisplayName } from '@shared/item_variant'
-import {
-  assessItemCompleteness,
-  photoGroupKey,
-  photoRequirementGroups,
-  targetKey,
-  type ItemCompleteness,
-} from '@shared/measure/workflow'
 import {
   isNativePhotoBackupAvailable,
   summarizePhotoCopyStatuses,
@@ -14,19 +6,10 @@ import {
   type PhotoBackupStatus,
   type PhotoBackupSummary,
 } from './photo_backup'
-import {
-  getMeta,
-  listPhotosForItems,
-  setMeta,
-  type LocalItem,
-  type LocalPhoto,
-  type LocalVisit,
-} from './store'
+import { listPhotosForItems, type LocalItem, type LocalPhoto, type LocalVisit } from './store'
 import { DOCUMENTATION_SIDE, sideLabel } from './photos'
 
-export type ItemFocus = 'photos' | 'dimensions' | 'details'
-
-const SHAPES: ShapeKind[] = ['box', 'cylinder', 'sphere', 'irregular']
+export type ItemFocus = 'photos' | 'details'
 
 export type CompletenessCheck = {
   id: string
@@ -36,13 +19,12 @@ export type CompletenessCheck = {
 
 export type CompletenessIssue = {
   id: string
-  kind: 'visit' | 'item' | 'photos' | 'dimensions' | 'destination' | 'stale' | 'backup'
+  kind: 'visit' | 'item' | 'photos' | 'destination' | 'backup'
   label: string
   detail?: string
   itemId?: string
   focus?: ItemFocus
   photoId?: string
-  group?: string[]
   action:
     | { type: 'editVisit' }
     | { type: 'item'; itemId: string; focus?: ItemFocus }
@@ -52,11 +34,6 @@ export type CompletenessIssue = {
 
 export type ItemCompletenessResult = {
   item: LocalItem
-  shape: ShapeKind
-  activeTargetKey: string
-  completeness: ItemCompleteness
-  exceptedPhotoGroups: string[][]
-  staleCount: number
   photos: LocalPhoto[]
   documentationPhotos: LocalPhoto[]
 }
@@ -70,38 +47,6 @@ export type VisitCompleteness = {
   backupSummary: PhotoBackupSummary
   photos: LocalPhoto[]
   nativeBackup: boolean
-}
-
-function photoTargetKey(photo: LocalPhoto) {
-  const kind =
-    photo.targetKind === 'package' || photo.targetKind === 'part' ? photo.targetKind : 'item'
-  const name = kind === 'part' ? (photo.targetName ?? '').trim() || null : null
-  return targetKey(kind, name)
-}
-
-function exceptionKey(itemId: string, group: string[]) {
-  return `photoException:${itemId}:${photoGroupKey(group)}`
-}
-
-async function itemShape(item: LocalItem): Promise<ShapeKind> {
-  if (item.shape && SHAPES.includes(item.shape)) return item.shape
-  const saved = await getMeta<ShapeKind>(`measureShape:${item.id}`)
-  if (saved && SHAPES.includes(saved)) return saved
-  // Kompatibilitas item lama tanpa meta bentuk: diameter saja dianggap bola,
-  // diameter + tinggi dianggap tabung.
-  const hasCircle =
-    typeof item.diameterMm === 'number' && Number.isFinite(item.diameterMm) && item.diameterMm > 0
-  const hasBoxSide =
-    (typeof item.lengthMm === 'number' && item.lengthMm > 0) ||
-    (typeof item.widthMm === 'number' && item.widthMm > 0)
-  if (hasCircle && !hasBoxSide) {
-    return typeof item.heightMm === 'number' && item.heightMm > 0 ? 'cylinder' : 'sphere'
-  }
-  return 'box'
-}
-
-export async function setPhotoGroupException(itemId: string, group: string[], excepted: boolean) {
-  await setMeta(exceptionKey(itemId, group), excepted)
 }
 
 export async function assessVisitCompleteness(
@@ -156,66 +101,15 @@ export async function assessVisitCompleteness(
   )
 
   for (const item of items) {
-    const shape = await itemShape(item)
-    const activeTargetKey = (await getMeta<string>(`measureActiveTarget:${item.id}`)) || 'item'
     const itemPhotos = photos.filter(
-      (photo) =>
-        photo.itemId === item.id &&
-        photo.side !== DOCUMENTATION_SIDE &&
-        photoTargetKey(photo) === activeTargetKey
+      (photo) => photo.itemId === item.id && photo.side !== DOCUMENTATION_SIDE
     )
     const documentationPhotos = photos.filter(
       (photo) => photo.itemId === item.id && photo.side === DOCUMENTATION_SIDE
     )
-    const requirementGroups = photoRequirementGroups(shape)
-    const excepted: string[][] = []
-    for (const group of requirementGroups) {
-      if (await getMeta<boolean>(exceptionKey(item.id, group))) excepted.push(group)
-    }
-    const measureMethod = item.measureMethod === 'manual' ? 'manual' : 'photo'
-    // Measurements and photos are evidence that can be captured in the field,
-    // but neither is required to submit a purchase. Warehouse staff owns the
-    // definitive measurement after receipt.
-    const staleCount = 0
-    const completeness = {
-      ...assessItemCompleteness({
-        shape,
-        dimensions: item,
-        sides: itemPhotos.map((photo) => photo.side),
-        staleMeasurementCount: staleCount,
-        exceptedPhotoGroups: excepted,
-        measureMethod,
-      }),
-      status: 'complete' as const,
-      ready: true,
-    }
-    results[item.id] = {
-      item,
-      shape,
-      activeTargetKey,
-      completeness,
-      exceptedPhotoGroups: completeness.exceptedPhotoGroups,
-      staleCount,
-      photos: itemPhotos,
-      documentationPhotos,
-    }
-    const itemName = itemDisplayName(item.name, item.variantName)
-
-    if (staleCount > 0) {
-      issues.push({
-        id: `item:${item.id}:stale`,
-        kind: 'stale',
-        itemId: item.id,
-        focus: 'dimensions',
-        label: `${itemName}: ${staleCount} pengukuran perlu diulang karena foto berubah`,
-        action: { type: 'item', itemId: item.id, focus: 'dimensions' },
-      })
-    }
+    results[item.id] = { item, photos: itemPhotos, documentationPhotos }
   }
 
-  const photosReady = true
-  const dimensionsReady = true
-  const staleReady = true
   const backupReady = !nativeBackup || backupSummary.needsBackup === 0
 
   if (nativeBackup) {
@@ -265,24 +159,19 @@ export async function assessVisitCompleteness(
     },
     { id: 'visit:items', label: 'Minimal satu barang', ready: items.length > 0 },
     {
-      id: 'item:dimensions',
-      label: 'Dimensi gudang (ditunda)',
-      ready: dimensionsReady && items.length > 0,
-    },
-    {
       id: 'item:photos',
-      label: 'Foto barang (opsional)',
-      ready: photosReady && items.length > 0,
-    },
-    {
-      id: 'item:stale',
-      label: 'Pengukuran lapangan (opsional)',
-      ready: staleReady,
+      label: 'Foto barang (opsional, tidak wajib)',
+      ready: items.length > 0,
     },
     {
       id: 'item:destination',
       label: 'Gudang & divisi barang lengkap',
       ready: itemWarehouseReady,
+    },
+    {
+      id: 'warehouse:measurement',
+      label: 'Pengukuran dilakukan di gudang',
+      ready: true,
     },
     ...(nativeBackup
       ? [

@@ -219,6 +219,8 @@ export function SearchSelect({
             <li role="presentation">
               <button
                 type="button"
+                role="option"
+                aria-selected={false}
                 className={`field-select__option field-select__option--create${
                   activeIndex === filtered.length ? ' is-active' : ''
                 }`}

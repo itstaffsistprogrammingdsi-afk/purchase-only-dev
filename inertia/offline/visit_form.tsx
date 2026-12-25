@@ -840,8 +840,11 @@ export default function VisitForm({
         )}
       </Section>
 
-      <Section title="Supplier" hint="Supplier baru otomatis tersimpan saat sinkronisasi.">
-        <Field label="Pilih atau buat supplier" wide as="div">
+      <Section
+        title="Supplier / toko"
+        hint="Cari lalu pilih supplier yang terdaftar, atau tambah supplier/toko baru dari pencarian."
+      >
+        <Field label="Pilih atau tambah supplier/toko" wide as="div">
           <div className="field-choice-row">
             <button
               type="button"
@@ -866,10 +869,16 @@ export default function VisitForm({
               value={form.supplierId}
               options={supplierOptions}
               onChange={chooseSupplier}
-              placeholder="Pilih supplier…"
+              placeholder="Cari atau pilih supplier / toko…"
               searchPlaceholder="Cari nama, kode, atau kota supplier…"
               ariaLabel="Cari supplier"
-              emptyText="Supplier tidak ditemukan"
+              emptyText="Supplier tidak ditemukan — ketik untuk menambah supplier baru"
+              createLabel={(query) => `+ Tambah supplier/toko baru “${query}”`}
+              onCreate={(query) => {
+                update('supplierMode', 'new')
+                update('supplierId', '')
+                update('supplierName', query.trim())
+              }}
             />
           </Field>
         ) : (

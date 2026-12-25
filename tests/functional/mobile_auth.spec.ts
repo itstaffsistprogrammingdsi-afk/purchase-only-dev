@@ -1,7 +1,13 @@
 import { test } from '@japa/runner'
 import db from '@adonisjs/lucid/services/db'
+import { unlink, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import User from '#models/user'
 import { UserRole } from '#types/enums'
+
+const PNG_BASE64 =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Zl1sAAAAASUVORK5CYII='
 
 test.group('Mobile bearer auth', (group) => {
   const password = 'mobile-test-password'
@@ -86,6 +92,34 @@ test.group('Mobile bearer auth', (group) => {
 
     const unauthorized = await client.get('/api/mobile/capture/bootstrap')
     unauthorized.assertStatus(401)
+  })
+
+  test('mobile image search accepts bearer token for product lookup', async ({
+    client,
+    assert,
+  }) => {
+    const login = await client.post('/api/mobile/login').json({
+      username: superadmin.username,
+      password,
+    })
+    const token = (login.body() as { token: string }).token
+    const file = join(tmpdir(), `mobile-product-search-${crypto.randomUUID()}.png`)
+    await writeFile(file, Buffer.from(PNG_BASE64, 'base64'))
+    try {
+      const unauthorized = await client
+        .post('/api/mobile/products/image-search')
+        .file('file', file, { filename: 'search.png', contentType: 'image/png' })
+      unauthorized.assertStatus(401)
+
+      const ok = await client
+        .post('/api/mobile/products/image-search')
+        .header('Authorization', `Bearer ${token}`)
+        .file('file', file, { filename: 'search.png', contentType: 'image/png' })
+      ok.assertStatus(200)
+      assert.isArray(ok.body().matches)
+    } finally {
+      await unlink(file).catch(() => undefined)
+    }
   })
 
   test('logout revokes the token', async ({ client }) => {

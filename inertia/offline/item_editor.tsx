@@ -1,35 +1,23 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Copy, Ruler, Trash2 } from 'lucide-react'
+import { Camera, Copy, Timer, Trash2 } from 'lucide-react'
 import {
   duplicateVariantSeed,
   itemDisplayName,
   variantNameKey,
   type VariantSnapshot,
 } from '@shared/item_variant'
-import type { ShapeKind } from '@shared/measure/shapes'
-import { cmToMm, formatCm } from '@shared/measure/units'
-import {
-  dimensionLabel,
-  inferShapeFromDimensions,
-  kindsForShape,
-  staleMeasurementKindCount,
-  type MeasureKind,
-  type MeasureMethod,
-} from '@shared/measure/workflow'
+import { formatItemElapsed, itemSlaState, itemSlaStatusLabel } from '@shared/item_sla'
 import { validateItemForm } from '@shared/purchase_validation'
 import { pickDefaultDivision, pickDefaultWarehouse } from '@shared/purchase_destination'
-import MeasureScreen, { type MeasureApplyPatch } from './measure_screen'
-import { activeSetRows, getActiveTargetKey } from './measure_sets'
 import PhotoGrid from './photo_grid'
+import { compressImage } from './photos'
+import { searchProductsByImage } from './api'
 import {
   deleteItemWithPhotos,
-  listMeasurementsForItem,
   recordAudit,
   saveItem,
-  saveMeasurement,
   touchVisit,
   type LocalItem,
-  type LocalMeasurement,
   type LocalVisit,
   type MasterOptions,
 } from './store'
@@ -38,20 +26,6 @@ import { SearchSelect } from './search_select'
 import { useConfirmDialog } from './confirm_dialog'
 
 type ProductMode = 'existing' | 'new'
-type DimensionKind = MeasureKind
-type DimensionBadge = 'photo' | 'corrected'
-
-const SHAPES: ShapeKind[] = ['box', 'cylinder', 'sphere', 'irregular']
-
-function initialShapeForItem(item: LocalItem): ShapeKind {
-  if (item.shape && SHAPES.includes(item.shape)) return item.shape
-  return inferShapeFromDimensions({
-    lengthMm: item.lengthMm,
-    widthMm: item.widthMm,
-    heightMm: item.heightMm,
-    diameterMm: item.diameterMm,
-  })
-}
 
 type VariantOption = {
   key: string
@@ -80,12 +54,6 @@ type FormState = {
   pricePerUnit: string
   targetWarehouseId: string
   targetDivisionId: string
-  lengthMm: string
-  widthMm: string
-  heightMm: string
-  diameterMm: string
-  shape: ShapeKind
-  measureMethod: MeasureMethod
   notes: string
 }
 
@@ -95,20 +63,6 @@ function text(value: unknown) {
 
 function numberText(value: number | null | undefined) {
   return typeof value === 'number' && Number.isFinite(value) ? String(value) : ''
-}
-
-function numberOrNull(value: string) {
-  const parsed = Number(value.replace(',', '.'))
-  return value.trim() !== '' && Number.isFinite(parsed) ? parsed : null
-}
-
-function cmTextFromMm(value: number | null | undefined) {
-  return typeof value === 'number' && Number.isFinite(value) ? formatCm(value) : ''
-}
-
-function cmToMmOrNull(value: string) {
-  const cm = numberOrNull(value)
-  return cm === null ? null : cmToMm(cm)
 }
 
 function variantOptionsFor(
@@ -155,27 +109,6 @@ function variantOptionsFor(
   return [...byName.values()].sort((left, right) => left.name.localeCompare(right.name))
 }
 
-function latestMeasurements(rows: LocalMeasurement[]) {
-  const latest = new Map<DimensionKind, LocalMeasurement>()
-  for (const row of rows) {
-    if (row.stale) continue
-    if (!['length', 'width', 'height', 'diameter'].includes(row.kind)) continue
-    const kind = row.kind as DimensionKind
-    const current = latest.get(kind)
-    if (!current || row.updatedAt >= current.updatedAt) latest.set(kind, row)
-  }
-  return latest
-}
-
-function summarizeMeasurements(rows: LocalMeasurement[]) {
-  const badges: Partial<Record<DimensionKind, DimensionBadge>> = {}
-  for (const [kind, row] of latestMeasurements(rows)) {
-    if (row.correctedMm !== null) badges[kind] = 'corrected'
-    else if (row.measuredMm !== null) badges[kind] = 'photo'
-  }
-  return badges
-}
-
 function initialForm(item: LocalItem, visit: LocalVisit, options: MasterOptions): FormState {
   const productMode: ProductMode = item.productId
     ? 'existing'
@@ -214,12 +147,6 @@ function initialForm(item: LocalItem, visit: LocalVisit, options: MasterOptions)
     pricePerUnit: item.pricePerUnit > 0 ? numberText(item.pricePerUnit) : '',
     targetWarehouseId: item.targetWarehouseId ?? visit.warehouseId ?? defaultWarehouse?.refId ?? '',
     targetDivisionId: item.targetDivisionId ?? visit.divisionId ?? defaultDivision?.refId ?? '',
-    lengthMm: cmTextFromMm(item.lengthMm),
-    widthMm: cmTextFromMm(item.widthMm),
-    heightMm: cmTextFromMm(item.heightMm),
-    diameterMm: cmTextFromMm(item.diameterMm),
-    shape: initialShapeForItem(item),
-    measureMethod: item.measureMethod === 'manual' ? 'manual' : 'photo',
     notes: item.notes ?? '',
   }
 }
@@ -236,10 +163,6 @@ function itemValidationIssues(current: FormState, options: MasterOptions) {
       pricePerUnit: current.pricePerUnit,
       targetWarehouseId: current.targetWarehouseId,
       targetDivisionId: current.targetDivisionId,
-      lengthMm: current.lengthMm,
-      widthMm: current.widthMm,
-      heightMm: current.heightMm,
-      diameterMm: current.diameterMm,
     },
     {
       hasWarehouseOptions: options.warehouse.length > 0,
@@ -270,7 +193,7 @@ export default function ItemEditor({
   item: LocalItem
   items: LocalItem[]
   options: MasterOptions
-  focus?: 'photos' | 'dimensions' | 'details'
+  focus?: 'photos' | 'details'
   onSaved: (item: LocalItem) => void
   onAddAnother: () => Promise<boolean> | boolean | void
   onDuplicated: (item: LocalItem) => void
@@ -285,15 +208,9 @@ export default function ItemEditor({
   const [saving, setSaving] = useState(false)
   const [savingAction, setSavingAction] = useState<'back' | 'add' | null>(null)
   const [laterOpen, setLaterOpen] = useState(false)
-  const [photoReady, setPhotoReady] = useState<boolean | null>(null)
   const [photoCount, setPhotoCount] = useState(0)
-  const [shape, setShape] = useState<ShapeKind>(() => initialShapeForItem(item))
-  const initialShape = useMemo(() => initialShapeForItem(item), [item])
-  const [measureOpen, setMeasureOpen] = useState(false)
-  const [staleMeasurements, setStaleMeasurements] = useState(0)
-  const [measurementBadges, setMeasurementBadges] = useState<
-    Partial<Record<DimensionKind, DimensionBadge>>
-  >({})
+  const [elapsedSeconds, setElapsedSeconds] = useState(0)
+  const [imageSearchBusy, setImageSearchBusy] = useState(false)
   const [duplicateOpen, setDuplicateOpen] = useState(false)
   const [duplicateChoice, setDuplicateChoice] = useState('')
   const [duplicateNewName, setDuplicateNewName] = useState('')
@@ -306,12 +223,11 @@ export default function ItemEditor({
   const timerRef = useRef<number | null>(null)
   const skipCleanupRef = useRef(false)
   const actionInFlightRef = useRef(false)
-  const autoMeasureRef = useRef(false)
+  const startedAtRef = useRef(0)
   const itemRef = useRef(item)
   const photoSectionRef = useRef<HTMLElement>(null)
-  const measureSectionRef = useRef<HTMLElement>(null)
   const laterSectionRef = useRef<HTMLDetailsElement>(null)
-  const relevantKinds = useMemo(() => kindsForShape(shape), [shape])
+  const imageInputRef = useRef<HTMLInputElement>(null)
   const variantOptions = useMemo(
     () => variantOptionsFor(form, items, options),
     [form, items, options]
@@ -336,10 +252,50 @@ export default function ItemEditor({
       })),
     [options.product]
   )
+  const selectedVariantOption = useMemo(
+    () =>
+      variantOptions.find(
+        (option) =>
+          (form.variantId && option.variantId === form.variantId) ||
+          (form.variantName && variantNameKey(option.name) === variantNameKey(form.variantName))
+      ),
+    [form.variantId, form.variantName, variantOptions]
+  )
+  const selectedVariantKey =
+    selectedVariantOption?.key ?? (form.variantName ? `name:${form.variantName}` : '')
+  const variantSelectOptions = useMemo(() => {
+    const rows = variantOptions.map((option) => ({
+      value: option.key,
+      label: `${option.name}${option.code ? ` (${option.code})` : ''}`,
+      description: option.variantId ? 'Varian tersimpan' : 'Varian lokal',
+    }))
+    if (
+      form.variantName &&
+      !variantOptions.some(
+        (option) => variantNameKey(option.name) === variantNameKey(form.variantName)
+      )
+    ) {
+      rows.push({
+        value: `name:${form.variantName}`,
+        label: `${form.variantName}${form.variantCode ? ` (${form.variantCode})` : ''}`,
+        description: 'Varian baru',
+      })
+    }
+    return rows
+  }, [form.variantCode, form.variantName, variantOptions])
 
   useEffect(() => {
     itemRef.current = item
   }, [item])
+
+  useEffect(() => {
+    startedAtRef.current = Date.now()
+    const timer = window.setInterval(() => {
+      if (!startedAtRef.current) return
+      setElapsedSeconds(Math.max(0, Math.floor((Date.now() - startedAtRef.current) / 1000)))
+    }, 1000)
+    return () => window.clearInterval(timer)
+  }, [item.id])
 
   useEffect(() => {
     if (!focus) return
@@ -347,12 +303,7 @@ export default function ItemEditor({
     const frame = window.setTimeout(() => {
       setLaterOpen(true)
       scrollFrame = window.setTimeout(() => {
-        const target =
-          focus === 'photos'
-            ? photoSectionRef.current
-            : focus === 'dimensions'
-              ? measureSectionRef.current
-              : laterSectionRef.current
+        const target = focus === 'photos' ? photoSectionRef.current : laterSectionRef.current
         target?.scrollIntoView({ behavior: 'smooth', block: 'start' })
       }, 80)
     }, 0)
@@ -396,86 +347,19 @@ export default function ItemEditor({
       pricePerUnit: Math.max(0, Number(current.pricePerUnit.replace(',', '.')) || 0),
       currency: visit.currency || 'IDR',
       notes: current.notes.trim() || null,
-      lengthMm: cmToMmOrNull(current.lengthMm),
-      widthMm: cmToMmOrNull(current.widthMm),
-      heightMm: cmToMmOrNull(current.heightMm),
-      diameterMm: cmToMmOrNull(current.diameterMm),
-      shape: current.shape,
-      measureMethod: current.measureMethod,
       targetWarehouseId: current.targetWarehouseId || null,
       targetDivisionId: current.targetDivisionId || null,
       version: base.version + 1,
       dirty: true,
       syncState: 'pending',
-      // eslint-disable-next-line react-hooks/purity -- timestamp dibuat saat aksi simpan
       updatedAt: Date.now(),
     }
-  }
-
-  const refreshMeasurements = useCallback(
-    async (shapeOverride?: ShapeKind) => {
-      const [rows, activeKey] = await Promise.all([
-        listMeasurementsForItem(item.id),
-        getActiveTargetKey(item.id),
-      ])
-      setStaleMeasurements(staleMeasurementKindCount(rows, shapeOverride ?? shape, activeKey))
-      setMeasurementBadges(summarizeMeasurements(activeSetRows(rows, activeKey)))
-    },
-    [item.id, shape]
-  )
-
-  /**
-   * Selisih antara angka item dan hasil foto dianggap koreksi manual. Nilai
-   * asli tetap tersimpan di measuredMm untuk audit; server menerima versi baru.
-   */
-  async function recordCorrections(next: LocalItem) {
-    const [rows, activeKey] = await Promise.all([
-      listMeasurementsForItem(item.id),
-      getActiveTargetKey(item.id),
-    ])
-    const scoped = activeSetRows(rows, activeKey)
-    let changed = false
-
-    for (const [kind, row] of latestMeasurements(scoped)) {
-      if (row.measuredMm === null) continue
-
-      const value =
-        kind === 'length'
-          ? next.lengthMm
-          : kind === 'width'
-            ? next.widthMm
-            : kind === 'height'
-              ? next.heightMm
-              : next.diameterMm
-      if (value === null || !Number.isFinite(value)) continue
-
-      const base = row.correctedMm ?? row.measuredMm
-      if (value === base) continue
-
-      const corrected = value === row.measuredMm ? null : value
-      if (corrected === row.correctedMm) continue
-
-      await saveMeasurement({
-        ...row,
-        correctedMm: corrected,
-        version: row.version + 1,
-        dirty: true,
-        syncState: 'pending',
-        syncError: null,
-        // eslint-disable-next-line react-hooks/purity -- timestamp dibuat saat aksi simpan
-        updatedAt: Date.now(),
-      })
-      changed = true
-    }
-
-    if (changed) await refreshMeasurements()
   }
 
   async function persist(current: FormState) {
     const next = buildItem(current)
     await saveItem(next)
     await touchVisit(visit.id)
-    await recordCorrections(next)
     itemRef.current = next
     savedFormRef.current = current
     return next
@@ -511,87 +395,9 @@ export default function ItemEditor({
     })
   }
 
-  const handlePhotosChanged = useCallback(
-    (count: number, ready?: boolean, nextShape?: ShapeKind) => {
-      setPhotoCount(count)
-      if (typeof ready === 'boolean') {
-        setPhotoReady(ready)
-        if (!ready) autoMeasureRef.current = false
-      }
-      if (nextShape) {
-        setShape(nextShape)
-        if (nextShape !== formRef.current.shape) {
-          const next = { ...formRef.current, shape: nextShape }
-          formRef.current = next
-          setForm(next)
-          schedule(next)
-        }
-      }
-      void refreshMeasurements(nextShape)
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- schedule stabil selama editor terbuka
-    [refreshMeasurements]
-  )
-
-  const handlePhotoCaptured = useCallback(
-    (readyForMeasure: boolean) => {
-      if (formRef.current.measureMethod === 'manual') return
-      if (!readyForMeasure || autoMeasureRef.current) return
-      autoMeasureRef.current = true
-      const current = formRef.current
-      const hasAny = [current.lengthMm, current.widthMm, current.heightMm, current.diameterMm].some(
-        (value) => value.trim() !== ''
-      )
-      if (hasAny) return
-      setNotice('Foto lengkap. Silakan ukur barang dari foto.')
-      setMeasureOpen(true)
-    },
-    [setNotice]
-  )
-
-  function dimensionBadge(kind: DimensionKind) {
-    const badge = measurementBadges[kind]
-    if (!badge) return null
-    return (
-      <span className={`measure-badge is-${badge}`}>
-        {badge === 'corrected' ? 'Dikoreksi' : 'Dari foto (±)'}
-      </span>
-    )
-  }
-
-  useEffect(() => {
-    let active = true
-    Promise.all([listMeasurementsForItem(item.id), getActiveTargetKey(item.id)])
-      .then(([rows, activeKey]) => {
-        if (!active) return
-        setStaleMeasurements(staleMeasurementKindCount(rows, shape, activeKey))
-        setMeasurementBadges(summarizeMeasurements(activeSetRows(rows, activeKey)))
-      })
-      .catch(() => undefined)
-    return () => {
-      active = false
-    }
-  }, [item.id, shape])
-
-  async function applyMeasuredDimensions(patch: MeasureApplyPatch) {
-    const current = formRef.current
-    const next: FormState = {
-      ...current,
-      lengthMm: patch.lengthMm !== undefined ? formatCm(patch.lengthMm) : current.lengthMm,
-      widthMm: patch.widthMm !== undefined ? formatCm(patch.widthMm) : current.widthMm,
-      heightMm: patch.heightMm !== undefined ? formatCm(patch.heightMm) : current.heightMm,
-      diameterMm: patch.diameterMm !== undefined ? formatCm(patch.diameterMm) : current.diameterMm,
-    }
-    setForm(next)
-    formRef.current = next
-    cancelScheduledSave()
-    await persist(next).catch(() => setError('Dimensi dari foto gagal disimpan.'))
-  }
-
-  function closeMeasure() {
-    setMeasureOpen(false)
-    refreshMeasurements().catch(() => undefined)
-  }
+  const handlePhotosChanged = useCallback((count: number) => {
+    setPhotoCount(count)
+  }, [])
 
   useEffect(() => {
     return () => {
@@ -652,6 +458,116 @@ export default function ItemEditor({
       setDuplicateError(null)
     }
     schedule(next)
+  }
+
+  function createNewProduct(query: string) {
+    const current = formRef.current
+    const next: FormState = {
+      ...current,
+      productMode: 'new',
+      productRef:
+        current.productMode === 'new' && current.productRef
+          ? current.productRef
+          : crypto.randomUUID(),
+      productId: '',
+      name: query.trim(),
+      code: '',
+      tradeName: '',
+      description: '',
+      categoryId: '',
+      typeId: '',
+      typeName: '',
+      unit: '',
+      variantId: '',
+      variantName: '',
+      variantCode: '',
+    }
+    formRef.current = next
+    setForm(next)
+    setDuplicateOpen(false)
+    setDuplicateError(null)
+    schedule(next)
+  }
+
+  function chooseVariant(key: string) {
+    const current = formRef.current
+    const option = variantOptions.find((row) => row.key === key)
+    const next: FormState = option
+      ? {
+          ...current,
+          variantId: option.variantId ?? '',
+          variantName: option.name,
+          variantCode: option.code ?? '',
+        }
+      : {
+          ...current,
+          variantId: '',
+          variantName: '',
+          variantCode: '',
+        }
+    formRef.current = next
+    setForm(next)
+    schedule(next)
+  }
+
+  function createVariant(query: string) {
+    const current = formRef.current
+    const next: FormState = {
+      ...current,
+      variantId: '',
+      variantName: query.trim(),
+      variantCode: '',
+    }
+    formRef.current = next
+    setForm(next)
+    schedule(next)
+  }
+
+  async function handleProductImageSearch(file: File | undefined) {
+    if (!file) return
+    setImageSearchBusy(true)
+    setError(null)
+    setNotice(null)
+    try {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        throw new Error('Pencarian produk dari foto membutuhkan koneksi internet.')
+      }
+      if (!file.type.startsWith('image/')) {
+        throw new Error('File pencarian harus berupa gambar.')
+      }
+      const compressed = await compressImage(file)
+      const result = await searchProductsByImage(compressed.blob)
+      const match = result.matches[0]
+      if (!match) {
+        setNotice('Tidak ada produk yang mirip dengan foto tersebut.')
+        return
+      }
+      const exists = options.product.some((row) => row.refId === match.productId)
+      if (exists) {
+        chooseProduct(match.productId)
+      } else {
+        const current = formRef.current
+        const next: FormState = {
+          ...current,
+          productMode: 'existing',
+          productId: match.productId,
+          name: match.name,
+          code: match.code ?? '',
+          variantId: '',
+          variantName: '',
+          variantCode: '',
+        }
+        formRef.current = next
+        setForm(next)
+        schedule(next)
+      }
+      setNotice(`Produk ditemukan dari foto: ${match.name}${match.code ? ` (${match.code})` : ''}.`)
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Pencarian produk dari foto gagal.')
+    } finally {
+      setImageSearchBusy(false)
+      if (imageInputRef.current) imageInputRef.current.value = ''
+    }
   }
 
   function openDuplicate() {
@@ -817,13 +733,16 @@ export default function ItemEditor({
       !itemRef.current.pricePerUnit &&
       itemRef.current.syncState !== 'synced'
     try {
+      const elapsedAtSave = startedAtRef.current
+        ? Math.max(0, Math.floor((Date.now() - startedAtRef.current) / 1000))
+        : elapsedSeconds
       const next = await persist(current)
       await recordAudit({
         ownerId: visit.ownerId,
         visitId: visit.id,
         entityId: next.id,
         type: createdBefore ? 'item_created' : 'item_updated',
-        summary: `${itemDisplayName(next.name, next.variantName)} disimpan.`,
+        summary: `${itemDisplayName(next.name, next.variantName)} disimpan (${formatItemElapsed(elapsedAtSave)} · ${itemSlaStatusLabel(elapsedAtSave)}).`,
       })
       if (action === 'back') {
         setNotice('Barang tersimpan di perangkat.')
@@ -875,37 +794,14 @@ export default function ItemEditor({
   }
 
   const photoCountLabel = form.productMode === 'new' ? 'Produk baru' : 'Produk terdaftar'
-  const dimensionText: Record<DimensionKind, string> = {
-    length: form.lengthMm,
-    width: form.widthMm,
-    height: form.heightMm,
-    diameter: form.diameterMm,
-  }
-  function updateDimension(kind: DimensionKind, value: string) {
-    if (kind === 'length') update('lengthMm', value)
-    else if (kind === 'width') update('widthMm', value)
-    else if (kind === 'height') update('heightMm', value)
-    else update('diameterMm', value)
-  }
-
-  function chooseMeasureMethod(method: MeasureMethod) {
-    update('measureMethod', method)
-    if (method === 'manual') {
-      autoMeasureRef.current = false
-      setStaleMeasurements(0)
-    } else {
-      void refreshMeasurements()
-    }
-  }
-  const filledDimensionCount = relevantKinds.filter(
-    (kind) => dimensionText[kind].trim() !== ''
-  ).length
+  const slaState = itemSlaState(elapsedSeconds)
+  const slaLabel = itemSlaStatusLabel(elapsedSeconds)
+  const elapsedLabel = formatItemElapsed(elapsedSeconds)
   const productDone =
     form.productMode === 'existing' ? Boolean(form.productId) : Boolean(form.name.trim())
   const priceNumber = Number(form.pricePerUnit.replace(',', '.'))
   const priceDone =
     form.pricePerUnit.trim() !== '' && Number.isFinite(priceNumber) && priceNumber >= 0
-  const dimensionList = relevantKinds.map(dimensionLabel).join(', ')
   const productTitle =
     form.name.trim() ||
     options.product.find((row) => row.refId === form.productId)?.name ||
@@ -922,6 +818,14 @@ export default function ItemEditor({
 
       <div className="field-step-banner">Langkah 2 dari 3 · Isi barang yang perlu</div>
 
+      <div className={`item-sla is-${slaState}`} data-sla-state={slaState} role="status">
+        <span className="item-sla__target">
+          <Timer size={14} aria-hidden="true" /> Target SLA 30–60 dtk/SKU
+        </span>
+        <strong>{elapsedLabel}</strong>
+        <span className="item-sla__status">{slaLabel}</span>
+      </div>
+
       <ol className="item-progress" aria-label="Progres barang">
         <li className={productDone ? 'is-done' : undefined}>Produk</li>
         <li className={priceDone ? 'is-done' : undefined}>Harga</li>
@@ -930,7 +834,10 @@ export default function ItemEditor({
 
       {formError && <InlineNotice tone="error">{formError}</InlineNotice>}
 
-      <Section title="Produk" hint="Pilih produk yang sudah ada atau ketik produk baru.">
+      <Section
+        title="Produk"
+        hint="Cari lalu pilih produk/SKU terdaftar, atau tambah produk baru dari pencarian."
+      >
         <Field label="Pilih atau buat produk" wide as="div">
           <div className="field-choice-row">
             <button
@@ -951,17 +858,44 @@ export default function ItemEditor({
         </Field>
 
         {form.productMode === 'existing' ? (
-          <Field label="Produk" required wide error={fieldErrors.productId}>
-            <SearchSelect
-              value={form.productId}
-              options={productOptions}
-              onChange={chooseProduct}
-              placeholder="Cari atau pilih produk…"
-              searchPlaceholder="Cari nama, kode SKU, atau trade name…"
-              ariaLabel="Cari produk"
-              emptyText="Produk tidak ditemukan"
-            />
-          </Field>
+          <>
+            <Field label="Produk" required wide error={fieldErrors.productId}>
+              <SearchSelect
+                value={form.productId}
+                options={productOptions}
+                onChange={chooseProduct}
+                placeholder="Cari atau pilih produk…"
+                searchPlaceholder="Cari nama, kode SKU, atau trade name…"
+                ariaLabel="Cari produk"
+                emptyText="Produk tidak ditemukan — ketik untuk menambah produk baru"
+                createLabel={(query) => `+ Tambah produk/SKU baru “${query}”`}
+                onCreate={createNewProduct}
+              />
+            </Field>
+            <div className="item-image-search">
+              <button
+                type="button"
+                className="field-button"
+                onClick={() => imageInputRef.current?.click()}
+                disabled={imageSearchBusy || saving}
+              >
+                <Camera size={15} />
+                {imageSearchBusy ? 'Mencari produk…' : 'Cari produk dari foto'}
+              </button>
+              <input
+                ref={imageInputRef}
+                className="field-hidden-input"
+                type="file"
+                accept="image/*"
+                capture="environment"
+                onChange={(event) => void handleProductImageSearch(event.target.files?.[0])}
+              />
+              <p className="field-note">
+                Butuh koneksi internet. Foto dicocokkan dengan gambar produk yang tersimpan di
+                sistem.
+              </p>
+            </div>
+          </>
         ) : (
           <Field label="Nama produk" required wide error={fieldErrors.name}>
             <input
@@ -977,11 +911,43 @@ export default function ItemEditor({
             Cukup nama produk. Kode, kategori, tipe, satuan, dan deskripsi ada di “Lengkapi nanti”.
           </p>
         )}
+        {(form.productId || form.name.trim()) && (
+          <>
+            <Field
+              label="Varian warna/atribut (opsional)"
+              hint="Satu produk = satu SKU. Warna atau atribut lain disimpan sebagai varian pada produk yang sama."
+              wide
+            >
+              <SearchSelect
+                value={selectedVariantKey}
+                options={variantSelectOptions}
+                onChange={chooseVariant}
+                placeholder="Cari atau pilih varian…"
+                searchPlaceholder="Cari nama/kode varian atau tambah varian baru…"
+                ariaLabel="Pilih varian produk"
+                emptyText="Varian belum ada — ketik untuk menambah varian baru"
+                clearable
+                createLabel={(query) => `+ Tambah varian baru “${query}”`}
+                onCreate={createVariant}
+              />
+            </Field>
+            {form.variantName && (
+              <Field label="Kode varian (opsional)">
+                <input
+                  className="field-input"
+                  value={form.variantCode}
+                  onChange={(event) => update('variantCode', event.target.value)}
+                  placeholder="Contoh: MERAH-1"
+                />
+              </Field>
+            )}
+          </>
+        )}
         {form.variantName && (
           <p className="field-note">
             Varian barang ini: <strong>{form.variantName}</strong>
-            {form.variantCode ? ` (${form.variantCode})` : ''}. Untuk varian lain, gunakan Duplikat
-            sebagai varian lain.
+            {form.variantCode ? ` (${form.variantCode})` : ''}. Untuk varian lain dengan foto
+            sendiri, gunakan Duplikat sebagai varian lain.
           </p>
         )}
       </Section>
@@ -1031,12 +997,10 @@ export default function ItemEditor({
         <summary className="field-later__summary">
           <span>
             <strong>Lengkapi nanti</strong>
-            <small>Foto, ukuran, detail produk, catatan (opsional)</small>
+            <small>Foto, detail produk, catatan (opsional)</small>
           </span>
           <span className="field-later__state">
-            {photoCount > 0 || filledDimensionCount > 0
-              ? `${photoCount} foto · ukuran ${filledDimensionCount}/${relevantKinds.length}`
-              : 'Semua opsional'}
+            {photoCount > 0 ? `${photoCount} foto` : 'Semua opsional'}
           </span>
         </summary>
 
@@ -1046,96 +1010,10 @@ export default function ItemEditor({
               itemId={item.id}
               visitId={visit.id}
               ownerId={visit.ownerId}
-              measureMethod={form.measureMethod}
-              initialShape={initialShape}
               onPhotosChanged={handlePhotosChanged}
-              onPhotoCaptured={handlePhotoCaptured}
               setError={setError}
               setNotice={setNotice}
             />
-          </section>
-
-          <section className="field-form__section item-measure-section" ref={measureSectionRef}>
-            <div className="field-form__section-head">
-              <h3>Ukuran (cm)</h3>
-              <p>
-                Opsional: isi {dimensionList} manual, atau ukur dari foto. Pengukuran gudang dapat
-                dilakukan nanti.
-              </p>
-            </div>
-            <div className="field-form__grid">
-              <div className="item-measure-mode">
-                <span className="field-label">Metode pengukuran</span>
-                <div className="field-choice-row" role="group" aria-label="Metode pengukuran">
-                  <button
-                    type="button"
-                    className={`field-choice${form.measureMethod === 'photo' ? ' is-active' : ''}`}
-                    onClick={() => chooseMeasureMethod('photo')}
-                  >
-                    Foto berkartu
-                  </button>
-                  <button
-                    type="button"
-                    className={`field-choice${form.measureMethod === 'manual' ? ' is-active' : ''}`}
-                    onClick={() => chooseMeasureMethod('manual')}
-                  >
-                    Manual (penggaris)
-                  </button>
-                </div>
-                <p className="field-note">
-                  {form.measureMethod === 'manual'
-                    ? 'Isi angka dimensi manual bila diperlukan; foto ukur tidak wajib.'
-                    : 'Sistem menghitung ukuran dari foto berkartu acuan; angka tetap bisa dikoreksi manual.'}
-                </p>
-              </div>
-
-              <div className="item-measure-cta">
-                <button
-                  type="button"
-                  className="field-button field-button--primary"
-                  onClick={() => setMeasureOpen(true)}
-                  disabled={!photoReady || saving}
-                >
-                  <Ruler size={16} /> Ukur dari foto
-                </button>
-                <p className="field-note">
-                  {form.measureMethod === 'manual'
-                    ? 'Mode manual: isi angka di bawah. Ukur dari foto tetap opsional bila foto tersedia.'
-                    : !photoReady
-                      ? 'Ambil minimal satu foto untuk mulai mengukur dari foto. Angka dimensi tetap bisa diisi manual kapan saja.'
-                      : 'Semua sisi bisa diukur dalam satu layar; hasil langsung mengisi kolom di bawah.'}
-                </p>
-              </div>
-
-              {form.measureMethod !== 'manual' && staleMeasurements > 0 && (
-                <InlineNotice tone="error">
-                  Foto diambil ulang sejak pengukuran terakhir. Ukur ulang agar dimensi sesuai foto.
-                </InlineNotice>
-              )}
-
-              <div
-                className={`item-dimension-grid${relevantKinds.length === 1 ? ' is-single' : ''}`}
-              >
-                {relevantKinds.map((kind) => (
-                  <Field
-                    key={kind}
-                    label={`${dimensionLabel(kind)} (cm)`}
-                    labelExtra={dimensionBadge(kind)}
-                    error={fieldErrors[`${kind}Mm`]}
-                  >
-                    <input
-                      className="field-input"
-                      type="number"
-                      min="0"
-                      step="0.1"
-                      inputMode="decimal"
-                      value={dimensionText[kind]}
-                      onChange={(event) => updateDimension(kind, event.target.value)}
-                    />
-                  </Field>
-                ))}
-              </div>
-            </div>
           </section>
 
           {form.productMode === 'new' && (
@@ -1226,8 +1104,8 @@ export default function ItemEditor({
           <div className="field-form__section-head">
             <h3>Duplikat sebagai varian lain</h3>
             <p>
-              Produk, harga, qty, catatan, dan ukuran disalin sebagai nilai awal. Foto dan bukti
-              ukur varian lama tidak disalin.
+              Produk, harga, qty, dan catatan disalin sebagai nilai awal. Foto varian lama tidak
+              disalin; ambil foto baru untuk varian ini.
             </p>
           </div>
           <div className="field-form__grid">
@@ -1346,15 +1224,6 @@ export default function ItemEditor({
         </button>
       </div>
 
-      {measureOpen && (
-        <MeasureScreen
-          item={item}
-          visit={visit}
-          onApply={applyMeasuredDimensions}
-          onClose={closeMeasure}
-          setNotice={setNotice}
-        />
-      )}
       {confirmDialog}
     </div>
   )

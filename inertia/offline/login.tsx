@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { LogIn, Wifi, WifiOff } from 'lucide-react'
-import logoMark from '~/assets/brand/logo-mark.png'
+import logoMark from '~/assets/brand/logo-mark.png?inline'
 import { BootstrapError, mobileLogin } from './api'
 import { writeDeviceName, writeToken } from './runtime'
 import type { BootstrapUser } from './types'

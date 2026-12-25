@@ -1,10 +1,10 @@
 export const PHOTO_SIDES = [
-  { id: 'top', label: 'Atas' },
-  { id: 'bottom', label: 'Bawah' },
-  { id: 'left', label: 'Kiri' },
-  { id: 'right', label: 'Kanan' },
   { id: 'front', label: 'Depan' },
   { id: 'back', label: 'Belakang' },
+  { id: 'right', label: 'Kanan' },
+  { id: 'left', label: 'Kiri' },
+  { id: 'top', label: 'Atas' },
+  { id: 'bottom', label: 'Bawah' },
   { id: 'ruler', label: 'Dengan penggaris' },
 ] as const
 

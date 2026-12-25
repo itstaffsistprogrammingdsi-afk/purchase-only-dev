@@ -6,9 +6,7 @@ import {
   useState,
   type CSSProperties,
 } from 'react'
-import { AlertTriangle, Camera, CheckCircle2, Image as ImageIcon, RefreshCw, X } from 'lucide-react'
-import { detectCardQuad } from '@shared/measure/card_detection'
-import { assessCardQuadPlacement, type PlacementCheck } from '@shared/measure/placement'
+import { Camera, Image as ImageIcon, RefreshCw, X } from 'lucide-react'
 import { assessImageQuality, type ImageQuality } from '@shared/measure/quality'
 import { MAX_PHOTO_DIMENSION, PHOTO_JPEG_QUALITY } from './photos'
 import { useDialogFocus } from './dialog_focus'
@@ -21,24 +19,6 @@ export type CapturedImage = {
   height: number
   size: number
 }
-
-type LiveCardCheck = {
-  state: 'searching' | 'pass' | 'warn' | 'fail'
-  corners: { x: number; y: number }[] | null
-  frameWidth: number
-  frameHeight: number
-  checks: PlacementCheck[]
-}
-
-const LIVE_CARD_INITIAL: LiveCardCheck = {
-  state: 'searching',
-  corners: null,
-  frameWidth: 0,
-  frameHeight: 0,
-  checks: [],
-}
-
-const CAMERA_CARD_ASPECT = 85.6 / 53.98
 
 type CameraResizeMode = 'none' | 'crop-and-scale'
 type CameraVideoConstraints = MediaTrackConstraints & {
@@ -131,23 +111,23 @@ function cameraErrorMessage(caught: unknown) {
 
 export default function CameraCapture({
   sideLabel,
-  mode = 'measurement',
+  mode = 'photo',
   onCapture,
   onFallback,
   onClose,
 }: {
   sideLabel: string
-  mode?: 'measurement' | 'documentation'
+  mode?: 'photo' | 'documentation'
   onCapture: (image: CapturedImage) => void
   onFallback: () => void
   onClose: () => void
 }) {
   const documentation = mode === 'documentation'
+  const sideKey = sideLabel.trim().toLowerCase()
   const [status, setStatus] = useState<CameraStatus>('starting')
   const [error, setError] = useState<string | null>(null)
   const [captured, setCaptured] = useState<CapturedPhoto | null>(null)
   const [capturing, setCapturing] = useState(false)
-  const [liveCard, setLiveCard] = useState<LiveCardCheck>(LIVE_CARD_INITIAL)
   const [frameAspect, setFrameAspect] = useState(3 / 4)
   const [stageBox, setStageBox] = useState({ width: 0, height: 0 })
   const [guideInsets, setGuideInsets] = useState({ top: 10, bottom: 10 })
@@ -269,7 +249,6 @@ export default function CameraCapture({
     stopStream()
     releasePreview()
     setCaptured(null)
-    setLiveCard(LIVE_CARD_INITIAL)
     setError(null)
     setStatus('starting')
 
@@ -319,100 +298,6 @@ export default function CameraCapture({
   useEffect(() => {
     return () => releasePreview()
   }, [releasePreview])
-
-  useEffect(() => {
-    if (status !== 'ready' || documentation) return
-    let cancelled = false
-    let timer: number | undefined
-    const canvas = document.createElement('canvas')
-
-    const inspectFrame = () => {
-      if (cancelled) return
-      if (captureBusyRef.current) {
-        timer = window.setTimeout(inspectFrame, 200)
-        return
-      }
-      const video = videoRef.current
-      if (!video || video.readyState < 2 || !video.videoWidth || !video.videoHeight) {
-        timer = window.setTimeout(inspectFrame, 350)
-        return
-      }
-      try {
-        const maxSide = 640
-        const scale = Math.min(1, maxSide / Math.max(video.videoWidth, video.videoHeight))
-        const width = Math.max(24, Math.round(video.videoWidth * scale))
-        const height = Math.max(24, Math.round(video.videoHeight * scale))
-        canvas.width = width
-        canvas.height = height
-        const context = canvas.getContext('2d', { willReadFrequently: true })
-        if (!context) return
-        context.drawImage(video, 0, 0, width, height)
-        const image = context.getImageData(0, 0, width, height)
-        const detected = detectCardQuad({
-          data: image.data,
-          width,
-          height,
-          channels: 4,
-          cardAspect: CAMERA_CARD_ASPECT,
-          skipQuality: true,
-        })
-        if (cancelled) return
-        if (!detected) {
-          setLiveCard({
-            state: 'searching',
-            corners: null,
-            frameWidth: width,
-            frameHeight: height,
-            checks: [],
-          })
-        } else {
-          const placement = assessCardQuadPlacement({
-            corners: detected.corners,
-            cardAspect: CAMERA_CARD_ASPECT,
-            imageSize: { width, height },
-            pixels: { data: image.data, width, height, channels: 4 },
-          })
-          const failed = placement.blocking
-          const warned = placement.checks.some((check) => check.status === 'warn')
-          setLiveCard({
-            state: failed ? 'fail' : warned ? 'warn' : 'pass',
-            corners: detected.corners,
-            frameWidth: width,
-            frameHeight: height,
-            checks: placement.checks,
-          })
-        }
-      } catch {
-        // Pratinjau langsung tidak boleh menghentikan kamera.
-      }
-      if (!cancelled) timer = window.setTimeout(inspectFrame, 650)
-    }
-
-    timer = window.setTimeout(inspectFrame, 250)
-    return () => {
-      cancelled = true
-      if (timer !== undefined) window.clearTimeout(timer)
-    }
-  }, [status, documentation])
-
-  const liveFail = liveCard.checks.find((check) => check.status === 'fail')
-  const liveWarn = liveCard.checks.find((check) => check.status === 'warn')
-  const liveTitle =
-    liveCard.state === 'pass'
-      ? 'Kartu siap difoto'
-      : liveCard.state === 'warn'
-        ? 'Kartu terdeteksi, periksa posisi'
-        : liveCard.state === 'fail'
-          ? 'Posisi kartu belum siap'
-          : 'Mencari kartu acuan…'
-  const liveDetail =
-    liveCard.state === 'pass'
-      ? 'Kartu utuh, lurus, dan jelas. Pastikan kartu sejajar dengan sisi barang dan sama jauh dari kamera (boleh mendatar atau tegak).'
-      : liveCard.state === 'warn'
-        ? (liveWarn?.detail ?? 'Ada peringatan kecil; perbaiki bila bisa sebelum memotret.')
-        : liveCard.state === 'fail'
-          ? (liveFail?.detail ?? 'Perbaiki posisi kartu terlebih dahulu agar hasil ukur akurat.')
-          : 'Kartu boleh di sebelah barang. Dekatkan kartu ke kamera; pastikan terlihat utuh, terang, dan tidak terpotong.'
 
   function close() {
     captureAttempt.current += 1
@@ -530,8 +415,11 @@ export default function CameraCapture({
     '--camera-guide-top': `${guideInsets.top}px`,
     '--camera-guide-bottom': `${guideInsets.bottom}px`,
   }
-  const compactGuide =
-    stageBox.height > 0 && stageBox.height - guideInsets.top - guideInsets.bottom < 250
+  const guideHint = documentation
+    ? 'Foto bersih tanpa kartu acuan. Pastikan barang terlihat jelas, terang, dan tidak terpotong agar bisa dipakai untuk promosi atau laporan.'
+    : sideKey.includes('penggaris')
+      ? 'Letakkan penggaris di samping barang agar skala terlihat. Foto bersifat opsional; pengukuran resmi dilakukan di gudang.'
+      : 'Pastikan barang terlihat jelas, terang, dan tidak terpotong. Foto bersifat opsional dan tidak ada format yang wajib.'
 
   return (
     <div
@@ -545,7 +433,7 @@ export default function CameraCapture({
       <header ref={headRef} className="camera-modal__head">
         <div className="camera-modal__title">
           <span className="field-eyebrow">
-            {documentation ? 'Kamera dokumentasi' : 'Kamera dalam aplikasi'}
+            {documentation ? 'Kamera dokumentasi' : 'Kamera foto'}
           </span>
           <strong>{documentation ? 'Foto dokumentasi' : `Foto ${sideLabel}`}</strong>
         </div>
@@ -568,7 +456,7 @@ export default function CameraCapture({
             muted
             autoPlay
           />
-          {status === 'ready' && !documentation && (
+          {status === 'ready' && (
             <svg
               className="camera-grid"
               viewBox="0 0 100 100"
@@ -581,66 +469,12 @@ export default function CameraCapture({
               <line x1="0" y1="66.667" x2="100" y2="66.667" />
             </svg>
           )}
-          {status === 'ready' &&
-            !documentation &&
-            liveCard.corners &&
-            liveCard.frameWidth > 0 &&
-            liveCard.frameHeight > 0 && (
-              <svg
-                className={`camera-card-overlay is-${liveCard.state}`}
-                viewBox={`0 0 ${liveCard.frameWidth} ${liveCard.frameHeight}`}
-                preserveAspectRatio="xMidYMid meet"
-                aria-hidden="true"
-              >
-                <polygon
-                  points={liveCard.corners
-                    .map(
-                      (point) =>
-                        `${point.x * liveCard.frameWidth},${point.y * liveCard.frameHeight}`
-                    )
-                    .join(' ')}
-                />
-              </svg>
-            )}
-          {status === 'ready' && documentation && (
-            <div className="camera-guide is-documentation">
+          {status === 'ready' && (
+            <div className={`camera-guide${documentation ? ' is-documentation' : ''}`}>
               <div className="camera-guide__object">
-                <span>Area foto dokumentasi</span>
+                <span>{documentation ? 'Area foto dokumentasi' : `Area foto ${sideLabel}`}</span>
               </div>
-              <p className="camera-guide__hint">
-                Foto bersih tanpa kartu acuan. Pastikan barang terlihat jelas, terang, dan tidak
-                terpotong agar bisa dipakai untuk promosi atau laporan.
-              </p>
-            </div>
-          )}
-          {status === 'ready' && !documentation && (
-            <div className={`camera-guide${compactGuide ? ' is-compact' : ''}`}>
-              <div className="camera-guide__object">
-                <span>Area barang yang diukur</span>
-              </div>
-              <div
-                className={`camera-live-check is-${liveCard.state}`}
-                role="status"
-                aria-live="polite"
-              >
-                {liveCard.state === 'pass' ? (
-                  <CheckCircle2 size={17} aria-hidden="true" />
-                ) : liveCard.state === 'warn' || liveCard.state === 'fail' ? (
-                  <AlertTriangle size={17} aria-hidden="true" />
-                ) : (
-                  <span className="camera-live-check__spinner" aria-hidden="true" />
-                )}
-                <div>
-                  <strong>{liveTitle}</strong>
-                  <span>{liveDetail}</span>
-                </div>
-              </div>
-              <p className="camera-guide__hint">
-                Letakkan kartu acuan <strong>sejajar/sebidang</strong> dengan sisi barang yang
-                diukur. Kartu boleh mendatar atau dipegang tegak asal sejajar dan sama jauh dari
-                kamera. Jangan taruh kartu di depan atau di belakang barang; kartu dideteksi
-                otomatis.
-              </p>
+              <p className="camera-guide__hint">{guideHint}</p>
             </div>
           )}
           {captured && status === 'review' && (

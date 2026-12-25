@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Camera, Check, Pencil, Plus, RefreshCw, ShieldCheck, Trash2 } from 'lucide-react'
 import { itemDisplayName } from '@shared/item_variant'
-import { formatCm } from '@shared/measure/units'
-import { shapeLabels } from '@shared/measure/shapes'
 import type { DuplicateMatch } from '@shared/purchase_duplicate'
 import AuditTimeline from './audit_timeline'
 import { useConfirmDialog } from './confirm_dialog'
@@ -11,7 +9,6 @@ import type { SyncJobStatus } from './store'
 import {
   assessVisitCompleteness,
   issueSummary,
-  setPhotoGroupException,
   type CompletenessIssue,
   type ItemFocus,
   type VisitCompleteness,
@@ -21,21 +18,6 @@ import { sideLabel } from './photos'
 import { webUrl } from './runtime'
 import { listPhotosForItems, type LocalItem, type LocalVisit } from './store'
 import { ScreenHeader, formatDateTime, formatMoney } from './ui'
-
-function dimensionsLabel(item: LocalItem) {
-  if (item.diameterMm) return `⌀ ${formatCm(item.diameterMm)} cm`
-  const parts = [item.lengthMm, item.widthMm, item.heightMm]
-    .filter((value): value is number => typeof value === 'number' && value > 0)
-    .map((value) => formatCm(value))
-  return parts.length > 0 ? `${parts.join(' × ')} cm` : 'Dimensi belum diisi'
-}
-
-function dimensionsComplete(item: LocalItem) {
-  if (typeof item.diameterMm === 'number' && item.diameterMm > 0) return true
-  return [item.lengthMm, item.widthMm, item.heightMm].every(
-    (value) => typeof value === 'number' && value > 0
-  )
-}
 
 export default function VisitDetail({
   visit,
@@ -219,23 +201,6 @@ export default function VisitDetail({
     }
   }
 
-  async function markContinueWithoutPhoto(issue: CompletenessIssue) {
-    if (!issue.itemId || !issue.group) return
-    const itemId = issue.itemId
-    const group = issue.group
-    confirm({
-      title: 'Lanjut tanpa foto?',
-      description:
-        'Status barang tetap “Perlu foto”; dimensi tetap harus diisi manual. Tindakan ini bisa diubah lagi dari daftar kekurangan.',
-      confirmLabel: 'Lanjut tanpa foto',
-      onConfirm: async () => {
-        await setPhotoGroupException(itemId, group, true)
-        setNotice('Ditandai lanjut tanpa foto. Status barang tetap “Perlu foto”.')
-        await refreshAssessment()
-      },
-    })
-  }
-
   function runIssueAction(issue: CompletenessIssue) {
     if (issue.action.type === 'editVisit') {
       onEditVisit()
@@ -257,8 +222,6 @@ export default function VisitDetail({
     if (issue.action.type === 'addItem') return 'Tambah barang'
     if (issue.action.type === 'backup') return 'Salin ke Galeri'
     if (issue.kind === 'photos') return 'Buka foto'
-    if (issue.kind === 'stale') return 'Ukur ulang / perbaiki'
-    if (issue.kind === 'dimensions') return 'Isi ukuran'
     return 'Lengkapi'
   }
 
@@ -385,22 +348,6 @@ export default function VisitDetail({
                     const result = assessment?.items[item.id]
                     const photoCount = result?.photos.length ?? 0
                     const documentationCount = result?.documentationPhotos.length ?? 0
-                    const status = result?.completeness.status
-                    const badge =
-                      status === 'needs_remeasure'
-                        ? 'Perlu ukur ulang'
-                        : status === 'needs_photo'
-                          ? result?.completeness.photoStatus === 'excepted'
-                            ? 'Perlu foto (dilewati)'
-                            : 'Perlu foto'
-                          : status === 'needs_dimensions'
-                            ? 'Dimensi kurang'
-                            : status === 'complete'
-                              ? 'Siap'
-                              : dimensionsComplete(item)
-                                ? 'Dimensi ok'
-                                : 'Dimensi kurang'
-                    const badgeReady = status === 'complete'
                     return (
                       <li key={item.id}>
                         <button
@@ -412,30 +359,16 @@ export default function VisitDetail({
                           <span className="field-item-card__main">
                             <strong>{itemDisplayName(item.name, item.variantName)}</strong>
                             <span>
-                              {item.qty} × {formatMoney(item.pricePerUnit, item.currency)} ·{' '}
-                              {dimensionsLabel(item)}
+                              {item.qty} × {formatMoney(item.pricePerUnit, item.currency)}
                             </span>
                             <span className="field-item-card__meta">
                               <Camera size={13} />
                               {photoCount} foto
                               {documentationCount > 0 && ` + ${documentationCount} dokumentasi`}
-                              {result && (
-                                <>
-                                  {' '}
-                                  · {shapeLabels[result.shape]}
-                                  {result.completeness.measureMethod === 'manual' && ' - manual'}
-                                  {result.completeness.missingPhotoGroups.length > 0 &&
-                                    ` · perlu ${result.completeness.missingPhotoGroups
-                                      .map((sides) =>
-                                        sides.map((side) => sideLabel(side)).join('/')
-                                      )
-                                      .join(', ')}`}
-                                </>
-                              )}
                             </span>
                           </span>
                           <span className="field-item-card__side">
-                            <span className={badgeReady ? 'field-ok' : 'field-warn'}>{badge}</span>
+                            <span className="field-ok">Siap</span>
                             {!readOnly && <Pencil size={16} />}
                           </span>
                         </button>
@@ -572,24 +505,10 @@ export default function VisitDetail({
                   >
                     {issueActionLabel(issue)}
                   </button>
-                  {issue.kind === 'photos' && issue.action.type === 'item' && (
-                    <button
-                      type="button"
-                      className="field-link-button"
-                      onClick={() => void markContinueWithoutPhoto(issue)}
-                    >
-                      Lanjut tanpa foto
-                    </button>
-                  )}
                 </div>
               </li>
             ))}
           </ul>
-          <p className="field-photo-hint">
-            Foto yang hilang adalah pekerjaan lapangan: setelah meninggalkan pemasok sisi itu
-            mungkin tidak bisa difoto lagi. Jika memilih lanjut tanpa foto, status barang tetap
-            “Perlu foto” dan dimensi harus diisi manual.
-          </p>
         </section>
       )}
 

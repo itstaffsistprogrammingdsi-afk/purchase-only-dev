@@ -135,6 +135,45 @@ export async function uploadPhoto<T>(
   return captureResponse<T>(response)
 }
 
+export type ProductImageSearchResult = {
+  provider: string | null
+  matches: {
+    productId: string
+    code: string | null
+    name: string
+    score: number
+    matchType: 'exact' | 'near' | 'visual'
+    source: 'product_image' | 'capture_photo'
+    imageId: string
+  }[]
+}
+
+export async function searchProductsByImage(blob: Blob): Promise<ProductImageSearchResult> {
+  const form = new FormData()
+  form.append('file', blob, 'cari-produk.jpg')
+  const url = NATIVE_APP
+    ? apiUrl('/api/mobile/products/image-search')
+    : apiUrl('/api/master/products/image-search')
+  const response = await fetch(url, {
+    ...requestInit('POST', { Accept: 'application/json' }),
+    body: form,
+  })
+
+  if (response.status === 401) throw new AuthExpiredError()
+
+  if (!response.ok) {
+    const payload = await response.json().catch(() => ({}))
+    throw new CaptureApiError(
+      payload.error ??
+        payload.message ??
+        `Pencarian produk dari foto gagal (status ${response.status})`,
+      response.status
+    )
+  }
+
+  return (await response.json()) as ProductImageSearchResult
+}
+
 export type CaptureSubmitBlocker = {
   type: string
   message: string

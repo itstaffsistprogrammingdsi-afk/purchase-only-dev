@@ -10,10 +10,10 @@ APK menyajikan asetnya dari origin lokal (`https://localhost`). Cookie sesi
 milik domain server tidak bisa dipakai lintas origin, dan service worker tidak
 relevan. Karena itu APK memakai bearer token:
 
-| Lingkungan | Auth | Base URL |
-| --- | --- | --- |
-| Web / PWA | Cookie sesi + `X-XSRF-TOKEN` | relatif (`/api/...`) |
-| APK | `Authorization: Bearer pot_...` | absolut (`VITE_API_BASE`) |
+| Lingkungan | Auth                            | Base URL                  |
+| ---------- | ------------------------------- | ------------------------- |
+| Web / PWA  | Cookie sesi + `X-XSRF-TOKEN`    | relatif (`/api/...`)      |
+| APK        | `Authorization: Bearer pot_...` | absolut (`VITE_API_BASE`) |
 
 Token dibuat lewat `POST /api/mobile/login`, disimpan di `localStorage`
 perangkat, berlaku 90 hari, dan bisa dicabut (`POST /api/mobile/logout`).
@@ -27,6 +27,7 @@ Semua di bawah prefix `/api/mobile` dan memakai guard `api`:
 - `GET /me`
 - `POST /logout`
 - `GET /capture/bootstrap`
+- `POST /products/image-search` (pencarian produk berdasarkan gambar saat online)
 - `PUT /capture/visits/:id`
 - `PUT /capture/items/:id`
 - `PUT /capture/items/:id/photos/:side`
@@ -82,7 +83,22 @@ APK debug cukup untuk uji lapangan (ditandatangani debug key). Untuk rilis:
 
 - Login pertama tetap butuh internet. APK menghilangkan unduhan shell, bukan
   verifikasi akun.
-- Master data tetap opsional: tanpa master, supplier/batch/produk diketik
-  manual dan tujuan dilengkapi saat online sebelum finalisasi.
+- **Sinkron master data wajib** sebelum mencatat pembelian; supplier/toko,
+  produk/SKU, gudang, dan satuan diunduh dari `GET /api/mobile/capture/bootstrap`.
+  Supplier/toko dan produk tetap bisa dicari, dipilih, atau ditambahkan dari
+  form (kandidat baru tersinkron saat finalisasi).
+- **Satu produk satu SKU dengan varian:** produk/SKU terdaftar maupun produk
+  baru dapat diberi varian (warna/atribut). Duplikat sebagai varian lain
+  menyalin data produk/harga/qty tetapi mengosongkan foto untuk varian baru.
+- **Pembelian lokal dan impor** didukung; purchase request tidak wajib (jalur
+  langsung tanpa PR diperbolehkan, atau tautkan item PR yang sudah approved).
+- **Pengukuran tidak ada di APK:** pengukuran dilakukan saat barang masuk
+  gudang. Foto APK tersedia untuk 7 format (depan, belakang, kanan, kiri,
+  atas, bawah, dengan penggaris) plus dokumentasi; semuanya opsional.
+- **SLA alur APK:** target 30–60 detik per SKU, ditampilkan sebagai timer dan
+  dicatat pada audit lokal saat item disimpan.
+- **Pencarian gambar** produk membutuhkan koneksi internet (foto dikirim ke
+  endpoint image-search); pencarian nama/kode/SKU serta tambah produk tetap
+  berjalan offline.
 - Pembersihan data aplikasi di Android akan menghapus draft lokal. Backup/
   sinkronkan sebelum menghapus data aplikasi.

@@ -27,7 +27,7 @@ import {
 import LoginScreen from './login'
 import { NATIVE_APP, readToken, webUrl, writeToken } from './runtime'
 import { roleLabels, type AppRole } from '~/lib/navigation'
-import logoMark from '~/assets/brand/logo-mark.png'
+import logoMark from '~/assets/brand/logo-mark.png?inline'
 import {
   deleteFormDraft,
   deleteVisitWithChildren,
@@ -85,7 +85,7 @@ import { formatDateTime } from './ui'
 import { applyTheme, resolveInitialTheme, storeTheme, type AppTheme } from './theme'
 import type { BootstrapUser } from './types'
 
-type ItemFocus = 'photos' | 'dimensions' | 'details'
+type ItemFocus = 'photos' | 'details'
 type PrimaryTab = 'home' | 'sync' | 'device'
 type Route =
   | { name: 'home' }
@@ -151,9 +151,7 @@ function parseRoute(hash: string): Route {
     if (parts[2] === 'edit') return { name: 'editVisit', visitId: parts[1] }
     if (parts[2] === 'item' && parts[3]) {
       const focus: ItemFocus | undefined =
-        parts[4] === 'photos' || parts[4] === 'dimensions' || parts[4] === 'details'
-          ? parts[4]
-          : undefined
+        parts[4] === 'photos' ? 'photos' : parts[4] === 'details' ? 'details' : undefined
       return { name: 'item', visitId: parts[1], itemId: parts[3], ...(focus ? { focus } : {}) }
     }
     return { name: 'visit', visitId: parts[1] }
@@ -335,9 +333,7 @@ export default function OfflineApp() {
       return true
     }
 
-    if (closeModal('.measure-guide [aria-label="Tutup panduan"]')) return true
     if (closeModal('.camera-modal .camera-modal__close')) return true
-    if (closeModal('.measure-screen .field-back')) return true
     if (closeModal('.field-duplicate-panel .field-duplicate-cancel')) return true
 
     if (route.name === 'home') return false
@@ -425,7 +421,9 @@ export default function OfflineApp() {
 
       if (!navigator.onLine) {
         if (quiet) {
-          setNotice('Data master belum bisa diunduh tanpa koneksi. Draft tetap bisa dibuat.')
+          setNotice(
+            'Data master belum bisa diunduh tanpa koneksi. Sambungkan internet untuk menyiapkan mode offline.'
+          )
         } else {
           setError('Perangkat sedang offline. Sambungkan ke internet untuk menyiapkan data master.')
         }
@@ -475,7 +473,9 @@ export default function OfflineApp() {
               : 'Gagal menyiapkan mode offline.'
 
         if (quiet) {
-          setNotice(`Data master belum bisa diunduh. ${message} Draft tetap bisa dibuat.`)
+          setNotice(
+            `Data master belum bisa diunduh. ${message} Sambungkan internet untuk menyiapkan mode offline.`
+          )
         } else {
           setError(message)
         }
@@ -717,7 +717,11 @@ export default function OfflineApp() {
       )
       await refreshHome()
       if (!syncOptions.silent) {
-        const syncMessage = `${result.visits} pembelian, ${result.items} barang, ${result.photos} foto, ${result.measurements} ukuran terkirim.`
+        const syncMessage = `${
+          result.visits
+        } pembelian, ${result.items} barang, ${result.photos} foto terkirim${
+          result.measurements > 0 ? `, ${result.measurements} data ukur lama` : ''
+        }.`
         if (result.conflicts > 0 || result.failed > 0 || result.skipped > 0) {
           setNotice(syncMessage)
           setError(
@@ -1081,7 +1085,7 @@ export default function OfflineApp() {
   const storageReady = Boolean(storage?.supported && storage.quota > 0 && usagePercent < 80)
   const sessionReady = Boolean(user)
   const ready = appReady && masterReady && storageReady && sessionReady
-  const canCapture = Boolean(user)
+  const canCapture = Boolean(user && masterReady)
   const lastSync = summary?.syncedAt ?? null
   const draftVisit = useMemo(
     () => (user && route.name === 'new' ? emptyVisit(user.id) : null),
@@ -1146,7 +1150,8 @@ export default function OfflineApp() {
           <span className="field-hero__eyebrow">Mode lapangan</span>
           <h2>{canCapture ? 'Catat pembelian di lokasi' : 'Siapkan dulu sebelum ke lokasi'}</h2>
           <p>
-            Tidak perlu internet. Data tersimpan di HP, lalu dikirim ke sistem saat sudah online.
+            Data master disinkronkan sekali saat online. Setelah itu pembelian bisa dicatat tanpa
+            internet, lalu dikirim ke sistem saat kembali online.
           </p>
         </div>
         <div className="field-hero__actions">
@@ -1223,14 +1228,17 @@ export default function OfflineApp() {
               <span className="field-howto__num">1</span>
               <div>
                 <strong>Isi data pembelian</strong>
-                <span>Pilih supplier dan isi data pembelian.</span>
+                <span>Cari, pilih, atau tambah supplier/toko dan pilih lokal atau impor.</span>
               </div>
             </li>
             <li>
               <span className="field-howto__num">2</span>
               <div>
                 <strong>Tambah barang</strong>
-                <span>Isi jumlah dan harga. Foto serta ukuran bisa ditambahkan bila perlu.</span>
+                <span>
+                  Cari produk/SKU lalu isi varian, jumlah, dan harga. Foto semua sisi opsional;
+                  target SLA 30–60 detik per SKU.
+                </span>
               </div>
             </li>
             <li>
@@ -1506,7 +1514,8 @@ export default function OfflineApp() {
             </span>
           </div>
           <p className="field-muted-copy">
-            Perbarui produk, supplier, gudang, dan satuan saat perangkat online.
+            Wajib diunduh sebelum mencatat pembelian. Perbarui produk, supplier, gudang, dan satuan
+            saat perangkat online.
           </p>
           <button
             type="button"
@@ -1545,8 +1554,8 @@ export default function OfflineApp() {
           />
           <ReadinessRow
             ready
-            title="Panduan ukur"
-            description="Bisa dibuka lewat tombol ? di layar ukur."
+            title="Alur cepat &amp; SLA"
+            description="Target 30–60 detik per SKU. Pengukuran barang dilakukan saat masuk gudang."
           />
           <ReadinessRow
             ready={masterReady}
@@ -1554,7 +1563,7 @@ export default function OfflineApp() {
             description={
               summary
                 ? `${masterTotal.toLocaleString('id-ID')} data · ${formatDateTime(lastSync)}`
-                : 'Belum diunduh. Pembelian tetap bisa dicatat manual.'
+                : 'Belum diunduh. Wajib disinkronkan saat online sebelum mencatat pembelian.'
             }
           />
           <ReadinessRow
@@ -1640,7 +1649,8 @@ export default function OfflineApp() {
         </div>
         <p className="field-muted-copy">
           Data lokal saat ini: {local.visits} pembelian, {local.items} barang, {local.photos} foto.
-          Backup menyertakan foto dan pengukuran. Password dan token tidak pernah ikut diekspor.
+          Backup menyertakan foto dan data ukur lama bila ada. Password dan token tidak pernah ikut
+          diekspor.
         </p>
         <div className="field-backup-actions">
           <button
@@ -1689,7 +1699,7 @@ export default function OfflineApp() {
                 <dd>{backupPreview.envelope.summary.photos.toLocaleString('id-ID')}</dd>
               </div>
               <div>
-                <dt>Pengukuran</dt>
+                <dt>Data ukur lama</dt>
                 <dd>{backupPreview.envelope.summary.measurements.toLocaleString('id-ID')}</dd>
               </div>
             </dl>
@@ -1928,40 +1938,42 @@ export default function OfflineApp() {
           route.name !== 'device' &&
           !canCapture && (
             <div className="field-empty">
-              {busy ? (
+              {!user ? (
                 <>
-                  <RefreshCw size={26} className="is-spinning" />
-                  <strong>Menyiapkan sesi perangkat…</strong>
+                  <AlertTriangle size={26} />
+                  <strong>{online ? 'Muat sesi akun sekarang' : 'Butuh internet sekali'}</strong>
                   <span>
-                    Mengambil identitas akun dari server. Setelah itu pembelian bisa dibuat tanpa
-                    jaringan.
+                    {online
+                      ? 'Muat sesi dan data master sekarang. Setelah itu pembelian bisa dicatat tanpa jaringan.'
+                      : 'Buka halaman ini sekali saat online dengan akun Anda. Setelah itu pembelian bisa dicatat tanpa jaringan.'}
                   </span>
                 </>
               ) : (
                 <>
                   <AlertTriangle size={26} />
-                  <strong>{online ? 'Perangkat belum terdaftar' : 'Butuh internet sekali'}</strong>
+                  <strong>
+                    {online ? 'Data master belum siap' : 'Butuh internet untuk data master'}
+                  </strong>
                   <span>
                     {online
-                      ? 'Muat sesi akun Anda sekarang. Setelah itu pembelian bisa dibuat tanpa jaringan, tanpa perlu data master.'
-                      : 'Buka halaman ini sekali saat online dengan akun Anda. Setelah itu pembelian bisa dibuat tanpa jaringan sama sekali.'}
+                      ? 'Sinkronkan data master sekali sebelum mulai mencatat pembelian. Data supplier, produk, gudang, dan satuan diperlukan untuk pencarian.'
+                      : 'Sambungkan ke internet untuk menyinkronkan data master sebelum mencatat pembelian.'}
                   </span>
-                  <button
-                    type="button"
-                    className="field-button field-button--primary"
-                    onClick={() => void prime()}
-                    disabled={!online}
-                  >
-                    <RefreshCw size={16} />
-                    {online ? 'Muat sesi sekarang' : 'Menunggu koneksi internet'}
-                  </button>
-                  {online && (
-                    <button type="button" className="field-button" onClick={() => navigate('/')}>
-                      Kembali ke persiapan
-                    </button>
-                  )}
                 </>
               )}
+              <button
+                type="button"
+                className="field-button field-button--primary"
+                onClick={() => void prime()}
+                disabled={!online}
+              >
+                <RefreshCw size={16} />
+                {online
+                  ? user
+                    ? 'Unduh data master'
+                    : 'Muat sesi sekarang'
+                  : 'Menunggu koneksi internet'}
+              </button>
             </div>
           )}
       </main>

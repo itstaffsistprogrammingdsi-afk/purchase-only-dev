@@ -1,5 +1,5 @@
 import { Link } from '@adonisjs/inertia/react'
-import logoMark from '~/assets/brand/logo-mark.png'
+import logoMark from '~/assets/brand/logo-mark.png?inline'
 
 export default function Logo({ size = 26, href = '/' }: { size?: number; href?: string }) {
   return (
