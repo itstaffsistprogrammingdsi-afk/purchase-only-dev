@@ -63,8 +63,9 @@ export default function LoginScreen({ onLoggedIn }: { onLoggedIn: (user: Bootstr
           <span className="field-eyebrow">Masuk perangkat</span>
           <h2>Masuk ke akun Anda</h2>
           <p className="field-note">
-            Masuk sekali saat perangkat online. Setelah itu semua pembelian bisa dibuat tanpa
-            jaringan selama perjalanan.
+            Mode utama aplikasi ini online: perubahan dikirim langsung ke server. Bila koneksi
+            terputus, data disimpan sementara sebagai cadangan lokal dan dikirim otomatis saat
+            online kembali.
           </p>
 
           <form onSubmit={submit}>

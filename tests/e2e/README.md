@@ -1,7 +1,8 @@
 ﻿# E2E lokal APK / PWA lapangan
 
 Skrip Playwright mandiri (tanpa dependency baru) untuk memverifikasi alur
-pembelian lapangan pada build native offline.
+pembelian lapangan pada build native: skema utama online (simpan langsung ke
+server) dengan cadangan lokal otomatis saat offline.
 
 ## Menjalankan
 
@@ -22,7 +23,8 @@ Variabel opsional: `FIELD_E2E_CHROME` untuk menunjuk executable Chrome/Chromium.
 ## Cakupan saat ini
 
 - Alur cepat editor barang: produk/SKU + pencarian/tambah varian, jumlah,
-  harga, target SLA 30–60 detik per SKU.
+  harga, target SLA 30–60 detik per SKU, dan simpan online langsung terkirim
+  ke server (mode cadangan lokal saat offline).
 - APK tanpa menu pengukuran; tujuh format foto (depan, belakang, kanan, kiri,
   atas, bawah, penggaris) tersedia dan semuanya opsional, plus dokumentasi.
 - Kamera foto/dokumentasi di dalam aplikasi (tanpa deteksi kartu), review

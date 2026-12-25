@@ -422,7 +422,7 @@ export default function OfflineApp() {
       if (!navigator.onLine) {
         if (quiet) {
           setNotice(
-            'Data master belum bisa diunduh tanpa koneksi. Sambungkan internet untuk menyiapkan mode offline.'
+            'Data master belum bisa diunduh tanpa koneksi. Sambungkan internet untuk menyiapkan mode online & cadangan lokal.'
           )
         } else {
           setError('Perangkat sedang offline. Sambungkan ke internet untuk menyiapkan data master.')
@@ -474,7 +474,7 @@ export default function OfflineApp() {
 
         if (quiet) {
           setNotice(
-            `Data master belum bisa diunduh. ${message} Sambungkan internet untuk menyiapkan mode offline.`
+            `Data master belum bisa diunduh. ${message} Sambungkan internet untuk menyiapkan mode online & cadangan lokal.`
           )
         } else {
           setError(message)
@@ -750,6 +750,19 @@ export default function OfflineApp() {
       }
       if (!syncOptions.silent) setSyncProgress(null)
     }
+  }
+
+  async function syncVisitNow(visitId: string) {
+    if (!online || !user) return
+    const startedAt = Date.now()
+    while (syncingRef.current && Date.now() - startedAt < 5000) {
+      await new Promise<void>((resolve) => window.setTimeout(resolve, 100))
+    }
+    if (!online || syncingRef.current) return
+    await Promise.race([
+      syncDrafts({ silent: true, visitIds: [visitId] }),
+      new Promise<void>((resolve) => window.setTimeout(resolve, 5000)),
+    ])
   }
 
   async function retryVisitSync(visitId: string) {
@@ -1147,11 +1160,12 @@ export default function OfflineApp() {
     <>
       <section className={`field-hero${myDrafts.length > 0 ? ' field-hero--compact' : ''}`}>
         <div>
-          <span className="field-hero__eyebrow">Mode lapangan</span>
-          <h2>{canCapture ? 'Catat pembelian di lokasi' : 'Siapkan dulu sebelum ke lokasi'}</h2>
+          <span className="field-hero__eyebrow">Mode utama online</span>
+          <h2>{canCapture ? 'Catat pembelian di lokasi' : 'Siapkan akses sebelum ke lokasi'}</h2>
           <p>
-            Data master disinkronkan sekali saat online. Setelah itu pembelian bisa dicatat tanpa
-            internet, lalu dikirim ke sistem saat kembali online.
+            {online
+              ? 'Mode online aktif: data pembelian langsung dikirim ke server. Salinan lokal tetap disimpan sebagai cadangan.'
+              : 'Koneksi terputus — mode cadangan lokal aktif. Data disimpan di perangkat dan dikirim otomatis ke server saat online.'}
           </p>
         </div>
         <div className="field-hero__actions">
@@ -1172,7 +1186,7 @@ export default function OfflineApp() {
               disabled={!online || busy}
             >
               <RefreshCw size={16} className={busy ? 'is-spinning' : undefined} />
-              Siapkan mode offline
+              Sinkronkan sesi &amp; data master
             </button>
           )}
         </div>
@@ -1244,8 +1258,11 @@ export default function OfflineApp() {
             <li>
               <span className="field-howto__num">3</span>
               <div>
-                <strong>Selesaikan saat online</strong>
-                <span>Tekan Selesaikan Pembelian agar masuk ke sistem.</span>
+                <strong>Simpan ke server saat online</strong>
+                <span>
+                  Perubahan terkirim otomatis ke server. Bila koneksi terputus, data disimpan
+                  sebagai cadangan lokal dan dikirim saat online kembali.
+                </span>
               </div>
             </li>
           </ol>
@@ -1372,8 +1389,11 @@ export default function OfflineApp() {
     <>
       <header className="field-tab-head">
         <span className="field-eyebrow">Sinkronisasi</span>
-        <h2>Kirim data lapangan</h2>
-        <p>Perubahan tetap tersimpan di HP dan dikirim ke server saat koneksi tersedia.</p>
+        <h2>Data online &amp; cadangan lokal</h2>
+        <p>
+          Mode utama online: perubahan dikirim otomatis ke server. Penyimpanan lokal hanya berfungsi
+          sebagai cadangan saat koneksi terputus.
+        </p>
       </header>
 
       {pendingSync > 0 ? (
@@ -1385,8 +1405,8 @@ export default function OfflineApp() {
               {syncing && syncProgress
                 ? `${syncProgress.label} · ${syncProgress.current}/${syncProgress.total}`
                 : online
-                  ? 'Tekan kirim untuk mengirim semua perubahan sekarang.'
-                  : 'Perangkat sedang offline. Data tetap aman di HP.'}
+                  ? 'Terkirim otomatis ke server; tombol di samping untuk mengirim ulang sekarang.'
+                  : 'Mode cadangan lokal: data aman di perangkat dan dikirim otomatis saat online.'}
             </span>
           </div>
           <button
@@ -1403,7 +1423,7 @@ export default function OfflineApp() {
         <section className="field-card field-sync-empty" aria-live="polite">
           <ShieldCheck size={24} />
           <div>
-            <strong>Semua perubahan sudah terkirim</strong>
+            <strong>Semua perubahan sudah tersimpan di server</strong>
             <span>
               {lastSync
                 ? `Terakhir sinkron ${formatDateTime(lastSync)}.`
@@ -1463,8 +1483,8 @@ export default function OfflineApp() {
       <section className="field-card" aria-labelledby="local-summary-title">
         <div className="field-card__head">
           <div>
-            <span className="field-eyebrow">Tersimpan di HP</span>
-            <h3 id="local-summary-title">Ringkasan data lokal</h3>
+            <span className="field-eyebrow">Cadangan lokal</span>
+            <h3 id="local-summary-title">Ringkasan data di perangkat</h3>
           </div>
           <span className="field-state">{online ? 'Online' : 'Offline'}</span>
         </div>
@@ -1499,7 +1519,7 @@ export default function OfflineApp() {
       <header className="field-tab-head">
         <span className="field-eyebrow">Perangkat</span>
         <h2>Data master &amp; sesi</h2>
-        <p>Periksa kesiapan offline, ruang penyimpanan, dan akun yang aktif di HP ini.</p>
+        <p>Periksa status aplikasi, data master, ruang penyimpanan, dan akun di HP ini.</p>
       </header>
 
       {canCapture && (
@@ -1514,8 +1534,8 @@ export default function OfflineApp() {
             </span>
           </div>
           <p className="field-muted-copy">
-            Wajib diunduh sebelum mencatat pembelian. Perbarui produk, supplier, gudang, dan satuan
-            saat perangkat online.
+            Data utama diambil dari server saat online. Master disimpan di perangkat sebagai
+            cadangan agar pencarian tetap berjalan saat koneksi terputus.
           </p>
           <button
             type="button"
@@ -1533,7 +1553,7 @@ export default function OfflineApp() {
         <div className="field-card__head">
           <div>
             <span className="field-eyebrow">Status</span>
-            <h3 id="readiness-title">Kesiapan offline</h3>
+            <h3 id="readiness-title">Kesiapan aplikasi</h3>
           </div>
           <span className={`field-state${ready ? ' is-ready' : ''}`}>
             {ready ? 'Siap' : 'Belum siap'}
@@ -1546,9 +1566,9 @@ export default function OfflineApp() {
             title="Aplikasi tersimpan"
             description={
               NATIVE_APP
-                ? 'Aplikasi sudah terpasang di perangkat ini.'
+                ? 'Aplikasi tersedia di perangkat; data utama tersimpan di server saat online.'
                 : serviceWorkerReady
-                  ? 'Aplikasi bisa dibuka tanpa jaringan.'
+                  ? 'Aplikasi bisa dibuka saat online maupun offline.'
                   : 'Aktif setelah aplikasi dibuka sekali saat online.'
             }
           />
@@ -1562,8 +1582,8 @@ export default function OfflineApp() {
             title="Data master"
             description={
               summary
-                ? `${masterTotal.toLocaleString('id-ID')} data · ${formatDateTime(lastSync)}`
-                : 'Belum diunduh. Wajib disinkronkan saat online sebelum mencatat pembelian.'
+                ? `${masterTotal.toLocaleString('id-ID')} data · cadangan ${formatDateTime(lastSync)}`
+                : 'Belum diunduh. Sinkronkan saat online untuk pencarian produk/supplier.'
             }
           />
           <ReadinessRow
@@ -1787,8 +1807,8 @@ export default function OfflineApp() {
         <div className="field-banner field-banner--offline" role="status">
           <CloudOff size={17} />
           <span>
-            Mode offline. Data tetap tersimpan di perangkat ini. Perbarui data master saat koneksi
-            kembali.
+            Mode cadangan offline. Data tetap tersimpan di perangkat dan dikirim otomatis ke server
+            saat online kembali.
           </span>
         </div>
       )}
@@ -1826,8 +1846,13 @@ export default function OfflineApp() {
             isNew
             onSaved={(next) => {
               setVisit(next)
-              setNotice('Pembelian tersimpan. Lanjut isi barang pertama.')
+              setNotice(
+                online
+                  ? 'Pembelian tersimpan. Mengirim ke server…'
+                  : 'Pembelian tersimpan sebagai cadangan lokal.'
+              )
               void (async () => {
+                await syncVisitNow(next.id)
                 const added = await addItemToVisit(next)
                 if (!added) navigate(`/visit/${next.id}`)
               })()
@@ -1847,6 +1872,7 @@ export default function OfflineApp() {
             onSaved={(next) => {
               setVisit(next)
               setNotice('Pembelian diperbarui.')
+              void syncVisitNow(next.id)
               navigate(`/visit/${next.id}`)
             }}
             onCancel={() => navigate(`/visit/${visit.id}`)}
@@ -1918,9 +1944,10 @@ export default function OfflineApp() {
             focus={route.focus}
             onSaved={(next) => {
               setCurrentItem(next)
-              setNotice('Barang tersimpan di perangkat.')
+              setNotice('Barang tersimpan.')
               navigate(`/visit/${visit.id}`)
             }}
+            onPersisted={(saved) => syncVisitNow(saved.visitId)}
             onAddAnother={() => addItemToVisit(visit)}
             onDuplicated={(next) => {
               setCurrentItem(next)
@@ -1944,8 +1971,8 @@ export default function OfflineApp() {
                   <strong>{online ? 'Muat sesi akun sekarang' : 'Butuh internet sekali'}</strong>
                   <span>
                     {online
-                      ? 'Muat sesi dan data master sekarang. Setelah itu pembelian bisa dicatat tanpa jaringan.'
-                      : 'Buka halaman ini sekali saat online dengan akun Anda. Setelah itu pembelian bisa dicatat tanpa jaringan.'}
+                      ? 'Masuk dan sinkronkan data master untuk memakai mode online; data lokal menjadi cadangan saat koneksi terputus.'
+                      : 'Buka halaman ini sekali saat online dengan akun Anda. Setelah itu aplikasi tetap dapat dibuka dalam mode cadangan lokal.'}
                   </span>
                 </>
               ) : (
@@ -1956,8 +1983,8 @@ export default function OfflineApp() {
                   </strong>
                   <span>
                     {online
-                      ? 'Sinkronkan data master sekali sebelum mulai mencatat pembelian. Data supplier, produk, gudang, dan satuan diperlukan untuk pencarian.'
-                      : 'Sambungkan ke internet untuk menyinkronkan data master sebelum mencatat pembelian.'}
+                      ? 'Sinkronkan data master untuk memakai pencarian produk/supplier online dan cadangan offline.'
+                      : 'Sambungkan ke internet untuk sinkronisasi data master.'}
                   </span>
                 </>
               )}

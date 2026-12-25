@@ -81,8 +81,7 @@ APK debug cukup untuk uji lapangan (ditandatangani debug key). Untuk rilis:
 
 ## Batasan yang tetap berlaku
 
-- Login pertama tetap butuh internet. APK menghilangkan unduhan shell, bukan
-  verifikasi akun.
+- **Skema utama online, offline hanya cadangan:** saat online, simpan pembelian/barang/foto langsung dikirim ke server; IndexedDB menyimpan salinan cadangan lokal dan otomatis disinkronkan saat koneksi kembali. Login pertama tetap butuh internet.
 - **Sinkron master data wajib** sebelum mencatat pembelian; supplier/toko,
   produk/SKU, gudang, dan satuan diunduh dari `GET /api/mobile/capture/bootstrap`.
   Supplier/toko dan produk tetap bisa dicari, dipilih, atau ditambahkan dari

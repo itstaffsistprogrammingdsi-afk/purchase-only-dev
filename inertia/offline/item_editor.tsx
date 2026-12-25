@@ -182,6 +182,7 @@ export default function ItemEditor({
   options,
   focus,
   onSaved,
+  onPersisted,
   onAddAnother,
   onDuplicated,
   onDeleted,
@@ -195,6 +196,7 @@ export default function ItemEditor({
   options: MasterOptions
   focus?: 'photos' | 'details'
   onSaved: (item: LocalItem) => void
+  onPersisted?: (item: LocalItem) => void | Promise<void>
   onAddAnother: () => Promise<boolean> | boolean | void
   onDuplicated: (item: LocalItem) => void
   onDeleted: () => void
@@ -682,6 +684,7 @@ export default function ItemEditor({
         type: 'item_created',
         summary: `${itemDisplayName(duplicate.name, duplicate.variantName)} dibuat sebagai duplikat varian.`,
       })
+      await onPersisted?.(duplicate)
       setNotice(
         `Duplikat ${itemDisplayName(duplicate.name, duplicate.variantName)} dibuat. Foto dikosongkan; ambil foto untuk varian ini.`
       )
@@ -699,7 +702,8 @@ export default function ItemEditor({
     cancelScheduledSave()
     skipCleanupRef.current = true
     if (!sameForm(formRef.current, savedFormRef.current)) {
-      await persist(formRef.current).catch(() => undefined)
+      const saved = await persist(formRef.current).catch(() => null)
+      if (saved) void onPersisted?.(saved)
     }
     onBack()
   }
@@ -744,8 +748,9 @@ export default function ItemEditor({
         type: createdBefore ? 'item_created' : 'item_updated',
         summary: `${itemDisplayName(next.name, next.variantName)} disimpan (${formatItemElapsed(elapsedAtSave)} · ${itemSlaStatusLabel(elapsedAtSave)}).`,
       })
+      await onPersisted?.(next)
       if (action === 'back') {
-        setNotice('Barang tersimpan di perangkat.')
+        setNotice('Barang tersimpan.')
         onSaved(next)
         return
       }
@@ -1011,6 +1016,7 @@ export default function ItemEditor({
               visitId={visit.id}
               ownerId={visit.ownerId}
               onPhotosChanged={handlePhotosChanged}
+              onPersisted={() => onPersisted?.(itemRef.current)}
               setError={setError}
               setNotice={setNotice}
             />

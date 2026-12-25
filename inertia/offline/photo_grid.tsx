@@ -204,6 +204,7 @@ export default function PhotoGrid({
   visitId,
   ownerId,
   onPhotosChanged,
+  onPersisted,
   setError,
   setNotice,
 }: {
@@ -211,6 +212,7 @@ export default function PhotoGrid({
   visitId: string
   ownerId: string
   onPhotosChanged?: (count: number) => void
+  onPersisted?: () => void | Promise<void>
   setError: (message: string | null) => void
   setNotice: (message: string | null) => void
 }) {
@@ -432,6 +434,7 @@ export default function PhotoGrid({
         // diverifikasi di latar belakang agar pengambilan foto tidak menunggu.
         setNotice(`${label} tersimpan. Menyalin ke Galeri…`)
         await refresh(undefined, undefined, photo.id)
+        void onPersisted?.()
         void finishBackgroundBackup(photo.id, label)
         return
       }
@@ -445,6 +448,7 @@ export default function PhotoGrid({
       )
 
       await refresh(status)
+      void onPersisted?.()
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Foto gagal disimpan.')
     } finally {

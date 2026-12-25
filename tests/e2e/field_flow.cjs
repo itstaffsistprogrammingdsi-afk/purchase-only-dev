@@ -578,6 +578,8 @@ async function main() {
   await page.reload()
   await page.waitForSelector('.field-app')
   check('Seed lokal siap', seeded.itemCount === 4 && seeded.photoCount === 5)
+  // Skema utama online diuji lewat route stub; untuk alur lokal awal, mulai dari mode cadangan.
+  await context.setOffline(true)
 
   // Fast flow item baru
   await page.evaluate(() => {
@@ -1671,7 +1673,7 @@ async function main() {
     'Tab Sinkron membuka halaman sinkronisasi yang nyata dari posisi atas',
     syncTab.hash === '#/sync' &&
       syncTab.scrollY === 0 &&
-      syncTab.heading === 'Kirim data lapangan' &&
+      syncTab.heading === 'Data online & cadangan lokal' &&
       syncTab.active.includes('Sinkron') &&
       syncTab.hasNav &&
       syncTab.overflow === 0,
@@ -2754,6 +2756,83 @@ async function main() {
     !JSON.stringify(auditRows).includes('test-token') &&
       !JSON.stringify(auditRows).includes('purchase-field-api-token') &&
       !/password\s*[:=]/i.test(JSON.stringify(auditRows))
+  )
+
+  // ===== Tahap 5b: Skema online utama — simpan langsung terkirim ke server =====
+  await page.evaluate(() => {
+    window.location.hash = '#/new'
+  })
+  await page.waitForSelector('.field-screen')
+  await page
+    .locator('.field-form__field', { hasText: 'Judul pembelian' })
+    .locator('input')
+    .fill('Pembelian Online Langsung')
+  const onlineSupplier = page.getByRole('combobox', { name: 'Cari supplier' })
+  await onlineSupplier.click()
+  await page
+    .locator('.field-select__menu [role="option"]')
+    .filter({ hasText: 'Supplier Uji' })
+    .first()
+    .click()
+  const requestsBeforeOnlineSave = syncRequests.length
+  await page.getByRole('button', { name: 'Simpan & lanjut ke barang' }).click()
+  await waitUntil(
+    () =>
+      syncRequests
+        .slice(requestsBeforeOnlineSave)
+        .some(
+          (request) =>
+            request.method === 'PUT' &&
+            /\/visits\//.test(request.url) &&
+            !request.url.endsWith('/visits/visit-sync')
+        ),
+    8000
+  )
+  await page.waitForFunction(() => location.hash.includes('/item/'), null, { timeout: 8000 })
+  await page.waitForSelector('.field-screen')
+  await page.getByRole('button', { name: 'Produk baru' }).click()
+  await page.locator('input[placeholder="Contoh: Lampu LED 12V"]').fill('Produk Online Langsung')
+  await page
+    .locator('.field-form__field', { hasText: 'Harga satuan' })
+    .locator('input')
+    .fill('12000')
+  await page.getByRole('button', { name: 'Simpan barang' }).click()
+  await waitUntil(
+    () =>
+      syncRequests
+        .slice(requestsBeforeOnlineSave)
+        .some((request) => request.method === 'PUT' && /\/items\//.test(request.url)),
+    8000
+  )
+  await page.waitForFunction(() => /^#\/visit\//.test(location.hash), null, { timeout: 8000 })
+  await page.waitForTimeout(400)
+  const onlineSavedVisit = (await idbReadAll(page, 'visits')).find(
+    (visit) => visit.name === 'Pembelian Online Langsung'
+  )
+  const onlineSavedItem = (await idbReadAll(page, 'items')).find(
+    (item) => item.name === 'Produk Online Langsung'
+  )
+  check(
+    'Mode online utama: simpan pembelian & barang langsung dikirim ke server',
+    Boolean(
+      onlineSavedVisit &&
+        onlineSavedVisit.syncState === 'synced' &&
+        onlineSavedVisit.dirty === false &&
+        onlineSavedItem &&
+        onlineSavedItem.syncState === 'synced' &&
+        onlineSavedItem.dirty === false &&
+        syncRequests
+          .slice(requestsBeforeOnlineSave)
+          .some((request) => request.method === 'PUT' && /\/visits\//.test(request.url)) &&
+        syncRequests
+          .slice(requestsBeforeOnlineSave)
+          .some((request) => request.method === 'PUT' && /\/items\//.test(request.url))
+    ),
+    JSON.stringify({
+      visit: [onlineSavedVisit?.syncState, onlineSavedVisit?.dirty],
+      item: [onlineSavedItem?.syncState, onlineSavedItem?.dirty],
+      requests: syncRequests.slice(requestsBeforeOnlineSave).length,
+    })
   )
 
   check('Tidak ada error console/runtime', errors.length === 0, errors.slice(0, 3).join(' | '))

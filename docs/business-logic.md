@@ -408,7 +408,7 @@ Sumber utama: `inertia/offline/*`, `shared/*`, `app/services/purchasing_capture_
 
 ### 10.1 Prinsip dan batas
 
-- **Local-first, server-authoritative:** data ditulis dulu ke IndexedDB, bertahan saat aplikasi ditutup, lalu disinkronkan. Server tetap pemilik validasi akhir, ID resmi, kode detail, dan record kanonik.
+- **Online-first, local backup:** skema utama adalah online; saat terhubung, penyimpanan pembelian/barang/foto langsung dikirim ke server. IndexedDB menyimpan salinan cadangan lokal agar perubahan tidak hilang saat koneksi terputus dan disinkronkan otomatis ketika online kembali. Server tetap pemilik validasi akhir, ID resmi, kode detail, dan record kanonik.
 - **Satu pembelian lapangan = satu supplier purchase** saat finalisasi.
 - **Idempoten:** UUID dari client untuk visit, item, foto, measurement; `purchase_capture_links` unik per `visit_id`; `clientMutationId` disimpan untuk retry submit.
 - **Konflik terlihat:** versi optimistic; server mengembalikan 409 + snapshot `current`; tidak ada overwrite diam-diam.
@@ -447,7 +447,7 @@ Aturan record:
   - `capture`: visit/item/photo/measurement/reference milik user (hanya untuk user tersebut).
   - respons disimpan ke `masters` (replace seluruh master lokal) dan `meta` (`user`, `bootstrapSummary`, `lastBootstrapAt`).
 - `isPrimed()` = ada `user` dan `bootstrapSummary`. Bootstrap tidak mengimpor record capture server ke IndexedDB (hanya disimpan di respons; lihat batasan).
-- Kesiapan offline di tab Perangkat: aplikasi tersimpan (service worker/APK), data master, ruang penyimpanan < 80%, user login. `canCapture = Boolean(user)`, sehingga pencatatan tetap bisa dimulai meski master belum lengkap (supplier/batch/produk diketik manual; tujuan dilengkapi saat online).
+- Kesiapan aplikasi di tab Perangkat: aplikasi tersimpan (service worker/APK), data master, ruang penyimpanan < 80%, user login. `canCapture = Boolean(user && masterReady)`; master tetap disinkronkan sebagai sumber data online dan cadangan pencarian saat offline.
 - Event `online` memicu prime bila belum siap dan menaikkan `syncTick`; event `offline` memperbarui status; `visibilitychange` ke visible memicu refresh/sync tick.
 - Tidak ada logout untuk PWA web (sesi mengikuti server); APK punya tombol Keluar yang memanggil `/api/mobile/logout`, menghapus token dan `user` lokal.
 
@@ -929,3 +929,10 @@ Catatan `docs/progress.md` menunjukkan beberapa keputusan yang berubah selama im
 - **SLA per SKU:** `shared/item_sla.ts` menetapkan target 30–60 detik per SKU; editor barang menampilkan timer berjalan dan status SLA, serta mencatat durasi di ringkasan audit simpan.
 - **Pencarian gambar:** `POST /api/master/products/image-search` (web) dan `POST /api/mobile/products/image-search` (APK bearer) memakai `ProductImageSearchService` (SHA-256 exact, perceptual fingerprint near, embedding provider opsional). Di APK tombol `Cari produk dari foto` mengompresi foto lalu memanggil endpoint saat online; pencarian teks tetap offline.
 - **Search-find-add:** form pembelian APK memakai `SearchSelect` supplier/toko dan editor barang memakai `SearchSelect` produk/SKU; keduanya menyediakan opsi tambah baru dari kata kunci yang diketik. Web sudah memiliki modal tambah toko/produk/varian dan pencarian gambar di form pembelian.
+
+
+### 17.1 Skema online utama (25 Des 2026)
+
+- **Penyimpanan utama di server:** setiap simpan pembelian, barang, duplikat varian, dan foto saat online memanggil sinkronisasi langsung untuk pembelian tersebut (`syncVisitNow`) tanpa menunggu tombol kirim manual. File lokal tetap ditulis lebih dulu sebagai cadangan tahan putus koneksi.
+- **Offline sebagai cadangan:** saat `navigator.onLine` false atau request gagal, perubahan tetap di IndexedDB dengan status antrean; pengiriman diulang saat online kembali/dijadwalkan backoff. UI memakai istilah mode online utama dan cadangan lokal (bukan local-first).
+- **Alur online:** `POST /api/mobile/products/image-search` tetap membutuhkan internet; pencarian nama/kode/SKU dan tambah varian/produk/supplier berjalan lokal dengan master tersinkron.
