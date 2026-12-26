@@ -102,7 +102,7 @@ export function validateVisitForm(
   if (input.purchaseType === 'import' && parseCountryCodes(input.countries).length === 0) {
     issues.push({
       field: 'countries',
-      message: 'Pembelian impor membutuhkan minimal satu negara asal.',
+      message: 'Pembelian impor membutuhkan minimal satu negara yang dikunjungi.',
     })
   }
   if (input.supplierMode === 'existing' && !input.supplierId.trim()) {

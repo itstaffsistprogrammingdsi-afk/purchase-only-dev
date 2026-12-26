@@ -128,9 +128,11 @@ APK debug cukup untuk uji lapangan (ditandatangani debug key). Untuk rilis:
   produk/SKU, gudang, dan satuan diunduh dari `GET /api/mobile/capture/bootstrap`.
   Supplier/toko dan produk tetap bisa dicari, dipilih, atau ditambahkan dari
   form.
-- **Satu produk satu SKU dengan varian:** produk/SKU terdaftar maupun produk
-  baru dapat diberi varian (warna/atribut). Duplikat sebagai varian lain
-  menyalin data produk/harga/qty tetapi mengosongkan foto untuk varian baru.
+- **Satu produk satu SKU dengan varian:** produk/SKU terdaftar memilih
+  varian langsung dari list produk; tombol **Tambah varian** menampilkan
+  varian yang sudah ada atau membuat varian baru (mis. Hijau) pada produk
+  yang sama, lalu mengarahkan ke bagian foto varian baru tanpa menyalin foto
+  varian lama.
 - **Pembelian lokal dan impor** didukung; purchase request tidak wajib.
 - **Pengukuran tidak ada di APK:** pengukuran dilakukan saat barang masuk
   gudang. Foto APK tersedia untuk 7 format (depan, belakang, kanan, kiri,

@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Camera, Copy, Timer, Trash2 } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Plus, Timer, Trash2 } from 'lucide-react'
 import {
   duplicateVariantSeed,
   itemDisplayName,
@@ -10,8 +10,6 @@ import { formatItemElapsed, itemSlaState, itemSlaStatusLabel } from '@shared/ite
 import { validateItemForm } from '@shared/purchase_validation'
 import { pickDefaultDivision, pickDefaultWarehouse } from '@shared/purchase_destination'
 import PhotoGrid from './photo_grid'
-import { compressImage } from './photos'
-import { searchProductsByImage } from './api'
 import {
   deleteItemWithPhotos,
   recordAudit,
@@ -33,6 +31,18 @@ type VariantOption = {
   name: string
   code: string | null
   group: string | null
+}
+
+type ProductPickOption = {
+  value: string
+  productId: string
+  variantId: string
+  variantName: string
+  variantCode: string
+  label: string
+  description: string
+  keywords: string
+  imageUrl: string | null
 }
 
 type FormState = {
@@ -184,7 +194,7 @@ export default function ItemEditor({
   onSaved,
   onPersisted,
   onAddAnother,
-  onDuplicated,
+  onVariantAdded,
   onDeleted,
   onBack,
   setError,
@@ -198,7 +208,7 @@ export default function ItemEditor({
   onSaved: (item: LocalItem) => void
   onPersisted?: (item: LocalItem) => void | Promise<void>
   onAddAnother: () => Promise<boolean> | boolean | void
-  onDuplicated: (item: LocalItem) => void
+  onVariantAdded: (item: LocalItem) => void
   onDeleted: () => void
   onBack: () => void
   setError: (message: string | null) => void
@@ -210,15 +220,13 @@ export default function ItemEditor({
   const [saving, setSaving] = useState(false)
   const [savingAction, setSavingAction] = useState<'back' | 'add' | null>(null)
   const [laterOpen, setLaterOpen] = useState(false)
-  const [photoCount, setPhotoCount] = useState(0)
   const [elapsedSeconds, setElapsedSeconds] = useState(0)
-  const [imageSearchBusy, setImageSearchBusy] = useState(false)
-  const [duplicateOpen, setDuplicateOpen] = useState(false)
-  const [duplicateChoice, setDuplicateChoice] = useState('')
-  const [duplicateNewName, setDuplicateNewName] = useState('')
-  const [duplicateNewCode, setDuplicateNewCode] = useState('')
-  const [duplicateError, setDuplicateError] = useState<string | null>(null)
-  const [duplicating, setDuplicating] = useState(false)
+  const [addVariantOpen, setAddVariantOpen] = useState(false)
+  const [addVariantChoice, setAddVariantChoice] = useState('')
+  const [addVariantName, setAddVariantName] = useState('')
+  const [addVariantCode, setAddVariantCode] = useState('')
+  const [addVariantError, setAddVariantError] = useState<string | null>(null)
+  const [addingVariant, setAddingVariant] = useState(false)
   const { confirm, dialog: confirmDialog } = useConfirmDialog()
   const savedFormRef = useRef(form)
   const formRef = useRef(form)
@@ -229,12 +237,11 @@ export default function ItemEditor({
   const itemRef = useRef(item)
   const photoSectionRef = useRef<HTMLElement>(null)
   const laterSectionRef = useRef<HTMLDetailsElement>(null)
-  const imageInputRef = useRef<HTMLInputElement>(null)
   const variantOptions = useMemo(
     () => variantOptionsFor(form, items, options),
     [form, items, options]
   )
-  const duplicateOptions = useMemo(
+  const addVariantOptions = useMemo(
     () =>
       variantOptions.filter((option) => {
         if (form.variantId && option.variantId === form.variantId) return false
@@ -245,15 +252,60 @@ export default function ItemEditor({
       }),
     [form.variantId, form.variantName, variantOptions]
   )
-  const productOptions = useMemo(
-    () =>
-      options.product.map((row) => ({
-        value: row.refId,
-        label: `${row.name}${row.code ? ` (${row.code})` : ''}`,
-        keywords: `${row.name} ${row.code ?? ''} ${text(row.data.tradeName)}`,
-      })),
-    [options.product]
-  )
+  const productPickOptions = useMemo<ProductPickOption[]>(() => {
+    const rows: ProductPickOption[] = []
+    for (const row of options.product) {
+      const imageUrl = text(row.data.imageUrl) || null
+      const tradeName = text(row.data.tradeName)
+      const baseLabel = `${row.name}${row.code ? ` (${row.code})` : ''}`
+      const variants = variantOptionsFor(
+        { productMode: 'existing', productId: row.refId, productRef: '' },
+        items,
+        options
+      )
+      rows.push({
+        value: `product:${row.refId}:base`,
+        productId: row.refId,
+        variantId: '',
+        variantName: '',
+        variantCode: '',
+        label: baseLabel,
+        description:
+          variants.length > 0
+            ? `Tanpa varian · ${variants.length} varian tersedia`
+            : tradeName || 'Tanpa varian',
+        keywords: `${row.name} ${row.code ?? ''} ${tradeName}`,
+        imageUrl,
+      })
+      for (const variant of variants) {
+        rows.push({
+          value: `product:${row.refId}:variant:${variant.variantId ?? 'local'}:${encodeURIComponent(variant.name)}:${encodeURIComponent(variant.code ?? '')}`,
+          productId: row.refId,
+          variantId: variant.variantId ?? '',
+          variantName: variant.name,
+          variantCode: variant.code ?? '',
+          label: `${row.name} — ${variant.name}${variant.code ? ` (${variant.code})` : ''}`,
+          description: [row.code, 'Varian'].filter(Boolean).join(' · '),
+          keywords: `${row.name} ${row.code ?? ''} ${tradeName} ${variant.name} ${variant.code ?? ''}`,
+          imageUrl,
+        })
+      }
+    }
+    return rows
+  }, [items, options])
+  const selectedProductPickValue = useMemo(() => {
+    if (form.productMode !== 'existing' || !form.productId) return ''
+    const match = productPickOptions.find(
+      (option) =>
+        option.productId === form.productId &&
+        (form.variantId
+          ? option.variantId === form.variantId
+          : form.variantName
+            ? variantNameKey(option.variantName) === variantNameKey(form.variantName)
+            : option.variantName === '')
+    )
+    return match?.value ?? ''
+  }, [form.productId, form.variantId, form.variantName, form.productMode, productPickOptions])
   const selectedVariantOption = useMemo(
     () =>
       variantOptions.find(
@@ -303,7 +355,7 @@ export default function ItemEditor({
     if (!focus) return
     let scrollFrame = 0
     const frame = window.setTimeout(() => {
-      setLaterOpen(true)
+      if (focus === 'details') setLaterOpen(true)
       scrollFrame = window.setTimeout(() => {
         const target = focus === 'photos' ? photoSectionRef.current : laterSectionRef.current
         target?.scrollIntoView({ behavior: 'smooth', block: 'start' })
@@ -397,10 +449,6 @@ export default function ItemEditor({
     })
   }
 
-  const handlePhotosChanged = useCallback((count: number) => {
-    setPhotoCount(count)
-  }, [])
-
   useEffect(() => {
     return () => {
       cancelScheduledSave()
@@ -412,13 +460,17 @@ export default function ItemEditor({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  function chooseProduct(productId: string) {
-    const product = options.product.find((row) => row.refId === productId)
+  function applyProductPick(option: ProductPickOption | undefined) {
+    if (!option) return
+    const product = options.product.find((row) => row.refId === option.productId)
     const current = formRef.current
-    const productChanged = current.productId !== productId
+    const changed =
+      current.productId !== option.productId ||
+      current.variantId !== option.variantId ||
+      variantNameKey(current.variantName) !== variantNameKey(option.variantName)
     const next: FormState = {
       ...current,
-      productId,
+      productId: option.productId,
       ...(product
         ? {
             name: product.name,
@@ -429,17 +481,21 @@ export default function ItemEditor({
             tradeName: text(product.data.tradeName) || current.tradeName,
           }
         : {}),
-      variantId: productChanged ? '' : current.variantId,
-      variantName: productChanged ? '' : current.variantName,
-      variantCode: productChanged ? '' : current.variantCode,
+      variantId: option.variantId,
+      variantName: option.variantName,
+      variantCode: option.variantCode,
     }
     formRef.current = next
     setForm(next)
-    if (productChanged) {
-      setDuplicateOpen(false)
-      setDuplicateError(null)
+    if (changed) {
+      setAddVariantOpen(false)
+      setAddVariantError(null)
     }
     schedule(next)
+  }
+
+  function chooseProductPick(pickValue: string) {
+    applyProductPick(productPickOptions.find((row) => row.value === pickValue))
   }
 
   function switchMode(mode: ProductMode) {
@@ -456,8 +512,8 @@ export default function ItemEditor({
     formRef.current = next
     setForm(next)
     if (modeChanged) {
-      setDuplicateOpen(false)
-      setDuplicateError(null)
+      setAddVariantOpen(false)
+      setAddVariantError(null)
     }
     schedule(next)
   }
@@ -486,8 +542,8 @@ export default function ItemEditor({
     }
     formRef.current = next
     setForm(next)
-    setDuplicateOpen(false)
-    setDuplicateError(null)
+    setAddVariantOpen(false)
+    setAddVariantError(null)
     schedule(next)
   }
 
@@ -525,71 +581,24 @@ export default function ItemEditor({
     schedule(next)
   }
 
-  async function handleProductImageSearch(file: File | undefined) {
-    if (!file) return
-    setImageSearchBusy(true)
-    setError(null)
-    setNotice(null)
-    try {
-      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-        throw new Error('Pencarian produk dari foto membutuhkan koneksi internet.')
-      }
-      if (!file.type.startsWith('image/')) {
-        throw new Error('File pencarian harus berupa gambar.')
-      }
-      const compressed = await compressImage(file)
-      const result = await searchProductsByImage(compressed.blob)
-      const match = result.matches[0]
-      if (!match) {
-        setNotice('Tidak ada produk yang mirip dengan foto tersebut.')
-        return
-      }
-      const exists = options.product.some((row) => row.refId === match.productId)
-      if (exists) {
-        chooseProduct(match.productId)
-      } else {
-        const current = formRef.current
-        const next: FormState = {
-          ...current,
-          productMode: 'existing',
-          productId: match.productId,
-          name: match.name,
-          code: match.code ?? '',
-          variantId: '',
-          variantName: '',
-          variantCode: '',
-        }
-        formRef.current = next
-        setForm(next)
-        schedule(next)
-      }
-      setNotice(`Produk ditemukan dari foto: ${match.name}${match.code ? ` (${match.code})` : ''}.`)
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Pencarian produk dari foto gagal.')
-    } finally {
-      setImageSearchBusy(false)
-      if (imageInputRef.current) imageInputRef.current.value = ''
-    }
+  function openAddVariant() {
+    if (saving || addingVariant || actionInFlightRef.current) return
+    setAddVariantError(null)
+    setAddVariantChoice('')
+    setAddVariantName('')
+    setAddVariantCode('')
+    setAddVariantOpen(true)
   }
 
-  function openDuplicate() {
-    if (saving || duplicating || actionInFlightRef.current) return
-    setDuplicateError(null)
-    setDuplicateChoice('')
-    setDuplicateNewName('')
-    setDuplicateNewCode('')
-    setDuplicateOpen(true)
-  }
-
-  async function duplicateVariant() {
-    if (saving || duplicating || actionInFlightRef.current) return
+  async function addVariant() {
+    if (saving || addingVariant || actionInFlightRef.current) return
     const current = formRef.current
     if (current.productMode === 'existing' && !current.productId) {
-      setDuplicateError('Pilih produk terdaftar terlebih dahulu.')
+      setAddVariantError('Pilih produk terdaftar terlebih dahulu.')
       return
     }
     if (current.productMode === 'new' && !current.name.trim()) {
-      setDuplicateError('Isi nama produk baru terlebih dahulu.')
+      setAddVariantError('Isi nama produk baru terlebih dahulu.')
       return
     }
 
@@ -597,18 +606,33 @@ export default function ItemEditor({
       current.productMode === 'new'
         ? current.name.trim() || null
         : (options.product.find((row) => row.refId === current.productId)?.name ?? null)
+    const selectedOption = addVariantOptions.find((row) => row.key === addVariantChoice)
     let target: VariantSnapshot
-    if (duplicateChoice === '__new__') {
-      const name = duplicateNewName.trim()
+    if (selectedOption) {
+      if (
+        (current.variantId && selectedOption.variantId === current.variantId) ||
+        variantNameKey(selectedOption.name) === variantNameKey(current.variantName)
+      ) {
+        setAddVariantError('Pilih varian yang berbeda dari varian barang ini.')
+        return
+      }
+      target = {
+        variantId: selectedOption.variantId,
+        variantName: selectedOption.name,
+        variantCode: selectedOption.code,
+        variantGroup: selectedOption.group ?? productName,
+      }
+    } else {
+      const name = addVariantName.trim()
       if (!name) {
-        setDuplicateError('Isi nama varian baru.')
+        setAddVariantError('Pilih varian yang sudah ada atau isi nama varian baru.')
         return
       }
       if (variantNameKey(name) === variantNameKey(current.variantName)) {
-        setDuplicateError('Nama varian baru harus berbeda dari varian barang ini.')
+        setAddVariantError('Nama varian baru harus berbeda dari varian barang ini.')
         return
       }
-      const newCode = duplicateNewCode.trim()
+      const newCode = addVariantCode.trim()
       const existing = variantOptions.find(
         (option) =>
           variantNameKey(option.name) === variantNameKey(name) ||
@@ -630,30 +654,11 @@ export default function ItemEditor({
           variantGroup: productName,
         }
       }
-    } else {
-      const option = duplicateOptions.find((row) => row.key === duplicateChoice)
-      if (!option) {
-        setDuplicateError('Pilih varian tujuan atau tambah varian baru.')
-        return
-      }
-      if (
-        (current.variantId && option.variantId === current.variantId) ||
-        variantNameKey(option.name) === variantNameKey(current.variantName)
-      ) {
-        setDuplicateError('Pilih varian yang berbeda dari varian barang ini.')
-        return
-      }
-      target = {
-        variantId: option.variantId,
-        variantName: option.name,
-        variantCode: option.code,
-        variantGroup: option.group ?? productName,
-      }
     }
 
     actionInFlightRef.current = true
-    setDuplicating(true)
-    setDuplicateError(null)
+    setAddingVariant(true)
+    setAddVariantError(null)
     setError(null)
     cancelScheduledSave()
     skipCleanupRef.current = true
@@ -665,7 +670,7 @@ export default function ItemEditor({
         variantCode: target.variantCode,
         variantGroup: target.variantGroup ?? source.variantGroup ?? source.name,
       })
-      const duplicate: LocalItem = {
+      const added: LocalItem = {
         id: crypto.randomUUID(),
         ...seed,
         version: 1,
@@ -675,25 +680,25 @@ export default function ItemEditor({
         conflictServer: null,
         updatedAt: Date.now(),
       }
-      await saveItem(duplicate)
+      await saveItem(added)
       await touchVisit(visit.id)
       await recordAudit({
         ownerId: visit.ownerId,
         visitId: visit.id,
-        entityId: duplicate.id,
+        entityId: added.id,
         type: 'item_created',
-        summary: `${itemDisplayName(duplicate.name, duplicate.variantName)} dibuat sebagai duplikat varian.`,
+        summary: `${itemDisplayName(added.name, added.variantName)} ditambahkan sebagai varian.`,
       })
-      await onPersisted?.(duplicate)
+      await onPersisted?.(added)
       setNotice(
-        `Duplikat ${itemDisplayName(duplicate.name, duplicate.variantName)} dibuat. Foto dikosongkan; ambil foto untuk varian ini.`
+        `Varian ${target.variantName ?? ''} ditambahkan pada produk yang sama. Foto varian lama tidak disalin; ambil foto untuk varian ini.`
       )
-      onDuplicated(duplicate)
+      onVariantAdded(added)
     } catch (caught) {
       actionInFlightRef.current = false
       skipCleanupRef.current = false
-      setDuplicating(false)
-      setError(caught instanceof Error ? caught.message : 'Varian gagal diduplikasi.')
+      setAddingVariant(false)
+      setError(caught instanceof Error ? caught.message : 'Varian gagal ditambahkan.')
     }
   }
 
@@ -804,6 +809,9 @@ export default function ItemEditor({
   const elapsedLabel = formatItemElapsed(elapsedSeconds)
   const productDone =
     form.productMode === 'existing' ? Boolean(form.productId) : Boolean(form.name.trim())
+  const canAddVariant =
+    (form.productMode === 'existing' && Boolean(form.productId)) ||
+    (form.productMode === 'new' && Boolean(form.name.trim()))
   const priceNumber = Number(form.pricePerUnit.replace(',', '.'))
   const priceDone =
     form.pricePerUnit.trim() !== '' && Number.isFinite(priceNumber) && priceNumber >= 0
@@ -866,40 +874,17 @@ export default function ItemEditor({
           <>
             <Field label="Produk" required wide error={fieldErrors.productId}>
               <SearchSelect
-                value={form.productId}
-                options={productOptions}
-                onChange={chooseProduct}
+                value={selectedProductPickValue}
+                options={productPickOptions}
+                onChange={chooseProductPick}
                 placeholder="Cari atau pilih produk…"
-                searchPlaceholder="Cari nama, kode SKU, atau trade name…"
+                searchPlaceholder="Cari produk, SKU, atau varian…"
                 ariaLabel="Cari produk"
                 emptyText="Produk tidak ditemukan — ketik untuk menambah produk baru"
                 createLabel={(query) => `+ Tambah produk/SKU baru “${query}”`}
                 onCreate={createNewProduct}
               />
             </Field>
-            <div className="item-image-search">
-              <button
-                type="button"
-                className="field-button"
-                onClick={() => imageInputRef.current?.click()}
-                disabled={imageSearchBusy || saving}
-              >
-                <Camera size={15} />
-                {imageSearchBusy ? 'Mencari produk…' : 'Cari produk dari foto'}
-              </button>
-              <input
-                ref={imageInputRef}
-                className="field-hidden-input"
-                type="file"
-                accept="image/*"
-                capture="environment"
-                onChange={(event) => void handleProductImageSearch(event.target.files?.[0])}
-              />
-              <p className="field-note">
-                Butuh koneksi internet. Foto dicocokkan dengan gambar produk yang tersimpan di
-                sistem.
-              </p>
-            </div>
           </>
         ) : (
           <Field label="Nama produk" required wide error={fieldErrors.name}>
@@ -916,11 +901,11 @@ export default function ItemEditor({
             Cukup nama produk. Kode, kategori, tipe, satuan, dan deskripsi ada di “Lengkapi nanti”.
           </p>
         )}
-        {(form.productId || form.name.trim()) && (
+        {form.productMode === 'new' && form.name.trim() && (
           <>
             <Field
               label="Varian warna/atribut (opsional)"
-              hint="Satu produk = satu SKU. Warna atau atribut lain disimpan sebagai varian pada produk yang sama."
+              hint="Satu produk = satu SKU. Warna atau atribut lain disimpan sebagai varian pada produk yang sama; foto di bawah milik varian ini."
               wide
             >
               <SearchSelect
@@ -948,14 +933,138 @@ export default function ItemEditor({
             )}
           </>
         )}
-        {form.variantName && (
-          <p className="field-note">
-            Varian barang ini: <strong>{form.variantName}</strong>
-            {form.variantCode ? ` (${form.variantCode})` : ''}. Untuk varian lain dengan foto
-            sendiri, gunakan Duplikat sebagai varian lain.
-          </p>
+        {canAddVariant && (
+          <div className="field-variant-bar">
+            <div className="field-variant-bar__copy">
+              <span>Varian barang ini</span>
+              <strong>
+                {form.variantName
+                  ? `${form.variantName}${form.variantCode ? ` (${form.variantCode})` : ''}`
+                  : 'Tanpa varian'}
+              </strong>
+            </div>
+            <button
+              type="button"
+              className="field-button field-variant-bar__action"
+              onClick={openAddVariant}
+              disabled={saving || addingVariant}
+            >
+              <Plus size={15} /> Tambah varian
+            </button>
+          </div>
         )}
       </Section>
+
+      {addVariantOpen && (
+        <section className="field-form__section field-add-variant-panel" aria-label="Tambah varian">
+          <div className="field-form__section-head">
+            <h3>Tambah varian</h3>
+            <p>
+              Produk &amp; SKU tetap sama. Pilih varian yang sudah ada atau buat varian baru, lalu
+              ambil foto varian tersebut.
+            </p>
+          </div>
+          <div className="field-form__grid">
+            <div className="field-form__field field-form__field--wide">
+              <span className="field-form__label">Varian yang sudah ada</span>
+              {addVariantOptions.length > 0 ? (
+                <div
+                  className="field-variant-chips"
+                  role="group"
+                  aria-label="Varian yang sudah ada"
+                >
+                  {addVariantOptions.map((option) => (
+                    <button
+                      key={option.key}
+                      type="button"
+                      className={`field-variant-chip${
+                        addVariantChoice === option.key ? ' is-active' : ''
+                      }`}
+                      aria-pressed={addVariantChoice === option.key}
+                      onClick={() => {
+                        setAddVariantChoice(option.key)
+                        setAddVariantName('')
+                        setAddVariantCode('')
+                        setAddVariantError(null)
+                      }}
+                    >
+                      {option.name}
+                      {option.code ? ` (${option.code})` : ''}
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <span className="field-form__hint">
+                  Belum ada varian lain untuk produk ini. Isi nama varian baru di bawah.
+                </span>
+              )}
+            </div>
+            <Field
+              label="Nama varian baru"
+              wide
+              hint="Pilih varian di atas, atau ketik nama varian baru untuk membuatnya di produk yang sama."
+            >
+              <input
+                className="field-input"
+                value={addVariantName}
+                onChange={(event) => {
+                  setAddVariantName(event.target.value)
+                  setAddVariantChoice('')
+                  setAddVariantError(null)
+                }}
+                placeholder="Contoh: Hijau / Tumbler hijau"
+              />
+            </Field>
+            {addVariantName.trim() && (
+              <Field label="Kode varian (opsional)" wide>
+                <input
+                  className="field-input"
+                  value={addVariantCode}
+                  onChange={(event) => {
+                    setAddVariantCode(event.target.value)
+                    setAddVariantError(null)
+                  }}
+                  placeholder="Contoh: HIJAU-1"
+                />
+              </Field>
+            )}
+            {addVariantError && <InlineNotice tone="error">{addVariantError}</InlineNotice>}
+            <div className="field-add-variant-actions">
+              <button
+                type="button"
+                className="field-button field-add-variant-cancel"
+                onClick={() => {
+                  if (addingVariant) return
+                  setAddVariantOpen(false)
+                  setAddVariantError(null)
+                }}
+                disabled={addingVariant}
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                className="field-button field-button--primary"
+                onClick={() => void addVariant()}
+                disabled={saving || addingVariant}
+              >
+                {addingVariant ? 'Menambah…' : 'Tambah varian & ambil foto'}
+              </button>
+            </div>
+          </div>
+        </section>
+      )}
+
+      <section className="field-form__section" ref={photoSectionRef}>
+        <PhotoGrid
+          itemId={item.id}
+          visitId={visit.id}
+          ownerId={visit.ownerId}
+          onPersisted={() => onPersisted?.(itemRef.current)}
+          setError={setError}
+          setNotice={setNotice}
+        />
+      </section>
 
       <Section title="Jumlah" hint="Isi berapa banyak barang yang dibeli.">
         <Field label="Jumlah barang" required wide error={fieldErrors.qty}>
@@ -1002,26 +1111,12 @@ export default function ItemEditor({
         <summary className="field-later__summary">
           <span>
             <strong>Lengkapi nanti</strong>
-            <small>Foto, detail produk, catatan (opsional)</small>
+            <small>Detail produk, catatan (opsional)</small>
           </span>
-          <span className="field-later__state">
-            {photoCount > 0 ? `${photoCount} foto` : 'Semua opsional'}
-          </span>
+          <span className="field-later__state">Semua opsional</span>
         </summary>
 
         <div className="field-later__body">
-          <section className="field-form__section" ref={photoSectionRef}>
-            <PhotoGrid
-              itemId={item.id}
-              visitId={visit.id}
-              ownerId={visit.ownerId}
-              onPhotosChanged={handlePhotosChanged}
-              onPersisted={() => onPersisted?.(itemRef.current)}
-              setError={setError}
-              setNotice={setNotice}
-            />
-          </section>
-
           {form.productMode === 'new' && (
             <Section
               title="Detail produk"
@@ -1105,107 +1200,7 @@ export default function ItemEditor({
         </div>
       </details>
 
-      {duplicateOpen && (
-        <section className="field-form__section field-duplicate-panel" aria-label="Duplikat varian">
-          <div className="field-form__section-head">
-            <h3>Duplikat sebagai varian lain</h3>
-            <p>
-              Produk, harga, qty, dan catatan disalin sebagai nilai awal. Foto varian lama tidak
-              disalin; ambil foto baru untuk varian ini.
-            </p>
-          </div>
-          <div className="field-form__grid">
-            <Field label="Varian tujuan" required wide>
-              <SearchSelect
-                value={duplicateChoice}
-                options={[
-                  ...duplicateOptions.map((option) => ({
-                    value: option.key,
-                    label: `${option.name}${option.code ? ` (${option.code})` : ''}`,
-                    description: option.variantId ? 'Varian tersimpan' : 'Varian lokal',
-                  })),
-                  { value: '__new__', label: '+ Tambah varian baru…' },
-                ]}
-                onChange={(value) => {
-                  setDuplicateChoice(value)
-                  setDuplicateError(null)
-                  if (value === '__new__') setDuplicateNewName('')
-                }}
-                placeholder="Cari atau pilih varian…"
-                searchPlaceholder="Cari nama atau kode varian…"
-                ariaLabel="Cari varian"
-                emptyText="Tidak ada varian yang cocok"
-                createLabel={(query) => `+ Tambah varian baru “${query}”`}
-                onCreate={(query) => {
-                  setDuplicateChoice('__new__')
-                  setDuplicateNewName(query)
-                  setDuplicateNewCode('')
-                  setDuplicateError(null)
-                }}
-              />
-            </Field>
-            {duplicateChoice === '__new__' && (
-              <>
-                <Field label="Nama varian baru" required wide>
-                  <input
-                    className="field-input"
-                    value={duplicateNewName}
-                    onChange={(event) => {
-                      setDuplicateNewName(event.target.value)
-                      setDuplicateError(null)
-                    }}
-                    placeholder="Contoh: Kuning"
-                  />
-                </Field>
-                <Field label="Kode varian" wide>
-                  <input
-                    className="field-input"
-                    value={duplicateNewCode}
-                    onChange={(event) => {
-                      setDuplicateNewCode(event.target.value)
-                      setDuplicateError(null)
-                    }}
-                    placeholder="Opsional"
-                  />
-                </Field>
-              </>
-            )}
-            {duplicateError && <InlineNotice tone="error">{duplicateError}</InlineNotice>}
-            <div className="field-duplicate-actions">
-              <button
-                type="button"
-                className="field-button field-duplicate-cancel"
-                onClick={() => {
-                  if (duplicating) return
-                  setDuplicateOpen(false)
-                  setDuplicateError(null)
-                }}
-                disabled={duplicating}
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                className="field-button field-button--primary"
-                onClick={() => void duplicateVariant()}
-                disabled={saving || duplicating}
-              >
-                {duplicating ? 'Menduplikasi…' : 'Buat duplikat varian'}
-              </button>
-            </div>
-          </div>
-        </section>
-      )}
-
       <div className="field-item-actions field-item-actions--item">
-        <button
-          type="button"
-          className="field-button field-duplicate-button"
-          onClick={openDuplicate}
-          disabled={saving || duplicating}
-        >
-          <Copy size={15} /> Duplikat sebagai varian lain
-        </button>
         <button type="button" className="field-danger-link" onClick={remove}>
           <Trash2 size={15} /> Hapus barang
         </button>

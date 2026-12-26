@@ -127,7 +127,7 @@ Sumber: `app/services/compatibility_bridge_service.ts`, `app/controllers/purchas
 - `countries` dinormalisasi: trim, uppercase, buang duplikat dan kosong; `country` diisi kode pertama.
 - Baris `purchases` mencerminkan: `purchaseNumber = BATCH/<batchNumber>`, `batchNumber`, `purchaseType`, `country`, `exchangeRate`, `targetCbm`, `grandTotalCbm`.
 - Nomor batch unik; pelanggaran unique database (`23505`) diterjemahkan menjadi `BatchConflictError` status 409.
-- Batch impor wajib punya minimal satu negara asal (validator Vine `requiredWhen('purchaseType','=', 'import')`, panjang kode 3 karakter). Form offline juga menolak impor tanpa negara.
+- Batch impor wajib punya minimal satu negara yang dikunjungi (validator Vine `requiredWhen('purchaseType','=', 'import')`, panjang kode 3 karakter). Form offline juga menolak impor tanpa negara.
 
 ### 3.2 Aturan edit dan hapus
 
@@ -492,7 +492,7 @@ Perilaku form:
 - Saat pembelian baru disimpan: draft dihapus, audit `visit_created`, lalu aplikasi langsung membuat item pertama kosong dan membuka editor barang (`onSaved` → `addItemToVisit`) sehingga pengguna tidak singgah di ringkasan.
 - Saat edit disimpan: versi visit naik (`visit.version + 1`), audit `visit_updated`, kembali ke detail.
 
-### 10.5 Barang, varian, duplikasi, dan validasi item
+### 10.5 Barang, varian, tambah varian, dan validasi item
 
 Sumber: `inertia/offline/item_editor.tsx`, `shared/item_variant.ts`, `shared/purchase_validation.ts`.
 
@@ -510,15 +510,17 @@ Aturan editor:
 - Mode produk awal: item dengan `productId` → `existing`; item dengan `productRef` → `new`; item lama tanpa keduanya mengikuti ketersediaan master produk.
 - Item baru mendapat `productRef` UUID; item dengan mode `new` tidak menulis `productId` sampai disetujui server.
 - Varian:
-  - pilihan varian berasal dari master `product_variants` untuk produk terdaftar ditambah varian yang sudah ada pada item lokal dengan produk/ref yang sama (nama dinormalisasi lowercase, dedupe);
-  - opsi `Tanpa varian` dan `+ Tambah varian baru…` (isi nama + kode opsional);
+  - produk terdaftar: list produk berupa gabungan produk dasar + tiap varian (master `product_variants` ditambah varian lokal dengan nama dinormalisasi lowercase, dedupe), sehingga memilih dari list langsung mengisi produk dan varian;
+  - produk baru: field varian dengan pencarian + aksi tambah varian baru (nama + kode opsional);
   - `variantGroup` diisi nama produk induk; snapshot nama/kode/ID disimpan di item.
-- `Duplikat sebagai varian lain`:
-  - memilih varian tujuan yang sudah ada atau membuat varian baru;
+- `Tambah varian`:
+  - tombol pada bagian varian membuka panel inline yang menampilkan varian yang sudah ada sebagai chip (kecuali varian aktif) atau form varian baru (nama, mis. `Hijau`, + kode opsional);
+  - varian baru dibuat pada produk/SKU yang sama, bukan produk baru; `variantId` kosong sampai server membuat/mencocokkan master `product_variants`, sedangkan varian yang sudah ada dipakai ulang;
   - menolak varian yang sama dengan varian item saat ini (berdasarkan ID atau nama lowercase);
   - menyalin `duplicateVariantSeed`: produk/ref, kategori, tipe, satuan, nama dagang, deskripsi, qty, harga, mata uang, catatan, tujuan, dan dimensi;
-  - **tidak** menyalin ID, foto, pengukuran, atau metadata sinkronisasi; item hasil duplikat adalah draft dirty/pending dengan foto kosong;
-  - audit `item_created`.
+  - **tidak** menyalin ID, foto, pengukuran, atau metadata sinkronisasi; item hasil tambah varian adalah draft dirty/pending dengan foto kosong;
+  - setelah item baru dibuat, editor item baru dibuka dengan fokus ke bagian foto (`/photos`) agar foto varian tersebut langsung diambil;
+  - audit `item_created`; tombol Back Android menutup panel ini lebih dulu.
 - Autosave item: perubahan memicu debounce 600 ms → `persist` menyimpan item, `touchVisit` (menandai visit dirty/pending), dan `recordCorrections`; unmount menyimpan bila form berbeda dari snapshot terakhir (tidak menyimpan ulang bila tidak ada perubahan); `flushAndBack` hanya menyimpan bila berubah.
 - `recordCorrections`: jika pengguna mengubah angka dimensi manual setelah ada pengukuran foto aktif, nilai asli tetap di `measuredMm`, selisih dicatat di `correctedMm`, versi measurement naik +1, dirty/pending. Jika nilai kembali sama dengan `measuredMm`, `correctedMm` dikosongkan. Badge UI: `Dari foto (±)` untuk measurement tanpa koreksi, `Dikoreksi` bila ada `correctedMm`.
 - Foto:
@@ -923,7 +925,7 @@ Catatan `docs/progress.md` menunjukkan beberapa keputusan yang berubah selama im
 
 - **Purchase request opsional / pembelian langsung:** jalur tanpa purchase request tetap didukung (`purchaseRequestItemId` kosong); jika diisi, item PR harus `approved` dan produk/variannya cocok. Batch juga opsional untuk pembelian langsung.
 - **Sinkron master data wajib di APK:** `canCapture` baru aktif setelah `user` dan `bootstrapSummary` + data master tersedia. Tombol/prime bootstrap mengunduh supplier/toko, produk/SKU, varian, gudang, divisi, kategori, tipe, dan satuan; data ini dipakai untuk search/find/add.
-- **Satu produk satu SKU dengan varian:** editor barang APK menampilkan pilihan varian (dari master `product_variants` + varian lokal) dengan pencarian dan aksi tambah varian baru. Duplikat sebagai varian lain tetap menyimpan produk/SKU yang sama dan mengosongkan foto.
+- **Satu produk satu SKU dengan varian:** editor barang APK menampilkan varian langsung di list produk untuk produk terdaftar; produk baru memakai field varian dengan pencarian. Tombol `Tambah varian` membuka panel varian yang ada atau membuat varian baru pada produk/SKU yang sama, lalu mengarahkan pengguna mengambil foto varian tersebut (foto varian lama tidak disalin).
 - **Pengukuran dihapus dari APK:** bagian Ukuran, metode ukur, tombol `Ukur dari foto`, `MeasureScreen`, `measure_guide`, `measure_sets`, serta deteksi kartu di kamera APK dihapus dari aplikasi lapangan. Pengukuran tetap menjadi domain gudang lewat endpoint/web yang ada; data ukur lama tetap kompatibel untuk backup/sinkron.
 - **Foto APK:** 7 format (`front`, `back`, `right`, `left`, `top`, `bottom`, `ruler`) + `documentation` ditampilkan langsung, semuanya opsional. Kamera APK hanya memotret dan memeriksa kualitas gambar (gelap/buram), tanpa overlay kartu.
 - **SLA per SKU:** `shared/item_sla.ts` menetapkan target 30–60 detik per SKU; editor barang menampilkan timer berjalan dan status SLA, serta mencatat durasi di ringkasan audit simpan.
@@ -933,6 +935,6 @@ Catatan `docs/progress.md` menunjukkan beberapa keputusan yang berubah selama im
 
 ### 17.1 Skema online utama (25 Des 2026)
 
-- **Penyimpanan utama di server:** setiap simpan pembelian, barang, duplikat varian, dan foto saat online memanggil sinkronisasi langsung untuk pembelian tersebut (`syncVisitNow`) tanpa menunggu tombol kirim manual. File lokal tetap ditulis lebih dulu sebagai cadangan tahan putus koneksi.
+- **Penyimpanan utama di server:** setiap simpan pembelian, barang, tambah varian, dan foto saat online memanggil sinkronisasi langsung untuk pembelian tersebut (`syncVisitNow`) tanpa menunggu tombol kirim manual. File lokal tetap ditulis lebih dulu sebagai cadangan tahan putus koneksi.
 - **Offline sebagai cadangan:** saat `navigator.onLine` false atau request gagal, perubahan tetap di IndexedDB dengan status antrean; pengiriman diulang saat online kembali/dijadwalkan backoff. UI memakai istilah mode online utama dan cadangan lokal (bukan local-first).
 - **Alur online:** `POST /api/mobile/products/image-search` tetap membutuhkan internet; pencarian nama/kode/SKU dan tambah varian/produk/supplier berjalan lokal dengan master tersinkron.

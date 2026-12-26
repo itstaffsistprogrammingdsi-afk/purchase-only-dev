@@ -805,8 +805,8 @@ export default function VisitForm({
         </Field>
         {form.purchaseType === 'import' && (
           <Field
-            label="Negara asal"
-            hint="Ketik nama/kode negara untuk melihat rekomendasi, lalu pilih. Wajib untuk impor; bisa lebih dari satu."
+            label="Negara yang dikunjungi"
+            hint="Ketik nama/kode negara untuk melihat rekomendasi, lalu pilih. Wajib untuk impor; bisa lebih dari satu negara yang dikunjungi."
             error={fieldErrors.countries}
             wide
             as="div"

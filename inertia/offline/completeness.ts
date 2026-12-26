@@ -163,7 +163,7 @@ export async function assessVisitCompleteness(
     { id: 'visit:items', label: 'Minimal satu barang', ready: items.length > 0 },
     {
       id: 'item:photos',
-      label: 'Foto barang (opsional, tidak wajib)',
+      label: 'Foto varian (opsional, tidak wajib)',
       ready: items.length > 0,
     },
     {

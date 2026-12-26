@@ -410,6 +410,7 @@ export async function replaceMasters(masters: BootstrapPayload['masters']) {
         heightCm: row.heightCm,
         diameterCm: row.diameterCm ?? null,
         shape: row.shape ?? null,
+        imageUrl: row.imageUrl ?? null,
       },
     })
   }

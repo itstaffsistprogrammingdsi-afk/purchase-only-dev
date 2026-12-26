@@ -80,7 +80,13 @@ export default class PurchasingCaptureController {
           'height_cm',
           'diameter_cm',
           'shape',
-          'updated_at'
+          'updated_at',
+          db.raw(
+            `(select 'uploads/products/' || regexp_replace(path, '^.*/', '')
+              from images
+              where owner_type = 'product' and owner_id = products.id and role = 'front'
+              limit 1) as front_image_path`
+          )
         )
         .orderBy('name', 'asc')
         .limit(PRODUCT_LIMIT) as Promise<RawRow[]>,
@@ -151,6 +157,7 @@ export default class PurchasingCaptureController {
         heightCm: numeric(row.height_cm),
         diameterCm: numeric(row.diameter_cm),
         shape: text(row.shape),
+        imageUrl: text(row.front_image_path),
         updatedAt: iso(row.updated_at),
       })),
       variants: variantRows.map((row) => ({

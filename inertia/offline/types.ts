@@ -28,6 +28,7 @@ export type MasterProduct = {
   heightCm: number | null
   diameterCm: number | null
   shape: string | null
+  imageUrl?: string | null
   updatedAt: string | null
 }
 

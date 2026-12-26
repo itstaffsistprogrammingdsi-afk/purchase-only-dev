@@ -26,10 +26,19 @@ export type ProductImageMatch = {
   productId: string
   code: string | null
   name: string
+  imageUrl: string
   score: number
   matchType: 'exact' | 'near' | 'visual'
   source: ImageCandidate['source']
   imageId: string
+}
+
+function matchImageUrl(candidate: ImageCandidate) {
+  if (candidate.source === 'product_image') {
+    const file = candidate.path.split('/').pop() ?? ''
+    return `/uploads/products/${file}`
+  }
+  return `/api/purchasing/capture/photos/${candidate.imageId}`
 }
 
 export default class ProductImageSearchService {
@@ -100,8 +109,9 @@ export default class ProductImageSearchService {
 
     const matches: ProductImageMatch[] = []
     for (const candidate of candidates) {
+      const imageUrl = matchImageUrl(candidate)
       if (candidate.contentSha256 === inputHash) {
-        matches.push({ ...candidate, score: 1, matchType: 'exact' })
+        matches.push({ ...candidate, imageUrl, score: 1, matchType: 'exact' })
         continue
       }
 
@@ -110,6 +120,7 @@ export default class ProductImageSearchService {
         if (distance <= nearDistance) {
           matches.push({
             ...candidate,
+            imageUrl,
             score: Math.max(0.7, 1 - distance / 64),
             matchType: 'near',
           })
@@ -124,7 +135,7 @@ export default class ProductImageSearchService {
       if (inputEmbedding && storedEmbedding) {
         const score = cosineSimilarity(inputEmbedding, storedEmbedding)
         if (score >= visualThreshold) {
-          matches.push({ ...candidate, score, matchType: 'visual' })
+          matches.push({ ...candidate, imageUrl, score, matchType: 'visual' })
           continue
         }
       }
@@ -156,7 +167,7 @@ export default class ProductImageSearchService {
       }
 
       if (candidateHash === inputHash) {
-        matches.push({ ...candidate, score: 1, matchType: 'exact' })
+        matches.push({ ...candidate, imageUrl, score: 1, matchType: 'exact' })
         continue
       }
 
@@ -164,6 +175,7 @@ export default class ProductImageSearchService {
       if (distance <= nearDistance) {
         matches.push({
           ...candidate,
+          imageUrl,
           score: Math.max(0.7, 1 - distance / 64),
           matchType: 'near',
         })
@@ -189,7 +201,7 @@ export default class ProductImageSearchService {
             })
         }
         if (score >= visualThreshold) {
-          matches.push({ ...candidate, score, matchType: 'visual' })
+          matches.push({ ...candidate, imageUrl, score, matchType: 'visual' })
         }
       }
     }

@@ -141,6 +141,7 @@ export type ProductImageSearchResult = {
     productId: string
     code: string | null
     name: string
+    imageUrl?: string | null
     score: number
     matchType: 'exact' | 'near' | 'visual'
     source: 'product_image' | 'capture_photo'

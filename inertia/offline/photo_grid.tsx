@@ -539,10 +539,10 @@ export default function PhotoGrid({
     <div className="field-photo-grid-wrap">
       <div className="field-photo-grid-head">
         <div>
-          <h3>Foto barang</h3>
+          <h3>Foto varian</h3>
           <p>
-            Format tersedia: depan, belakang, kanan, kiri, atas, bawah, dan foto dengan penggaris.
-            Semua foto opsional.
+            Foto milik varian ini. Format tersedia: depan, belakang, kanan, kiri, atas, bawah, dan
+            foto dengan penggaris. Semua foto opsional.
           </p>
         </div>
         <span className="field-count">{photos.length} foto</span>
@@ -591,8 +591,8 @@ export default function PhotoGrid({
           <div>
             <h3>Foto dokumentasi (opsional)</h3>
             <p>
-              Foto tambahan tanpa kartu acuan untuk promosi, katalog, atau laporan; tetap ikut
-              sinkron ke pembelian.
+              Foto tambahan untuk varian ini tanpa kartu acuan untuk promosi, katalog, atau laporan;
+              tetap ikut sinkron ke pembelian.
             </p>
           </div>
           <span className="field-count">{documentationPhotos.length} foto</span>
@@ -634,7 +634,7 @@ export default function PhotoGrid({
 
       {sidePhotos.length > 0 && (
         <details className="field-photo-history">
-          <summary>Daftar semua foto barang ({sidePhotos.length})</summary>
+          <summary>Daftar semua foto varian ({sidePhotos.length})</summary>
           <ul>
             {[...sidePhotos]
               .sort((left, right) => right.updatedAt - left.updatedAt)
@@ -676,8 +676,8 @@ export default function PhotoGrid({
 
       <p className="field-photo-hint">
         {ONLINE_MODE
-          ? 'Foto dikirim ke server saat disimpan. Semua format foto opsional.'
-          : 'Foto disimpan otomatis di HP. Di aplikasi Android, salinan juga disimpan ke Galeri.'}
+          ? 'Foto varian dikirim ke server saat disimpan. Semua format foto opsional.'
+          : 'Foto varian disimpan otomatis di HP. Di aplikasi Android, salinan juga disimpan ke Galeri.'}
       </p>
 
       {cameraSide && (

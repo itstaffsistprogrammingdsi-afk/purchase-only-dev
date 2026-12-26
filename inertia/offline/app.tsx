@@ -382,6 +382,7 @@ export default function OfflineApp() {
     }
 
     if (closeModal('.camera-modal .camera-modal__close')) return true
+    if (closeModal('.field-add-variant-panel .field-add-variant-cancel')) return true
     if (closeModal('.field-duplicate-panel .field-duplicate-cancel')) return true
 
     if (route.name === 'home') return false
@@ -2076,9 +2077,9 @@ export default function OfflineApp() {
               }}
               onPersisted={(saved) => syncVisitNow(saved.visitId)}
               onAddAnother={() => addItemToVisit(visit)}
-              onDuplicated={(next) => {
+              onVariantAdded={(next) => {
                 setCurrentItem(next)
-                navigate(`/visit/${visit.id}/item/${next.id}`)
+                navigate(`/visit/${visit.id}/item/${next.id}/photos`)
               }}
               onDeleted={() => navigate(`/visit/${visit.id}`)}
               onBack={() => navigate(`/visit/${visit.id}`)}

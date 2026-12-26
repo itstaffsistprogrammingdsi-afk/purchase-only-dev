@@ -288,7 +288,14 @@ async function seed(page) {
         refId: 'prod-1',
         name: 'Produk Master',
         code: 'SKU-1',
-        data: { tradeName: 'Produk Master', categoryId: null, typeId: null, unitId: null },
+        data: {
+          tradeName: 'Produk Master',
+          categoryId: null,
+          typeId: null,
+          unitId: null,
+          imageUrl:
+            'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2240%22 height=%2240%22%3E%3Crect width=%2240%22 height=%2240%22 fill=%22%23e8b54a%22/%3E%3C/svg%3E',
+        },
         updatedAt: new Date(now).toISOString(),
       })
       tx.objectStore('masters').put({
@@ -593,11 +600,12 @@ async function main() {
       .filter(Boolean)
   )
   check(
-    'Urutan utama produk → jumlah → harga → lengkapi nanti',
+    'Urutan utama produk → varian & foto → jumlah → harga → lengkapi nanti',
     sectionOrder[0] === 'Produk' &&
-      sectionOrder[1] === 'Jumlah' &&
-      sectionOrder[2] === 'Harga' &&
-      sectionOrder[3] === 'Lengkapi nanti',
+      sectionOrder[1] === 'Foto varian' &&
+      sectionOrder[2] === 'Jumlah' &&
+      sectionOrder[3] === 'Harga' &&
+      sectionOrder[4] === 'Lengkapi nanti',
     sectionOrder.join(' | ')
   )
   const laterOpen = await page.locator('details.field-later').evaluate((el) => el.open)
@@ -833,23 +841,23 @@ async function main() {
     `variantControl=${variantControl}`
   )
 
-  await page.getByRole('button', { name: 'Duplikat sebagai varian lain' }).click()
-  await page.waitForSelector('.field-duplicate-panel')
-  const duplicateSearchField = page.getByRole('combobox', { name: 'Cari varian' })
-  check('Panel duplikat menyediakan pencarian varian', await duplicateSearchField.count())
-  await duplicateSearchField.click()
-  await page
-    .locator('.field-duplicate-panel [role="option"]', { hasText: 'Tambah varian baru' })
-    .click()
-  await page
-    .locator('.field-duplicate-panel .field-form__field', { hasText: 'Nama varian baru' })
+  await page.getByRole('button', { name: 'Tambah varian', exact: true }).click()
+  await page.waitForSelector('.field-add-variant-panel')
+  const addVariantPanel = page.locator('.field-add-variant-panel')
+  check(
+    'Panel tambah varian tersedia di editor barang',
+    (await addVariantPanel.count()) === 1 &&
+      (await addVariantPanel.getByText('Varian yang sudah ada').count()) >= 0
+  )
+  await addVariantPanel
+    .locator('.field-form__field', { hasText: 'Nama varian baru' })
     .locator('input')
     .fill('Merah')
-  await page
-    .locator('.field-duplicate-panel .field-form__field', { hasText: 'Kode varian' })
+  await addVariantPanel
+    .locator('.field-form__field', { hasText: 'Kode varian' })
     .locator('input')
     .fill('MERAH-1')
-  await page.getByRole('button', { name: 'Buat duplikat varian' }).click()
+  await page.getByRole('button', { name: 'Tambah varian & ambil foto' }).click()
   await page.waitForFunction(
     () => location.hash.includes('/item/') && !location.hash.includes('item-ready'),
     null,
@@ -1017,19 +1025,17 @@ async function main() {
   })
   await page.waitForSelector('.field-screen')
   await page.waitForTimeout(300)
-  await page.getByRole('button', { name: 'Duplikat sebagai varian lain' }).click()
-  await page.waitForSelector('.field-duplicate-panel')
-  await page.getByRole('combobox', { name: 'Cari varian' }).click()
+  await page.getByRole('button', { name: 'Tambah varian', exact: true }).click()
+  await page.waitForSelector('.field-add-variant-panel')
   const siblingVariantOptions = await page
-    .locator('.field-duplicate-panel [role="option"]')
+    .locator('.field-add-variant-panel .field-variant-chip')
     .allInnerTexts()
   check(
-    'Varian yang sudah dibuat muncul sebagai pilihan duplikat',
+    'Varian yang sudah dibuat muncul sebagai pilihan tambah varian',
     siblingVariantOptions.some((label) => label.includes('Merah')),
     siblingVariantOptions.join(' | ')
   )
-  await page.keyboard.press('Escape')
-  await page.locator('.field-duplicate-panel').getByRole('button', { name: 'Batal' }).click()
+  await page.locator('.field-add-variant-panel').getByRole('button', { name: 'Batal' }).click()
 
   // Pencarian, pilih, dan tambah produk
   await page.evaluate(() => {
@@ -1046,8 +1052,9 @@ async function main() {
     .locator('.field-select__menu [role="option"]')
     .allInnerTexts()
   check(
-    'Pencarian produk menemukan produk/SKU terdaftar',
-    productOptionTexts.some((text) => text.includes('Produk Master')),
+    'Pencarian produk menemukan produk/SKU terdaftar beserta variannya',
+    productOptionTexts.some((text) => text.includes('Produk Master')) &&
+      productOptionTexts.some((text) => text.includes('Merah')),
     productOptionTexts.join(' | ')
   )
   await productSearch.fill('Produk Baru XYZ')
@@ -1062,47 +1069,69 @@ async function main() {
   )
   await page.keyboard.press('Escape')
   await productSearch.click()
-  await productSearch.fill('Produk Master')
+  await productSearch.fill('Merah')
   await page.waitForTimeout(150)
   await page
     .locator('.field-select__menu [role="option"]')
-    .filter({ hasText: 'Produk Master' })
+    .filter({ hasText: 'Merah' })
     .first()
     .click()
   await page.waitForTimeout(200)
-  const variantSearch = page.getByRole('combobox', { name: 'Pilih varian produk' })
-  await variantSearch.click()
-  const variantOptionsText = await page
-    .locator('.field-select__menu [role="option"]')
-    .allInnerTexts()
-  check(
-    'Varian produk terdaftar bisa dicari dan dipilih untuk SKU yang sama',
-    variantOptionsText.some((text) => text.includes('Merah')),
-    variantOptionsText.join(' | ')
-  )
-  await variantSearch.fill('Biru')
-  await page.waitForTimeout(150)
-  const variantCreateText = await page
-    .locator('.field-select__menu [role="option"]')
-    .allInnerTexts()
-  check(
-    'Varian baru bisa ditambahkan dari pencarian pada SKU yang sama',
-    variantCreateText.some(
-      (text) => text.includes('Tambah varian baru') && text.includes('Biru')
+  const pickedVariant = await page.evaluate(() => ({
+    productValue: document.querySelector('input[aria-label="Cari produk"]')?.value ?? '',
+    variantBar: (document.querySelector('.field-variant-bar')?.textContent ?? '')
+      .replace(/\s+/g, ' ')
+      .trim(),
+    addVariantButton: [...document.querySelectorAll('.field-variant-bar button')].some((node) =>
+      node.textContent?.includes('Tambah varian')
     ),
-    variantCreateText.join(' | ')
+  }))
+  check(
+    'Varian produk dipilih langsung dari list produk tanpa pemilih varian terpisah',
+    pickedVariant.productValue.includes('Merah') &&
+      pickedVariant.variantBar.includes('Varian barang ini') &&
+      pickedVariant.variantBar.includes('Merah') &&
+      pickedVariant.addVariantButton,
+    JSON.stringify(pickedVariant)
   )
+  const separateVariantPicker = await page
+    .getByRole('combobox', { name: 'Pilih varian produk' })
+    .count()
+  check(
+    'Produk terdaftar tidak menampilkan field varian terpisah',
+    separateVariantPicker === 0,
+    `variantPickers=${separateVariantPicker}`
+  )
+  await productSearch.click()
+  await productSearch.fill('Merah')
+  await page.waitForTimeout(150)
+  const listImageCount = await page.locator('.field-select__menu .field-select__thumb').count()
+  await page.locator('.field-select__menu .field-select__thumb-btn').first().click()
+  await page.waitForSelector('.image-zoom-dialog')
+  const zoomState = await page.evaluate(() => ({
+    dialog: Boolean(document.querySelector('.image-zoom-dialog')),
+    img:
+      document.querySelector('.image-zoom-dialog img')?.getAttribute('src') ??
+      document.querySelector('.image-zoom-dialog .product-thumb')?.getAttribute('aria-label') ??
+      '',
+  }))
+  check(
+    'Gambar produk di list bisa diklik untuk zoom',
+    listImageCount > 0 && zoomState.dialog && zoomState.img.length > 0,
+    JSON.stringify({ listImageCount, ...zoomState })
+  )
+  await page.locator('.image-zoom-close').click()
   await page.keyboard.press('Escape')
-  const imageSearchReady = await page.evaluate(() => ({
+  const noPhotoSearch = await page.evaluate(() => ({
     button: [...document.querySelectorAll('button')].some((node) =>
       node.textContent?.includes('Cari produk dari foto')
     ),
-    fileInput: Boolean(document.querySelector('input[type="file"][accept="image/*"]')),
+    results: Boolean(document.querySelector('.item-image-results')),
   }))
   check(
-    'Pencarian produk berdasarkan gambar/foto tersedia di APK',
-    imageSearchReady.button && imageSearchReady.fileInput,
-    JSON.stringify(imageSearchReady)
+    'Bagian cari produk dari foto sudah dihapus dari form barang',
+    !noPhotoSearch.button && !noPhotoSearch.results,
+    JSON.stringify(noPhotoSearch)
   )
 
   // Camera fallback in headless
@@ -1766,16 +1795,16 @@ async function main() {
     backButton?.eyebrow === false,
     JSON.stringify(backButton)
   )
-  await page.getByRole('button', { name: 'Duplikat sebagai varian lain' }).click()
-  await page.waitForSelector('.field-duplicate-panel')
+  await page.getByRole('button', { name: 'Tambah varian', exact: true }).click()
+  await page.waitForSelector('.field-add-variant-panel')
   const panelBack = await page.evaluate(() => window.__purchaseHandleBack?.() ?? null)
   await page.waitForTimeout(250)
   const panelClosed = await page.evaluate(() => ({
-    panel: Boolean(document.querySelector('.field-duplicate-panel')),
+    panel: Boolean(document.querySelector('.field-add-variant-panel')),
     hash: window.location.hash,
   }))
   check(
-    'Back Android menutup panel duplikat tanpa keluar dari item',
+    'Back Android menutup panel tambah varian tanpa keluar dari item',
     panelBack === true && !panelClosed.panel && panelClosed.hash.includes('/item/item-ready'),
     `handled=${panelBack} panel=${panelClosed.panel} hash=${panelClosed.hash}`
   )

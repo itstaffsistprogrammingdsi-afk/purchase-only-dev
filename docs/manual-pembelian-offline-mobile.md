@@ -28,7 +28,7 @@ Tekan **Buat pembelian baru**, lalu isi:
 | Bagian | Yang perlu dilakukan |
 |---|---|
 | **Judul pembelian** | Isi nama yang mudah dikenali, misalnya `Beli lampu di Toko A`. |
-| **Batch** | Pilih batch yang sudah ada, atau tekan **Batch baru** untuk membuat nomor batch baru. Untuk tipe **Impor**, pilih **Negara asal** lewat daftar nama negara (bisa lebih dari satu); kode ISO disimpan otomatis. |
+| **Batch** | Pilih batch yang sudah ada, atau tekan **Batch baru** untuk membuat nomor batch baru. Untuk tipe **Impor**, pilih **Negara yang dikunjungi** lewat daftar nama negara (bisa lebih dari satu); kode ISO disimpan otomatis. |
 | **Supplier** | Pilih supplier yang sudah ada, atau tekan **Supplier baru** untuk mengetik nama toko/supplier baru. |
 | **Nomor invoice supplier** | Wajib diisi. Contoh: `INV-2026-001`. |
 | **Tujuan barang** | Biasanya sudah terisi otomatis (gudang & divisi). Ubah jika perlu. |
