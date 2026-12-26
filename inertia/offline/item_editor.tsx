@@ -583,6 +583,16 @@ export default function ItemEditor({
 
   function openAddVariant() {
     if (saving || addingVariant || actionInFlightRef.current) return
+    const current = formRef.current
+    if (current.productMode === 'existing' && !current.productId) {
+      setFormError('Pilih produk terdaftar dulu, lalu klik Tambah varian.')
+      return
+    }
+    if (current.productMode === 'new' && !current.name.trim()) {
+      setFormError('Isi nama produk baru dulu, lalu klik Tambah varian.')
+      return
+    }
+    setFormError(null)
     setAddVariantError(null)
     setAddVariantChoice('')
     setAddVariantName('')
@@ -809,9 +819,7 @@ export default function ItemEditor({
   const elapsedLabel = formatItemElapsed(elapsedSeconds)
   const productDone =
     form.productMode === 'existing' ? Boolean(form.productId) : Boolean(form.name.trim())
-  const canAddVariant =
-    (form.productMode === 'existing' && Boolean(form.productId)) ||
-    (form.productMode === 'new' && Boolean(form.name.trim()))
+  const variantContextReady = productDone
   const priceNumber = Number(form.pricePerUnit.replace(',', '.'))
   const priceDone =
     form.pricePerUnit.trim() !== '' && Number.isFinite(priceNumber) && priceNumber >= 0
@@ -933,26 +941,28 @@ export default function ItemEditor({
             )}
           </>
         )}
-        {canAddVariant && (
-          <div className="field-variant-bar">
-            <div className="field-variant-bar__copy">
-              <span>Varian barang ini</span>
-              <strong>
-                {form.variantName
+        <div className="field-variant-bar">
+          <div className="field-variant-bar__copy">
+            <span>Varian barang ini</span>
+            <strong>
+              {!variantContextReady
+                ? form.productMode === 'new'
+                  ? 'Isi nama produk dulu'
+                  : 'Pilih produk dulu'
+                : form.variantName
                   ? `${form.variantName}${form.variantCode ? ` (${form.variantCode})` : ''}`
                   : 'Tanpa varian'}
-              </strong>
-            </div>
-            <button
-              type="button"
-              className="field-button field-variant-bar__action"
-              onClick={openAddVariant}
-              disabled={saving || addingVariant}
-            >
-              <Plus size={15} /> Tambah varian
-            </button>
+            </strong>
           </div>
-        )}
+          <button
+            type="button"
+            className="field-button field-variant-bar__action"
+            onClick={openAddVariant}
+            disabled={saving || addingVariant}
+          >
+            <Plus size={15} /> Tambah varian
+          </button>
+        </div>
       </Section>
 
       {addVariantOpen && (

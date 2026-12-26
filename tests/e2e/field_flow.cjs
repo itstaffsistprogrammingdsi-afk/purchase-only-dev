@@ -679,6 +679,24 @@ async function main() {
     photoTileText.replace(/\n/g, ' ')
   )
 
+  const emptyVariantBar = await page.evaluate(() => {
+    const bar = document.querySelector('.field-variant-bar')
+    return {
+      bar: Boolean(bar),
+      button: [...(bar?.querySelectorAll('button') ?? [])].some((node) =>
+        node.textContent?.includes('Tambah varian')
+      ),
+      status: bar?.querySelector('.field-variant-bar__copy strong')?.textContent?.trim() ?? '',
+    }
+  })
+  check(
+    'Tombol Tambah varian tetap terlihat sebelum produk diisi',
+    emptyVariantBar.bar &&
+      emptyVariantBar.button &&
+      emptyVariantBar.status.includes('nama produk'),
+    JSON.stringify(emptyVariantBar)
+  )
+
   // Validasi gagal tidak menambah item
   await page.getByRole('button', { name: 'Simpan & tambah barang' }).click()
   await page.waitForTimeout(200)
