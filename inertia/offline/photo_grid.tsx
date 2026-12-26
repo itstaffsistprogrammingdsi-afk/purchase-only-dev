@@ -132,75 +132,6 @@ function PhotoTile({
   )
 }
 
-function DocumentationPhotoTile({
-  photo,
-  backup,
-  busy,
-  retrying,
-  onRetry,
-  onDelete,
-}: {
-  photo: LocalPhoto
-  backup?: PhotoBackupStatus
-  busy: boolean
-  retrying: boolean
-  onRetry: () => void
-  onDelete: () => void
-}) {
-  const url = useObjectUrl(photo.blob)
-  const needsBackup = backup?.status === 'incomplete' || !backup
-
-  return (
-    <div
-      className={`field-photo-doc${backup?.status === 'incomplete' ? ' is-backup-warning' : ''}`}
-    >
-      <div className="field-photo-tile__preview">
-        {url ? (
-          <img src={url} alt="Foto dokumentasi barang" loading="lazy" />
-        ) : (
-          <span className="field-photo-tile__placeholder">
-            <ImageIcon size={20} />
-            Dokumentasi
-          </span>
-        )}
-      </div>
-      <div className="field-photo-tile__body">
-        <strong>Dokumentasi</strong>
-        <span className={backup?.status === 'incomplete' ? 'is-danger' : undefined}>
-          {`${formatPhotoSize(photo.size ?? photo.blob?.size ?? 0)} • ${backupStatusLabel(backup)}`}
-        </span>
-        {backup?.status === 'incomplete' && backup.reason && (
-          <span className="field-photo-tile__backup-reason">{backup.reason}</span>
-        )}
-      </div>
-      <div className="field-photo-tile__actions">
-        {backup?.status === 'incomplete' && (
-          <button
-            type="button"
-            className="field-photo-action field-photo-action--warning"
-            onClick={onRetry}
-            disabled={busy || retrying || !needsBackup}
-            title="Salin ulang dan verifikasi foto di Galeri"
-          >
-            <RefreshCw size={14} className={retrying ? 'is-spinning' : undefined} />
-            {retrying ? 'Menyalin' : 'Salin'}
-          </button>
-        )}
-        <button
-          type="button"
-          className="field-photo-action field-photo-action--danger"
-          onClick={onDelete}
-          disabled={busy}
-          aria-label="Hapus foto dokumentasi"
-        >
-          <Trash2 size={14} />
-        </button>
-      </div>
-      {busy && <span className="field-photo-tile__busy">Memproses...</span>}
-    </div>
-  )
-}
-
 export default function PhotoGrid({
   itemId,
   visitId,
@@ -336,13 +267,6 @@ export default function PhotoGrid({
     () => photos.filter((photo) => photo.side !== DOCUMENTATION_SIDE),
     [photos]
   )
-  const documentationPhotos = useMemo(
-    () =>
-      [...photos]
-        .filter((photo) => photo.side === DOCUMENTATION_SIDE)
-        .sort((left, right) => right.updatedAt - left.updatedAt),
-    [photos]
-  )
   const backupSummary = useMemo(
     () => summarizePhotoCopyStatuses(Object.values(backupStatuses)),
     [backupStatuses]
@@ -400,7 +324,6 @@ export default function PhotoGrid({
     compressed: { blob: Blob; width: number; height: number; size: number },
     clearInput: boolean
   ) {
-    const isDocumentation = side === DOCUMENTATION_SIDE
     setBusySide(side)
     setError(null)
     try {
@@ -430,7 +353,7 @@ export default function PhotoGrid({
       await Promise.all([savePhoto(photo), touchVisit(visitId)])
 
       if (ONLINE_MODE) {
-        const label = isDocumentation ? 'Foto dokumentasi' : `Foto ${sideLabel(side).toLowerCase()}`
+        const label = `Foto ${sideLabel(side).toLowerCase()}`
         setNotice(`${label} tersimpan dan dikirim ke server.`)
         await refresh(undefined, undefined, photo.id)
         void onPersisted?.()
@@ -439,7 +362,7 @@ export default function PhotoGrid({
 
       const nativeBackup = isNativePhotoBackupAvailable()
       if (nativeBackup) {
-        const label = isDocumentation ? 'Foto dokumentasi' : `Foto ${sideLabel(side).toLowerCase()}`
+        const label = `Foto ${sideLabel(side).toLowerCase()}`
         // Simpan lokal dulu dan tampilkan foto segera; penyalinan ke Galeri
         // diverifikasi di latar belakang agar pengambilan foto tidak menunggu.
         setNotice(`${label} tersimpan. Menyalin ke Galeri…`)
@@ -452,9 +375,7 @@ export default function PhotoGrid({
       await attemptWebDownloadCopy(photo).catch(() => undefined)
       const status = await ensurePhotoCopy(photo.id)
       setNotice(
-        isDocumentation
-          ? 'Foto dokumentasi tersimpan di perangkat. Di PWA, file unduhan ada di folder Download dan tidak dapat diverifikasi otomatis.'
-          : `Foto ${sideLabel(side).toLowerCase()} tersimpan di perangkat. Di PWA, file unduhan ada di folder Download dan tidak dapat diverifikasi otomatis.`
+        `Foto ${sideLabel(side).toLowerCase()} tersimpan di perangkat. Di PWA, file unduhan ada di folder Download dan tidak dapat diverifikasi otomatis.`
       )
 
       await refresh(status)
@@ -539,13 +460,13 @@ export default function PhotoGrid({
     <div className="field-photo-grid-wrap">
       <div className="field-photo-grid-head">
         <div>
-          <h3>Foto varian</h3>
+          <h3>Foto</h3>
           <p>
-            Foto milik varian ini. Format tersedia: depan, belakang, kanan, kiri, atas, bawah, dan
-            foto dengan penggaris. Semua foto opsional.
+            Format tersedia: depan, belakang, kanan, kiri, atas, bawah, dan foto dengan penggaris.
+            Semua foto opsional.
           </p>
         </div>
-        <span className="field-count">{photos.length} foto</span>
+        <span className="field-count">{sidePhotos.length} foto</span>
       </div>
 
       {!ONLINE_MODE && photos.length > 0 && (
@@ -586,55 +507,9 @@ export default function PhotoGrid({
 
       <div className="field-photo-grid">{PHOTO_SIDES.map(renderPhotoTile)}</div>
 
-      <section className="field-photo-docs" aria-label="Foto dokumentasi">
-        <div className="field-photo-grid-head">
-          <div>
-            <h3>Foto dokumentasi (opsional)</h3>
-            <p>
-              Foto tambahan untuk varian ini tanpa kartu acuan untuk promosi, katalog, atau laporan;
-              tetap ikut sinkron ke pembelian.
-            </p>
-          </div>
-          <span className="field-count">{documentationPhotos.length} foto</span>
-        </div>
-        <div className="field-photo-docs__actions">
-          <button
-            type="button"
-            className="field-button field-button--primary"
-            onClick={() => startCapture(DOCUMENTATION_SIDE)}
-            disabled={busySide === DOCUMENTATION_SIDE}
-          >
-            <Camera size={16} /> Ambil dokumentasi
-          </button>
-          <button
-            type="button"
-            className="field-button"
-            onClick={() => pick(DOCUMENTATION_SIDE)}
-            disabled={busySide === DOCUMENTATION_SIDE}
-          >
-            <ImageIcon size={16} /> Pilih file
-          </button>
-        </div>
-        {documentationPhotos.length > 0 && (
-          <div className="field-photo-docs__grid">
-            {documentationPhotos.map((photo) => (
-              <DocumentationPhotoTile
-                key={photo.id}
-                photo={photo}
-                backup={backupStatuses[photo.id]}
-                busy={busySide === DOCUMENTATION_SIDE}
-                retrying={retryingPhotoId === photo.id}
-                onRetry={() => void retryBackup(photo)}
-                onDelete={() => void remove(photo)}
-              />
-            ))}
-          </div>
-        )}
-      </section>
-
       {sidePhotos.length > 0 && (
         <details className="field-photo-history">
-          <summary>Daftar semua foto varian ({sidePhotos.length})</summary>
+          <summary>Daftar semua foto ({sidePhotos.length})</summary>
           <ul>
             {[...sidePhotos]
               .sort((left, right) => right.updatedAt - left.updatedAt)
@@ -676,14 +551,13 @@ export default function PhotoGrid({
 
       <p className="field-photo-hint">
         {ONLINE_MODE
-          ? 'Foto varian dikirim ke server saat disimpan. Semua format foto opsional.'
-          : 'Foto varian disimpan otomatis di HP. Di aplikasi Android, salinan juga disimpan ke Galeri.'}
+          ? 'Foto dikirim ke server saat disimpan. Semua format foto opsional.'
+          : 'Foto disimpan otomatis di HP. Di aplikasi Android, salinan juga disimpan ke Galeri.'}
       </p>
 
       {cameraSide && (
         <CameraCapture
           sideLabel={sideLabel(cameraSide)}
-          mode={cameraSide === DOCUMENTATION_SIDE ? 'documentation' : 'photo'}
           onCapture={(image) => {
             const side = cameraSide
             setCameraSide(null)

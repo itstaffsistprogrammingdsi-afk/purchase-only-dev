@@ -36,7 +36,6 @@ export type CompletenessIssue = {
 export type ItemCompletenessResult = {
   item: LocalItem
   photos: LocalPhoto[]
-  documentationPhotos: LocalPhoto[]
 }
 
 export type VisitCompleteness = {
@@ -107,10 +106,7 @@ export async function assessVisitCompleteness(
     const itemPhotos = photos.filter(
       (photo) => photo.itemId === item.id && photo.side !== DOCUMENTATION_SIDE
     )
-    const documentationPhotos = photos.filter(
-      (photo) => photo.itemId === item.id && photo.side === DOCUMENTATION_SIDE
-    )
-    results[item.id] = { item, photos: itemPhotos, documentationPhotos }
+    results[item.id] = { item, photos: itemPhotos }
   }
 
   const backupReady = !nativeBackup || backupSummary.needsBackup === 0
@@ -163,7 +159,7 @@ export async function assessVisitCompleteness(
     { id: 'visit:items', label: 'Minimal satu barang', ready: items.length > 0 },
     {
       id: 'item:photos',
-      label: 'Foto varian (opsional, tidak wajib)',
+      label: 'Foto (opsional, tidak wajib)',
       ready: items.length > 0,
     },
     {

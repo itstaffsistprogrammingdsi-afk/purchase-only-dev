@@ -131,12 +131,12 @@ APK debug cukup untuk uji lapangan (ditandatangani debug key). Untuk rilis:
 - **Satu produk satu SKU dengan varian:** produk/SKU terdaftar memilih
   varian langsung dari list produk; tombol **Tambah varian** menampilkan
   varian yang sudah ada atau membuat varian baru (mis. Hijau) pada produk
-  yang sama, lalu mengarahkan ke bagian foto varian baru tanpa menyalin foto
-  varian lama.
+  yang sama, lalu mengarahkan ke bagian **Foto** tanpa menyalin foto lama.
 - **Pembelian lokal dan impor** didukung; purchase request tidak wajib.
 - **Pengukuran tidak ada di APK:** pengukuran dilakukan saat barang masuk
   gudang. Foto APK tersedia untuk 7 format (depan, belakang, kanan, kiri,
-  atas, bawah, dengan penggaris) plus dokumentasi; semuanya opsional.
+  atas, bawah, dengan penggaris); semuanya opsional. Bagian foto dokumentasi
+  dihapus dari editor APK.
 - **SLA alur APK:** target 30–60 detik per SKU, ditampilkan sebagai timer dan
   dicatat pada audit saat item disimpan.
 - **Pencarian gambar** produk membutuhkan koneksi internet; pencarian

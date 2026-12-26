@@ -701,7 +701,7 @@ export default function ItemEditor({
       })
       await onPersisted?.(added)
       setNotice(
-        `Varian ${target.variantName ?? ''} ditambahkan pada produk yang sama. Foto varian lama tidak disalin; ambil foto untuk varian ini.`
+        `Varian ${target.variantName ?? ''} ditambahkan pada produk yang sama. Foto lama tidak disalin; ambil foto untuk varian ini.`
       )
       onVariantAdded(added)
     } catch (caught) {
@@ -971,7 +971,7 @@ export default function ItemEditor({
             <h3>Tambah varian</h3>
             <p>
               Produk &amp; SKU tetap sama. Pilih varian yang sudah ada atau buat varian baru, lalu
-              ambil foto varian tersebut.
+              ambil fotonya.
             </p>
           </div>
           <div className="field-form__grid">

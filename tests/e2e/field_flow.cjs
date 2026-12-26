@@ -602,7 +602,7 @@ async function main() {
   check(
     'Urutan utama produk → varian & foto → jumlah → harga → lengkapi nanti',
     sectionOrder[0] === 'Produk' &&
-      sectionOrder[1] === 'Foto varian' &&
+      sectionOrder[1] === 'Foto' &&
       sectionOrder[2] === 'Jumlah' &&
       sectionOrder[3] === 'Harga' &&
       sectionOrder[4] === 'Lengkapi nanti',
@@ -1033,7 +1033,7 @@ async function main() {
     }
   }, variantDuplicateId)
   check(
-    'Foto varian duplikat tersimpan terpisah dari foto item asal',
+    'Foto varian baru tersimpan terpisah dari foto item asal',
     independentPhoto.duplicatePhotos === 1 && independentPhoto.sourcePhotos === 2,
     JSON.stringify(independentPhoto)
   )
@@ -1463,85 +1463,25 @@ async function main() {
     `count ${beforeCaptureCount}->${afterCaptureCount}, ${captureElapsedMs}ms`
   )
 
-  // Foto dokumentasi tanpa kartu + mode ukur manual
-  const docsSectionVisible = await page.locator('.field-photo-docs').isVisible()
-  const docsSectionText = await page.locator('.field-photo-docs').innerText()
-  check(
-    'Bagian foto dokumentasi opsional tanpa kartu tersedia',
-    docsSectionVisible &&
-      docsSectionText.includes('Foto dokumentasi') &&
-      docsSectionText.includes('tanpa kartu') &&
-      docsSectionText.includes('tetap ikut sinkron'),
-    docsSectionText.replace(/\n/g, ' | ').slice(0, 180)
-  )
-  await page.getByRole('button', { name: 'Ambil dokumentasi' }).click()
-  await page.waitForSelector('.camera-modal')
-  await page.waitForTimeout(700)
-  const docCameraState = await page.evaluate(() => ({
-    label: document.querySelector('.camera-modal')?.getAttribute('aria-label') ?? '',
-    liveCheck: Boolean(document.querySelector('.camera-live-check')),
-    cardGuide: Boolean(document.querySelector('.camera-guide__card')),
-    hint: document.querySelector('.camera-guide__hint')?.textContent?.trim() ?? '',
-    title: document.querySelector('.camera-modal__title')?.textContent?.trim() ?? '',
+  // Bagian foto dokumentasi sudah dihapus dari editor
+  const docsRemoved = await page.evaluate(() => ({
+    section: Boolean(document.querySelector('.field-photo-docs')),
+    docsGrid: document.querySelectorAll('.field-photo-doc').length,
+    docsButton: [...document.querySelectorAll('button')].some((node) =>
+      /dokumentasi/i.test(node.textContent ?? '')
+    ),
+    docsText: /foto dokumentasi/i.test(document.body.innerText),
+    heading: document.querySelector('.field-photo-grid-head h3')?.textContent?.trim() ?? '',
+    history: document.querySelector('.field-photo-history summary')?.textContent?.trim() ?? '',
   }))
   check(
-    'Kamera dokumentasi tidak memakai deteksi atau panduan kartu',
-    docCameraState.label.includes('dokumentasi') &&
-      !docCameraState.liveCheck &&
-      !docCameraState.cardGuide &&
-      docCameraState.hint.includes('tanpa kartu acuan') &&
-      docCameraState.title.includes('Foto dokumentasi'),
-    JSON.stringify(docCameraState)
-  )
-  await page.locator('.camera-shutter').click()
-  await page.waitForTimeout(450)
-  const useDocAnyway = page.getByRole('button', { name: 'Tetap pakai foto ini' })
-  if (await useDocAnyway.isVisible().catch(() => false)) {
-    await useDocAnyway.click()
-  }
-  await page.waitForSelector('.camera-modal', { state: 'detached', timeout: 5000 })
-  await waitUntil(async () => (await page.locator('.field-photo-doc').count()) >= 1, 8000)
-  await page.waitForFunction(
-    () => !document.querySelector('.field-photo-docs .field-photo-tile__busy'),
-    null,
-    { timeout: 8000 }
-  )
-  const docPhotoState = await page.evaluate(async () => {
-    const db = await new Promise((resolve, reject) => {
-      const request = indexedDB.open('purchase-field-v1')
-      request.onsuccess = () => resolve(request.result)
-      request.onerror = () => reject(request.error)
-    })
-    const photos = await new Promise((resolve, reject) => {
-      const request = db.transaction('photos').objectStore('photos').getAll()
-      request.onsuccess = () => resolve(request.result)
-      request.onerror = () => reject(request.error)
-    })
-    db.close()
-    return {
-      docs: photos.filter((row) => row.itemId === 'item-fast' && row.side === 'documentation')
-        .length,
-      blobs: photos.filter(
-        (row) =>
-          row.itemId === 'item-fast' &&
-          row.side === 'documentation' &&
-          row.blob instanceof Blob &&
-          row.blob.size > 0
-      ).length,
-      tiles: document.querySelectorAll('.field-photo-doc').length,
-      requirement: document
-        .querySelector('.field-photo-requirement-head')
-        ?.textContent?.replace(/\s+/g, ' ')
-        .trim(),
-    }
-  })
-  check(
-    'Foto dokumentasi tersimpan lokal dan tidak dihitung syarat foto ukur',
-    docPhotoState.docs === 1 &&
-      docPhotoState.blobs === 1 &&
-      docPhotoState.tiles === 1 &&
-      docPhotoState.requirement.includes('opsional'),
-    JSON.stringify(docPhotoState)
+    'Bagian foto dokumentasi sudah dihapus dan judul bagian cukup Foto',
+    !docsRemoved.section &&
+      docsRemoved.docsGrid === 0 &&
+      !docsRemoved.docsButton &&
+      !docsRemoved.docsText &&
+      docsRemoved.heading === 'Foto',
+    JSON.stringify(docsRemoved)
   )
 
   await page.getByRole('button', { name: 'Simpan barang' }).click()
@@ -1573,21 +1513,20 @@ async function main() {
     )
     return {
       name: item?.name ?? null,
-      docs: photos.filter((row) => row.itemId === 'item-fast' && row.side === 'documentation')
-        .length,
+      photos: photos.filter((row) => row.itemId === 'item-fast').length,
       measurements: measurements.filter((row) => row.itemId === 'item-fast').length,
       cardText: card?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
       hasMeasureMenu: Boolean(document.querySelector('.item-measure-section')),
     }
   })
   check(
-    'Simpan barang tanpa pengukuran menyimpan foto dokumentasi dan kartu Siap',
+    'Simpan barang tanpa pengukuran menyimpan foto dan kartu Siap',
     savedWithoutMeasure.name === 'Produk cepat' &&
-      savedWithoutMeasure.docs === 1 &&
+      savedWithoutMeasure.photos === 2 &&
       savedWithoutMeasure.measurements === 0 &&
       savedWithoutMeasure.cardText.includes('Siap') &&
-      savedWithoutMeasure.cardText.includes('1 dokumentasi') &&
-      !savedWithoutMeasure.cardText.includes('manual') &&
+      savedWithoutMeasure.cardText.includes('2 foto') &&
+      !/dokumentasi/i.test(savedWithoutMeasure.cardText) &&
       !savedWithoutMeasure.hasMeasureMenu,
     JSON.stringify(savedWithoutMeasure)
   )

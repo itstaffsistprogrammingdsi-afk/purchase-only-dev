@@ -347,7 +347,6 @@ export default function VisitDetail({
                   {group.items.map((item) => {
                     const result = assessment?.items[item.id]
                     const photoCount = result?.photos.length ?? 0
-                    const documentationCount = result?.documentationPhotos.length ?? 0
                     return (
                       <li key={item.id}>
                         <button
@@ -364,7 +363,6 @@ export default function VisitDetail({
                             <span className="field-item-card__meta">
                               <Camera size={13} />
                               {photoCount} foto
-                              {documentationCount > 0 && ` + ${documentationCount} dokumentasi`}
                             </span>
                           </span>
                           <span className="field-item-card__side">

@@ -111,18 +111,15 @@ function cameraErrorMessage(caught: unknown) {
 
 export default function CameraCapture({
   sideLabel,
-  mode = 'photo',
   onCapture,
   onFallback,
   onClose,
 }: {
   sideLabel: string
-  mode?: 'photo' | 'documentation'
   onCapture: (image: CapturedImage) => void
   onFallback: () => void
   onClose: () => void
 }) {
-  const documentation = mode === 'documentation'
   const sideKey = sideLabel.trim().toLowerCase()
   const [status, setStatus] = useState<CameraStatus>('starting')
   const [error, setError] = useState<string | null>(null)
@@ -415,11 +412,9 @@ export default function CameraCapture({
     '--camera-guide-top': `${guideInsets.top}px`,
     '--camera-guide-bottom': `${guideInsets.bottom}px`,
   }
-  const guideHint = documentation
-    ? 'Foto bersih tanpa kartu acuan. Pastikan barang terlihat jelas, terang, dan tidak terpotong agar bisa dipakai untuk promosi atau laporan.'
-    : sideKey.includes('penggaris')
-      ? 'Letakkan penggaris di samping barang agar skala terlihat. Foto bersifat opsional; pengukuran resmi dilakukan di gudang.'
-      : 'Pastikan barang terlihat jelas, terang, dan tidak terpotong. Foto bersifat opsional dan tidak ada format yang wajib.'
+  const guideHint = sideKey.includes('penggaris')
+    ? 'Letakkan penggaris di samping barang agar skala terlihat. Foto bersifat opsional; pengukuran resmi dilakukan di gudang.'
+    : 'Pastikan barang terlihat jelas, terang, dan tidak terpotong. Foto bersifat opsional dan tidak ada format yang wajib.'
 
   return (
     <div
@@ -427,15 +422,13 @@ export default function CameraCapture({
       className="camera-modal"
       role="dialog"
       aria-modal="true"
-      aria-label={documentation ? 'Kamera foto dokumentasi' : `Kamera foto ${sideLabel}`}
+      aria-label={`Kamera foto ${sideLabel}`}
       tabIndex={-1}
     >
       <header ref={headRef} className="camera-modal__head">
         <div className="camera-modal__title">
-          <span className="field-eyebrow">
-            {documentation ? 'Kamera dokumentasi' : 'Kamera foto'}
-          </span>
-          <strong>{documentation ? 'Foto dokumentasi' : `Foto ${sideLabel}`}</strong>
+          <span className="field-eyebrow">Kamera foto</span>
+          <strong>{`Foto ${sideLabel}`}</strong>
         </div>
         <button
           type="button"
@@ -470,9 +463,9 @@ export default function CameraCapture({
             </svg>
           )}
           {status === 'ready' && (
-            <div className={`camera-guide${documentation ? ' is-documentation' : ''}`}>
+            <div className="camera-guide">
               <div className="camera-guide__object">
-                <span>{documentation ? 'Area foto dokumentasi' : `Area foto ${sideLabel}`}</span>
+                <span>{`Area foto ${sideLabel}`}</span>
               </div>
               <p className="camera-guide__hint">{guideHint}</p>
             </div>
