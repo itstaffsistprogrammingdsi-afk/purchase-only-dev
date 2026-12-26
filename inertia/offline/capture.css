@@ -940,6 +940,49 @@
   gap: 8px;
 }
 
+.field-photo-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--line-2);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  color: var(--accent-strong);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.field-photo-toggle:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.field-photo-toggle:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.field-photo-toggle svg {
+  flex: none;
+  color: var(--accent);
+}
+
+.field-photo-toggle__meta {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-size: 10.5px;
+  font-weight: 650;
+}
+
 .field-photo-tile {
   position: relative;
   display: grid;
@@ -1056,7 +1099,7 @@
   }
 
   .field-photo-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 
   .field-sticky-actions {

@@ -1,17 +1,23 @@
-export const PHOTO_SIDES = [
+export const PRIMARY_PHOTO_SIDES = [
   { id: 'front', label: 'Depan' },
-  { id: 'back', label: 'Belakang' },
   { id: 'right', label: 'Kanan' },
   { id: 'left', label: 'Kiri' },
-  { id: 'top', label: 'Atas' },
-  { id: 'bottom', label: 'Bawah' },
   { id: 'ruler', label: 'Dengan penggaris' },
 ] as const
+
+export const EXTRA_PHOTO_SIDES = [
+  { id: 'back', label: 'Belakang' },
+  { id: 'top', label: 'Atas' },
+  { id: 'bottom', label: 'Bawah' },
+] as const
+
+export const PHOTO_SIDES = [...PRIMARY_PHOTO_SIDES, ...EXTRA_PHOTO_SIDES] as const
 
 export const DOCUMENTATION_SIDE = 'documentation'
 export const DOCUMENTATION_LABEL = 'Dokumentasi'
 
-export type PhotoSide = (typeof PHOTO_SIDES)[number]['id']
+export type PhotoSideEntry = (typeof PHOTO_SIDES)[number]
+export type PhotoSide = PhotoSideEntry['id']
 export type UploadSide = PhotoSide | typeof DOCUMENTATION_SIDE
 
 export const MAX_PHOTO_DIMENSION = 1600

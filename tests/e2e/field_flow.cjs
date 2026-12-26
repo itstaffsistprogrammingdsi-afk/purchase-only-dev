@@ -662,43 +662,78 @@ async function main() {
   await page.locator('details.field-later summary').first().click()
   await page.waitForTimeout(250)
   await page.waitForTimeout(300)
-  const noMeasureUi = await page.evaluate(() => ({
-    buttons: [...document.querySelectorAll('button')].some((button) =>
-      /ukur dari foto/i.test(button.textContent ?? '')
-    ),
-    section: Boolean(
-      document.querySelector('.item-measure-section, .item-dimension-grid, .measure-screen')
-    ),
-    tiles: [...document.querySelectorAll('.field-photo-tile__body strong')].map((node) =>
-      node.textContent?.trim()
-    ),
-    requiredBadges: document.querySelectorAll('.field-photo-required').length,
-    requirementText:
-      document.querySelector('.field-photo-requirement-head')?.textContent?.replace(/\s+/g, ' ').trim() ??
-      '',
-    slaText: document.querySelector('.item-sla')?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
-    slaState: document.querySelector('.item-sla')?.getAttribute('data-sla-state') ?? '',
-  }))
+  const noMeasureUi = await page.evaluate(() => {
+    const toggle = document.querySelector('.field-photo-toggle')
+    const toggleRect = toggle?.getBoundingClientRect()
+    return {
+      buttons: [...document.querySelectorAll('button')].some((button) =>
+        /ukur dari foto/i.test(button.textContent ?? '')
+      ),
+      section: Boolean(
+        document.querySelector('.item-measure-section, .item-dimension-grid, .measure-screen')
+      ),
+      tiles: [...document.querySelectorAll('.field-photo-tile__body strong')].map((node) =>
+        node.textContent?.trim()
+      ),
+      requiredBadges: document.querySelectorAll('.field-photo-required').length,
+      requirementText:
+        document.querySelector('.field-photo-requirement-head')?.textContent?.replace(/\s+/g, ' ').trim() ??
+        '',
+      photoToggle: toggle
+        ? {
+            text: toggle.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+            expanded: toggle.getAttribute('aria-expanded'),
+            icon: Boolean(toggle.querySelector('svg')),
+            height: toggleRect?.height ?? 0,
+            width: toggleRect?.width ?? 0,
+          }
+        : null,
+      slaText: document.querySelector('.item-sla')?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+      slaState: document.querySelector('.item-sla')?.getAttribute('data-sla-state') ?? '',
+    }
+  })
   check(
     'APK tidak menampilkan menu, tombol, atau bagian pengukuran',
     !noMeasureUi.buttons && !noMeasureUi.section,
     JSON.stringify(noMeasureUi)
   )
   check(
-    'Tujuh format foto tersedia dan semuanya opsional',
+    'Empat format foto utama tampil di atas dan sisanya bisa dibuka',
     JSON.stringify(noMeasureUi.tiles) ===
-      JSON.stringify([
-        'Depan',
-        'Belakang',
-        'Kanan',
-        'Kiri',
-        'Atas',
-        'Bawah',
-        'Dengan penggaris',
-      ]) &&
+      JSON.stringify(['Depan', 'Kanan', 'Kiri', 'Dengan penggaris']) &&
       noMeasureUi.requiredBadges === 0 &&
-      noMeasureUi.requirementText.includes('opsional'),
-    JSON.stringify({ tiles: noMeasureUi.tiles, badges: noMeasureUi.requiredBadges })
+      noMeasureUi.requirementText.includes('opsional') &&
+      noMeasureUi.photoToggle?.expanded === 'false' &&
+      noMeasureUi.photoToggle.text.includes('Tampilkan 3 foto lainnya') &&
+      noMeasureUi.photoToggle.icon &&
+      noMeasureUi.photoToggle.height >= 44 &&
+      noMeasureUi.photoToggle.width > 200,
+    JSON.stringify({
+      tiles: noMeasureUi.tiles,
+      badges: noMeasureUi.requiredBadges,
+      toggle: noMeasureUi.photoToggle,
+    })
+  )
+  const photoToggle = page.locator('.field-photo-toggle')
+  await photoToggle.click()
+  await page.waitForTimeout(150)
+  const expandedPhotos = await page.evaluate(() => ({
+    tiles: [...document.querySelectorAll('.field-photo-tile__body strong')].map((node) =>
+      node.textContent?.trim()
+    ),
+    expanded: document.querySelector('.field-photo-toggle')?.getAttribute('aria-expanded'),
+    label:
+      document.querySelector('.field-photo-toggle')?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+    icon: Boolean(document.querySelector('.field-photo-toggle svg')),
+  }))
+  check(
+    'Tiga foto lainnya muncul setelah tombol dibuka',
+    JSON.stringify(expandedPhotos.tiles) ===
+      JSON.stringify(['Depan', 'Kanan', 'Kiri', 'Dengan penggaris', 'Belakang', 'Atas', 'Bawah']) &&
+      expandedPhotos.expanded === 'true' &&
+      expandedPhotos.label.includes('Sembunyikan foto lainnya') &&
+      expandedPhotos.icon,
+    JSON.stringify(expandedPhotos)
   )
   check(
     'Target SLA 30–60 detik per SKU ditampilkan',
@@ -715,6 +750,26 @@ async function main() {
     photoTileText.includes('Tersimpan di perangkat (PWA)') &&
       !photoTileText.includes('Foto aman di HP'),
     photoTileText.replace(/\n/g, ' ')
+  )
+  await photoToggle.click()
+  await page.waitForTimeout(150)
+  const collapsedPhotos = await page.evaluate(() => ({
+    tiles: [...document.querySelectorAll('.field-photo-tile__body strong')].map((node) =>
+      node.textContent?.trim()
+    ),
+    expanded: document.querySelector('.field-photo-toggle')?.getAttribute('aria-expanded'),
+    label:
+      document.querySelector('.field-photo-toggle')?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+    meta: document.querySelector('.field-photo-toggle__meta')?.textContent?.trim() ?? '',
+  }))
+  check(
+    'Tombol menyembunyikan kembali foto lainnya',
+    JSON.stringify(collapsedPhotos.tiles) ===
+      JSON.stringify(['Depan', 'Kanan', 'Kiri', 'Dengan penggaris']) &&
+      collapsedPhotos.expanded === 'false' &&
+      collapsedPhotos.label.includes('Tampilkan 3 foto lainnya') &&
+      collapsedPhotos.meta.includes('1 foto'),
+    JSON.stringify(collapsedPhotos)
   )
 
   const emptyVariantBar = await page.evaluate(() => {

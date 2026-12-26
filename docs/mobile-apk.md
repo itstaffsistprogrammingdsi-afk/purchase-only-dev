@@ -134,9 +134,10 @@ APK debug cukup untuk uji lapangan (ditandatangani debug key). Untuk rilis:
   yang sama, lalu mengarahkan ke bagian **Foto** tanpa menyalin foto lama.
 - **Pembelian lokal dan impor** didukung; purchase request tidak wajib.
 - **Pengukuran tidak ada di APK:** pengukuran dilakukan saat barang masuk
-  gudang. Foto APK tersedia untuk 7 format (depan, belakang, kanan, kiri,
-  atas, bawah, dengan penggaris); semuanya opsional. Bagian foto dokumentasi
-  dihapus dari editor APK.
+  gudang. Bagian **Foto** menampilkan 4 format utama di atas (depan, kanan,
+  kiri, dengan penggaris) dan 3 format lainnya (belakang, atas, bawah) bisa
+  dibuka lewat tombol `Tampilkan 3 foto lainnya`; semuanya opsional. Bagian
+  foto dokumentasi dihapus dari editor APK.
 - **SLA alur APK:** target 30–60 detik per SKU, ditampilkan sebagai timer dan
   dicatat pada audit saat item disimpan.
 - **Pencarian gambar** produk membutuhkan koneksi internet; pencarian

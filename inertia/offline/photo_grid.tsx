@@ -1,13 +1,15 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Camera, Image as ImageIcon, RefreshCw, Trash2 } from 'lucide-react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { Camera, ChevronDown, ChevronUp, Image as ImageIcon, RefreshCw, Trash2 } from 'lucide-react'
 import {
   DOCUMENTATION_SIDE,
-  PHOTO_SIDES,
+  EXTRA_PHOTO_SIDES,
+  PRIMARY_PHOTO_SIDES,
   compressImage,
   formatPhotoSize,
   sha256Hex,
   sideLabel,
   type PhotoSide,
+  type PhotoSideEntry,
   type UploadSide,
 } from './photos'
 import { deletePhoto, listPhotos, savePhoto, touchVisit, type LocalPhoto } from './store'
@@ -150,6 +152,7 @@ export default function PhotoGrid({
   setNotice: (message: string | null) => void
 }) {
   const [photos, setPhotos] = useState<LocalPhoto[]>([])
+  const [showExtraSides, setShowExtraSides] = useState(false)
   const [busySide, setBusySide] = useState<UploadSide | null>(null)
   const [cameraSide, setCameraSide] = useState<UploadSide | null>(null)
   const [retryingPhotoId, setRetryingPhotoId] = useState<string | null>(null)
@@ -158,6 +161,7 @@ export default function PhotoGrid({
   const mountedRef = useRef(true)
   const inputRef = useRef<HTMLInputElement>(null)
   const pendingSide = useRef<UploadSide>('front')
+  const extraPhotoGridId = useId()
 
   useEffect(() => {
     return () => {
@@ -267,6 +271,11 @@ export default function PhotoGrid({
     () => photos.filter((photo) => photo.side !== DOCUMENTATION_SIDE),
     [photos]
   )
+  const extraSidePhotosCount = useMemo(
+    () =>
+      sidePhotos.filter((photo) => EXTRA_PHOTO_SIDES.some((side) => side.id === photo.side)).length,
+    [sidePhotos]
+  )
   const backupSummary = useMemo(
     () => summarizePhotoCopyStatuses(Object.values(backupStatuses)),
     [backupStatuses]
@@ -283,7 +292,7 @@ export default function PhotoGrid({
       .sort((left, right) => right.updatedAt - left.updatedAt)[0]
   }
 
-  const renderPhotoTile = (side: (typeof PHOTO_SIDES)[number]) => {
+  const renderPhotoTile = (side: PhotoSideEntry) => {
     const photo = latestForSide(side.id)
     const count = sidePhotos.filter((row) => row.side === side.id).length
     return (
@@ -462,8 +471,8 @@ export default function PhotoGrid({
         <div>
           <h3>Foto</h3>
           <p>
-            Format tersedia: depan, belakang, kanan, kiri, atas, bawah, dan foto dengan penggaris.
-            Semua foto opsional.
+            Format tersedia: depan, kanan, kiri, penggaris, serta 3 foto lainnya. Semua foto
+            opsional.
           </p>
         </div>
         <span className="field-count">{sidePhotos.length} foto</span>
@@ -505,7 +514,38 @@ export default function PhotoGrid({
         onChange={(event) => handleFile(event.target.files?.[0])}
       />
 
-      <div className="field-photo-grid">{PHOTO_SIDES.map(renderPhotoTile)}</div>
+      <div className="field-photo-grid">{PRIMARY_PHOTO_SIDES.map(renderPhotoTile)}</div>
+
+      <button
+        type="button"
+        className="field-photo-toggle"
+        aria-expanded={showExtraSides}
+        aria-controls={extraPhotoGridId}
+        aria-label={
+          showExtraSides
+            ? 'Sembunyikan foto lainnya'
+            : extraSidePhotosCount > 0
+              ? `Tampilkan 3 foto lainnya (${extraSidePhotosCount} foto terisi)`
+              : 'Tampilkan 3 foto lainnya'
+        }
+        onClick={() => setShowExtraSides((value) => !value)}
+      >
+        {showExtraSides ? (
+          <ChevronUp size={18} aria-hidden="true" />
+        ) : (
+          <ChevronDown size={18} aria-hidden="true" />
+        )}
+        <span>{showExtraSides ? 'Sembunyikan foto lainnya' : 'Tampilkan 3 foto lainnya'}</span>
+        {!showExtraSides && extraSidePhotosCount > 0 && (
+          <span className="field-photo-toggle__meta">· {extraSidePhotosCount} foto</span>
+        )}
+      </button>
+
+      {showExtraSides && (
+        <div id={extraPhotoGridId} className="field-photo-grid field-photo-grid--extra">
+          {EXTRA_PHOTO_SIDES.map(renderPhotoTile)}
+        </div>
+      )}
 
       {sidePhotos.length > 0 && (
         <details className="field-photo-history">
