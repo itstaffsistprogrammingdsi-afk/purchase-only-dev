@@ -595,8 +595,20 @@ async function main() {
   await page.waitForSelector('.field-screen')
   await page.waitForTimeout(400)
   const sectionOrder = await page.evaluate(() =>
-    [...document.querySelectorAll('.field-screen > .field-form__section, .field-screen > details')]
-      .map((node) => node.querySelector('h3, summary strong')?.textContent?.trim())
+    [
+      ...document.querySelectorAll(
+        '.field-screen > .field-form__section, .field-screen > .field-amount-row, .field-screen > details'
+      ),
+    ]
+      .flatMap((node) => {
+        if (node.classList.contains('field-amount-row')) {
+          return [...node.querySelectorAll('.field-form__section-head h3')].map((h) =>
+            h.textContent?.trim()
+          )
+        }
+        const heading = node.querySelector('h3, summary strong')?.textContent?.trim()
+        return heading ? [heading] : []
+      })
       .filter(Boolean)
   )
   check(
@@ -607,6 +619,32 @@ async function main() {
       sectionOrder[3] === 'Harga' &&
       sectionOrder[4] === 'Lengkapi nanti',
     sectionOrder.join(' | ')
+  )
+  const amountLayout = await page.evaluate(() => {
+    const row = document.querySelector('.field-amount-row')
+    const sections = row ? [...row.querySelectorAll('.field-form__section')] : []
+    if (sections.length !== 2) return { count: sections.length }
+    const a = sections[0].getBoundingClientRect()
+    const b = sections[1].getBoundingClientRect()
+    return {
+      count: 2,
+      a: { x: a.x, y: a.y, width: a.width, height: a.height },
+      b: { x: b.x, y: b.y, width: b.width, height: b.height },
+    }
+  })
+  check(
+    'Jumlah dan Harga sejajar kiri-kanan',
+    amountLayout.count === 2 &&
+      Math.abs(amountLayout.a.y - amountLayout.b.y) <= 1 &&
+      amountLayout.b.x >= amountLayout.a.x + amountLayout.a.width - 1 &&
+      amountLayout.a.width > 100 &&
+      amountLayout.b.width > 100,
+    JSON.stringify(amountLayout)
+  )
+  check(
+    'Bagian Jumlah dan Harga kompak tidak bertumpuk vertikal',
+    amountLayout.count === 2 && amountLayout.a.height < 160 && amountLayout.b.height < 160,
+    JSON.stringify(amountLayout)
   )
   const laterOpen = await page.locator('details.field-later').evaluate((el) => el.open)
   check('Bagian Lengkapi nanti tertutup secara default', laterOpen === false)

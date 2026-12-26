@@ -116,6 +116,30 @@
   gap: 11px;
 }
 
+.field-amount-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  align-items: stretch;
+}
+
+.field-amount-row .field-form__section {
+  min-width: 0;
+  padding: 12px;
+}
+
+.field-amount-row .field-form__section-head {
+  margin-bottom: 8px;
+}
+
+.field-amount-row .field-form__section-head h3 {
+  font-size: 16px;
+}
+
+.field-amount-row .field-form__field {
+  gap: 4px;
+}
+
 .field-form__field {
   display: grid;
   gap: 5px;

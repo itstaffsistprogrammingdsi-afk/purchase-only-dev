@@ -1076,41 +1076,40 @@ export default function ItemEditor({
         />
       </section>
 
-      <Section title="Jumlah" hint="Isi berapa banyak barang yang dibeli.">
-        <Field label="Jumlah barang" required wide error={fieldErrors.qty}>
-          <input
-            className="field-input"
-            type="number"
-            min="1"
-            step="1"
-            inputMode="numeric"
-            value={form.qty}
-            onChange={(event) => update('qty', event.target.value)}
-          />
-        </Field>
-      </Section>
+      <div className="field-amount-row">
+        <Section title="Jumlah">
+          <Field label="Jumlah barang" required wide error={fieldErrors.qty}>
+            <input
+              className="field-input"
+              type="number"
+              min="1"
+              step="1"
+              inputMode="numeric"
+              value={form.qty}
+              onChange={(event) => update('qty', event.target.value)}
+            />
+          </Field>
+        </Section>
 
-      <Section
-        title="Harga"
-        hint={`Satuan mata uang ${visit.currency || 'IDR'}. Detail lain ada di “Lengkapi nanti”.`}
-      >
-        <Field
-          label={`Harga satuan (${visit.currency || 'IDR'})`}
-          required
-          wide
-          error={fieldErrors.pricePerUnit}
-        >
-          <input
-            className="field-input"
-            type="number"
-            min="0"
-            step="0.01"
-            inputMode="decimal"
-            value={form.pricePerUnit}
-            onChange={(event) => update('pricePerUnit', event.target.value)}
-          />
-        </Field>
-      </Section>
+        <Section title="Harga">
+          <Field
+            label={`Harga satuan (${visit.currency || 'IDR'})`}
+            required
+            wide
+            error={fieldErrors.pricePerUnit}
+          >
+            <input
+              className="field-input"
+              type="number"
+              min="0"
+              step="0.01"
+              inputMode="decimal"
+              value={form.pricePerUnit}
+              onChange={(event) => update('pricePerUnit', event.target.value)}
+            />
+          </Field>
+        </Section>
+      </div>
 
       <details
         className="field-form__section field-later"
