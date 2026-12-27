@@ -278,6 +278,7 @@ Sumber: `app/services/master_data_request_service.ts`, `app/controllers/master_d
 - Path fallback web berbentuk `/api/master/products/photos/:id`; route terautentikasi ini memvalidasi UUID, memastikan foto terhubung ke item yang punya `product_id`, lalu menyajikan file dari `UPLOAD_PATH` (aman terhadap path traversal) dengan `Cache-Control: private, max-age=300`.
 - `GET /api/purchasing/capture/bootstrap` dan `GET /api/mobile/capture/bootstrap` memakai fallback yang sama untuk `imageUrl`: `/api/purchasing/capture/photos/:id` (di APK dipetakan ke `/api/mobile/capture/photos/:id` dengan bearer token). `ProductThumb` mengambil path privat lewat `fetch` bertoken/bercookie lalu menampilkan blob; bila foto tidak ada/gagal dimuat tampil placeholder “Foto belum tersedia”.
 - `ProductImage` di halaman Data Master menormalkan path relatif/absolut, me-remount saat path berubah, dan menampilkan placeholder `role="img"` saat path kosong atau gagal dimuat. `ProductThumbs` menampilkan **dua thumbnail** (depan dan samping) bila tersedia di tabel desktop maupun kartu mobile; bila salah satu sisi belum ada, slot sisi itu menampilkan placeholder; bila keduanya kosong hanya satu placeholder ringkas yang tampil.
+- Setiap thumbnail yang tersedia adalah tombol 44 px berlabel `Perbesar foto <sisi>` yang membuka **modal pratinjau (lightbox) dengan zoom** (tombol Perkecil/Perbesar, putar, balik, Esc/tutup, klik mask) memakai `Image` preview AntD; fokus keyboard dikembalikan ke tombol pemicu saat modal ditutup. Aksi dan tombol tutup berlabel Bahasa Indonesia.
 
 ---
 

@@ -1466,7 +1466,42 @@ p {
 }
 .product-thumbs {
   display: flex;
+  align-items: center;
   gap: 6px;
+}
+.product-thumb-action {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  cursor: zoom-in;
+}
+.product-thumb-action:hover .product-thumb {
+  border-color: var(--accent);
+}
+.product-thumb-action:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.ant-image-preview-mask {
+  background: rgb(12 18 20 / 78%) !important;
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
 }
 .product-thumb {
   width: 38px;

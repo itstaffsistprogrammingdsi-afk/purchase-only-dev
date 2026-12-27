@@ -536,3 +536,9 @@ Tiga laporan pengguna diperbaiki di atas perubahan Tahap 2, tanpa perubahan sche
 - **Laporan:** pengguna melihat hanya satu thumbnail per produk padahal status `Foto lengkap` (butuh depan + samping).
 - **Perbaikan (`inertia/pages/master-data/index.tsx`):** komponen `ProductThumbs` mengembalikan dua slot foto produk — **depan** dan **samping** — di tabel desktop dan kartu mobile; jika salah satu belum ada, slot sisi itu menampilkan placeholder; jika keduanya kosong hanya satu placeholder ringkas. Data API sudah menyediakan `front_image_path` dan `side_image_path`.
 - **Verifikasi live debug (setelah deploy ulang):** 4 produk × 2 foto = **8 thumbnail** termuat semua (`naturalWidth` 1080–1600), **0 placeholder**, diuji pada 320×568, 360×800, 390×844, 430×932, 768×1024, 844×390, 1024×768, 1280×800, 1440×900 dengan overflow **0 px**. Screenshot diperbarui: `after/live-master-data-1440.jpg`, `after/live-master-data-390.jpg`.
+
+### 14.6 Tindak lanjut: klik foto untuk zoom/modal (28 Des 2026)
+
+- **Permintaan:** foto produk di Data Master bisa di-zoom atau dibuka sebagai modal saat diklik.
+- **Perbaikan:** thumbnail foto menjadi tombol 44 px (`aria-label="Perbesar foto depan/samping"`, `title`, fokus terlihat) yang membuka modal pratinjau AntD `Image` dengan kontrol **Perkecil / Perbesar**, putar kiri/kanan, balik vertikal/horizontal, tutup, klik mask, dan Escape; label aksi berbahasa Indonesia dan fokus dikembalikan ke tombol pemicu setelah modal ditutup. Mask modal dipergelap (`rgba(12,18,20,0.78)` + blur).
+- **Verifikasi live debug:** klik thumbnail membuka modal berisi foto asli (natural 1080×1440, tampil 525×700 di desktop); tombol `Perbesar foto` memperbesar gambar (`scale 1.5`); Escape menutup modal dan fokus kembali ke `Perbesar foto depan`; di 390 px modal tampil 390×520 tanpa overflow dan tombol tutup bekerja. Screenshot: `after/live-master-data-preview-1440.jpg`, `after/live-master-data-preview-390.jpg`.

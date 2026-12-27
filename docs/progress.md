@@ -695,3 +695,8 @@ Implementasi enam tahap tanpa approval workflow pembelian. Alur `pending_review`
 - **Laporan pengguna:** thumbnail produk di Data Master hanya muncul sebagian (satu foto per produk) padahal status `Foto lengkap`.
 - **Perbaikan:** `ProductThumbs` di `inertia/pages/master-data/index.tsx` menampilkan dua slot foto (depan & samping) di tabel desktop dan kartu mobile; placeholder per sisi hanya muncul bila sisi tersebut belum ada, dan satu placeholder ringkas bila keduanya kosong.
 - **Verifikasi & deploy:** typecheck/lint/build lulus; build dideploy ke debug Sumopod (`purchase-only.service` active, `/login` 200). Verifikasi live: 4 produk × 2 foto = 8 thumbnail termuat, 0 placeholder, overflow 0 pada 9 viewport 320–1440 px termasuk landscape. Screenshot live diperbarui (`after/live-master-data-1440.jpg`, `after/live-master-data-390.jpg`).
+
+## Foto Master Data bisa diklik untuk zoom/modal (28 Des 2026)
+
+- **Perbaikan:** thumbnail foto produk di Data Master dibungkus tombol 44 px berlabel `Perbesar foto depan/samping`; klik/Enter/Space membuka modal pratinjau dengan zoom in/out, putar, balik, tutup, klik mask, dan Escape. Label tombol aksi/tutup Bahasa Indonesia, mask dipergelap, fokus dikembalikan ke tombol pemicu saat ditutup.
+- **Verifikasi & deploy:** typecheck/lint/test lulus; build dideploy ke debug Sumopod (`purchase-only.service` active, `/login` 200). Verifikasi live: modal menampilkan foto 1080×1440 (525×700), zoom ke `scale 1.5`, Escape menutup dan mengembalikan fokus ke `Perbesar foto depan`; tampilan mobile 390 px tanpa overflow. Screenshot `after/live-master-data-preview-1440.jpg` dan `after/live-master-data-preview-390.jpg`.

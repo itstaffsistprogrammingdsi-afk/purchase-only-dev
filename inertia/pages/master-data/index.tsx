@@ -1,7 +1,15 @@
-import { useMemo, useState } from 'react'
+import {
+  Children,
+  cloneElement,
+  isValidElement,
+  useMemo,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { App, Button, Form, Input, Modal, Image, Select } from 'antd'
-import { ImageIcon, Plus } from 'lucide-react'
+import { ImageIcon, Plus, X } from 'lucide-react'
 import type { ColumnsType } from 'antd/es/table'
 import { usePage } from '@inertiajs/react'
 import Page from '~/components/page'
@@ -25,6 +33,7 @@ import { apiGet, apiSend } from '~/lib/api'
 import { useDebouncedValue } from '~/lib/hooks'
 
 type Row = Record<string, unknown> & { id: string }
+type PreviewPhoto = { src: string; label: string; trigger?: HTMLButtonElement | null }
 
 function useMaster(path: string) {
   return useQuery({
@@ -33,7 +42,33 @@ function useMaster(path: string) {
   })
 }
 
-function ProductImage({ path, label }: { path: unknown; label: string }) {
+const PREVIEW_ACTION_LABELS: Record<string, string> = {
+  flipY: 'Balik vertikal',
+  flipX: 'Balik horizontal',
+  rotateLeft: 'Putar ke kiri',
+  rotateRight: 'Putar ke kanan',
+  zoomOut: 'Perkecil foto',
+  zoomIn: 'Perbesar foto',
+}
+
+function localizePreviewActions(node: ReactElement<{ children?: ReactNode }>) {
+  const children = Children.map(node.props.children, (child) => {
+    if (!isValidElement<{ 'aria-label'?: string; 'title'?: string }>(child)) return child
+    const label = PREVIEW_ACTION_LABELS[child.props['aria-label'] ?? '']
+    return label ? cloneElement(child, { 'aria-label': label, 'title': label }) : child
+  })
+  return cloneElement(node, undefined, children)
+}
+
+function ProductImage({
+  path,
+  label,
+  onPreview,
+}: {
+  path: unknown
+  label: string
+  onPreview: (photo: PreviewPhoto) => void
+}) {
   const [failed, setFailed] = useState(false)
 
   if (typeof path !== 'string' || !path || failed) {
@@ -47,27 +82,43 @@ function ProductImage({ path, label }: { path: unknown; label: string }) {
   const src = path.startsWith('/') || /^https?:\/\//.test(path) ? path : `/${path}`
 
   return (
-    <Image
-      width={38}
-      height={38}
-      src={src}
-      className="product-thumb"
-      style={{ objectFit: 'cover' }}
-      onError={() => setFailed(true)}
-      preview={false}
-      alt={`Foto ${label}`}
-    />
+    <button
+      type="button"
+      className="product-thumb-action"
+      onClick={(event) => onPreview({ src, label, trigger: event.currentTarget })}
+      aria-label={`Perbesar foto ${label}`}
+      title={`Perbesar foto ${label}`}
+    >
+      <Image
+        width={38}
+        height={38}
+        src={src}
+        className="product-thumb"
+        style={{ objectFit: 'cover' }}
+        onError={() => setFailed(true)}
+        preview={false}
+        alt={`Foto ${label}`}
+      />
+    </button>
   )
 }
 
-function ProductThumbs({ front, side }: { front: unknown; side: unknown }) {
+function ProductThumbs({
+  front,
+  side,
+  onPreview,
+}: {
+  front: unknown
+  side: unknown
+  onPreview: (photo: PreviewPhoto) => void
+}) {
   const frontPath = typeof front === 'string' && front ? front : null
   const sidePath = typeof side === 'string' && side ? side : null
 
   if (!frontPath && !sidePath) {
     return (
       <div className="product-thumbs">
-        <ProductImage path={null} label="produk" />
+        <ProductImage path={null} label="produk" onPreview={onPreview} />
       </div>
     )
   }
@@ -78,11 +129,13 @@ function ProductThumbs({ front, side }: { front: unknown; side: unknown }) {
         key={frontPath ? `front:${frontPath}` : 'front:empty'}
         path={frontPath}
         label="depan"
+        onPreview={onPreview}
       />
       <ProductImage
         key={sidePath ? `side:${sidePath}` : 'side:empty'}
         path={sidePath}
         label="samping"
+        onPreview={onPreview}
       />
     </div>
   )
@@ -182,6 +235,7 @@ export default function MasterDataPage() {
   const [activeTab, setActiveTab] = useState('products')
   const [search, setSearch] = useState('')
   const [variantProduct, setVariantProduct] = useState<Row | null>(null)
+  const [previewPhoto, setPreviewPhoto] = useState<PreviewPhoto | null>(null)
   const [variantForm] = Form.useForm<{ name: string; code?: string }>()
   const debouncedSearch = useDebouncedValue(search)
 
@@ -233,7 +287,11 @@ export default function MasterDataPage() {
       width: 260,
       render: (_, row) => (
         <div className="product-cell">
-          <ProductThumbs front={row.front_image_path} side={row.side_image_path} />
+          <ProductThumbs
+            front={row.front_image_path}
+            side={row.side_image_path}
+            onPreview={setPreviewPhoto}
+          />
           <div className="product-cell__text">
             <span className="product-cell__name">{String(row.name ?? '-')}</span>
             <span className="product-cell__meta">{String(row.code ?? '-')}</span>
@@ -384,7 +442,11 @@ export default function MasterDataPage() {
                   <span className="data-card__title">{String(row.name ?? '-')}</span>
                   <span className="data-card__subtitle">{String(row.code ?? '-')}</span>
                 </div>
-                <ProductThumbs front={row.front_image_path} side={row.side_image_path} />
+                <ProductThumbs
+                  front={row.front_image_path}
+                  side={row.side_image_path}
+                  onPreview={setPreviewPhoto}
+                />
               </div>
               <div className="data-card__body">
                 <div className="data-card__row">
@@ -559,6 +621,14 @@ export default function MasterDataPage() {
 
   const active = tabs.find((tab) => tab.key === activeTab) ?? tabs[0]
 
+  function closePreview() {
+    const trigger = previewPhoto?.trigger
+    setPreviewPhoto(null)
+    if (trigger?.isConnected) {
+      window.requestAnimationFrame(() => trigger.focus())
+    }
+  }
+
   return (
     <Page
       wide
@@ -624,6 +694,31 @@ export default function MasterDataPage() {
           </Form.Item>
         </Form>
       </Modal>
+      {previewPhoto && (
+        <Image
+          key={previewPhoto.src}
+          style={{ display: 'none' }}
+          src={previewPhoto.src}
+          alt={`Foto ${previewPhoto.label}`}
+          preview={{
+            open: true,
+            onOpenChange: (visible) => {
+              if (!visible) closePreview()
+            },
+            afterOpenChange: (visible) => {
+              if (!visible) closePreview()
+            },
+            closeIcon: (
+              <>
+                <X size={20} aria-hidden="true" />
+                <span className="sr-only">Tutup foto</span>
+              </>
+            ),
+            actionsRender: (node) =>
+              localizePreviewActions(node as ReactElement<{ children?: ReactNode }>),
+          }}
+        />
+      )}
     </Page>
   )
 }
