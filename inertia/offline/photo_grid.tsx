@@ -1,5 +1,15 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
-import { Camera, ChevronDown, ChevronUp, Image as ImageIcon, RefreshCw, Trash2 } from 'lucide-react'
+import { createPortal } from 'react-dom'
+import {
+  Camera,
+  ChevronDown,
+  ChevronUp,
+  Image as ImageIcon,
+  RefreshCw,
+  Trash2,
+  X,
+  ZoomIn,
+} from 'lucide-react'
 import {
   DOCUMENTATION_SIDE,
   EXTRA_PHOTO_SIDES,
@@ -12,7 +22,14 @@ import {
   type PhotoSideEntry,
   type UploadSide,
 } from './photos'
-import { deletePhoto, listPhotos, savePhoto, touchVisit, type LocalPhoto } from './store'
+import {
+  deletePhoto,
+  listPhotos,
+  savePhoto,
+  touchVisit,
+  type LocalPhoto,
+  type PhotoScope,
+} from './store'
 import {
   attemptWebDownloadCopy,
   ensurePhotoCopy,
@@ -23,6 +40,7 @@ import {
 } from './photo_backup'
 import CameraCapture, { type CapturedImage } from './camera_capture'
 import { useConfirmDialog } from './confirm_dialog'
+import { useDialogFocus } from './dialog_focus'
 import { ONLINE_MODE } from './runtime'
 
 function useObjectUrl(blob?: Blob) {
@@ -35,6 +53,10 @@ function useObjectUrl(blob?: Blob) {
   }, [url])
 
   return url
+}
+
+function photoMatchesScope(photo: LocalPhoto, scope: PhotoScope) {
+  return (photo.photoScope ?? 'product') === scope
 }
 
 export function backupStatusLabel(status?: PhotoBackupStatus) {
@@ -54,7 +76,7 @@ function PhotoTile({
   retrying,
   onCapture,
   onRetry,
-  onDelete,
+  onZoom,
 }: {
   photo?: LocalPhoto
   side: PhotoSide
@@ -64,7 +86,7 @@ function PhotoTile({
   retrying: boolean
   onCapture: () => void
   onRetry?: () => void
-  onDelete: () => void
+  onZoom?: () => void
 }) {
   const url = useObjectUrl(photo?.blob)
   const label = sideLabel(side)
@@ -77,7 +99,19 @@ function PhotoTile({
       }`}
     >
       <div className="field-photo-tile__preview">
-        {url ? (
+        {url && photo && onZoom ? (
+          <button
+            type="button"
+            className="field-photo-tile__zoom"
+            onClick={onZoom}
+            aria-label={`Perbesar foto ${label.toLowerCase()}`}
+          >
+            <img src={url} alt={`Foto ${label.toLowerCase()}`} loading="lazy" />
+            <span className="field-photo-tile__zoom-icon" aria-hidden="true">
+              <ZoomIn size={13} />
+            </span>
+          </button>
+        ) : url ? (
           <img src={url} alt={`Foto ${label.toLowerCase()}`} loading="lazy" />
         ) : (
           <span className="field-photo-tile__placeholder">
@@ -117,20 +151,59 @@ function PhotoTile({
             {retrying ? 'Menyalin' : 'Salin'}
           </button>
         )}
-        {photo && (
-          <button
-            type="button"
-            className="field-photo-action field-photo-action--danger"
-            onClick={onDelete}
-            disabled={busy}
-            aria-label={`Hapus foto ${label}`}
-          >
-            <Trash2 size={14} />
-          </button>
-        )}
       </div>
       {busy && <span className="field-photo-tile__busy">Memproses...</span>}
     </div>
+  )
+}
+
+function PhotoLightbox({
+  url,
+  label,
+  onClose,
+  onDelete,
+}: {
+  url: string
+  label: string
+  onClose: () => void
+  onDelete: () => void
+}) {
+  const dialogRef = useRef<HTMLDivElement>(null)
+  useDialogFocus(dialogRef, onClose)
+
+  return createPortal(
+    <div
+      className="image-zoom-backdrop photo-zoom-backdrop"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose()
+      }}
+    >
+      <div
+        ref={dialogRef}
+        className="image-zoom-dialog photo-zoom-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Foto ${label}`}
+        tabIndex={-1}
+      >
+        <button
+          type="button"
+          className="image-zoom-close"
+          onClick={onClose}
+          aria-label="Tutup foto"
+        >
+          <X size={18} />
+        </button>
+        <img className="image-zoom-img photo-zoom-img" src={url} alt={`Foto ${label}`} />
+        <div className="photo-zoom-actions">
+          <span className="image-zoom-caption">{label}</span>
+          <button type="button" className="field-button photo-zoom-delete" onClick={onDelete}>
+            <Trash2 size={14} /> Hapus foto
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body
   )
 }
 
@@ -138,6 +211,10 @@ export default function PhotoGrid({
   itemId,
   visitId,
   ownerId,
+  scope = 'product',
+  title,
+  description,
+  hint,
   onPhotosChanged,
   onPersisted,
   setError,
@@ -146,12 +223,21 @@ export default function PhotoGrid({
   itemId: string
   visitId: string
   ownerId: string
+  scope?: PhotoScope
+  title?: string
+  description?: string
+  hint?: string
   onPhotosChanged?: (count: number) => void
   onPersisted?: () => void | Promise<void>
   setError: (message: string | null) => void
   setNotice: (message: string | null) => void
 }) {
+  const heading = title ?? (scope === 'variant' ? 'Foto Varian' : 'Foto Produk')
+  const formatDescription =
+    description ?? (scope === 'variant' ? 'Opsional · foto varian' : 'Opsional · 7 format')
   const [photos, setPhotos] = useState<LocalPhoto[]>([])
+  const [zoomPhoto, setZoomPhoto] = useState<{ photo: LocalPhoto; label: string } | null>(null)
+  const zoomPhotoUrl = useObjectUrl(zoomPhoto?.photo.blob)
   const [showExtraSides, setShowExtraSides] = useState(false)
   const [busySide, setBusySide] = useState<UploadSide | null>(null)
   const [cameraSide, setCameraSide] = useState<UploadSide | null>(null)
@@ -181,9 +267,14 @@ export default function PhotoGrid({
     setBackupStatuses(Object.fromEntries(statuses.map((status) => [status.photoId, status])))
   }, [])
 
+  const listScopedPhotos = useCallback(async () => {
+    const rows = await listPhotos(itemId)
+    return rows.filter((row) => photoMatchesScope(row, scope))
+  }, [itemId, scope])
+
   const refresh = useCallback(
     async (knownStatus?: PhotoBackupStatus, removedPhotoId?: string, pendingPhotoId?: string) => {
-      const rows = await listPhotos(itemId)
+      const rows = await listScopedPhotos()
       setPhotos(rows)
       onPhotosChanged?.(rows.length)
       if (knownStatus) {
@@ -205,7 +296,7 @@ export default function PhotoGrid({
       }
       return false
     },
-    [itemId, onPhotosChanged, refreshBackupStatuses]
+    [listScopedPhotos, onPhotosChanged, refreshBackupStatuses]
   )
 
   async function finishBackgroundBackup(photoId: string, label: string) {
@@ -241,7 +332,7 @@ export default function PhotoGrid({
   useEffect(() => {
     const onVisible = () => {
       if (document.visibilityState !== 'visible') return
-      listPhotos(itemId)
+      listScopedPhotos()
         .then((rows) => {
           setPhotos(rows)
           return refreshBackupStatuses(rows)
@@ -250,11 +341,11 @@ export default function PhotoGrid({
     }
     document.addEventListener('visibilitychange', onVisible)
     return () => document.removeEventListener('visibilitychange', onVisible)
-  }, [itemId, refreshBackupStatuses])
+  }, [listScopedPhotos, refreshBackupStatuses])
 
   useEffect(() => {
     let active = true
-    listPhotos(itemId)
+    listScopedPhotos()
       .then((rows) => {
         if (!active) return
         setPhotos(rows)
@@ -265,7 +356,7 @@ export default function PhotoGrid({
     return () => {
       active = false
     }
-  }, [itemId, onPhotosChanged, refreshBackupStatuses, setError])
+  }, [listScopedPhotos, onPhotosChanged, refreshBackupStatuses, setError])
 
   const sidePhotos = useMemo(
     () => photos.filter((photo) => photo.side !== DOCUMENTATION_SIDE),
@@ -308,9 +399,9 @@ export default function PhotoGrid({
         onRetry={() => {
           if (photo) void retryBackup(photo)
         }}
-        onDelete={() => {
-          if (photo) void remove(photo)
-        }}
+        onZoom={
+          photo ? () => setZoomPhoto({ photo, label: `${heading} · ${side.label}` }) : undefined
+        }
       />
     )
   }
@@ -342,6 +433,7 @@ export default function PhotoGrid({
         ownerId,
         itemId,
         side,
+        photoScope: scope,
         targetKind: 'item',
         targetName: null,
         path: '',
@@ -466,14 +558,11 @@ export default function PhotoGrid({
   }
 
   return (
-    <div className="field-photo-grid-wrap">
+    <div className="field-photo-grid-wrap" data-photo-scope={scope}>
       <div className="field-photo-grid-head">
         <div>
-          <h3>Foto</h3>
-          <p>
-            Format tersedia: depan, kanan, kiri, penggaris, serta 3 foto lainnya. Semua foto
-            opsional.
-          </p>
+          <h3>{heading}</h3>
+          <p>{formatDescription}</p>
         </div>
         <span className="field-count">{sidePhotos.length} foto</span>
       </div>
@@ -501,8 +590,8 @@ export default function PhotoGrid({
       )}
 
       <div className="field-photo-requirement-head is-ready" role="status">
-        <span className="field-required-badge">Foto opsional</span>
-        <span>Tidak ada format foto yang wajib. Pengukuran barang dilakukan di gudang.</span>
+        <span className="field-required-badge">Opsional</span>
+        <span>{scope === 'variant' ? 'Foto varian opsional.' : 'Foto produk opsional.'}</span>
       </div>
 
       <input
@@ -590,9 +679,7 @@ export default function PhotoGrid({
       )}
 
       <p className="field-photo-hint">
-        {ONLINE_MODE
-          ? 'Foto dikirim ke server saat disimpan. Semua format foto opsional.'
-          : 'Foto disimpan otomatis di HP. Di aplikasi Android, salinan juga disimpan ke Galeri.'}
+        {hint ?? (ONLINE_MODE ? 'Tersimpan di server.' : 'Tersimpan otomatis.')}
       </p>
 
       {cameraSide && (
@@ -612,6 +699,18 @@ export default function PhotoGrid({
         />
       )}
       {confirmDialog}
+      {zoomPhoto && zoomPhotoUrl && (
+        <PhotoLightbox
+          url={zoomPhotoUrl}
+          label={zoomPhoto.label}
+          onClose={() => setZoomPhoto(null)}
+          onDelete={() => {
+            const photo = zoomPhoto.photo
+            setZoomPhoto(null)
+            void remove(photo)
+          }}
+        />
+      )}
     </div>
   )
 }

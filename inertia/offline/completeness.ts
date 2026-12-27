@@ -107,6 +107,28 @@ export async function assessVisitCompleteness(
       (photo) => photo.itemId === item.id && photo.side !== DOCUMENTATION_SIDE
     )
     results[item.id] = { item, photos: itemPhotos }
+
+    const missingItemFields: string[] = []
+    if (!item.productId && !item.productRef) missingItemFields.push('produk')
+    if (!item.name || !item.name.trim()) missingItemFields.push('nama barang')
+    if (!Number.isInteger(item.qty) || item.qty < 1) missingItemFields.push('jumlah')
+    if (item.variantCode && !item.variantName) missingItemFields.push('nama varian')
+    if (
+      !(item.targetWarehouseId || visit.warehouseId) ||
+      !(item.targetDivisionId || visit.divisionId)
+    ) {
+      missingItemFields.push('gudang/divisi tujuan')
+    }
+    if (missingItemFields.length > 0) {
+      issues.push({
+        id: `item:data:${item.id}`,
+        kind: 'item',
+        itemId: item.id,
+        label: `${itemDisplayName(item.name || 'Barang baru', item.variantName)} belum lengkap: ${missingItemFields.join(', ')}`,
+        detail: 'Buka barang untuk melengkapi, atau hapus jika barang tidak terpakai.',
+        action: { type: 'item', itemId: item.id },
+      })
+    }
   }
 
   const backupReady = !nativeBackup || backupSummary.needsBackup === 0

@@ -1,15 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { Plus, Timer, Trash2 } from 'lucide-react'
-import {
-  duplicateVariantSeed,
-  itemDisplayName,
-  variantNameKey,
-  type VariantSnapshot,
-} from '@shared/item_variant'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { ChevronDown, Plus, Timer, Trash2 } from 'lucide-react'
+import { duplicateVariantSeed, itemDisplayName, variantNameKey } from '@shared/item_variant'
 import { formatItemElapsed, itemSlaState, itemSlaStatusLabel } from '@shared/item_sla'
 import { validateItemForm } from '@shared/purchase_validation'
 import { pickDefaultDivision, pickDefaultWarehouse } from '@shared/purchase_destination'
 import PhotoGrid from './photo_grid'
+import { ONLINE_MODE } from './runtime'
 import {
   deleteItemWithPhotos,
   recordAudit,
@@ -19,7 +15,7 @@ import {
   type LocalVisit,
   type MasterOptions,
 } from './store'
-import { Field, InlineNotice, ScreenHeader, Section } from './ui'
+import { AlertModal, Field, ScreenHeader, Section } from './ui'
 import { SearchSelect } from './search_select'
 import { useConfirmDialog } from './confirm_dialog'
 
@@ -218,15 +214,16 @@ export default function ItemEditor({
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
   const [formError, setFormError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
-  const [savingAction, setSavingAction] = useState<'back' | 'add' | null>(null)
+  const [savingAction, setSavingAction] = useState<
+    'back' | 'add' | 'variant' | 'variantSave' | null
+  >(null)
   const [laterOpen, setLaterOpen] = useState(false)
+  const [variantOpen, setVariantOpen] = useState(() => focus === 'photos')
+  const [autosaveState, setAutosaveState] = useState<'idle' | 'saving' | 'saved'>('idle')
+  const [variantSaved, setVariantSaved] = useState(false)
+  const [variantSavedLabel, setVariantSavedLabel] = useState<string | null>(null)
+  const variantPhotoCountRef = useRef(0)
   const [elapsedSeconds, setElapsedSeconds] = useState(0)
-  const [addVariantOpen, setAddVariantOpen] = useState(false)
-  const [addVariantChoice, setAddVariantChoice] = useState('')
-  const [addVariantName, setAddVariantName] = useState('')
-  const [addVariantCode, setAddVariantCode] = useState('')
-  const [addVariantError, setAddVariantError] = useState<string | null>(null)
-  const [addingVariant, setAddingVariant] = useState(false)
   const { confirm, dialog: confirmDialog } = useConfirmDialog()
   const savedFormRef = useRef(form)
   const formRef = useRef(form)
@@ -236,28 +233,17 @@ export default function ItemEditor({
   const startedAtRef = useRef(0)
   const itemRef = useRef(item)
   const photoSectionRef = useRef<HTMLElement>(null)
+  const variantSectionRef = useRef<HTMLDetailsElement>(null)
   const laterSectionRef = useRef<HTMLDetailsElement>(null)
   const variantOptions = useMemo(
     () => variantOptionsFor(form, items, options),
     [form, items, options]
-  )
-  const addVariantOptions = useMemo(
-    () =>
-      variantOptions.filter((option) => {
-        if (form.variantId && option.variantId === form.variantId) return false
-        if (form.variantName && variantNameKey(option.name) === variantNameKey(form.variantName)) {
-          return false
-        }
-        return true
-      }),
-    [form.variantId, form.variantName, variantOptions]
   )
   const productPickOptions = useMemo<ProductPickOption[]>(() => {
     const rows: ProductPickOption[] = []
     for (const row of options.product) {
       const imageUrl = text(row.data.imageUrl) || null
       const tradeName = text(row.data.tradeName)
-      const baseLabel = `${row.name}${row.code ? ` (${row.code})` : ''}`
       const variants = variantOptionsFor(
         { productMode: 'existing', productId: row.refId, productRef: '' },
         items,
@@ -269,11 +255,11 @@ export default function ItemEditor({
         variantId: '',
         variantName: '',
         variantCode: '',
-        label: baseLabel,
+        label: `${row.name}${row.code ? ` (${row.code})` : ''}`,
         description:
           variants.length > 0
             ? `Tanpa varian · ${variants.length} varian tersedia`
-            : tradeName || 'Tanpa varian',
+            : tradeName || 'Produk terdaftar',
         keywords: `${row.name} ${row.code ?? ''} ${tradeName}`,
         imageUrl,
       })
@@ -285,7 +271,7 @@ export default function ItemEditor({
           variantName: variant.name,
           variantCode: variant.code ?? '',
           label: `${row.name} — ${variant.name}${variant.code ? ` (${variant.code})` : ''}`,
-          description: [row.code, 'Varian'].filter(Boolean).join(' · '),
+          description: [row.code, variant.code || 'Varian'].filter(Boolean).join(' · '),
           keywords: `${row.name} ${row.code ?? ''} ${tradeName} ${variant.name} ${variant.code ?? ''}`,
           imageUrl,
         })
@@ -357,7 +343,7 @@ export default function ItemEditor({
     const frame = window.setTimeout(() => {
       if (focus === 'details') setLaterOpen(true)
       scrollFrame = window.setTimeout(() => {
-        const target = focus === 'photos' ? photoSectionRef.current : laterSectionRef.current
+        const target = focus === 'photos' ? variantSectionRef.current : laterSectionRef.current
         target?.scrollIntoView({ behavior: 'smooth', block: 'start' })
       }, 80)
     }, 0)
@@ -430,11 +416,22 @@ export default function ItemEditor({
     cancelScheduledSave()
     timerRef.current = window.setTimeout(() => {
       timerRef.current = null
-      persist(current).catch(() => setError('Perubahan barang gagal disimpan.'))
+      setAutosaveState('saving')
+      persist(current)
+        .then(() => {
+          if (!timerRef.current && sameForm(formRef.current, current)) {
+            setAutosaveState('saved')
+          }
+        })
+        .catch(() => {
+          setAutosaveState('idle')
+          setError('Perubahan barang gagal disimpan.')
+        })
     }, 600)
   }
 
   function update<K extends keyof FormState>(key: K, value: FormState[K]) {
+    if (key === 'variantCode') setVariantSaved(false)
     setFieldErrors((current) => {
       if (!current[key]) return current
       const next = { ...current }
@@ -464,8 +461,7 @@ export default function ItemEditor({
     if (!option) return
     const product = options.product.find((row) => row.refId === option.productId)
     const current = formRef.current
-    const changed =
-      current.productId !== option.productId ||
+    const variantChanged =
       current.variantId !== option.variantId ||
       variantNameKey(current.variantName) !== variantNameKey(option.variantName)
     const next: FormState = {
@@ -487,10 +483,7 @@ export default function ItemEditor({
     }
     formRef.current = next
     setForm(next)
-    if (changed) {
-      setAddVariantOpen(false)
-      setAddVariantError(null)
-    }
+    if (variantChanged) setVariantSaved(false)
     schedule(next)
   }
 
@@ -511,10 +504,7 @@ export default function ItemEditor({
     }
     formRef.current = next
     setForm(next)
-    if (modeChanged) {
-      setAddVariantOpen(false)
-      setAddVariantError(null)
-    }
+    if (modeChanged) setVariantSaved(false)
     schedule(next)
   }
 
@@ -542,8 +532,7 @@ export default function ItemEditor({
     }
     formRef.current = next
     setForm(next)
-    setAddVariantOpen(false)
-    setAddVariantError(null)
+    setVariantSaved(false)
     schedule(next)
   }
 
@@ -565,6 +554,7 @@ export default function ItemEditor({
         }
     formRef.current = next
     setForm(next)
+    setVariantSaved(false)
     schedule(next)
   }
 
@@ -578,107 +568,59 @@ export default function ItemEditor({
     }
     formRef.current = next
     setForm(next)
+    setVariantSaved(false)
     schedule(next)
   }
 
-  function openAddVariant() {
-    if (saving || addingVariant || actionInFlightRef.current) return
+  const handleVariantPhotosChanged = useCallback((count: number) => {
+    if (count === variantPhotoCountRef.current) return
+    variantPhotoCountRef.current = count
+    setVariantSaved(false)
+  }, [])
+
+  async function saveVariant() {
+    if (saving || actionInFlightRef.current) return
     const current = formRef.current
-    if (current.productMode === 'existing' && !current.productId) {
-      setFormError('Pilih produk terdaftar dulu, lalu klik Tambah varian.')
-      return
+    if (!current.variantName.trim()) return
+    actionInFlightRef.current = true
+    setSaving(true)
+    setSavingAction('variantSave')
+    setError(null)
+    cancelScheduledSave()
+    try {
+      const saved = await persist(current)
+      await onPersisted?.(saved)
+      const savedLabel = `${current.variantName}${current.variantCode ? ` (${current.variantCode})` : ''}`
+      setVariantSaved(true)
+      setAutosaveState('saved')
+      setVariantSavedLabel(savedLabel)
+      setNotice(`Varian ${savedLabel} tersimpan.`)
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Varian gagal disimpan.')
+    } finally {
+      actionInFlightRef.current = false
+      setSaving(false)
+      setSavingAction(null)
     }
-    if (current.productMode === 'new' && !current.name.trim()) {
-      setFormError('Isi nama produk baru dulu, lalu klik Tambah varian.')
-      return
-    }
-    setFormError(null)
-    setAddVariantError(null)
-    setAddVariantChoice('')
-    setAddVariantName('')
-    setAddVariantCode('')
-    setAddVariantOpen(true)
   }
 
-  async function addVariant() {
-    if (saving || addingVariant || actionInFlightRef.current) return
+  async function addAnotherVariant() {
+    if (saving || actionInFlightRef.current) return
     const current = formRef.current
-    if (current.productMode === 'existing' && !current.productId) {
-      setAddVariantError('Pilih produk terdaftar terlebih dahulu.')
-      return
-    }
-    if (current.productMode === 'new' && !current.name.trim()) {
-      setAddVariantError('Isi nama produk baru terlebih dahulu.')
-      return
-    }
-
-    const productName =
-      current.productMode === 'new'
-        ? current.name.trim() || null
-        : (options.product.find((row) => row.refId === current.productId)?.name ?? null)
-    const selectedOption = addVariantOptions.find((row) => row.key === addVariantChoice)
-    let target: VariantSnapshot
-    if (selectedOption) {
-      if (
-        (current.variantId && selectedOption.variantId === current.variantId) ||
-        variantNameKey(selectedOption.name) === variantNameKey(current.variantName)
-      ) {
-        setAddVariantError('Pilih varian yang berbeda dari varian barang ini.')
-        return
-      }
-      target = {
-        variantId: selectedOption.variantId,
-        variantName: selectedOption.name,
-        variantCode: selectedOption.code,
-        variantGroup: selectedOption.group ?? productName,
-      }
-    } else {
-      const name = addVariantName.trim()
-      if (!name) {
-        setAddVariantError('Pilih varian yang sudah ada atau isi nama varian baru.')
-        return
-      }
-      if (variantNameKey(name) === variantNameKey(current.variantName)) {
-        setAddVariantError('Nama varian baru harus berbeda dari varian barang ini.')
-        return
-      }
-      const newCode = addVariantCode.trim()
-      const existing = variantOptions.find(
-        (option) =>
-          variantNameKey(option.name) === variantNameKey(name) ||
-          (newCode && option.code && variantNameKey(option.code) === variantNameKey(newCode))
-      )
-      if (existing) {
-        // Varian yang sudah pernah dibuat dipakai ulang, tidak dibuat duplikat.
-        target = {
-          variantId: existing.variantId,
-          variantName: existing.name,
-          variantCode: existing.code,
-          variantGroup: existing.group ?? productName,
-        }
-      } else {
-        target = {
-          variantId: null,
-          variantName: name,
-          variantCode: newCode || null,
-          variantGroup: productName,
-        }
-      }
-    }
-
+    if (!current.variantName.trim()) return
     actionInFlightRef.current = true
-    setAddingVariant(true)
-    setAddVariantError(null)
+    setSaving(true)
+    setSavingAction('variant')
     setError(null)
     cancelScheduledSave()
     skipCleanupRef.current = true
     try {
       const source = await persist(current)
       const seed = duplicateVariantSeed(source, {
-        variantId: target.variantId,
-        variantName: target.variantName,
-        variantCode: target.variantCode,
-        variantGroup: target.variantGroup ?? source.variantGroup ?? source.name,
+        variantId: null,
+        variantName: null,
+        variantCode: null,
+        variantGroup: source.variantGroup ?? source.name,
       })
       const added: LocalItem = {
         id: crypto.randomUUID(),
@@ -697,18 +639,20 @@ export default function ItemEditor({
         visitId: visit.id,
         entityId: added.id,
         type: 'item_created',
-        summary: `${itemDisplayName(added.name, added.variantName)} ditambahkan sebagai varian.`,
+        summary: `Baris varian baru untuk ${itemDisplayName(source.name, source.variantName)} dibuat.`,
       })
-      await onPersisted?.(added)
+      void onPersisted?.(added)
       setNotice(
-        `Varian ${target.variantName ?? ''} ditambahkan pada produk yang sama. Foto lama tidak disalin; ambil foto untuk varian ini.`
+        'Varian sebelumnya tersimpan otomatis. Pilih varian berikutnya untuk barang varian baru.'
       )
       onVariantAdded(added)
     } catch (caught) {
       actionInFlightRef.current = false
       skipCleanupRef.current = false
-      setAddingVariant(false)
-      setError(caught instanceof Error ? caught.message : 'Varian gagal ditambahkan.')
+      setError(caught instanceof Error ? caught.message : 'Varian baru gagal dibuat.')
+    } finally {
+      setSaving(false)
+      setSavingAction(null)
     }
   }
 
@@ -733,7 +677,7 @@ export default function ItemEditor({
         if (!next[issue.field]) next[issue.field] = issue.message
       }
       setFieldErrors(next)
-      setFormError(issues[0].message)
+      setFormError([...new Set(issues.map((issue) => issue.message))].join('\n'))
       if (issues[0].message.includes('Lengkapi nanti')) setLaterOpen(true)
       return
     }
@@ -827,6 +771,10 @@ export default function ItemEditor({
     form.name.trim() ||
     options.product.find((row) => row.refId === form.productId)?.name ||
     'Barang baru'
+  const activeProductName =
+    form.productMode === 'existing'
+      ? (options.product.find((row) => row.refId === form.productId)?.name ?? '')
+      : form.name.trim()
   const headerTitle = itemDisplayName(productTitle, form.variantName)
 
   return (
@@ -835,6 +783,7 @@ export default function ItemEditor({
         title={headerTitle}
         subtitle={`${visit.name} · ${photoCountLabel}`}
         onBack={flushAndBack}
+        hideTitle
       />
 
       <div className="field-step-banner">Langkah 2 dari 3 · Isi barang yang perlu</div>
@@ -850,10 +799,8 @@ export default function ItemEditor({
       <ol className="item-progress" aria-label="Progres barang">
         <li className={productDone ? 'is-done' : undefined}>Produk</li>
         <li className={priceDone ? 'is-done' : undefined}>Harga</li>
-        <li className="is-done">Opsional</li>
+        <li className={form.variantName ? 'is-done' : undefined}>Varian (opsional)</li>
       </ol>
-
-      {formError && <InlineNotice tone="error">{formError}</InlineNotice>}
 
       <Section
         title="Produk"
@@ -879,21 +826,19 @@ export default function ItemEditor({
         </Field>
 
         {form.productMode === 'existing' ? (
-          <>
-            <Field label="Produk" required wide error={fieldErrors.productId}>
-              <SearchSelect
-                value={selectedProductPickValue}
-                options={productPickOptions}
-                onChange={chooseProductPick}
-                placeholder="Cari atau pilih produk…"
-                searchPlaceholder="Cari produk, SKU, atau varian…"
-                ariaLabel="Cari produk"
-                emptyText="Produk tidak ditemukan — ketik untuk menambah produk baru"
-                createLabel={(query) => `+ Tambah produk/SKU baru “${query}”`}
-                onCreate={createNewProduct}
-              />
-            </Field>
-          </>
+          <Field label="Produk" required wide error={fieldErrors.productId}>
+            <SearchSelect
+              value={selectedProductPickValue}
+              options={productPickOptions}
+              onChange={chooseProductPick}
+              placeholder="Cari atau pilih produk…"
+              searchPlaceholder="Cari produk atau SKU…"
+              ariaLabel="Cari produk"
+              emptyText="Produk tidak ditemukan — ketik untuk menambah produk baru"
+              createLabel={(query) => `+ Tambah produk/SKU baru “${query}”`}
+              onCreate={createNewProduct}
+            />
+          </Field>
         ) : (
           <Field label="Nama produk" required wide error={fieldErrors.name}>
             <input
@@ -905,171 +850,19 @@ export default function ItemEditor({
           </Field>
         )}
         {form.productMode === 'new' && (
-          <p className="field-note">
-            Cukup nama produk. Kode, kategori, tipe, satuan, dan deskripsi ada di “Lengkapi nanti”.
-          </p>
+          <p className="field-note">Detail lain ada di Varian dan “Lengkapi nanti”.</p>
         )}
-        {form.productMode === 'new' && form.name.trim() && (
-          <>
-            <Field
-              label="Varian warna/atribut (opsional)"
-              hint="Satu produk = satu SKU. Warna atau atribut lain disimpan sebagai varian pada produk yang sama; foto di bawah milik varian ini."
-              wide
-            >
-              <SearchSelect
-                value={selectedVariantKey}
-                options={variantSelectOptions}
-                onChange={chooseVariant}
-                placeholder="Cari atau pilih varian…"
-                searchPlaceholder="Cari nama/kode varian atau tambah varian baru…"
-                ariaLabel="Pilih varian produk"
-                emptyText="Varian belum ada — ketik untuk menambah varian baru"
-                clearable
-                createLabel={(query) => `+ Tambah varian baru “${query}”`}
-                onCreate={createVariant}
-              />
-            </Field>
-            {form.variantName && (
-              <Field label="Kode varian (opsional)">
-                <input
-                  className="field-input"
-                  value={form.variantCode}
-                  onChange={(event) => update('variantCode', event.target.value)}
-                  placeholder="Contoh: MERAH-1"
-                />
-              </Field>
-            )}
-          </>
-        )}
-        <div className="field-variant-bar">
-          <div className="field-variant-bar__copy">
-            <span>Varian barang ini</span>
-            <strong>
-              {!variantContextReady
-                ? form.productMode === 'new'
-                  ? 'Isi nama produk dulu'
-                  : 'Pilih produk dulu'
-                : form.variantName
-                  ? `${form.variantName}${form.variantCode ? ` (${form.variantCode})` : ''}`
-                  : 'Tanpa varian'}
-            </strong>
-          </div>
-          <button
-            type="button"
-            className="field-button field-variant-bar__action"
-            onClick={openAddVariant}
-            disabled={saving || addingVariant}
-          >
-            <Plus size={15} /> Tambah varian
-          </button>
-        </div>
       </Section>
-
-      {addVariantOpen && (
-        <section className="field-form__section field-add-variant-panel" aria-label="Tambah varian">
-          <div className="field-form__section-head">
-            <h3>Tambah varian</h3>
-            <p>
-              Produk &amp; SKU tetap sama. Pilih varian yang sudah ada atau buat varian baru, lalu
-              ambil fotonya.
-            </p>
-          </div>
-          <div className="field-form__grid">
-            <div className="field-form__field field-form__field--wide">
-              <span className="field-form__label">Varian yang sudah ada</span>
-              {addVariantOptions.length > 0 ? (
-                <div
-                  className="field-variant-chips"
-                  role="group"
-                  aria-label="Varian yang sudah ada"
-                >
-                  {addVariantOptions.map((option) => (
-                    <button
-                      key={option.key}
-                      type="button"
-                      className={`field-variant-chip${
-                        addVariantChoice === option.key ? ' is-active' : ''
-                      }`}
-                      aria-pressed={addVariantChoice === option.key}
-                      onClick={() => {
-                        setAddVariantChoice(option.key)
-                        setAddVariantName('')
-                        setAddVariantCode('')
-                        setAddVariantError(null)
-                      }}
-                    >
-                      {option.name}
-                      {option.code ? ` (${option.code})` : ''}
-                    </button>
-                  ))}
-                </div>
-              ) : (
-                <span className="field-form__hint">
-                  Belum ada varian lain untuk produk ini. Isi nama varian baru di bawah.
-                </span>
-              )}
-            </div>
-            <Field
-              label="Nama varian baru"
-              wide
-              hint="Pilih varian di atas, atau ketik nama varian baru untuk membuatnya di produk yang sama."
-            >
-              <input
-                className="field-input"
-                value={addVariantName}
-                onChange={(event) => {
-                  setAddVariantName(event.target.value)
-                  setAddVariantChoice('')
-                  setAddVariantError(null)
-                }}
-                placeholder="Contoh: Hijau / Tumbler hijau"
-              />
-            </Field>
-            {addVariantName.trim() && (
-              <Field label="Kode varian (opsional)" wide>
-                <input
-                  className="field-input"
-                  value={addVariantCode}
-                  onChange={(event) => {
-                    setAddVariantCode(event.target.value)
-                    setAddVariantError(null)
-                  }}
-                  placeholder="Contoh: HIJAU-1"
-                />
-              </Field>
-            )}
-            {addVariantError && <InlineNotice tone="error">{addVariantError}</InlineNotice>}
-            <div className="field-add-variant-actions">
-              <button
-                type="button"
-                className="field-button field-add-variant-cancel"
-                onClick={() => {
-                  if (addingVariant) return
-                  setAddVariantOpen(false)
-                  setAddVariantError(null)
-                }}
-                disabled={addingVariant}
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                className="field-button field-button--primary"
-                onClick={() => void addVariant()}
-                disabled={saving || addingVariant}
-              >
-                {addingVariant ? 'Menambah…' : 'Tambah varian & ambil foto'}
-              </button>
-            </div>
-          </div>
-        </section>
-      )}
 
       <section className="field-form__section" ref={photoSectionRef}>
         <PhotoGrid
           itemId={item.id}
           visitId={visit.id}
           ownerId={visit.ownerId}
+          scope="product"
+          title="Foto Produk"
+          description="Opsional · 7 format"
+          hint={ONLINE_MODE ? 'Tersimpan di server.' : 'Tersimpan otomatis.'}
           onPersisted={() => onPersisted?.(itemRef.current)}
           setError={setError}
           setNotice={setNotice}
@@ -1111,6 +904,153 @@ export default function ItemEditor({
         </Section>
       </div>
 
+      <details
+        className="field-form__section field-variant-section"
+        ref={variantSectionRef}
+        open={variantOpen}
+        onToggle={(event) => setVariantOpen(event.currentTarget.open)}
+      >
+        <summary className="field-later__summary field-variant-summary">
+          <span>
+            <strong>Varian</strong>
+            <small>Opsional · foto terpisah</small>
+          </span>
+          <span className="field-variant-summary__meta">
+            <span className={`field-later__state${form.variantName ? '' : ' is-muted'}`}>
+              {form.variantName
+                ? `${form.variantName}${form.variantCode ? ` (${form.variantCode})` : ''}`
+                : variantContextReady
+                  ? 'Tanpa varian'
+                  : 'Opsional'}
+            </span>
+            <ChevronDown size={16} className="field-variant-summary__chevron" aria-hidden="true" />
+          </span>
+        </summary>
+        {variantOpen && (
+          <div className="field-later__body field-variant-body">
+            <div className="field-form__grid">
+              <div className="field-variant-step">
+                <span className="field-variant-step__num" aria-hidden="true">
+                  1
+                </span>
+                <strong>Tambah / pilih varian</strong>
+              </div>
+
+              {variantContextReady ? (
+                <div className="field-variant-fields">
+                  <Field label={activeProductName ? `Varian · ${activeProductName}` : 'Varian'}>
+                    <SearchSelect
+                      value={selectedVariantKey}
+                      options={variantSelectOptions}
+                      onChange={chooseVariant}
+                      placeholder="Pilih varian…"
+                      searchPlaceholder="Cari atau ketik varian baru…"
+                      ariaLabel="Pilih varian produk"
+                      emptyText="Belum ada varian — ketik untuk membuat baru"
+                      clearable
+                      createLabel={(query) => `+ Buat varian baru “${query}”`}
+                      onCreate={createVariant}
+                    />
+                  </Field>
+                  <Field label="Kode varian (opsional)">
+                    <input
+                      className="field-input"
+                      value={form.variantCode}
+                      onChange={(event) => update('variantCode', event.target.value)}
+                      placeholder="Contoh: MERAH-1"
+                      disabled={!form.variantName}
+                    />
+                  </Field>
+                </div>
+              ) : (
+                <p className="field-note field-variant-context-note">
+                  Pilih produk di bagian Produk di atas dulu.
+                </p>
+              )}
+              {variantContextReady && !form.variantName && (
+                <p className="field-variant-empty-note">
+                  Belum ada varian dipilih. Pilih dari daftar atau ketik nama baru.
+                </p>
+              )}
+
+              {form.variantName ? (
+                <>
+                  <div className="field-variant-step">
+                    <span className="field-variant-step__num" aria-hidden="true">
+                      2
+                    </span>
+                    <strong>Ambil gambar varian</strong>
+                  </div>
+                  <div className="field-variant-photos">
+                    <PhotoGrid
+                      itemId={item.id}
+                      visitId={visit.id}
+                      ownerId={visit.ownerId}
+                      scope="variant"
+                      title="Foto Varian"
+                      description={
+                        form.variantCode
+                          ? `Opsional · ${form.variantName} (${form.variantCode})`
+                          : `Opsional · ${form.variantName}`
+                      }
+                      hint="Terpisah dari foto produk."
+                      onPersisted={() => onPersisted?.(itemRef.current)}
+                      onPhotosChanged={handleVariantPhotosChanged}
+                      setError={setError}
+                      setNotice={setNotice}
+                    />
+                  </div>
+                  <div className="field-variant-next">
+                    <div className="field-variant-next__status">
+                      <span className="field-variant-step__num" aria-hidden="true">
+                        3
+                      </span>
+                      <span>
+                        <strong>Simpan varian</strong>
+                        <small role="status">
+                          {savingAction === 'variantSave'
+                            ? 'Menyimpan…'
+                            : variantSaved
+                              ? 'Varian tersimpan.'
+                              : 'Belum disimpan'}
+                        </small>
+                      </span>
+                    </div>
+                    <div className="field-variant-next__actions">
+                      <button
+                        type="button"
+                        className="field-button field-button--primary field-variant-next__button"
+                        onClick={() => void saveVariant()}
+                        disabled={saving || variantSaved}
+                      >
+                        {savingAction === 'variantSave'
+                          ? 'Menyimpan…'
+                          : variantSaved
+                            ? 'Tersimpan'
+                            : 'Simpan varian'}
+                      </button>
+                      <button
+                        type="button"
+                        className="field-button field-variant-next__button"
+                        onClick={() => void addAnotherVariant()}
+                        disabled={saving || !variantSaved}
+                        title={
+                          !variantSaved
+                            ? 'Simpan varian dulu sebelum menambah varian lain'
+                            : undefined
+                        }
+                      >
+                        <Plus size={15} />
+                        {savingAction === 'variant' ? 'Menyiapkan…' : 'Tambah varian lain'}
+                      </button>
+                    </div>
+                  </div>
+                </>
+              ) : null}
+            </div>
+          </div>
+        )}
+      </details>
       <details
         className="field-form__section field-later"
         ref={laterSectionRef}
@@ -1215,6 +1155,13 @@ export default function ItemEditor({
         </button>
       </div>
 
+      <p
+        className={`field-autosave-note${autosaveState === 'saving' ? ' is-saving' : ''}`}
+        role="status"
+      >
+        {autosaveState === 'saving' ? 'Menyimpan…' : 'Tersimpan otomatis.'}
+      </p>
+
       <div className="field-sticky-actions field-sticky-actions--item">
         <button
           type="button"
@@ -1222,7 +1169,7 @@ export default function ItemEditor({
           onClick={() => void saveAction('add')}
           disabled={saving}
         >
-          {savingAction === 'add' ? 'Menyimpan…' : 'Simpan & tambah barang'}
+          {savingAction === 'add' ? 'Menyelesaikan…' : 'Selesai & tambah barang'}
         </button>
         <button
           type="button"
@@ -1230,10 +1177,34 @@ export default function ItemEditor({
           onClick={() => void saveAction('back')}
           disabled={saving}
         >
-          {savingAction === 'back' ? 'Menyimpan…' : 'Simpan barang'}
+          {savingAction === 'back' ? 'Menyelesaikan…' : 'Selesai'}
         </button>
       </div>
 
+      {formError && (
+        <AlertModal
+          title="Perlu dilengkapi"
+          tone="warning"
+          message={formError}
+          onClose={() => setFormError(null)}
+        />
+      )}
+      {variantSavedLabel && (
+        <AlertModal
+          className="field-variant-saved-dialog"
+          title="Varian tersimpan"
+          tone="success"
+          message={`Varian ${variantSavedLabel} sudah tercatat pada barang ini.`}
+          primaryLabel="Tambah varian lain"
+          onPrimary={() => {
+            setVariantSavedLabel(null)
+            void addAnotherVariant()
+          }}
+          secondaryLabel="Tutup"
+          onSecondary={() => setVariantSavedLabel(null)}
+          onClose={() => setVariantSavedLabel(null)}
+        />
+      )}
       {confirmDialog}
     </div>
   )

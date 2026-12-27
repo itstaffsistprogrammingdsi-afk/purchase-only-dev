@@ -121,11 +121,15 @@ export type LocalItem = {
   updatedAt: number
 }
 
+export type PhotoScope = 'product' | 'variant'
+
 export type LocalPhoto = {
   id: string
   ownerId: string
   itemId: string
   side: string
+  /** Foto produk (default) atau foto varian; dipisah di editor APK. */
+  photoScope?: PhotoScope
   targetKind?: 'item' | 'package' | 'part'
   targetName?: string | null
   path: string
@@ -687,6 +691,11 @@ export async function touchVisit(visitId: string) {
   visit.dirty = true
   if (visit.syncState === 'synced' || visit.syncState === 'local') {
     visit.syncState = 'pending'
+  }
+  if (visit.submitStatus === 'conflict' || visit.submitStatus === 'failed') {
+    visit.submitStatus = null
+    visit.submitMessage = null
+    visit.submitBlockers = null
   }
   await saveVisit(visit)
 }

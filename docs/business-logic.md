@@ -32,14 +32,14 @@ Kontrak database utama:
 
 Peran berasal dari `users.role` (`app/types/enums.ts`). Policy server-side adalah sumber izin sebenarnya; navigasi web (`inertia/lib/navigation.ts`) hanya menyembunyikan menu.
 
-| Peran | Ringkasan kewenangan |
-|---|---|
-| `superadmin` | Semua operasi Purchase; CRUD master data Purchase-owned; membuat produk dari pengajuan master data; review pengajuan; marking code; tracking; rekonsiliasi; audit; login mobile. |
-| `procurement` | Operasi Purchase (view/create/edit/delete/finalize), field purchase, marking code, tracking, rekonsiliasi run/acknowledge/resolve, login mobile, supplier quick create. |
+| Peran                       | Ringkasan kewenangan                                                                                                                                                              |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `superadmin`                | Semua operasi Purchase; CRUD master data Purchase-owned; membuat produk dari pengajuan master data; review pengajuan; marking code; tracking; rekonsiliasi; audit; login mobile.  |
+| `procurement`               | Operasi Purchase (view/create/edit/delete/finalize), field purchase, marking code, tracking, rekonsiliasi run/acknowledge/resolve, login mobile, supplier quick create.           |
 | `main_warehouse_supervisor` | Melihat purchase request, membuat/edit/approve/reject/cancel purchase request; review pengajuan master data; melihat foto lapangan; melihat dan acknowledge/resolve rekonsiliasi. |
-| `main_warehouse_staff` | Melihat purchase request; melihat pengajuan master data (bukan review). |
-| `branch_warehouse_staff` | Membuat/mengelola purchase request miliknya sendiri; melihat pengajuan master data miliknya sendiri. |
-| `cogs_staff` | Melihat rekonsiliasi. |
+| `main_warehouse_staff`      | Melihat purchase request; melihat pengajuan master data (bukan review).                                                                                                           |
+| `branch_warehouse_staff`    | Membuat/mengelola purchase request miliknya sendiri; melihat pengajuan master data miliknya sendiri.                                                                              |
+| `cogs_staff`                | Melihat rekonsiliasi.                                                                                                                                                             |
 
 Detail policy:
 
@@ -74,15 +74,15 @@ Sumber: `app/services/purchase_request_service.ts`, `app/controllers/purchase_re
 
 ### 2.2 Aturan perubahan status
 
-| Aksi | Status asal yang diizinkan | Efek |
-|---|---|---|
-| Create | — | Membuat request `draft` + item, audit `purchase_request.created`. |
-| Update | `draft` saja | Mengganti seluruh header dan **menghapus lalu membuat ulang semua item**; audit `purchase_request.updated`. |
-| Submit | `draft` | Menjadi `submitted`; audit `purchase_request.submitted`. |
-| Approve | `submitted` | Menjadi `approved`; mengisi `approvedBy`, `approvedAt`; audit `purchase_request.approved` dengan old/new values. |
-| Reject | `submitted` | Menjadi `rejected`; `notes` wajib diisi; audit `purchase_request.rejected`. |
-| Cancel | `draft`, `submitted`, `approved` | Menjadi `cancelled`; audit `purchase_request.cancelled`. |
-| Delete | `draft`, `rejected`, `cancelled` | Menghapus item lalu request; audit `purchase_request.deleted` sebelum hapus. Request yang sudah `approved` tidak boleh dihapus. |
+| Aksi    | Status asal yang diizinkan       | Efek                                                                                                                            |
+| ------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| Create  | —                                | Membuat request `draft` + item, audit `purchase_request.created`.                                                               |
+| Update  | `draft` saja                     | Mengganti seluruh header dan **menghapus lalu membuat ulang semua item**; audit `purchase_request.updated`.                     |
+| Submit  | `draft`                          | Menjadi `submitted`; audit `purchase_request.submitted`.                                                                        |
+| Approve | `submitted`                      | Menjadi `approved`; mengisi `approvedBy`, `approvedAt`; audit `purchase_request.approved` dengan old/new values.                |
+| Reject  | `submitted`                      | Menjadi `rejected`; `notes` wajib diisi; audit `purchase_request.rejected`.                                                     |
+| Cancel  | `draft`, `submitted`, `approved` | Menjadi `cancelled`; audit `purchase_request.cancelled`.                                                                        |
+| Delete  | `draft`, `rejected`, `cancelled` | Menghapus item lalu request; audit `purchase_request.deleted` sebelum hapus. Request yang sudah `approved` tidak boleh dihapus. |
 
 Semua transisi memakai transaksi database dan `SELECT ... FOR UPDATE` pada request (`lock`) sehingga dua permintaan bersamaan tidak bisa menimpa status.
 
@@ -181,6 +181,7 @@ Efek per item (dalam satu transaksi):
   ```
 
   Tanggal memakai `finalizedAt` (zona waktu server/format `ddMMyyyy`); untuk offline memakai `fieldFinalizedAt` yang sudah divalidasi.
+
 - `purchase_details` dibuat dengan `purchaseId = batch.id`, `supplierPurchaseId = purchase.id`, qty, supplier, currency, harga satuan, total, target warehouse/division, `cbmPerUnit` produk, `totalCbm = cbmPerUnit * qty`, `exchangeRate`, `purchaseDetailNumber`, `code`.
 - **Snapshot BOM:** komponen produk (`product_components`) disalin ke `purchase_detail_components` (kode, nama, `quantityPerUnit`, `expectedQty = quantityPerUnit * qty`).
 - **Link PR:** jika item membawa `purchaseRequestItemId`, divalidasi dan ditautkan seperti aturan di §2.4.
@@ -213,15 +214,15 @@ Pembatalan hanya untuk draft: `status = cancelled`, `workflow_status = cancelled
 
 Status turunan (`derivePurchaseStatus` di `app/services/purchase_status_service.ts`) tidak menambah kolom status baru:
 
-| Kondisi | Status turunan |
-|---|---|
-| Supplier purchase `cancelled` | `cancelled` |
-| Supplier purchase `draft` | `draft` |
-| Tidak punya destination, tidak punya marking code, atau `orderedQty <= 0` | `draft` |
-| `receivedQty <= 0` | `ready_for_inbound` |
-| `receivedQty > orderedQty` | `over_received` |
-| `receivedQty == orderedQty` | `received` |
-| `0 < receivedQty < orderedQty` | `partially_received` |
+| Kondisi                                                                   | Status turunan       |
+| ------------------------------------------------------------------------- | -------------------- |
+| Supplier purchase `cancelled`                                             | `cancelled`          |
+| Supplier purchase `draft`                                                 | `draft`              |
+| Tidak punya destination, tidak punya marking code, atau `orderedQty <= 0` | `draft`              |
+| `receivedQty <= 0`                                                        | `ready_for_inbound`  |
+| `receivedQty > orderedQty`                                                | `over_received`      |
+| `receivedQty == orderedQty`                                               | `received`           |
+| `0 < receivedQty < orderedQty`                                            | `partially_received` |
 
 `WarehouseReadRepository` hanya membaca tabel milik Gudang (`inbound_items`, `stock_units`, `inbound_component_receipts`, `component_stock_lots`) dan tidak pernah menulis. `componentStorageSummary` memakai dua CTE terpisah agar beberapa penerimaan dan beberapa lot tidak saling mengalikan.
 
@@ -420,12 +421,12 @@ Sumber utama: `inertia/offline/*`, `shared/*`, `app/services/purchasing_capture_
 
 Dexie schema (`inertia/offline/store.ts`):
 
-| Versi | Perubahan |
-|---|---|
-| 1 | Store `meta`, `masters`, `visits`, `items`, `photos`, `measurements`, `outbox`. |
-| 2 | Migrasi measurement lama: tambah `mode` (default `precise`), `shape` (`box`), `view` (`front`), `cardBox`, `objectBox`; data lama tidak hilang. |
-| 3 | Item lama mendapat field varian `variantId/variantName/variantCode/variantGroup = null`. |
-| 4 | Store baru `formDrafts`, `syncJobs`, `auditLog`; tidak ada tabel/field lama yang dihapus. |
+| Versi | Perubahan                                                                                                                                       |
+| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1     | Store `meta`, `masters`, `visits`, `items`, `photos`, `measurements`, `outbox`.                                                                 |
+| 2     | Migrasi measurement lama: tambah `mode` (default `precise`), `shape` (`box`), `view` (`front`), `cardBox`, `objectBox`; data lama tidak hilang. |
+| 3     | Item lama mendapat field varian `variantId/variantName/variantCode/variantGroup = null`.                                                        |
+| 4     | Store baru `formDrafts`, `syncJobs`, `auditLog`; tidak ada tabel/field lama yang dihapus.                                                       |
 
 Aturan record:
 
@@ -480,15 +481,16 @@ Perilaku form:
 
   `findDuplicateVisits` memberi skor dan alasan (threshold ≥ 40, maksimal 3 kandidat, urut skor tertinggi):
 
-  | Kecocokan | Skor |
-  |---|---:|
-  | Invoice sama + supplier sama | 100 |
-  | Invoice sama saja | 45 |
-  | Supplier sama + tanggal invoice sama | 60 |
-  | Supplier sama + batch sama | 50 |
-  | Supplier sama + item mirip | 30 + min(jumlah item sama, 3) × 10 |
+  | Kecocokan                            |                               Skor |
+  | ------------------------------------ | ---------------------------------: |
+  | Invoice sama + supplier sama         |                                100 |
+  | Invoice sama saja                    |                                 45 |
+  | Supplier sama + tanggal invoice sama |                                 60 |
+  | Supplier sama + batch sama           |                                 50 |
+  | Supplier sama + item mirip           | 30 + min(jumlah item sama, 3) × 10 |
 
   Nama produk/varian dinormalisasi lowercase dan spasi; supplier dicocokkan via ID jika keduanya punya ID, fallback nama. Peringatan bersifat **non-blocking**: pengguna bisa `Batal` atau `Tetap simpan` (menandai `duplicateConfirmedRef` lalu submit ulang).
+
 - Saat pembelian baru disimpan: draft dihapus, audit `visit_created`, lalu aplikasi langsung membuat item pertama kosong dan membuka editor barang (`onSaved` → `addItemToVisit`) sehingga pengguna tidak singgah di ringkasan.
 - Saat edit disimpan: versi visit naik (`visit.version + 1`), audit `visit_updated`, kembali ke detail.
 
@@ -509,25 +511,22 @@ Aturan editor:
 
 - Mode produk awal: item dengan `productId` → `existing`; item dengan `productRef` → `new`; item lama tanpa keduanya mengikuti ketersediaan master produk.
 - Item baru mendapat `productRef` UUID; item dengan mode `new` tidak menulis `productId` sampai disetujui server.
-- Varian:
-  - produk terdaftar: list produk berupa gabungan produk dasar + tiap varian (master `product_variants` ditambah varian lokal dengan nama dinormalisasi lowercase, dedupe), sehingga memilih dari list langsung mengisi produk dan varian;
-  - produk baru: field varian dengan pencarian + aksi tambah varian baru (nama + kode opsional);
+- Urutan bagian editor barang: **Produk → Foto Produk → Jumlah & Harga → Varian + Foto Varian → Lengkapi nanti**. Pemilih produk terdaftar menampilkan produk dasar beserta **entri tiap varian** (master `product_variants` + varian lokal, dedupe nama lowercase); memilih entri varian langsung mengisi produk + varian. Bagian **Varian** berupa `<details>` yang **tertutup secara default** agar hemat ruang; ringkasan menampilkan status varian (`Tanpa varian` / `Varian (kode)`) dan chevron. Isi varian disusun ringkas: **(1) Tambah / pilih varian** dengan pemilih varian + input `Kode varian (opsional)` (placeholder `Contoh: MERAH-1`) **sejajar satu baris**; input kode nonaktif sampai varian dipilih. **(2) Ambil gambar varian**. **(3) Simpan varian** — tombol primer `Simpan varian` menyimpan varian + foto dan menampilkan `Varian tersimpan.` serta notice `Varian <nama> (<kode>) tersimpan.`; tombol berubah menjadi `Tersimpan` sebelum `Tambah varian lain` aktif. Progress chip editor: `Produk`, `Harga`, `Varian (opsional)`.
+- Tata letak foto dibuat padat: **4 slot foto utama dalam satu baris grid 4 kolom** di semua lebar layar (bukan 2×2 kartu besar), tile ringkas (preview 4:3, label/status satu baris, tombol ambil 44 px, tombol hapus overlay di pojok), 3 foto lainnya 3 kolom saat dibuka, serta badge/requirement/hint dipersingkat agar satu bagian foto tidak memenuhi layar.
+- **Zoom foto:** mengetuk/klik thumbnail foto (Foto Produk maupun Foto Varian) membuka modal `role="dialog"` `aria-modal="true"` berisi gambar besar dan caption; tombol tutup, tombol Escape, klik backdrop, dan focus trap/restore memakai `useDialogFocus`; tombol `Hapus foto` konfirmasi juga tersedia di modal (thumbnail tetap bersih dari tombol hapus overlay).
+- Varian memakai **satu jalur saja** (tidak ada panel/chip tambah varian ganda): pemilih `SearchSelect` pada bagian Varian menampilkan varian produk di atas dan opsi ketik `+ Buat varian baru “…”`; memilih/membuat varian langsung mengisi `variantId/variantName/variantCode` pada item yang sama tanpa membuat item baru, lalu `Kode varian (opsional)` dan langkah 2 muncul. Jika produk diganti, varian lama dikosongkan.
+  - `variantOptionsFor` mengambil master `product_variants` + varian lokal dengan nama dinormalisasi lowercase (dedupe) untuk produk yang dipilih di bagian Produk; tidak ada pemilih produk ulang di bagian Varian.
   - `variantGroup` diisi nama produk induk; snapshot nama/kode/ID disimpan di item.
-- `Tambah varian`:
-  - tombol pada bagian varian membuka panel inline yang menampilkan varian yang sudah ada sebagai chip (kecuali varian aktif) atau form varian baru (nama, mis. `Hijau`, + kode opsional);
-  - varian baru dibuat pada produk/SKU yang sama, bukan produk baru; `variantId` kosong sampai server membuat/mencocokkan master `product_variants`, sedangkan varian yang sudah ada dipakai ulang;
-  - menolak varian yang sama dengan varian item saat ini (berdasarkan ID atau nama lowercase);
-  - menyalin `duplicateVariantSeed`: produk/ref, kategori, tipe, satuan, nama dagang, deskripsi, qty, harga, mata uang, catatan, tujuan, dan dimensi;
-  - **tidak** menyalin ID, foto, pengukuran, atau metadata sinkronisasi; item hasil tambah varian adalah draft dirty/pending dengan foto kosong;
-  - setelah item baru dibuat, editor item baru dibuka dengan fokus ke bagian foto (`/photos`) agar foto varian tersebut langsung diambil;
-  - audit `item_created`; tombol Back Android menutup panel ini lebih dulu.
-- Autosave item: perubahan memicu debounce 600 ms → `persist` menyimpan item, `touchVisit` (menandai visit dirty/pending), dan `recordCorrections`; unmount menyimpan bila form berbeda dari snapshot terakhir (tidak menyimpan ulang bila tidak ada perubahan); `flushAndBack` hanya menyimpan bila berubah.
+  - `PhotoGrid` varian hanya dirender setelah `variantName` terisi; memakai `photoScope='variant'` sedangkan foto produk `photoScope='product'` (foto lama tanpa field dianggap produk). Kedua grid punya count, riwayat, kamera, dan hapus terpisah; total foto pembelian menghitung keduanya.
+- Langkah **Simpan varian** (langkah 3): tombol primer `Simpan varian` memanggil `persist` + sinkronisasi, menampilkan notice `Varian <nama> (<kode>) tersimpan.`, mengubah tombol menjadi `Tersimpan` (disabled), menampilkan status `Varian tersimpan.`, dan membuka modal konfirmasi `Varian tersimpan` (tombol `Tambah varian lain` dan `Tutup`; Escape/backdrop menutup) agar pengguna tahu varian sudah tercatat; perubahan foto varian atau kode/nama varian mengembalikan status belum tersimpan agar pengguna bisa menyimpan ulang. Tombol `Tambah varian lain` baru aktif setelah varian tersimpan. Klik **Tambah varian lain** menyimpan item saat ini lalu membuat item saudara baru dari `duplicateVariantSeed` dengan snapshot varian kosong (`variantName/variantCode/variantId = null`) dan tanpa menyalin ID, foto produk, foto varian, pengukuran, atau metadata sinkronisasi; item saudara menjadi draft dirty/pending dan dibuka di bagian Varian (`/photos`) agar pengguna memilih varian berikutnya lalu mengulang langkah 1–3 cepat untuk SLA per SKU. Audit `item_created` dicatat untuk item saudara.
+- Autosave item: perubahan memicu debounce 600 ms → `persist` menyimpan item, `touchVisit` (menandai visit dirty/pending), dan `recordCorrections`; catatan status `Perubahan tersimpan otomatis.` / `Menyimpan perubahan otomatis…` tampil di atas tombol bawah; unmount menyimpan bila form berbeda dari snapshot terakhir (tidak menyimpan ulang bila tidak ada perubahan); `flushAndBack` hanya menyimpan bila berubah.
 - `recordCorrections`: jika pengguna mengubah angka dimensi manual setelah ada pengukuran foto aktif, nilai asli tetap di `measuredMm`, selisih dicatat di `correctedMm`, versi measurement naik +1, dirty/pending. Jika nilai kembali sama dengan `measuredMm`, `correctedMm` dikosongkan. Badge UI: `Dari foto (±)` untuk measurement tanpa koreksi, `Dikoreksi` bila ada `correctedMm`.
 - Foto:
   - bentuk barang (`box`, `cylinder`, `sphere`, `irregular`) disimpan di meta `measureShape:<itemId>`; bentuk menentukan dimensi wajib (`kindsForShape`) dan kelompok foto minimum (`photoRequirementGroups`).
   - setelah semua foto wajib lengkap dan belum ada dimensi terisi, layar ukur dibuka otomatis sekali per siklus foto (`autoMeasureRef`).
   - tombol `Ukur dari foto` nonaktif bila foto wajib belum lengkap; angka tetap bisa diisi manual.
-- `Simpan barang` / `Simpan & tambah barang`: validasi dulu; kunci in-flight mencegah item ganda saat klik berulang; jika `Simpan & tambah barang`, `addItemToVisit` membuat item kosong baru dan editor di-`key` per ID sehingga state lama tidak terbawa; pemberitahuan peringatan bila foto wajib belum lengkap.
+- Tombol bawah editor: `Selesai & tambah barang` (membuat item kosong baru) dan `Selesai` (kembali ke detail); keduanya memvalidasi dulu dan memakai kunci in-flight; catatan di atas tombol menegaskan perubahan sudah tersimpan otomatis. Pemberitahuan peringatan bila foto wajib belum lengkap.
+- **Peringatan berbentuk modal:** kegagalan validasi item/pembelian (`Perlu dilengkapi`), peringatan pembelian mirip (`Pembelian mirip sudah ada`), error global/submit/sinkron/login (`Terjadi kesalahan`), dan konfirmasi `Varian tersimpan` memakai `AlertModal` (`role="alertdialog"`, `aria-modal`, focus trap/restore, Escape/backdrop/tombol tutup) di `ui.tsx`; pesan per field tetap tampil inline di form sebagai pendamping.
 - `Hapus barang`: konfirmasi dialog; menghapus item + foto + pengukuran, `touchVisit`, audit `item_deleted`.
 - Judul item = `itemDisplayName(name, variantName)` → `"Nama — Varian"` bila varian ada.
 
@@ -626,6 +625,7 @@ Sumber: `shared/measure/workflow.ts`, `inertia/offline/completeness.ts`, `visit_
 1. **Header:** batch (`batchNumber`), supplier (`supplierName`), invoice (`supplierInvoiceNumber`), kurs (wajib bila `currency !== 'IDR'`), tujuan default (`warehouseId` + `divisionId`).
 2. **Minimal satu barang.**
 3. **Per barang:**
+   - produk terdaftar (`productId`) atau kandidat produk baru (`productRef`) wajib ada, nama barang wajib terisi, qty bilangan bulat ≥ 1, varian berkode wajib bernama, serta gudang & divisi tujuan barang terisi; barang placeholder kosong (`Barang baru` tanpa produk) menjadi issue `item:data:<id>` dan kartu barang ditandai `Belum lengkap`;
    - bentuk dari meta `measureShape:<itemId>`, fallback heuristik item lama (diameter tanpa length/width + height → `cylinder`; diameter tanpa length/width tanpa height → `sphere`; selain itu `box`);
    - target aktif dari meta `measureActiveTarget:<itemId>` (default `item`);
    - foto dihitung hanya untuk target aktif;
@@ -643,7 +643,9 @@ Perilaku `VisitDetail`:
 - `readOnly` bila `submitStatus` `finalized` atau `pending_review`; detail mengunci edit/hapus dan menampilkan status selesai/menunggu persetujuan.
 - Barang dikelompokkan per produk induk (tanpa menggabungkan data/foto); grup dengan >1 item menampilkan jumlah varian.
 - Ringkasan header, status sinkron per transaksi, tombol `Coba lagi` bila gagal, kartu salinan foto Galeri (Android) dengan retry/backfill, daftar kekurangan, checklist terlipat, panel peringatan duplikat (`Batal` / `Tetap selesaikan`), dan timeline audit.
-- Tombol `Selesaikan Pembelian` aktif hanya bila `ready` dan tidak sedang submit; pada status `pending_review` tombol menjadi `Periksa status`; pada `conflict`/`failed` menjadi `Coba lagi`.
+- Tombol `Selesaikan Pembelian` tetap aktif (kecuali sedang submit) agar klik selalu memberi peringatan modal yang jelas—offline, daftar kekurangan, atau blocker server—alih-alih tombol diam; pada status `pending_review` tombol menjadi `Periksa status`; pada `conflict`/`failed` menjadi `Coba lagi` dengan kartu status `Pembelian perlu diperbaiki` yang menyebut blocker.
+- Perubahan data pembelian/barang/foto (`touchVisit`) atau simpan ulang form pembelian membersihkan status `conflict`/`failed` lama beserta `submitMessage`/`submitBlockers`, sehingga setelah pengguna memperbaiki data, peringatan lama tidak tertinggal dan penilaian kelengkapan dihitung ulang.
+- Hasil submit non-final/non-pending-review menampilkan modal error berisi pesan server + seluruh blocker; kartu status tetap tersedia sebagai ringkasan persisten yang hilang setelah data diperbaiki.
 - Hapus pembelian: konfirmasi dialog menyebut jumlah barang/foto; menghapus visit + item + foto + measurement, draft edit, mencatat audit, kembali ke beranda.
 - `submitVisit` di `app.tsx`:
   1. harus online;
@@ -780,9 +782,9 @@ Sumber: `shared/backup_format.ts`, `inertia/offline/backup.ts`, `backup_file.ts`
 - **Pencarian/filter beranda** (`shared/visit_search.ts`): normalisasi NFD tanpa diakritik, lowercase, spasi tunggal; query dipecah per token dan semua token harus muncul di haystack (nama, supplier, invoice, batch, catatan, nama/kode/varian barang); status filter `all`/`unsent`/`failed`/`sent` (`unsent` = bukan `sent`, mencakup pending/syncing/failed); rentang tanggal memakai `invoiceDate` jika valid `YYYY-MM-DD`, fallback tanggal lokal `createdAt`/`updatedAt`; tanggal kosong tidak memfilter; empty state menyediakan `Hapus filter`.
 - **Audit lokal** (`auditLog`): event yang saat ini ditulis antara lain `visit_created`, `visit_updated`, `visit_deleted`, `item_created`, `item_updated`, `item_deleted`, `draft_discarded`, `sync_succeeded`, `sync_failed`, `submit_succeeded`, `submit_failed`, `backup_exported`, `backup_imported`; timeline `Jejak perubahan` di detail menampilkan maksimal 30 entri terbaru dan memiliki label cadangan untuk event lain (mis. `photo_added`, `measurement_saved`, `draft_restored`) bila kelak dicatat. Ringkasan disanitasi.
 - **Back Android** (`window.__purchaseHandleBack`): menutup panduan ukur/kamera/layar ukur/panel duplikat lebih dulu; dari tab Sinkron/Perangkat kembali ke Beranda; dari editor/barang kembali ke detail; dari detail ke Beranda; di Beranda mengembalikan `false` agar aplikasi keluar. `MainActivity` memanggil handler ini.
-- **Tema offline:** `theme.ts` menyimpan pilihan di `localStorage` `dsi-purchase-theme`, fallback `prefers-color-scheme`; toggle 44 px di header; `meta theme-color` mengikuti tema (`#14110f` dark / `#141c27` light); perubahan preferensi sistem diikuti hanya bila belum ada pilihan manual.
+- **Tema offline:** `theme.ts` menyimpan pilihan manual di `localStorage` `dsi-purchase-theme`; default APK (`NATIVE_APP`) adalah **tema terang** meskipun perangkat memakai mode gelap dan tidak mengikuti perubahan preferensi sistem, sedangkan web/PWA memakai fallback `prefers-color-scheme`; toggle tema ringkas ada di header login; `meta theme-color` mengikuti tema (`#14110f` dark / `#141c27` light).
 - **Tautan ke aplikasi web dari APK:** `webUrl()` di `inertia/offline/runtime.ts` memakai path relatif di web/PWA dan base server absolut (`API_BASE`) di APK. Tombol **Buka pembelian** di detail selesai dan footer **Kembali ke Pembelian** memakai helper ini agar tidak jatuh ke origin lokal `https://localhost` (shell offline) saat dibuka dari APK.
-- **UI/aksesibilitas:** token desain di `inertia/css/app.css` + `inertia/lib/design_tokens.ts`; dialog konfirmasi `confirm_dialog.tsx` (alertdialog, focus trap, Escape, restore focus, status sibuk) menggantikan `window.confirm`; `dialog_focus.ts` untuk kamera/panduan; label dan tombol 44 px; banner notice sukses auto-dismiss 4,5 detik; notifikasi error persisten sampai ditutup.
+- **UI/aksesibilitas:** token desain di `inertia/css/app.css` + `inertia/lib/design_tokens.ts`; dialog konfirmasi `confirm_dialog.tsx` (alertdialog, focus trap, Escape, restore focus, status sibuk) menggantikan `window.confirm`; `AlertModal` di `ui.tsx` untuk error/validasi/duplikat/konfirmasi varian; `dialog_focus.ts` untuk kamera/panduan; label dan tombol 44 px; banner notice sukses auto-dismiss 4,5 detik; notifikasi error kini berupa modal sampai ditutup.
 
 ---
 
@@ -790,17 +792,17 @@ Sumber: `shared/backup_format.ts`, `inertia/offline/backup.ts`, `backup_file.ts`
 
 ### 11.1 State machine utama
 
-| Entitas | Status / state | Transisi utama |
-|---|---|---|
-| Purchase Request | `draft` → `submitted` → `approved` / `rejected`; `draft`/`submitted`/`approved` → `cancelled` | Update hanya draft; delete hanya draft/rejected/cancelled; approve hanya submitted; cancel dari draft/submitted/approved. |
-| Supplier Purchase | `draft` → `finalized` atau `cancelled` (status & workflow_status sinkron) | Edit/item hanya draft; finalize hanya draft; cancel hanya draft; finalisasi membuat detail + snapshot BOM. |
-| Master Data Request | `submitted` → `approved` / `rejected` / `fulfilled` | Approve/reject hanya submitted; fulfill dari submitted/approved; create-product mengubah ke fulfilled. |
-| Capture Link | `pending` → `pending_review` / `conflict` / `finalized` (CHECK schema juga mengizinkan `failed`) | Link finalized mengembalikan respons tersimpan; pending_review tanpa resume mengembalikan respons tersimpan; resume hanya pending_review. |
-| Sync Job lokal | `pending` → `syncing` → `sent` / `failed` | Gagal transient dijadwalkan ulang dengan backoff; auth/conflict/permanent tidak auto-retry; record dirty baru mengembalikan job ke pending. |
-| Record lokal | `local`/`pending` → `syncing` → `synced` / `conflict` / `failed` | Perubahan lokal setelah synced mengembalikan ke pending; konflik 409 tidak ditimpa diam-diam. |
-| Derived Purchase Detail | `draft` → `ready_for_inbound` → `partially_received` / `received` / `over_received`; `cancelled` | Dihitung dari status supplier purchase, destination, marking code, qty, received, stored. |
-| Reconciliation Run | `running` → `completed` (enum juga punya `failed`) | Run sinkron menyelesaikan dalam satu transaksi; belum ada scheduler. |
-| Reconciliation Exception | `open` → `acknowledged` → `resolved` | Run berikutnya memperbarui exception open/acknowledged yang sama (carried forward). |
+| Entitas                  | Status / state                                                                                   | Transisi utama                                                                                                                              |
+| ------------------------ | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Purchase Request         | `draft` → `submitted` → `approved` / `rejected`; `draft`/`submitted`/`approved` → `cancelled`    | Update hanya draft; delete hanya draft/rejected/cancelled; approve hanya submitted; cancel dari draft/submitted/approved.                   |
+| Supplier Purchase        | `draft` → `finalized` atau `cancelled` (status & workflow_status sinkron)                        | Edit/item hanya draft; finalize hanya draft; cancel hanya draft; finalisasi membuat detail + snapshot BOM.                                  |
+| Master Data Request      | `submitted` → `approved` / `rejected` / `fulfilled`                                              | Approve/reject hanya submitted; fulfill dari submitted/approved; create-product mengubah ke fulfilled.                                      |
+| Capture Link             | `pending` → `pending_review` / `conflict` / `finalized` (CHECK schema juga mengizinkan `failed`) | Link finalized mengembalikan respons tersimpan; pending_review tanpa resume mengembalikan respons tersimpan; resume hanya pending_review.   |
+| Sync Job lokal           | `pending` → `syncing` → `sent` / `failed`                                                        | Gagal transient dijadwalkan ulang dengan backoff; auth/conflict/permanent tidak auto-retry; record dirty baru mengembalikan job ke pending. |
+| Record lokal             | `local`/`pending` → `syncing` → `synced` / `conflict` / `failed`                                 | Perubahan lokal setelah synced mengembalikan ke pending; konflik 409 tidak ditimpa diam-diam.                                               |
+| Derived Purchase Detail  | `draft` → `ready_for_inbound` → `partially_received` / `received` / `over_received`; `cancelled` | Dihitung dari status supplier purchase, destination, marking code, qty, received, stored.                                                   |
+| Reconciliation Run       | `running` → `completed` (enum juga punya `failed`)                                               | Run sinkron menyelesaikan dalam satu transaksi; belum ada scheduler.                                                                        |
+| Reconciliation Exception | `open` → `acknowledged` → `resolved`                                                             | Run berikutnya memperbarui exception open/acknowledged yang sama (carried forward).                                                         |
 
 ### 11.2 Invariant dan batas angka
 
@@ -851,20 +853,20 @@ Sumber: `shared/backup_format.ts`, `inertia/offline/backup.ts`, `backup_file.ts`
 
 Catatan `docs/progress.md` menunjukkan beberapa keputusan yang berubah selama implementasi; kode saat ini mengikuti versi terbaru:
 
-| Topik | Keputusan awal / catatan | Perilaku saat ini (20 Des 2026) |
-|---|---|---|
-| Foto lapangan | Desain awal: tidak ada sisi wajib global, foto tidak memblokir submit | Bentuk barang menentukan kelompok foto minimum; kelengkapan final memblokir submit kecuali pengguna memilih `Lanjut tanpa foto` (status foto tetap ditandai, dimensi tetap wajib). Di Android salinan Galeri terverifikasi juga menjadi syarat kesiapan. |
-| Foto per sisi | Desain awal: satu foto aktif per sisi | Schema mengizinkan banyak foto per sisi; UI menampilkan foto terbaru per sisi dan daftar riwayat; menghapus foto menandai measurement terkait stale. Helper `replacePhotoForSide` ada di store tetapi tidak dipanggil oleh `PhotoGrid`. |
-| Mode ukur | Mode cepat kotak (2 kotak) | Mode garis default (garis kartu + garis barang), mode presisi 4 sudut + homografi opsional; mode cepat masih diterima server untuk kompatibilitas data lama (`quick`). |
-| Sisi acuan kartu | Pengguna memilih sisi panjang/pendek | Untuk kartu terdeteksi, sisi acuan selalu dihitung otomatis dari quad; pilihan manual hanya untuk garis kartu manual. |
-| Posisi kartu | “Datar sebidang, jangan berdiri” | “Sejajar dengan sisi barang & sama jauh dari kamera”; kartu boleh mendatar atau tegak selama sejajar dan tidak di depan/belakang barang. Konfirmasi visual wajib. |
-| Toleransi akurasi | Baseline 0,5 cm (5 mm) | Target pengujian diperketat ke 1–4 mm (≤ 0,4 cm) pada fixture sintetis; aplikasi tidak mengklaim akurasi persen, hanya kualitas/Estimasi; kalibrasi lapangan tetap template di `docs/photo-measurement-validation.md`. |
-| Nama UI | Kunjungan/Item/Master data/Cadangkan | Pembelian/Barang/Data master/Salin ke Galeri (nama tabel/kolom/API tidak berubah); lihat `docs/progress.md` 19 Des 2026. |
-| Sinkronisasi | Manual, tanpa retry otomatis | Job per pembelian, backoff transient, auto-retry terjadwal, single-flight, pemulihan `syncing` yang tertinggal, audit lokal, backup/restore. |
-| Resume produk baru | `Periksa status` hanya memanggil submit biasa; bergantung auto-resume server | Tombol `Periksa status` pada status `pending_review` mengirim `resume: true`; server mengevaluasi ulang request produk (finalized bila fulfilled, conflict bila ditolak) dan submit tanpa `resume` tetap mengembalikan respons tersimpan. |
-| Batch baru bentrok nomor | Desain/handoff: bentrok nomor batch menjadi konflik 409 | Implementasi `resolveBatch` mencari `purchase_batches` berdasarkan `batch_number`; jika sudah ada, batch existing **dipakai** dan finalisasi lanjut, bukan ditolak. Unique constraint tetap mencegah duplikasi batch. |
-| Tema offline | Token dark ada di CSS web | Toggle tema offline/APK, simpan preferensi, ikuti preferensi sistem, perbaikan kontras tombol primary/danger dark. |
-| Varian | Belum ada | Snapshot varian di item + master `product_variants`, varian baru dipelajari saat sync, duplikasi cepat antar varian. |
+| Topik                    | Keputusan awal / catatan                                                     | Perilaku saat ini (20 Des 2026)                                                                                                                                                                                                                          |
+| ------------------------ | ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Foto lapangan            | Desain awal: tidak ada sisi wajib global, foto tidak memblokir submit        | Bentuk barang menentukan kelompok foto minimum; kelengkapan final memblokir submit kecuali pengguna memilih `Lanjut tanpa foto` (status foto tetap ditandai, dimensi tetap wajib). Di Android salinan Galeri terverifikasi juga menjadi syarat kesiapan. |
+| Foto per sisi            | Desain awal: satu foto aktif per sisi                                        | Schema mengizinkan banyak foto per sisi; UI menampilkan foto terbaru per sisi dan daftar riwayat; menghapus foto menandai measurement terkait stale. Helper `replacePhotoForSide` ada di store tetapi tidak dipanggil oleh `PhotoGrid`.                  |
+| Mode ukur                | Mode cepat kotak (2 kotak)                                                   | Mode garis default (garis kartu + garis barang), mode presisi 4 sudut + homografi opsional; mode cepat masih diterima server untuk kompatibilitas data lama (`quick`).                                                                                   |
+| Sisi acuan kartu         | Pengguna memilih sisi panjang/pendek                                         | Untuk kartu terdeteksi, sisi acuan selalu dihitung otomatis dari quad; pilihan manual hanya untuk garis kartu manual.                                                                                                                                    |
+| Posisi kartu             | “Datar sebidang, jangan berdiri”                                             | “Sejajar dengan sisi barang & sama jauh dari kamera”; kartu boleh mendatar atau tegak selama sejajar dan tidak di depan/belakang barang. Konfirmasi visual wajib.                                                                                        |
+| Toleransi akurasi        | Baseline 0,5 cm (5 mm)                                                       | Target pengujian diperketat ke 1–4 mm (≤ 0,4 cm) pada fixture sintetis; aplikasi tidak mengklaim akurasi persen, hanya kualitas/Estimasi; kalibrasi lapangan tetap template di `docs/photo-measurement-validation.md`.                                   |
+| Nama UI                  | Kunjungan/Item/Master data/Cadangkan                                         | Pembelian/Barang/Data master/Salin ke Galeri (nama tabel/kolom/API tidak berubah); lihat `docs/progress.md` 19 Des 2026.                                                                                                                                 |
+| Sinkronisasi             | Manual, tanpa retry otomatis                                                 | Job per pembelian, backoff transient, auto-retry terjadwal, single-flight, pemulihan `syncing` yang tertinggal, audit lokal, backup/restore.                                                                                                             |
+| Resume produk baru       | `Periksa status` hanya memanggil submit biasa; bergantung auto-resume server | Tombol `Periksa status` pada status `pending_review` mengirim `resume: true`; server mengevaluasi ulang request produk (finalized bila fulfilled, conflict bila ditolak) dan submit tanpa `resume` tetap mengembalikan respons tersimpan.                |
+| Batch baru bentrok nomor | Desain/handoff: bentrok nomor batch menjadi konflik 409                      | Implementasi `resolveBatch` mencari `purchase_batches` berdasarkan `batch_number`; jika sudah ada, batch existing **dipakai** dan finalisasi lanjut, bukan ditolak. Unique constraint tetap mencegah duplikasi batch.                                    |
+| Tema offline             | Token dark ada di CSS web                                                    | Toggle tema offline/APK, simpan preferensi, ikuti preferensi sistem, perbaikan kontras tombol primary/danger dark.                                                                                                                                       |
+| Varian                   | Belum ada                                                                    | Snapshot varian di item + master `product_variants`, varian baru dipelajari saat sync, duplikasi cepat antar varian.                                                                                                                                     |
 
 ---
 
@@ -889,25 +891,25 @@ Catatan `docs/progress.md` menunjukkan beberapa keputusan yang berubah selama im
 
 ## 15. Peta bukti dan dokumen
 
-| Topik | Bukti kode utama | Catatan docs |
-|---|---|---|
-| Purchase request | `app/services/purchase_request_service.ts`, `app/controllers/purchase_requests_controller.ts`, `app/validators/purchase_request.ts` | `docs/progress.md` (milestone 6) |
-| Batch/bridge | `app/services/compatibility_bridge_service.ts`, `app/validators/purchase_batch.ts` | `docs/schema-baseline.md`, `docs/progress.md` |
-| Supplier purchase & detail | `app/services/supplier_purchase_service.ts`, `purchase_detail_service.ts`, `purchase_status_service.ts`, `warehouse_read_repository.ts` | `docs/progress.md`, `docs/ui-audit.md` |
-| Master data & request | `app/services/master_data_request_service.ts`, `supplier_service.ts`, `warehouse_service.ts`, `division_service.ts`, `unit_service.ts`, `product_type_service.ts` | `docs/progress.md`, `docs/handoff-2026-12-14-offline-purchasing.md` |
-| Marking code | `app/services/marking_code_service.ts`, `app/controllers/marking_codes_controller.ts` | `docs/superpowers/specs/2026-12-11-marking-code-create-design.md` |
-| Tracking | `app/services/purchase_tracking_service.ts`, `image_service.ts` | `docs/superpowers/plans/2026-12-12-purchase-tracking.md`, `docs/progress.md` |
-| Rekonsiliasi | `app/services/reconciliation_service.ts` | `docs/progress.md` |
-| Audit | `app/services/purchase_audit_service.ts`, `app/controllers/audit_events_controller.ts` | `docs/schema-baseline.md`, `docs/progress.md` |
-| Capture backend | `app/services/purchasing_capture_service.ts`, `purchasing_capture_submit_service.ts`, `capture_photo_service.ts`, `app/controllers/purchasing_capture_controller.ts` | `docs/handoff-2026-12-14-offline-purchasing.md`, `docs/progress.md`, `docs/superpowers/specs/2026-12-13-offline-purchasing-design.md` |
-| Offline store/sync | `inertia/offline/store.ts`, `sync.ts`, `sync_queue.ts`, `api.ts`, `shared/sync_retry.ts` | `docs/progress.md`, `docs/handoff-2026-12-14-offline-purchasing.md` |
-| Validasi/duplikat/search | `shared/purchase_validation.ts`, `purchase_duplicate.ts`, `visit_search.ts`, `item_variant.ts` | `docs/progress.md` |
-| Foto & kamera | `inertia/offline/photo_grid.tsx`, `camera_capture.tsx`, `photos.ts`, `photo_backup.ts`, `shared/photo_backup.ts` | `docs/progress.md`, `docs/manual-pembelian-offline-mobile.md` |
-| Pengukuran foto | `shared/measure/*`, `inertia/offline/measure_screen.tsx`, `measure_sets.ts`, `measure_guide.tsx` | `docs/photo-measurement-validation.md`, `docs/progress.md` (14–20 Des 2026) |
-| Backup/restore | `shared/backup_format.ts`, `inertia/offline/backup.ts`, `backup_file.ts` | `docs/progress.md` (19 Des 2026) |
-| Mobile auth/APK | `app/controllers/mobile_auth_controller.ts`, `app/models/user.ts`, `config/auth.ts`, `docs/mobile-apk.md` | `docs/mobile-apk.md`, `docs/handoff-2026-12-14-offline-purchasing.md` |
-| UI/UX & tema | `inertia/css/app.css`, `inertia/lib/design_tokens.ts`, `inertia/lib/theme.ts`, `DESIGN.md`, `inertia/offline/theme.ts`, `confirm_dialog.tsx`, `dialog_focus.ts` | `docs/ui-audit.md`, `docs/progress.md` (20 Des 2026) |
-| Test/verifikasi | `tests/unit/*`, `tests/functional/*`, `tests/integration/*`, `tests/e2e/*` | `docs/progress.md`, `docs/handoff-2026-12-14-offline-purchasing.md` |
+| Topik                      | Bukti kode utama                                                                                                                                                     | Catatan docs                                                                                                                          |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Purchase request           | `app/services/purchase_request_service.ts`, `app/controllers/purchase_requests_controller.ts`, `app/validators/purchase_request.ts`                                  | `docs/progress.md` (milestone 6)                                                                                                      |
+| Batch/bridge               | `app/services/compatibility_bridge_service.ts`, `app/validators/purchase_batch.ts`                                                                                   | `docs/schema-baseline.md`, `docs/progress.md`                                                                                         |
+| Supplier purchase & detail | `app/services/supplier_purchase_service.ts`, `purchase_detail_service.ts`, `purchase_status_service.ts`, `warehouse_read_repository.ts`                              | `docs/progress.md`, `docs/ui-audit.md`                                                                                                |
+| Master data & request      | `app/services/master_data_request_service.ts`, `supplier_service.ts`, `warehouse_service.ts`, `division_service.ts`, `unit_service.ts`, `product_type_service.ts`    | `docs/progress.md`, `docs/handoff-2026-12-14-offline-purchasing.md`                                                                   |
+| Marking code               | `app/services/marking_code_service.ts`, `app/controllers/marking_codes_controller.ts`                                                                                | `docs/superpowers/specs/2026-12-11-marking-code-create-design.md`                                                                     |
+| Tracking                   | `app/services/purchase_tracking_service.ts`, `image_service.ts`                                                                                                      | `docs/superpowers/plans/2026-12-12-purchase-tracking.md`, `docs/progress.md`                                                          |
+| Rekonsiliasi               | `app/services/reconciliation_service.ts`                                                                                                                             | `docs/progress.md`                                                                                                                    |
+| Audit                      | `app/services/purchase_audit_service.ts`, `app/controllers/audit_events_controller.ts`                                                                               | `docs/schema-baseline.md`, `docs/progress.md`                                                                                         |
+| Capture backend            | `app/services/purchasing_capture_service.ts`, `purchasing_capture_submit_service.ts`, `capture_photo_service.ts`, `app/controllers/purchasing_capture_controller.ts` | `docs/handoff-2026-12-14-offline-purchasing.md`, `docs/progress.md`, `docs/superpowers/specs/2026-12-13-offline-purchasing-design.md` |
+| Offline store/sync         | `inertia/offline/store.ts`, `sync.ts`, `sync_queue.ts`, `api.ts`, `shared/sync_retry.ts`                                                                             | `docs/progress.md`, `docs/handoff-2026-12-14-offline-purchasing.md`                                                                   |
+| Validasi/duplikat/search   | `shared/purchase_validation.ts`, `purchase_duplicate.ts`, `visit_search.ts`, `item_variant.ts`                                                                       | `docs/progress.md`                                                                                                                    |
+| Foto & kamera              | `inertia/offline/photo_grid.tsx`, `camera_capture.tsx`, `photos.ts`, `photo_backup.ts`, `shared/photo_backup.ts`                                                     | `docs/progress.md`, `docs/manual-pembelian-offline-mobile.md`                                                                         |
+| Pengukuran foto            | `shared/measure/*`, `inertia/offline/measure_screen.tsx`, `measure_sets.ts`, `measure_guide.tsx`                                                                     | `docs/photo-measurement-validation.md`, `docs/progress.md` (14–20 Des 2026)                                                           |
+| Backup/restore             | `shared/backup_format.ts`, `inertia/offline/backup.ts`, `backup_file.ts`                                                                                             | `docs/progress.md` (19 Des 2026)                                                                                                      |
+| Mobile auth/APK            | `app/controllers/mobile_auth_controller.ts`, `app/models/user.ts`, `config/auth.ts`, `docs/mobile-apk.md`                                                            | `docs/mobile-apk.md`, `docs/handoff-2026-12-14-offline-purchasing.md`                                                                 |
+| UI/UX & tema               | `inertia/css/app.css`, `inertia/lib/design_tokens.ts`, `inertia/lib/theme.ts`, `DESIGN.md`, `inertia/offline/theme.ts`, `confirm_dialog.tsx`, `dialog_focus.ts`      | `docs/ui-audit.md`, `docs/progress.md` (20 Des 2026)                                                                                  |
+| Test/verifikasi            | `tests/unit/*`, `tests/functional/*`, `tests/integration/*`, `tests/e2e/*`                                                                                           | `docs/progress.md`, `docs/handoff-2026-12-14-offline-purchasing.md`                                                                   |
 
 ---
 
@@ -925,13 +927,12 @@ Catatan `docs/progress.md` menunjukkan beberapa keputusan yang berubah selama im
 
 - **Purchase request opsional / pembelian langsung:** jalur tanpa purchase request tetap didukung (`purchaseRequestItemId` kosong); jika diisi, item PR harus `approved` dan produk/variannya cocok. Batch juga opsional untuk pembelian langsung.
 - **Sinkron master data wajib di APK:** `canCapture` baru aktif setelah `user` dan `bootstrapSummary` + data master tersedia. Tombol/prime bootstrap mengunduh supplier/toko, produk/SKU, varian, gudang, divisi, kategori, tipe, dan satuan; data ini dipakai untuk search/find/add.
-- **Satu produk satu SKU dengan varian:** editor barang APK menampilkan varian langsung di list produk untuk produk terdaftar; produk baru memakai field varian dengan pencarian. Tombol `Tambah varian` membuka panel varian yang ada atau membuat varian baru pada produk/SKU yang sama, lalu mengarahkan pengguna mengambil foto varian tersebut (foto varian lama tidak disalin).
+- **Satu produk satu SKU dengan varian:** urutan editor barang APK kini Produk → Foto Produk → Jumlah & Harga → Varian + Foto Varian → Lengkapi nanti. Fitur varian dihapus dari menu Produk; bagian Varian (di atas Lengkapi nanti, tertutup default dengan ringkasan status dan chevron) memakai satu jalur: pilih/buat varian lewat pemilih varian yang mengikuti produk di atas, foto varian memakai grid terpisah (`photoScope='variant'`) dari foto produk (`photoScope='product'`), autosave ditampilkan, lalu tombol `Tambah varian lain` langsung membuat barang varian baru (produk, jumlah, harga sama; foto kosong) dan membuka pilihan varian berikutnya. Tombol bawah bernama `Selesai & tambah barang` dan `Selesai`.
 - **Pengukuran dihapus dari APK:** bagian Ukuran, metode ukur, tombol `Ukur dari foto`, `MeasureScreen`, `measure_guide`, `measure_sets`, serta deteksi kartu di kamera APK dihapus dari aplikasi lapangan. Pengukuran tetap menjadi domain gudang lewat endpoint/web yang ada; data ukur lama tetap kompatibel untuk backup/sinkron.
-- **Foto APK:** 4 format utama tampil di atas (`front`, `right`, `left`, `ruler`) dan 3 format lainnya (`back`, `top`, `bottom`) dapat dibuka lewat tombol `Tampilkan 3 foto lainnya`; semuanya opsional. Bagian foto dokumentasi dihapus dari editor APK; kamera APK hanya memotret dan memeriksa kualitas gambar (gelap/buram), tanpa overlay kartu. Server tetap menerima `side=documentation` untuk kompatibilitas data lama.
+- **Foto APK:** setiap bagian foto (Foto Produk dan Foto Varian) menampilkan 4 format utama di atas (`front`, `right`, `left`, `ruler`) dan 3 format lainnya (`back`, `top`, `bottom`) dapat dibuka lewat tombol `Tampilkan 3 foto lainnya`; semuanya opsional. Bagian foto dokumentasi dihapus dari editor APK; kamera APK hanya memotret dan memeriksa kualitas gambar (gelap/buram), tanpa overlay kartu. Server tetap menerima `side=documentation` untuk kompatibilitas data lama.
 - **SLA per SKU:** `shared/item_sla.ts` menetapkan target 30–60 detik per SKU; editor barang menampilkan timer berjalan dan status SLA, serta mencatat durasi di ringkasan audit simpan.
 - **Pencarian gambar:** `POST /api/master/products/image-search` (web) dan `POST /api/mobile/products/image-search` (APK bearer) memakai `ProductImageSearchService` (SHA-256 exact, perceptual fingerprint near, embedding provider opsional). Di APK tombol `Cari produk dari foto` mengompresi foto lalu memanggil endpoint saat online; pencarian teks tetap offline.
 - **Search-find-add:** form pembelian APK memakai `SearchSelect` supplier/toko dan editor barang memakai `SearchSelect` produk/SKU; keduanya menyediakan opsi tambah baru dari kata kunci yang diketik. Web sudah memiliki modal tambah toko/produk/varian dan pencarian gambar di form pembelian.
-
 
 ### 17.1 Skema online utama (25 Des 2026)
 

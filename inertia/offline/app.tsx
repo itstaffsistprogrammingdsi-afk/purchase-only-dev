@@ -7,14 +7,11 @@ import {
   CloudOff,
   CloudUpload,
   House,
-  Moon,
   Plus,
   RefreshCw,
   Search,
   ShieldCheck,
   Smartphone,
-  Sun,
-  Wifi,
   WifiOff,
 } from 'lucide-react'
 import { AuthExpiredError, fetchBootstrap, mobileLogout, submitCapturedVisit } from './api'
@@ -89,7 +86,7 @@ import {
   syncStatusLabel,
 } from './sync_queue'
 import { assessVisitCompleteness, issueSummary } from './completeness'
-import { formatDateTime } from './ui'
+import { AlertModal, formatDateTime } from './ui'
 import { applyTheme, resolveInitialTheme, storeTheme, type AppTheme } from './theme'
 import type { BootstrapUser } from './types'
 
@@ -382,7 +379,7 @@ export default function OfflineApp() {
     }
 
     if (closeModal('.camera-modal .camera-modal__close')) return true
-    if (closeModal('.field-add-variant-panel .field-add-variant-cancel')) return true
+    if (closeModal('.field-alert-dialog .field-alert-close')) return true
     if (closeModal('.field-duplicate-panel .field-duplicate-cancel')) return true
 
     if (route.name === 'home') return false
@@ -422,6 +419,7 @@ export default function OfflineApp() {
   }, [theme])
 
   useEffect(() => {
+    if (NATIVE_APP) return
     if (typeof window.matchMedia !== 'function') return
     const media = window.matchMedia('(prefers-color-scheme: dark)')
     const onChange = (event: MediaQueryListEvent) => {
@@ -1076,7 +1074,15 @@ export default function OfflineApp() {
       } else if (result.status === 'pending_review') {
         setNotice('Menunggu persetujuan produk. Tekan Periksa status setelah admin menyetujui.')
       } else {
-        setError(result.message ?? 'Pembelian belum dapat diselesaikan.')
+        const blockerText = (result.blockers ?? [])
+          .map((blocker) => blocker.message)
+          .filter(Boolean)
+          .join('\n')
+        setError(
+          [result.message ?? 'Pembelian belum dapat diselesaikan.', blockerText]
+            .filter(Boolean)
+            .join('\n')
+        )
       }
     } catch (caught) {
       await refreshHome().catch(() => undefined)
@@ -1884,10 +1890,16 @@ export default function OfflineApp() {
     </>
   )
 
+  const toggleTheme = () => {
+    const next: AppTheme = theme === 'dark' ? 'light' : 'dark'
+    storeTheme(next)
+    setTheme(next)
+  }
+
   if (!authenticated) {
     return (
       <>
-        <LoginScreen onLoggedIn={handleLoggedIn} />
+        <LoginScreen onLoggedIn={handleLoggedIn} theme={theme} onToggleTheme={toggleTheme} />
         {ONLINE_MODE && !online && <OnlineConnectionGate />}
       </>
     )
@@ -1903,30 +1915,9 @@ export default function OfflineApp() {
             <span className="field-brand__mark" aria-hidden="true">
               <img src={logoMark} alt="" />
             </span>
-            <div className="field-brand__copy">
-              <h1>DSI Purchase</h1>
-              <span className={`field-mode-chip is-${APP_MODE}`}>{MODE_LABEL}</span>
-            </div>
+            <h1>DSI Purchase</h1>
           </div>
-          <div className="field-header__actions">
-            <button
-              type="button"
-              className="field-theme-toggle"
-              onClick={() => {
-                const next: AppTheme = theme === 'dark' ? 'light' : 'dark'
-                storeTheme(next)
-                setTheme(next)
-              }}
-              aria-label={theme === 'dark' ? 'Aktifkan tema terang' : 'Aktifkan tema gelap'}
-              title={theme === 'dark' ? 'Tema terang' : 'Tema gelap'}
-            >
-              {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
-            </button>
-            <div className={`field-network${online ? ' is-online' : ''}`}>
-              {online ? <Wifi size={14} /> : <WifiOff size={14} />}
-              {online ? 'Online' : 'Offline'}
-            </div>
-          </div>
+          <div className="field-header__actions" />
         </header>
 
         {!online && !ONLINE_MODE && (
@@ -1940,13 +1931,12 @@ export default function OfflineApp() {
         )}
 
         {error && (
-          <div className="field-banner field-banner--error" role="alert">
-            <AlertTriangle size={17} />
-            <span>{error}</span>
-            <button type="button" onClick={() => setError(null)} aria-label="Tutup pesan">
-              ×
-            </button>
-          </div>
+          <AlertModal
+            title="Terjadi kesalahan"
+            tone="error"
+            message={error}
+            onClose={() => setError(null)}
+          />
         )}
 
         {notice && (

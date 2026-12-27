@@ -1,5 +1,7 @@
-import type { ReactNode } from 'react'
-import { ChevronLeft } from 'lucide-react'
+import { useId, useRef, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import { AlertTriangle, CheckCircle2, ChevronLeft, Info, X } from 'lucide-react'
+import { useDialogFocus } from './dialog_focus'
 
 export function Field({
   label,
@@ -43,23 +45,38 @@ export function ScreenHeader({
   subtitle,
   onBack,
   action,
+  hideTitle = false,
 }: {
   title: string
   subtitle?: string
   onBack: () => void
   action?: ReactNode
+  hideTitle?: boolean
 }) {
+  const backButton = (
+    <button
+      type="button"
+      className="field-icon-button field-icon-button--back"
+      onClick={onBack}
+      aria-label="Kembali"
+    >
+      <ChevronLeft size={20} />
+      <span>Kembali</span>
+    </button>
+  )
+
+  if (hideTitle) {
+    return (
+      <div className="field-screen-head field-screen-head--sr">
+        {backButton}
+        <h2>{title}</h2>
+      </div>
+    )
+  }
+
   return (
     <div className="field-screen-head">
-      <button
-        type="button"
-        className="field-icon-button field-icon-button--back"
-        onClick={onBack}
-        aria-label="Kembali"
-      >
-        <ChevronLeft size={20} />
-        <span>Kembali</span>
-      </button>
+      {backButton}
       <div className="field-screen-head__copy">
         <h2>{title}</h2>
         {subtitle && <p>{subtitle}</p>}
@@ -86,6 +103,102 @@ export function Section({
       </div>
       <div className="field-form__grid">{children}</div>
     </section>
+  )
+}
+
+export type AlertModalTone = 'info' | 'success' | 'warning' | 'error'
+
+export function AlertModal({
+  title,
+  message,
+  tone = 'warning',
+  children,
+  className = '',
+  primaryLabel = 'Mengerti',
+  onPrimary,
+  primaryClassName = '',
+  secondaryLabel,
+  onSecondary,
+  secondaryClassName = '',
+  onClose,
+}: {
+  title: string
+  message?: string | null
+  tone?: AlertModalTone
+  children?: ReactNode
+  className?: string
+  primaryLabel?: string
+  onPrimary?: () => void
+  primaryClassName?: string
+  secondaryLabel?: string
+  onSecondary?: () => void
+  secondaryClassName?: string
+  onClose: () => void
+}) {
+  const dialogRef = useRef<HTMLDivElement>(null)
+  const titleId = useId()
+  const messageId = useId()
+  useDialogFocus(dialogRef, onClose)
+  const Icon = tone === 'success' ? CheckCircle2 : tone === 'info' ? Info : AlertTriangle
+  const handlePrimary = onPrimary ?? onClose
+
+  return createPortal(
+    <div
+      className="field-alert-backdrop"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose()
+      }}
+    >
+      <div
+        ref={dialogRef}
+        className={`field-alert-dialog field-alert-dialog--${tone} ${className}`.trim()}
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        aria-describedby={message ? messageId : undefined}
+        tabIndex={-1}
+      >
+        <button
+          type="button"
+          className="field-alert-close"
+          onClick={onClose}
+          aria-label="Tutup peringatan"
+        >
+          <X size={18} />
+        </button>
+        <div className="field-alert-dialog__head">
+          <span className="field-alert-dialog__icon" aria-hidden="true">
+            <Icon size={20} />
+          </span>
+          <h2 id={titleId}>{title}</h2>
+        </div>
+        {message && (
+          <p id={messageId} className="field-alert-dialog__message">
+            {message}
+          </p>
+        )}
+        {children}
+        <div className="field-alert-dialog__actions">
+          {secondaryLabel && onSecondary && (
+            <button
+              type="button"
+              className={`field-button ${secondaryClassName}`.trim()}
+              onClick={onSecondary}
+            >
+              {secondaryLabel}
+            </button>
+          )}
+          <button
+            type="button"
+            className={`field-button field-button--primary ${primaryClassName}`.trim()}
+            onClick={handlePrimary}
+          >
+            {primaryLabel}
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body
   )
 }
 

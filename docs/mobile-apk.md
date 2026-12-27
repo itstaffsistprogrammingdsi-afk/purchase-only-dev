@@ -4,20 +4,21 @@ Aplikasi lapangan Android dibangun sebagai **dua APK terpisah** dari basis kode
 yang sama (`inertia/offline`) memakai Capacitor dan Gradle product flavor.
 Web/PWA `/purchasing/offline` tetap tersedia sebagai target tambahan.
 
-| | **APK Online** | **APK Offline** |
-| --- | --- | --- |
-| Nama aplikasi | DSI Purchase Online | DSI Purchase Offline |
-| Application ID | `id.dsi.purchaseonline` | `id.dsi.purchaseoffline` |
-| Mode build | `VITE_APP_MODE=online` | `VITE_APP_MODE=offline` |
-| Ikon | tile navy + emblem emas + status hijau | tile kertas + emblem emas + status amber |
-| Sumber data | langsung ke server, wajib internet | cadangan lokal (IndexedDB), sinkron otomatis saat online |
-| Login | online saja | online sekali, sesi/token tersimpan untuk mode cadangan |
-| Tab bawah | Beranda, Perangkat | Beranda, Sinkron, Perangkat |
-| Draft form lokal | tidak dipakai | tersimpan di perangkat |
-| Antrean sinkron | tidak ada | ada, dengan retry/backoff dan status per transaksi |
-| Backup/pulihkan | tidak ada | ada di tab Perangkat |
-| Salinan foto ke Galeri | tidak dipakai (foto langsung diunggah ke server) | tersedia dan diverifikasi |
-| Saat perangkat offline | gerbang “Butuh koneksi internet” memblokir aplikasi | banner cadangan lokal + data tetap bisa dibuka/diisi |
+|                        | **APK Online**                                      | **APK Offline**                                          |
+| ---------------------- | --------------------------------------------------- | -------------------------------------------------------- |
+| Nama aplikasi          | DSI Purchase Online                                 | DSI Purchase Offline                                     |
+| Application ID         | `id.dsi.purchaseonline`                             | `id.dsi.purchaseoffline`                                 |
+| Mode build             | `VITE_APP_MODE=online`                              | `VITE_APP_MODE=offline`                                  |
+| Ikon                   | tile navy + emblem emas + status hijau              | tile kertas + emblem emas + status amber                 |
+| Sumber data            | langsung ke server, wajib internet                  | cadangan lokal (IndexedDB), sinkron otomatis saat online |
+| Login                  | online saja                                         | online sekali, sesi/token tersimpan untuk mode cadangan  |
+| Tab bawah              | Beranda, Perangkat                                  | Beranda, Sinkron, Perangkat                              |
+| Tema awal              | terang (default)                                    | terang (default)                                         |
+| Draft form lokal       | tidak dipakai                                       | tersimpan di perangkat                                   |
+| Antrean sinkron        | tidak ada                                           | ada, dengan retry/backoff dan status per transaksi       |
+| Backup/pulihkan        | tidak ada                                           | ada di tab Perangkat                                     |
+| Salinan foto ke Galeri | tidak dipakai (foto langsung diunggah ke server)    | tersedia dan diverifikasi                                |
+| Saat perangkat offline | gerbang “Butuh koneksi internet” memblokir aplikasi | banner cadangan lokal + data tetap bisa dibuka/diisi     |
 
 Keduanya memakai server API mobile yang sama dan data akun yang sama; token
 login disimpan per aplikasi karena application ID berbeda.
@@ -128,10 +129,7 @@ APK debug cukup untuk uji lapangan (ditandatangani debug key). Untuk rilis:
   produk/SKU, gudang, dan satuan diunduh dari `GET /api/mobile/capture/bootstrap`.
   Supplier/toko dan produk tetap bisa dicari, dipilih, atau ditambahkan dari
   form.
-- **Satu produk satu SKU dengan varian:** produk/SKU terdaftar memilih
-  varian langsung dari list produk; tombol **Tambah varian** menampilkan
-  varian yang sudah ada atau membuat varian baru (mis. Hijau) pada produk
-  yang sama, lalu mengarahkan ke bagian **Foto** tanpa menyalin foto lama.
+- **Satu produk satu SKU dengan varian:** pemilih produk/SKU terdaftar menampilkan produk dasar beserta tiap variannya sehingga produk bervarian tetap muncul dan bisa langsung dipilih; produk baru cukup mengisi nama produk. Ambil **Foto Produk** pada strip grid 4 kolom yang ringkas dan klik thumbnail untuk membuka modal zoom foto; setelah Jumlah & Harga, di atas **Lengkapi nanti** tersedia bagian **Varian** yang tertutup secara default (ringkasan menampilkan status varian) dan otomatis memakai produk yang dipilih di atas tanpa memilih produk ulang. Hanya ada satu jalur varian: (1) pilih/buat varian dengan input **Kode varian** sejajar di sebelahnya (`Contoh: MERAH-1`), (2) ambil gambar varian pada grid **Foto Varian** terpisah yang ringkas, (3) tekan **Simpan varian** untuk memastikan varian tercatat (`Varian tersimpan.`, tombol berubah `Tersimpan`, dan modal konfirmasi `Varian tersimpan` dengan aksi `Tambah varian lain`/`Tutup`), lalu tombol **Tambah varian lain** aktif dan langsung membuat barang varian baru siap pilih varian berikutnya agar SLA per SKU tercapai. Validasi/peringatan/error (termasuk peringatan duplikat dan error sinkron) tampil sebagai modal `AlertModal`; detail pembelian menandai barang yang belum lengkap dan menghapus status gagal lama setelah data diperbaiki. Catatan status di atas tombol bawah menegaskan perubahan tersimpan otomatis; tombol bawah bernama **Selesai & tambah barang** dan **Selesai**.
 - **Pembelian lokal dan impor** didukung; purchase request tidak wajib.
 - **Pengukuran tidak ada di APK:** pengukuran dilakukan saat barang masuk
   gudang. Bagian **Foto** menampilkan 4 format utama di atas (depan, kanan,

@@ -1,3 +1,5 @@
+import { NATIVE_APP } from './runtime'
+
 export type AppTheme = 'light' | 'dark'
 
 const STORAGE_KEY = 'dsi-purchase-theme'
@@ -17,7 +19,10 @@ export function readStoredTheme(): AppTheme | null {
 }
 
 export function resolveInitialTheme(): AppTheme {
-  return readStoredTheme() ?? systemTheme()
+  const stored = readStoredTheme()
+  if (stored) return stored
+  // APK memakai tema terang sebagai default meskipun perangkat memakai mode gelap.
+  return NATIVE_APP ? 'light' : systemTheme()
 }
 
 export function applyTheme(theme: AppTheme) {

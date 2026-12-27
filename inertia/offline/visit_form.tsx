@@ -22,7 +22,7 @@ import {
   type LocalVisit,
   type MasterOptions,
 } from './store'
-import { Field, InlineNotice, ScreenHeader, Section } from './ui'
+import { AlertModal, Field, InlineNotice, ScreenHeader, Section } from './ui'
 import { SearchSelect } from './search_select'
 import { fetchExchangeRate } from './api'
 import { ONLINE_MODE } from './runtime'
@@ -607,7 +607,7 @@ export default function VisitForm({
     )
     if (issues.length > 0) {
       applyFieldErrors(issues)
-      setFormError(issues[0].message)
+      setFormError([...new Set(issues.map((issue) => issue.message))].join('\n'))
       return
     }
     setFieldErrors({})
@@ -668,6 +668,9 @@ export default function VisitForm({
         version: isNew ? 1 : visit.version + 1,
         dirty: true,
         syncState: 'pending',
+        ...(visit.submitStatus === 'conflict' || visit.submitStatus === 'failed'
+          ? { submitStatus: null, submitMessage: null, submitBlockers: null }
+          : {}),
         createdAt: visit.createdAt ?? now,
         createdBy: visit.createdBy ?? actor.name ?? actor.userId ?? null,
         updatedBy: actor.name ?? actor.userId ?? null,
@@ -703,6 +706,7 @@ export default function VisitForm({
         title={isNew ? 'Pembelian baru' : 'Ubah pembelian'}
         subtitle="Isi data utama; detail lain bisa dilengkapi di website."
         onBack={() => void handleCancel()}
+        hideTitle
       />
 
       <div className="field-step-banner">Langkah 1 dari 3 · Isi data pembelian</div>
@@ -734,11 +738,23 @@ export default function VisitForm({
       {!ONLINE_MODE && draftMessage && <InlineNotice tone="info">{draftMessage}</InlineNotice>}
 
       {duplicateMatches.length > 0 && (
-        <section className="field-form__section field-duplicate-panel" aria-label="Pembelian mirip">
-          <h3>Pembelian mirip sudah ada</h3>
-          <p className="field-muted-copy">
-            Periksa dulu sebelum menyimpan. Pembelian yang mirip tidak memblokir Anda.
-          </p>
+        <AlertModal
+          className="field-duplicate-panel field-duplicate-modal"
+          title="Pembelian mirip sudah ada"
+          tone="warning"
+          message="Periksa dulu sebelum menyimpan. Pembelian yang mirip tidak memblokir Anda."
+          primaryLabel="Tetap simpan"
+          primaryClassName="field-duplicate-confirm"
+          onPrimary={() => {
+            duplicateConfirmedRef.current = true
+            setDuplicateMatches([])
+            void submit()
+          }}
+          secondaryLabel="Batal"
+          secondaryClassName="field-duplicate-cancel"
+          onSecondary={() => setDuplicateMatches([])}
+          onClose={() => setDuplicateMatches([])}
+        >
           <ul className="field-duplicate-list">
             {duplicateMatches.map((match) => (
               <li key={match.visit.id}>
@@ -758,30 +774,17 @@ export default function VisitForm({
               </li>
             ))}
           </ul>
-          <div className="field-duplicate-actions">
-            <button
-              type="button"
-              className="field-button field-duplicate-cancel"
-              onClick={() => setDuplicateMatches([])}
-            >
-              Batal
-            </button>
-            <button
-              type="button"
-              className="field-button field-button--primary"
-              onClick={() => {
-                duplicateConfirmedRef.current = true
-                setDuplicateMatches([])
-                void submit()
-              }}
-            >
-              Tetap simpan
-            </button>
-          </div>
-        </section>
+        </AlertModal>
       )}
 
-      {formError && <InlineNotice tone="error">{formError}</InlineNotice>}
+      {formError && (
+        <AlertModal
+          title="Perlu dilengkapi"
+          tone="warning"
+          message={formError}
+          onClose={() => setFormError(null)}
+        />
+      )}
 
       <Section title="Data pembelian">
         <Field label="Judul pembelian" required wide error={fieldErrors.name}>

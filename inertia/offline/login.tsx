@@ -1,16 +1,25 @@
 import { useState, type FormEvent } from 'react'
-import { LogIn, Wifi, WifiOff } from 'lucide-react'
+import { LogIn, Moon, Sun } from 'lucide-react'
 import logoMark from '~/assets/brand/logo-mark.png?inline'
 import { BootstrapError, mobileLogin } from './api'
-import { APP_MODE, MODE_LABEL, ONLINE_MODE, writeDeviceName, writeToken } from './runtime'
+import { ONLINE_MODE, writeDeviceName, writeToken } from './runtime'
+import type { AppTheme } from './theme'
 import type { BootstrapUser } from './types'
-import { Field, InlineNotice } from './ui'
+import { AlertModal, Field } from './ui'
 
 /**
  * Login sekali saat perangkat online. Token hasil login dipakai untuk semua
  * request berikutnya, termasuk saat perangkat sudah tanpa jaringan.
  */
-export default function LoginScreen({ onLoggedIn }: { onLoggedIn: (user: BootstrapUser) => void }) {
+export default function LoginScreen({
+  onLoggedIn,
+  theme,
+  onToggleTheme,
+}: {
+  onLoggedIn: (user: BootstrapUser) => void
+  theme: AppTheme
+  onToggleTheme: () => void
+}) {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
@@ -50,14 +59,18 @@ export default function LoginScreen({ onLoggedIn }: { onLoggedIn: (user: Bootstr
           <span className="field-brand__mark" aria-hidden="true">
             <img src={logoMark} alt="" />
           </span>
-          <div className="field-brand__copy">
-            <h1>DSI Purchase</h1>
-            <span className={`field-mode-chip is-${APP_MODE}`}>{MODE_LABEL}</span>
-          </div>
+          <h1>DSI Purchase</h1>
         </div>
-        <div className={`field-network${online ? ' is-online' : ''}`}>
-          {online ? <Wifi size={14} /> : <WifiOff size={14} />}
-          {online ? 'Online' : 'Offline'}
+        <div className="field-header__actions">
+          <button
+            type="button"
+            className="field-theme-toggle"
+            onClick={onToggleTheme}
+            aria-label={theme === 'dark' ? 'Aktifkan tema terang' : 'Aktifkan tema gelap'}
+            title={theme === 'dark' ? 'Tema terang' : 'Tema gelap'}
+          >
+            {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
+          </button>
         </div>
       </header>
 
@@ -92,7 +105,14 @@ export default function LoginScreen({ onLoggedIn }: { onLoggedIn: (user: Bootstr
               />
             </Field>
 
-            {error && <InlineNotice tone="error">{error}</InlineNotice>}
+            {error && (
+              <AlertModal
+                title="Gagal masuk"
+                tone="error"
+                message={error}
+                onClose={() => setError(null)}
+              />
+            )}
 
             <button
               type="submit"

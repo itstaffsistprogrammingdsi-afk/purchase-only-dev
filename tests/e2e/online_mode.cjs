@@ -63,14 +63,26 @@ function check(name, ok, detail = '') {
 function bootstrapPayload() {
   const now = new Date().toISOString()
   return {
-    user: { id: 'owner-1', username: 'procurement', fullName: 'Tim Purchasing', role: 'procurement' },
+    user: {
+      id: 'owner-1',
+      username: 'procurement',
+      fullName: 'Tim Purchasing',
+      role: 'procurement',
+    },
     serverTime: now,
     captureTablesReady: true,
     limits: { suppliers: 200, products: 2000, batches: 200 },
     truncated: { suppliers: false, products: false, batches: false },
     masters: {
       suppliers: [
-        { id: 'sup-1', code: 'SUP-01', name: 'Supplier Uji', city: 'Semarang', currency: 'IDR', updatedAt: null },
+        {
+          id: 'sup-1',
+          code: 'SUP-01',
+          name: 'Supplier Uji',
+          city: 'Semarang',
+          currency: 'IDR',
+          updatedAt: null,
+        },
       ],
       products: [
         {
@@ -93,7 +105,14 @@ function bootstrapPayload() {
       variants: [],
       batches: [],
       warehouses: [
-        { id: 'wh-1', code: 'WH-01', name: 'Gudang Uji', type: 'utama', location: null, updatedAt: null },
+        {
+          id: 'wh-1',
+          code: 'WH-01',
+          name: 'Gudang Uji',
+          type: 'utama',
+          location: null,
+          updatedAt: null,
+        },
       ],
       divisions: [{ id: 'div-1', code: 'DIV-01', name: 'Divisi Uji', updatedAt: null }],
       categories: [],
@@ -174,15 +193,19 @@ async function main() {
   const login = await page.evaluate(() => ({
     title: document.title,
     mode: document.documentElement.dataset.appMode,
-    chip: document.querySelector('.field-mode-chip')?.textContent ?? '',
+    headerChip: Boolean(document.querySelector('.field-header .field-mode-chip')),
+    headerNetwork: Boolean(document.querySelector('.field-header .field-network')),
+    themeToggle: Boolean(document.querySelector('.field-header .field-theme-toggle')),
     intro: document.querySelector('.field-note')?.textContent ?? '',
     brand: document.querySelector('.field-brand h1')?.textContent ?? '',
   }))
   check(
-    'Login APK Online memakai identitas mode online',
+    'Login APK Online memakai header ringkas Penpot dengan toggle tema',
     login.title === 'DSI Purchase Online' &&
       login.mode === 'online' &&
-      login.chip === 'APK Online' &&
+      login.headerChip === false &&
+      login.headerNetwork === false &&
+      login.themeToggle === true &&
       login.brand === 'DSI Purchase' &&
       login.intro.includes('APK Online langsung terhubung ke server') &&
       !login.intro.toLowerCase().includes('cadangan lokal'),
@@ -255,7 +278,10 @@ async function main() {
   await page.waitForSelector('.field-screen')
   const formDraftBar = await page.locator('.field-draft-bar').count()
   check('Form APK Online tidak memakai draft lokal', formDraftBar === 0, `draftBar=${formDraftBar}`)
-  await page.locator('.field-form__field', { hasText: 'Judul pembelian' }).locator('input').fill('Pembelian Online APK')
+  await page
+    .locator('.field-form__field', { hasText: 'Judul pembelian' })
+    .locator('input')
+    .fill('Pembelian Online APK')
   await page.getByRole('combobox', { name: 'Cari supplier' }).click()
   await page
     .locator('.field-select__menu [role="option"]')
@@ -272,7 +298,7 @@ async function main() {
     .locator('.field-form__field', { hasText: 'Harga satuan' })
     .locator('input')
     .fill('12000')
-  await page.getByRole('button', { name: 'Simpan barang' }).click()
+  await page.getByRole('button', { name: 'Selesai', exact: true }).click()
   await page.waitForFunction(
     () => /^#\/visit\//.test(location.hash) && !location.hash.includes('/item/'),
     null,
@@ -301,13 +327,17 @@ async function main() {
     'APK Online mengirim pembelian dan barang langsung ke server',
     Boolean(
       saved.visit &&
-        saved.visit.syncState === 'synced' &&
-        saved.visit.dirty === false &&
-        saved.item &&
-        saved.item.syncState === 'synced' &&
-        saved.item.dirty === false &&
-        savedRequests.some((request) => request.method === 'PUT' && /\/capture\/visits\//.test(request.path)) &&
-        savedRequests.some((request) => request.method === 'PUT' && /\/capture\/items\//.test(request.path))
+      saved.visit.syncState === 'synced' &&
+      saved.visit.dirty === false &&
+      saved.item &&
+      saved.item.syncState === 'synced' &&
+      saved.item.dirty === false &&
+      savedRequests.some(
+        (request) => request.method === 'PUT' && /\/capture\/visits\//.test(request.path)
+      ) &&
+      savedRequests.some(
+        (request) => request.method === 'PUT' && /\/capture\/items\//.test(request.path)
+      )
     ),
     JSON.stringify({
       visit: [saved.visit?.syncState, saved.visit?.dirty],
@@ -335,10 +365,36 @@ async function main() {
   })
   check('Gerbang koneksi hilang setelah online kembali', true)
 
+  const darkContext = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    colorScheme: 'dark',
+  })
+  const darkPage = await darkContext.newPage()
+  await routeApi(darkPage)
+  await darkPage.goto(base, { waitUntil: 'networkidle' })
+  await darkPage.waitForSelector('.field-app')
+  const apkTheme = await darkPage.evaluate(() => ({
+    theme: document.documentElement.dataset.theme,
+    stored: localStorage.getItem('dsi-purchase-theme'),
+    toggleLabel: document.querySelector('.field-theme-toggle')?.getAttribute('aria-label') ?? '',
+  }))
+  check(
+    'APK memakai tema terang sebagai default meskipun perangkat mode gelap',
+    apkTheme.theme === 'light' &&
+      apkTheme.stored === null &&
+      apkTheme.toggleLabel === 'Aktifkan tema gelap',
+    JSON.stringify(apkTheme)
+  )
+  await darkContext.close()
+
   const realErrors = errors.filter(
     (message) => !/ERR_INTERNET_DISCONNECTED|Failed to fetch|NetworkError/i.test(message)
   )
-  check('Tidak ada error console/runtime', realErrors.length === 0, realErrors.slice(0, 3).join(' | '))
+  check(
+    'Tidak ada error console/runtime',
+    realErrors.length === 0,
+    realErrors.slice(0, 3).join(' | ')
+  )
   await browser.close()
   server.close()
   const failed = results.filter((row) => !row.ok)

@@ -17,7 +17,7 @@ import { backfillPhotoCopies, ensurePhotoCopy, summarizePhotoCopyStatuses } from
 import { sideLabel } from './photos'
 import { ONLINE_MODE, webUrl } from './runtime'
 import { listPhotosForItems, type LocalItem, type LocalVisit } from './store'
-import { ScreenHeader, formatDateTime, formatMoney } from './ui'
+import { AlertModal, ScreenHeader, formatDateTime, formatMoney } from './ui'
 
 export default function VisitDetail({
   visit,
@@ -135,6 +135,10 @@ export default function VisitDetail({
         (issue) => issue.kind !== 'backup' && !(items.length === 0 && issue.id === 'visit:items')
       ),
     [assessment, items.length]
+  )
+  const incompleteItemIds = useMemo(
+    () => new Set((assessment?.issues ?? []).map((issue) => issue.itemId).filter(Boolean)),
+    [assessment]
   )
 
   const photoById = useMemo(() => new Map(photos.map((photo) => [photo.id, photo])), [photos])
@@ -366,7 +370,11 @@ export default function VisitDetail({
                             </span>
                           </span>
                           <span className="field-item-card__side">
-                            <span className="field-ok">Siap</span>
+                            {incompleteItemIds.has(item.id) ? (
+                              <span className="field-warn">Belum lengkap</span>
+                            ) : (
+                              <span className="field-ok">Siap</span>
+                            )}
                             {!readOnly && <Pencil size={16} />}
                           </span>
                         </button>
@@ -542,17 +550,18 @@ export default function VisitDetail({
       </details>
 
       {duplicateMatches.length > 0 && (
-        <section className="field-card field-duplicate-panel" aria-label="Pembelian mirip">
-          <div className="field-card__head">
-            <div>
-              <span className="field-eyebrow">Periksa dulu</span>
-              <h3>Pembelian mirip sudah ada</h3>
-            </div>
-          </div>
-          <p className="field-muted-copy">
-            Data ini kemungkinan sama dengan pembelian lain. Anda tetap bisa menyelesaikan bila
-            memang berbeda.
-          </p>
+        <AlertModal
+          className="field-duplicate-panel field-duplicate-modal"
+          title="Pembelian mirip sudah ada"
+          tone="warning"
+          message="Data ini kemungkinan sama dengan pembelian lain. Anda tetap bisa menyelesaikan bila memang berbeda."
+          primaryLabel="Tetap selesaikan"
+          onPrimary={() => onConfirmDuplicate?.()}
+          secondaryLabel="Batal"
+          secondaryClassName="field-duplicate-cancel"
+          onSecondary={() => onCancelDuplicate?.()}
+          onClose={() => onCancelDuplicate?.()}
+        >
           <ul className="field-duplicate-list">
             {duplicateMatches.map((match) => (
               <li key={match.visit.id}>
@@ -572,24 +581,7 @@ export default function VisitDetail({
               </li>
             ))}
           </ul>
-          <div className="field-duplicate-actions">
-            <button
-              type="button"
-              className="field-button field-duplicate-cancel"
-              onClick={onCancelDuplicate}
-            >
-              Batal
-            </button>
-            <button
-              type="button"
-              className="field-button field-button--primary"
-              onClick={onConfirmDuplicate}
-              disabled={submitting}
-            >
-              Tetap selesaikan
-            </button>
-          </div>
-        </section>
+        </AlertModal>
       )}
 
       {visit.submitStatus === 'finalized' && (
@@ -644,7 +636,7 @@ export default function VisitDetail({
       {(visit.submitStatus === 'conflict' || visit.submitStatus === 'failed') && (
         <section className="field-submit-card field-submit-card--error">
           <div>
-            <strong>Pembelian belum selesai</strong>
+            <strong>Pembelian perlu diperbaiki</strong>
             <span>{visit.submitMessage ?? 'Ada data yang perlu diperbaiki.'}</span>
             {visit.submitBlockers && visit.submitBlockers.length > 0 && (
               <ul>
@@ -680,7 +672,7 @@ export default function VisitDetail({
             type="button"
             className="field-button field-button--primary"
             onClick={onSubmit}
-            disabled={!ready || submitting}
+            disabled={submitting}
           >
             {submitting ? 'Mengirim…' : 'Selesaikan Pembelian'}
           </button>

@@ -433,14 +433,12 @@ Implementasi enam tahap tanpa approval workflow pembelian. Alur `pending_review`
 - `npm run typecheck` lulus; `npm run lint` 0 error (4 warning lama); `npm test` **262 test lulus**; `npm run build:native` lulus; E2E `field_flow.cjs` **108/108 check lulus**.
 - APK debug **2.4 / versionCode 15** (`sha256 0e782e5c…3b0887e7d`) dibangun ulang, dipasang `adb install -r` pada Redmi `25062RN2DY` tanpa menghapus data; baseline data pengguna (6 pembelian, 12 barang, 15 foto, 25 pengukuran, 13 master) tetap utuh dan seluruh data/berkas uji dibersihkan. Manual book `.md`, `.html`, dan `.pdf` diperbarui mengikuti panduan sejajar/sama jauh dan pemilih negara.
 
-
 ## Alur ukur garis lebih cepat & aman digulir (20 Des 2026)
 
 - **Auto lanjut garis:** di mode **Garis kartu manual**, setelah garis kartu selesai (panjang valid ≥8% lebar foto) `onPointerUp` langsung memindahkan `step` dari `card` ke `object`; tombol **Lanjut ke barang** tidak perlu diklik (tombol berubah menjadi **Lihat hasil**). Garis kartu tetap bisa diubah ujungnya di langkah barang karena handle-nya tetap tampil dan bisa diseret.
 - **Mode gulir anti garis tak sengaja:** ditambahkan tombol toggle **Gulir/Gambar** (target sentuh 44 px) di pojok kanan atas foto. Saat mode gulir aktif, `.measure-viewport.is-scroll` memakai `pointer-events:none` + `touch-action:pan-y` sehingga geser layar tidak menciptakan/menggeser garis; tombol berubah menjadi **Gambar** untuk kembali ke mode tarik garis. Mode gulir otomatis aktif setelah garis barang selesai, dan otomatis tidak dapat menggambar saat step hasil (`result`). Pinch/geser foto tetap lewat mode gambar + tombol **Geser foto**. Hint baris status menjelaskan mode gulir.
 - **Verifikasi otomatis:** `npm run typecheck` lulus; `npm run lint` 0 error (4 warning lama); `npm test` **262 test lulus**; `npm run build:native` lulus; E2E `field_flow.cjs` **110/110 check lulus** (termasuk check mode gulir otomatis, computed `pointer-events:none`, toggle kembali ke mode gambar).
 - **Perangkat Redmi `25062RN2DY`:** APK debug **2.5 / versionCode 16** (`sha256 37854382…c02874a1`) dipasang `adb install -r` tanpa menghapus data; baseline pengguna utuh (**6 pembelian, 13 barang, 17 foto, 27 pengukuran, 13 master**). Verifikasi 8/8 check: tombol **Gulir** tersedia, selesai garis kartu manual otomatis lanjut ke garis barang (`Lihat hasil` muncul, `Lanjut ke barang` hilang), selesai garis barang otomatis mode gulir (`pointer-events:none`, `touch-action:pan-y`, tombol `Gambar`, hint mode gulir), tombol **Gambar** mengembalikan mode tarik garis, target sentuh 44 px, data tidak berubah, tanpa error console. Manual book `.md`, `.html`, `.pdf` diperbarui.
-
 
 ## Penerapan ke perangkat Infinix X6532 (20 Des 2026)
 
@@ -455,7 +453,6 @@ Implementasi enam tahap tanpa approval workflow pembelian. Alur `pending_review`
   - Back fisik via `adb shell input keyevent 4` dari tab Sinkron kembali ke Beranda dan aplikasi tetap foreground (Infinix mengizinkan injeksi input, berbeda dari MIUI Redmi).
   - Data pengguna dan artefak uji kembali ke baseline (**1 pembelian, 1 barang, 2 foto, 13 master**), tanpa error console. Forward adb dibersihkan; rotasi tetap portrait 0/0.
 
-
 ## Perbaikan UI/UX bertahap (20 Des 2026)
 
 - **Fondasi token & tema:** `inertia/css/app.css` menjadi sumber token global (warna light/dark, `--on-accent`, `--on-danger`, spacing 4px, skala teks 12–30, durasi/easing, focus, reduced-motion); `inertia/lib/design_tokens.ts` disinkronkan dengan `inertia/lib/theme.ts` dan `inertia/app.tsx`; dokumentasi token ditulis di `DESIGN.md`.
@@ -466,7 +463,6 @@ Implementasi enam tahap tanpa approval workflow pembelian. Alur `pending_review`
 - **Verifikasi:** `npm run typecheck` lulus; `npm run lint` 0 error (4 warning lama); `npm test` **262 test lulus**; `npm run build` & `npm run build:native` lulus; E2E `field_flow.cjs` **110/110 check lulus**; verifikasi Playwright tema offline light/dark 360×800 & 320×568 (toggle 44×44, persistensi reload, `meta theme-color`, tanpa overflow, kontras tombol primary dark 8,45:1).
 - **APK & perangkat Infinix X6532:** JDK 21 Temurin `21.0.13.1` diunduh ke `~/.gradle/jdks/temurin-21`; APK debug **2.5 / versionCode 16** (`sha256 d9b3c68b…1320`) dibangun ulang dan dipasang `adb install -r` tanpa menghapus data. Verifikasi WebView: toggle tema 44×44 → dark (`#0e1412`, teks `#e8ede8`, tombol primary `#0b1512` di `#5bc0a8`, `meta theme-color #0e1412`, tanpa overflow), preferensi kembali ke awal (`localStorage` kosong), detail `Cbcbcb` tanpa overflow, dialog **Hapus pembelian** `role=alertdialog` fokus di dalam dialog dan tertutup dengan Escape; data baseline tetap **1 pembelian, 1 barang, 2 foto, 13 master, 1 syncJob**.
 
-
 ## Perbaikan gap teknis — resume status produk baru (20 Des 2026)
 
 - **Konteks:** audit business logic menemukan tombol `Periksa status` pada pembelian berstatus `pending_review` tidak mengirim flag `resume`, sehingga bila auto-resume server gagal, submit berikutnya hanya mengembalikan respons tersimpan.
@@ -475,14 +471,12 @@ Implementasi enam tahap tanpa approval workflow pembelian. Alur `pending_review`
 - **Dokumentasi:** `docs/business-logic.md` diperbarui (alur submit, evolusi aturan, daftar batasan).
 - **Verifikasi:** `npm run typecheck` lulus; `npm run lint` 0 error (4 warning lama); `npm test` **263 test lulus**; `npm run build` lulus; `npm run build:native` lulus; E2E `field_flow.cjs` **110/110 check lulus**. APK debug **2.5 / versionCode 16** (`sha256 d391ee76…31078f`) dibangun ulang dengan `cap:sync` + `assembleDebug`; belum dipasang ulang ke perangkat.
 
-
 ## Perbaikan cek tepi kartu nyata (21 Des 2026)
 
-- **Konteks uji langsung Infinix X6532:** kamera dalam aplikasi stream `1200×1600` 30 fps; kartu terdeteksi otomatis ~81% yakin, cek ukuran dan bentuk lolos, tetapi status live tetap kuning “Kartu terdeteksi — periksa posisi”. Analisis frame nyata menunjukkan `maxResidual` tepi 1,677 (sisi atas/bawah kontras belang di depan monitor/box); ambang pass lama `1,2` membuat kartu nyata yang jelas selalu berstatus *warn* padsahal `maxResidual` masih di bawah ambang fail `2,2`.
+- **Konteks uji langsung Infinix X6532:** kamera dalam aplikasi stream `1200×1600` 30 fps; kartu terdeteksi otomatis ~81% yakin, cek ukuran dan bentuk lolos, tetapi status live tetap kuning “Kartu terdeteksi — periksa posisi”. Analisis frame nyata menunjukkan `maxResidual` tepi 1,677 (sisi atas/bawah kontras belang di depan monitor/box); ambang pass lama `1,2` membuat kartu nyata yang jelas selalu berstatus _warn_ padsahal `maxResidual` masih di bawah ambang fail `2,2`.
 - **Perubahan:** `shared/measure/placement.ts` melonggarkan ambang pass `maxResidual` dari `1,2` menjadi `1,8`; ambang gagal tetap `2,2`, dan ambang coverage/polarity tidak diubah. Kartu dengan tepi sedikit bergelombang/lembut kini dapat berstatus hijau; kuad yang tidak sejajar tetap diblokir.
 - **Test regresi:** `tests/unit/measure_placement.spec.ts` menambah kasus kartu dengan tepi sedikit bergelombang namun jelas; ketiga cek harus `pass`.
-- **Verifikasi:** `npm run typecheck` lulus; `npm run lint` 0 error (4 warning lama); `npm test` **264 test lulus**; `npm run build:native` lulus; E2E `field_flow.cjs` **110/110 check lulus**. Frame nyata kartu yang sebelumnya *warn* kini `complete:pass shape:pass edges:pass`. APK debug **2.5 / versionCode 16** (`sha256 720010934…724a81`) dibangun ulang dan dipasang `adb install -r` di Infinix X6532 tanpa menghapus data.
-
+- **Verifikasi:** `npm run typecheck` lulus; `npm run lint` 0 error (4 warning lama); `npm test` **264 test lulus**; `npm run build:native` lulus; E2E `field_flow.cjs` **110/110 check lulus**. Frame nyata kartu yang sebelumnya _warn_ kini `complete:pass shape:pass edges:pass`. APK debug **2.5 / versionCode 16** (`sha256 720010934…724a81`) dibangun ulang dan dipasang `adb install -r` di Infinix X6532 tanpa menghapus data.
 
 ## Perbaikan “Perlu dilengkapi” tersangkut karena pengukuran stale lama (21 Des 2026)
 
@@ -493,7 +487,6 @@ Implementasi enam tahap tanpa approval workflow pembelian. Alur `pending_review`
 - **Verifikasi perangkat Infinix X6532:** APK debug **2.5 / versionCode 16** (`sha256 155b51f6…c8c095`) dipasang `adb install -r` tanpa menghapus data. Pembelian `Cbcbcb` kini **Siap dikirim**, tanpa issue, kedua item berstatus **Siap**, checklist semua siap, tombol **Selesaikan Pembelian** aktif; editor barang tabung menampilkan `Ukuran 2/2` (4,5 × 25,5 cm) tanpa peringatan “Foto diambil ulang…”. Data pengguna tidak diubah.
 - **Verifikasi otomatis:** `npm run typecheck` lulus; `npm run lint` 0 error (4 warning lama); `npm test` **265 test lulus**; `npm run build` lulus; `npm run build:native` lulus; E2E `field_flow.cjs` **110/110 check lulus**.
 
-
 ## Perbaikan gagal sinkron — migrasi varian belum ada di DB debug (21 Des 2026)
 
 - **Laporan lapangan:** sinkronisasi pembelian `Cbcbcb` gagal dengan pesan **“Internal server error”**; job sinkron berstatus `failed` (`attempts: 3`, `lastFailureKind: transient`).
@@ -503,7 +496,6 @@ Implementasi enam tahap tanpa approval workflow pembelian. Alur `pending_review`
 - **Verifikasi perangkat Infinix X6532:** setelah migrasi DB diterapkan, tombol **Coba lagi** mengirim 2 item, 4 foto, dan 8 ukuran dengan seluruh respons **200**; job menjadi `sent` (`attempts: 0`, `lastError: null`), tab Sinkron menampilkan **“Semua perubahan sudah terkirim”**, dan detail `Cbcbcb` menampilkan status **Siap dikirim** dengan badge **Terkirim** tanpa notice error serta tombol **Selesaikan Pembelian** aktif. Data lokal tetap 1 pembelian, 2 barang, 4 foto; pengguna belum menekan finalisasi.
 - **APK:** debug 2.5 / versionCode 16 (`sha256 4a5ce0fd…729f05ce`) dibangun ulang dan dipasang `adb install -r`; data tidak dihapus.
 - **Verifikasi otomatis:** `npm run typecheck` lulus; `npm run lint` 0 error (4 warning lama); `npm test` **265 test lulus**; `npm run build` lulus; `npm run build:native` lulus; E2E `field_flow.cjs` **110/110 check lulus**.
-
 
 ## Uji semua fitur sebelum demo (21 Des 2026)
 
@@ -521,7 +513,6 @@ Implementasi enam tahap tanpa approval workflow pembelian. Alur `pending_review`
 - **Hasil pengujian perangkat Infinix X6532 (APK 2.5/16 `sha256 29eea49d…da649b`):** data baseline utuh (**1 pembelian `Cbcbcb` berstatus `finalized`, 2 barang, 4 foto, 12 pengukuran, 13 master, job sinkron `sent`**); Beranda, tab Sinkron (“Semua perubahan sudah terkirim”), tab Perangkat (kesiapan offline, data master, backup), dan detail `Cbcbcb` (Pembelian selesai, badge Terkirim, tanpa issue/overflow, item read-only) lulus; toggle dark mode perangkat lulus; tidak ada error console/runtime.
 - **Catatan deploy:** instance debug Sumopod sudah memiliki migrasi varian dan database sinkron untuk APK; build web/PWA di server debug masih build 19 Des, jadi jika demo web memakai URL debug, deploy ulang build terbaru perlu dilakukan (belum dilakukan pada sesi ini).
 
-
 ## Deploy build terbaru ke debug Sumopod (21 Des 2026)
 
 - **Deploy:** `rsync` working tree terbaru (exclude `.git`, `node_modules`, `build`, `.adonisjs`, `storage`, `tmp`, `public/assets`, `public/uploads`, `.env*`) ke `/var/www/purchase-only/`; `chown -R purchaseonly:purchaseonly .`; `npm ci --no-audit --no-fund`; `node ace codegen`; `npm run build`; `systemctl restart purchase-only.service`. Service `active`, `login_http=200` di `127.0.0.1:3336`.
@@ -530,7 +521,6 @@ Implementasi enam tahap tanpa approval workflow pembelian. Alur `pending_review`
   - E2E `tests/e2e/measure.cjs` terhadap PWA HTTPS debug (service worker offline aktif): **35/35 check lulus**.
   - Log `purchase-only.service` bersih setelah restart; tidak ada error baru.
 - **Status:** build web/PWA debug kini memuat perubahan terbaru (UI/UX, token/tema, resume `pending_review`, perbaikan stale, auto-scroll layar ukur, `webUrl` APK). Database debug `purchase_only` sudah memuat migrasi `product_variants`; data demo `Cbcbcb` tetap final.**
-
 
 ## Ganti palet hijau/teal ke Ink blue ledger (21 Des 2026)
 
@@ -555,7 +545,6 @@ Implementasi enam tahap tanpa approval workflow pembelian. Alur `pending_review`
 - **Verifikasi:** `npm run typecheck` lulus; `npm run lint` 0 error (4 warning lama); `npm test` 271 test lulus; `npm run build:native` lulus; E2E `field_flow.cjs` 117/117 check lulus; `native/index.html` diberi favicon data URI agar tidak ada 404 favicon.
 - **Deploy & perangkat:** migrasi aditif diterapkan ke `dsi_purchase_dev` (backup `/root/backup-dsi_purchase_dev-before-manual-photo-20261221.dump`); build Sumopod dideploy ulang dan `purchase-only.service` aktif (`login_http=200`). Modal "Buat produk" untuk pengajuan `Botol milky candy` di demo menampilkan `Diameter (cm)` 1.71 dan `Tinggi (cm)` 9.92 tanpa Panjang/Lebar. APK debug **2.6 / versionCode 17** (`sha256 BDE9F419A25FD3B788BBD6FE74197E69DBAD6C62B42B9BC90F9CDF074A7E2B4D`) dipasang `adb install -r` di Infinix X6532 tanpa menghapus data.
 
-
 ## Efisiensi alur finalisasi APK (22 Des 2026)
 
 - **Sinkronisasi terisolasi:** `Selesaikan Pembelian` hanya menyinkronkan pembelian aktif (`visitIds: [currentVisit.id]`), sehingga draft lain yang gagal/konflik tidak memblokir finalisasi. Antrean `syncLocalDrafts` dibuat serial per akun agar sinkronisasi latar dan finalisasi tidak saling menimpa.
@@ -565,7 +554,6 @@ Implementasi enam tahap tanpa approval workflow pembelian. Alur `pending_review`
 - **Push & deploy:** commit `968bd26` di-push ke `origin/main`; build Sumopod dideploy ulang via rsync + `npm ci` + codegen + `npm run build`, `purchase-only.service` aktif (`ActiveEnterTimestamp` 23 Des 2026 16:18 UTC), `login_http=200`, `https_login=200`, log tanpa warning/error.
 - **Perangkat:** APK debug **4.0 / versionCode 31** (`sha256 5c5619436f650a80e92eeb8c4ee89ba1f4610ba2ba32bb98b669999b51f78e8c`) dipasang `adb install -r` di Infinix X6532 tanpa menghapus data; terverifikasi versi terpasang `4.0`/`31`, aplikasi terbuka normal, dan data lokal tetap **5 pembelian** (`2` belum terkirim).
 
-
 ## Selaraskan E2E alur lapangan & perbaikan lapisan kaca (23 Des 2026)
 
 - **E2E `field_flow.cjs` diselaraskan dengan kontrak terbaru:** seed `visit-incomplete` untuk menguji kartu "Perlu dilengkapi" dan aksi `Ubah pembelian`; tombol ukur aktif saat foto tersedia; panel duplikat varian memakai `combobox` `Cari varian`; judul varian memakai pemisah `-`; bagian `Lengkapi nanti` dibuka sebelum aksi foto; selector ringkasan dibatasi ke summary pertama; form pembelian baru menguji `SearchSelect` tipe/negara/mata uang; peringatan pembelian mirip diuji lewat edit `visit-1` yang cocok dengan `visit-ready`.
@@ -573,13 +561,11 @@ Implementasi enam tahap tanpa approval workflow pembelian. Alur `pending_review`
 - **Verifikasi:** `npm run typecheck` lulus; `npm run lint` 0 error (2 warning asset Android generated); `npm test` **272 test lulus**; `npm run build` dan `npm run build:native` lulus; E2E `field_flow.cjs` **118/118 check lulus**.
 - **Deploy & perangkat:** build Sumopod dideploy ulang, `purchase-only.service` aktif (`ActiveEnterTimestamp` 23 Des 2026 16:43 UTC), `login_http=200`, `https_login=200`, log tanpa warning/error. APK debug **4.1 / versionCode 32** (`sha256 f5301954e0edf82ad704356ece36d29308c90cac311fab8a18b47dbc0aa245c0`) dipasang `adb install -r` di Infinix X6532 tanpa menghapus data; terverifikasi versi `4.1`/`32`, aplikasi terbuka normal, data lokal tetap **5 pembelian** (`2` belum terkirim).
 
-
 ## Aset desain frontend untuk Penpot (24 Des 2026)
 
 - **Paket aset:** menambahkan `docs/design-assets/` berisi 64 SVG ikon Lucide unik yang benar-benar diimpor frontend (versi terang `#211B18` dan gelap `#ECE6DF`, plus `index.json` dan lisensi ISC), logo mark/favicon/ikon PWA, lembar kontak `preview/icon-sheet-*.svg`, serta token W3C DTCG `tokens/design-tokens.json` (set `Core`, `Light`, `Dark`; tema `Mode/Light` dan `Mode/Dark`).
 - **Penpot:** token berhasil diimpor ke file `DSI Purchase — APK Field App` melalui panel Tokens → Peralatan → Impor (tema `Mode / Light` aktif; set `Core`, `Light`, `Dark` tersedia). Panduan impor ikon/brand/token ada di `docs/design-assets/README.md`.
 - **Verifikasi:** seluruh 128 SVG ikon (64 terang + 64 gelap) valid, `icons/index.json` memetakan 67 nama import ke 64 file unik, dan JSON token berhasil diimpor tanpa error oleh Penpot.
-
 
 ## Aset ikon frontend diperluas untuk Penpot (25 Des 2026)
 
@@ -587,13 +573,11 @@ Implementasi enam tahap tanpa approval workflow pembelian. Alur `pending_review`
 - **Penpot:** keempat set baru diimpor ke halaman `Aset Frontend` sebagai board `Ikon Lucide Tambahan — Terang`, `Ikon Lucide Tambahan — Gelap`, `Ikon Ant Design — Terang`, dan `Ikon Ant Design — Gelap`; ikon masuk sebagai path vektor native yang bisa diedit, lengkap dengan tile dan label nama.
 - **Verifikasi:** seluruh file SVG baru valid, 142 ikon Lucide tambahan & 171 ikon Ant Design berhasil dibuat, halaman `Aset Frontend` tersimpan (`Disimpan`) dengan 7 board total.
 
-
 ## Lengkapi design APK di Penpot (25 Des 2026)
 
 - **Board baru di halaman `APK · Field Purchase`:** `10 · Login APK`, `11 · Form Pembelian — Impor`, `12 · Detail Pembelian — Perlu Dilengkapi`, `13 · Detail Pembelian — Menunggu Persetujuan`, `14 · Detail Pembelian — Selesai`, `15 · Editor Barang — Foto & Ukuran`, `16 · Editor Barang — Detail Produk`, `17 · Editor Barang — Duplikat Varian`, `18 · Layar Ukur — Hasil Pengukuran`, `19 · Panduan Ukur`, `20 · Kamera Dokumentasi`, `21 · Sinkronisasi — Online`, `22 · Perangkat — Backup & Pemulihan`, dan `23 · Beranda — Draft Tersimpan`.
 - **Cakupan fitur terbaru:** login APK + token 90 hari; pembelian impor dengan negara asal, mata uang, kurs otomatis/manual; status kelengkapan & issue perbaikan; pending review produk baru; pembelian selesai read-only; foto opsional/kartu/dokumentasi, bentuk & target ukur, metode manual, detail produk; duplikat varian; hasil ukur + CBM + set tersimpan; panduan ukur 4 langkah; kamera dokumentasi; sinkronisasi online dengan retry; backup/pemulihan dengan preview; draft pembelian baru di beranda.
 - **Verifikasi:** seluruh 14 board & caption tersimpan (`Disimpan`) di file `DSI Purchase — APK Field App`; label, nilai, dan token warna mengikuti frontend terbaru.
-
 
 ## Urutkan workflow & lengkapi varian desain APK (25 Des 2026)
 
@@ -602,7 +586,6 @@ Implementasi enam tahap tanpa approval workflow pembelian. Alur `pending_review`
 - **Penataan ulang:** seluruh 23 board lama di-rename dan dipindahkan ke grid 4 kolom berurutan; caption lama dibuat ulang untuk 33 board; cover `00 · DSI Purchase — Design System` tetap di atas.
 - **Verifikasi:** 33 nama board baru & caption terverifikasi ada dan tersimpan (`Disimpan`) di file `DSI Purchase — APK Field App`.
 
-
 ## Ganti logo aplikasi & header ke PT Derma Sembilan Indonesia (25 Des 2026)
 
 - **Sumber logo:** logo perusahaan PT Derma Sembilan Indonesia dari halaman lowongan Glints (`company-logo/17db308bf6b800b1adeb9e9c84fb23d5.jpg`, 512×512 diskalakan 1024×1024).
@@ -610,7 +593,6 @@ Implementasi enam tahap tanpa approval workflow pembelian. Alur `pending_review`
 - **Header:** komponen `Logo` (sidebar web, login/auth, halaman error) dan header APK (`field-header` di `inertia/offline/{app,login}.tsx`) memakai emblem emas pada tile navy; README aset desain diperbarui.
 - **Penpot:** 28 logo header/cover di halaman `APK · Field Purchase` dan board `Brand & Logo` di halaman `Aset Frontend` diperbarui ke logo Derma Sembilan Indonesia; file tersimpan (`Disimpan`).
 - **Verifikasi:** `npm run typecheck` lulus; `npm run lint` 0 error (2 warning lama aset Android generated); `npm run build:native` lulus; header APK terverifikasi via Playwright lokal memuat `logo-mark` 256×256.
-
 
 ## Perubahan sistem & build APK 4.2 (25 Des 2026)
 
@@ -627,7 +609,6 @@ Implementasi enam tahap tanpa approval workflow pembelian. Alur `pending_review`
 - **Verifikasi otomatis:** `npm run typecheck` lulus; `npm run lint` 0 error (2 warning lama aset Android generated); `npm test` **275 test lulus**; `npm run build` & `npm run build:native` lulus; E2E `field_flow.cjs` **110/110 check lulus** (termasuk tanpa menu ukur, 7 foto opsional, SLA, varian, search-find-add, kamera, sinkron, backup).
 - **APK:** debug **4.2 / versionCode 33** (`android/app/build/outputs/apk/debug/app-debug.apk`, 5.4 MB, sha256 `610bc7e4f369c1e116d670a16d974a7b102eda7af3942def6d9f2d5beb721011`) dibangun via `cap sync android` + Gradle `assembleDebug`; terpasang di Infinix X6532 dengan `adb install -r` tanpa menghapus data (5 pembelian tersimpan tetap ada). Ikon launcher/splash & logo header Derma Sembilan Indonesia terverifikasi di perangkat.
 - **Deploy server debug:** build terbaru (`553154f`) dideploy ke Sumopod (`/var/www/purchase-only`), `npm ci` + `codegen` + `npm run build` dengan env `/etc/purchase-only/app.env`, restart `purchase-only.service`. Verifikasi `local_login=200`, `https_login=200`, `POST /api/mobile/products/image-search` mengembalikan `401` tanpa token (route aktif) dan kolom image-search (`content_sha256`, `perceptual_hash`, `embedding`) tersedia di DB debug.
-
 
 ## Skema utama online, offline sebagai cadangan (25 Des 2026)
 
@@ -655,3 +636,41 @@ Implementasi enam tahap tanpa approval workflow pembelian. Alur `pending_review`
 - **Verifikasi:** `npm run typecheck` lulus; `npm run lint` 0 error (warning hanya file generated Android); `npm test` **275 test lulus**; `npm run build`, `npm run build:native:offline`, `npm run build:native:online` lulus; E2E offline `field_flow.cjs` **111/111 check lulus**; E2E online `online_mode.cjs` **8/8 check lulus**.
 - **APK final:** `android/app/build/outputs/apk/online/debug/app-online-debug.apk` (5.823.348 byte, sha256 `5c7ed3fa7e80dd8e3bb45774a5a93747a51aed42fb1ff2efbb652226ba63171a`) dan `android/app/build/outputs/apk/offline/debug/app-offline-debug.apk` (5.621.074 byte, sha256 `d82c34fb3be17a565f720259ff77cce977fad373af731bc9751da70fa51c2bf6`); diverifikasi via `aapt2`: package/label berbeda, ikon launcher berbeda, dan aset web masing-masing mode tertanam.
 - **Penpot dipisah menjadi dua halaman:** halaman lama di-rename `APK Offline · Field Purchase` (33 board + 33 caption + cover diperbarui ke APK 5.0 / dua APK), dan halaman baru `APK Online · Field Purchase` (cover online + 26 board + 26 caption untuk alur online tanpa draft/sinkron/backup). Kedua halaman terverifikasi lewat plugin inspector: 34 board & 33 caption di Offline, 27 board & 26 caption di Online, file berstatus `Disimpan`. Hosting plugin sementara di Sumopod sudah dibersihkan dan nginx dipulihkan (`login_http=200`).
+
+## Header mengikuti Penpot & perbaikan foto hilang saat memilih varian (27 Des 2026)
+
+- **Header mengikuti halaman Penpot terbaru:** header utama hanya logo + `DSI Purchase` (60 px, surface 94%, hairline) tanpa chip mode/status online; toggle tema ringkas hanya di header login; tombol `Kembali` berada di sisi kanan header untuk layar form/detail/editor; judul layar form/editor disembunyikan (`ScreenHeader` mendukung `hideTitle`; tombol kembali diposisikan tetap di sisi kanan header).
+- **Akar masalah foto hilang:** `addVariant()` di `inertia/offline/item_editor.tsx` selalu membuat item baru memakai `duplicateVariantSeed` (yang sengaja tidak menyalin foto) meskipun item aktif belum memiliki varian; pengguna langsung diarahkan ke item baru dengan `PhotoGrid` kosong sehingga foto yang sudah diambil tampak hilang dan harus upload ulang.
+- **Perbaikan:** jika item aktif belum bervarian, varian yang dipilih/dibuat diterapkan ke item yang sama (ID, foto, dan pengukuran tetap; tidak membuat item saudara, panel ditutup, autosave 600 ms). Jika item sudah bervarian, perilaku tambah varian saudara tetap: item baru draft dirty tanpa foto, lalu diarahkan ke `/photos`.
+- **Verifikasi:** `npm run typecheck` lulus; `npm run lint` 0 error (warning hanya aset generated Android); `npm test` **275 test lulus**; E2E `field_flow.cjs` **118/118 check lulus** (termasuk regresi varian tanpa varian mempertahankan foto + varian saudara tetap tanpa foto) dan `online_mode.cjs` **8/8 check lulus**; build native & `npm run apk:all` sukses; APK Online/Offline terbaru terpasang di Infinix X6532.
+
+## Urutan editor barang: varian & foto varian dipisah dari produk (27 Des 2026)
+
+- **Urutan baru editor barang:** Produk → Foto Produk → Jumlah & Harga (sejajar) → Varian + Foto Varian → Lengkapi nanti.
+- **Menu Produk:** fitur varian dihilangkan; list produk terdaftar hanya berisi produk/SKU dasar (tanpa entri varian) dan produk baru hanya mengisi nama produk. Memilih produk berbeda mengosongkan varian lama.
+- **Bagian Varian:** berada tepat di atas `Lengkapi nanti`, memakai produk yang sudah dipilih di bagian Produk tanpa pemilih produk ulang (label `Varian — <nama produk>`); sebelum produk dipilih hanya tampil catatan bahwa varian mengikuti produk di atas. Berisi pemilih/buat varian (`variantOptionsFor`), field kode varian, baris ringkasan `Varian barang ini`, tombol/panel `Tambah varian`, serta `PhotoGrid` kedua berjudul **Foto Varian**.
+- **Pemisahan foto:** `LocalPhoto.photoScope` bernilai `product` (default untuk data lama) atau `variant`; `PhotoGrid` memfilter foto sesuai scope, menyimpan `photoScope` saat foto dibuat, menampilkan count/riwayat/kamera/hapus masing-masing, dan mempertahankan field tersebut di backup/restore. Foto produk dan foto varian berada di grid terpisah dan tidak saling menggabungkan tampilan.
+- **Perilaku tambah varian:** item tanpa varian tetap menerapkan varian ke item yang sama tanpa menghilangkan foto produk; item yang sudah bervarian membuat item saudara baru dengan foto produk dan foto varian kosong, lalu membuka editor item baru dengan fokus ke bagian Varian/foto varian.
+- **Klarifikasi pemilih varian:** bagian Varian tidak menampilkan pemilih produk; label `Varian — <produk>` dan opsi varian mengikuti produk yang dipilih di bagian Produk di atas. Sebelum produk dipilih, hanya tampil catatan bahwa varian mengikuti produk di atas.
+- **Alur varian bertahap:** (1) `Tambah / pilih varian` → (2) `Ambil gambar` (grid **Foto Varian** baru muncul setelah varian dipilih) → (3) status `Autosave` (`Menyimpan otomatis…`/`Tersimpan otomatis`) + tombol `Tambah varian lain` untuk membuat item varian saudara berikutnya agar SLA per SKU cepat tercapai.
+- **Varian default tersembunyi:** bagian Varian berupa `<details>` tertutup secara default; ringkasan menampilkan status varian (`Tanpa varian` atau `Nama (kode)`) sehingga ruang tidak penuh. Isi varian/foto varian baru dirender saat dibuka; item saudara yang dinavigasi ke `/photos` otomatis membuka bagian Varian agar foto varian langsung terlihat.
+- **Verifikasi:** `npm run typecheck` lulus; `npm run lint` 0 error (hanya warning aset generated Android); `npm test` **275 test lulus**; E2E `field_flow.cjs` **124/124 check lulus** (termasuk urutan langkah varian, grid Foto Varian baru setelah varian dipilih, autosave + tombol tambah varian lain, Varian tertutup default, menu Produk tanpa varian, foto produk vs foto varian, backup/restore `photoScope`) dan `online_mode.cjs` **9/9 check lulus**; build native & `npm run apk:all` sukses; APK Online/Offline terpasang di Infinix X6532 & Redmi 25062RN2DY.
+- **Tema terang default APK:** `inertia/offline/theme.ts` mengembalikan `light` untuk `NATIVE_APP` bila belum ada pilihan tersimpan, dan listener `prefers-color-scheme` di `app.tsx` dilewati pada APK; pilihan manual lewat toggle login tetap dihormati. Web/PWA tetap mengikuti preferensi sistem.
+
+## Penyederhanaan UX editor barang & alur varian (27 Des 2026)
+
+- **Masalah UX:** dua jalur varian yang bersaing (SearchSelect bisa membuat varian sekaligus tombol `Tambah varian` membuka panel chip/input sendiri), tombol `Tambah varian` bisa berarti menerapkan ke item yang sama atau membuat item saudara, tombol bawah `Simpan …` membingungkan karena perubahan sudah autosave, dan ikon buka/tutup bagian Varian tidak jelas.
+- **Satu jalur varian:** panel/chip `Tambah varian` dihapus; pemilih `SearchSelect` di bagian Varian menawarkan varian produk di atas + opsi `+ Buat varian baru “…”`. Memilih/membuat varian langsung memperbarui item yang sama (foto tetap) dan menampilkan langkah berikut.
+- **Langkah eksplisit:** (1) `Tambah / pilih varian`, (2) `Ambil gambar varian` (grid Foto Varian baru muncul setelah varian dipilih), (3) `Simpan varian` — tombol primer menyimpan varian/foto, menampilkan notice `Varian … tersimpan.`, status `Varian tersimpan.` dan tombol `Tersimpan` sebelum mengaktifkan `Tambah varian lain`. Tombol `Tambah varian lain` menyimpan item saat ini lalu membuat item saudara baru dengan produk/jumlah/harga sama dan varian kosong, membuka bagian Varian baru (`/photos`) untuk memilih varian berikutnya tanpa panel perantara. Perubahan foto/kode varian mereset status simpan.
+- **Kejelasan status & tombol:** ringkasan Varian memakai chevron yang berputar saat terbuka; catatan global `Perubahan tersimpan otomatis.` / `Menyimpan perubahan otomatis…` tampil di atas tombol bawah; tombol bawah diganti menjadi `Selesai & tambah barang` dan `Selesai`; progress chip menjadi `Produk`, `Harga`, `Varian (opsional)`; CSS panel varian lama dihapus.
+- **Ringkas & solid:** baris varian kini `[Varian · produk]` dan `[Kode varian — Contoh: MERAH-1]` sejajar; kode varian nonaktif sampai varian dipilih; copy bantuan/step/hint dipersingkat dan paragraf panjang dihapus. Grid foto dibuat padat: 4 slot utama dalam satu baris grid 4 kolom di semua lebar layar, tile ringkas (tinggi ±139 px, preview 4:3, status satu baris, tombol ambil 44 px), foto lainnya 3 kolom, riwayat/requirement/backup/hint dipadatkan sehingga tinggi satu bagian foto ±397 px (tidak lagi memenuhi layar).
+- **Zoom foto:** klik/tap thumbnail foto membuka modal popup lightbox (`role="dialog"`, `aria-modal`) dengan gambar besar + caption `Foto Produk · Depan` / `Foto Varian · …`; tersedia tombol tutup, Escape, klik backdrop, focus trap/restore, dan tombol `Hapus foto` di modal; tombol hapus overlay di thumbnail dihapus agar area gambar bisa diklik penuh.
+- **Verifikasi:** `npm run typecheck` lulus; `npm run lint` 0 error (hanya warning aset generated Android); `npm test` **275 test lulus**; E2E `field_flow.cjs` **131/131 check lulus** (termasuk field varian + contoh kode sejajar, tinggi bagian foto ≤440 px & 4 kolom satu baris, modal zoom foto + Escape + klik backdrop, `Simpan varian` + `Tersimpan` + `Tambah varian lain` terkunci sebelum simpan, satu jalur varian, item saudara kosong lalu memilih varian berikutnya, autosave global, pilihan varian lama muncul kembali, foto produk vs foto varian) dan `online_mode.cjs` **9/9 check lulus**; build native & `npm run apk:all` sukses; APK Online/Offline terpasang di Redmi 25062RN2DY.
+
+## Umpan balik lapangan: modal status/peringatan, produk bervarian, dan kelengkapan (27 Des 2026)
+
+- **Konfirmasi varian tersimpan:** setelah `Simpan varian`, selain status inline `Varian tersimpan.` dan tombol `Tersimpan`, muncul `AlertModal` `Varian tersimpan` berisi nama/kode varian serta aksi `Tambah varian lain` dan `Tutup` (Escape/klik backdrop/tombol silang juga menutup) agar pengguna jelas varian sudah tercatat.
+- **Produk bervarian muncul di pemilih produk:** opsi `SearchSelect` produk kini memuat produk dasar + setiap varian (master/lokal, dedupe) dengan label `Produk — Varian (kode)`, sehingga produk bervarian terlihat dan bisa dipilih langsung; fitur varian tetap tidak berada di panel Produk.
+- **Peringatan & error menjadi modal:** validasi item/pembelian (`Perlu dilengkapi`), peringatan duplikat, error global/submit/sinkron/login, dan konfirmasi varian memakai `AlertModal` (`role="alertdialog"`, focus trap/restore, Escape/backdrop). Tombol `Selesaikan Pembelian` tetap aktif agar klik memberi modal alasan (offline, kekurangan, atau blocker server) alih-alih tombol diam.
+- **Akar “belum selesai” palsu:** (1) checkbox kelengkapan klien belum memeriksa keberadaan produk pada barang placeholder `Barang baru` tanpa `productId`/`productRef`, padahal server menolaknya; (2) status `conflict`/`failed` lama beserta blocker tidak pernah dibersihkan saat pengguna mengedit/memperbaiki data. Kini `completeness.ts` menandai barang belum lengkap (dengan aksi `Lengkapi`), kartu barang menampilkan `Belum lengkap`, `touchVisit`/simpan form membersihkan status gagal lama, dan hasil submit menampilkan modal berisi seluruh blocker.
+- **Verifikasi:** `npm run typecheck` lulus; `npm run lint` 0 error (warning hanya aset generated Android); `npm test` **275 test lulus**; E2E `field_flow.cjs` **136/136 check lulus** (termasuk modal varian tersimpan, opsi varian di produk, modal validasi/duplikat/error/sinkron, penanda barang belum lengkap, pembersihan konflik setelah perbaikan) dan `online_mode.cjs` **9/9 check lulus**; `npm run apk:all` sukses (JAVA_HOME Temurin 21, ANDROID_HOME `/home/wafiq/Android`); APK Online & Offline terpasang di Redmi 25062RN2DY (`31fc5003`) dan Infinix X6532 (`133365453L104504`); pada Infinix kedua APK terverifikasi tampil bertema terang (default) lewat screenshot perangkat.

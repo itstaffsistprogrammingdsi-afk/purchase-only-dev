@@ -70,6 +70,16 @@ async function chooseSearchOption(page, label, optionText) {
   await page.waitForTimeout(150)
 }
 
+async function openVariantSection(page) {
+  const details = page.locator('details.field-variant-section')
+  if (!(await details.count())) return false
+  if (!(await details.first().evaluate((el) => el.open))) {
+    await details.first().locator('summary').click()
+    await page.waitForTimeout(180)
+  }
+  return true
+}
+
 async function pointer(page, type, nx, ny) {
   await page.evaluate(
     ({ type, nx, ny }) => {
@@ -269,7 +279,15 @@ async function seed(page) {
           captureTablesReady: true,
           limits: { suppliers: 500, products: 5000, batches: 500 },
           truncated: { suppliers: false, products: false, batches: false },
-          counts: { suppliers: 1, products: 1, variants: 0, batches: 0, visits: 0, items: 0, photos: 0 },
+          counts: {
+            suppliers: 1,
+            products: 1,
+            variants: 0,
+            batches: 0,
+            visits: 0,
+            items: 0,
+            photos: 0,
+          },
         },
       })
       tx.objectStore('meta').put({ key: 'deviceId', value: 'device-test' })
@@ -612,12 +630,13 @@ async function main() {
       .filter(Boolean)
   )
   check(
-    'Urutan utama produk → varian & foto → jumlah → harga → lengkapi nanti',
+    'Urutan utama produk → foto produk → jumlah → harga → varian → lengkapi nanti',
     sectionOrder[0] === 'Produk' &&
-      sectionOrder[1] === 'Foto' &&
+      sectionOrder[1] === 'Foto Produk' &&
       sectionOrder[2] === 'Jumlah' &&
       sectionOrder[3] === 'Harga' &&
-      sectionOrder[4] === 'Lengkapi nanti',
+      sectionOrder[4] === 'Varian' &&
+      sectionOrder[5] === 'Lengkapi nanti',
     sectionOrder.join(' | ')
   )
   const amountLayout = await page.evaluate(() => {
@@ -653,11 +672,20 @@ async function main() {
     .innerText()
     .catch(() => '')
   check(
-    'Checklist progres barang fokus ke produk, harga, dan opsional',
+    'Checklist progres barang fokus ke produk, harga, dan varian (opsional)',
     progressText.includes('Produk') &&
       progressText.includes('Harga') &&
-      progressText.includes('Opsional'),
+      progressText.includes('Varian (opsional)'),
     progressText.replace(/\n/g, ' | ')
+  )
+  const autosaveNote = await page
+    .locator('.field-autosave-note')
+    .innerText()
+    .catch(() => '')
+  check(
+    'Status autosave global menjelaskan perubahan tersimpan otomatis',
+    autosaveNote.includes('Tersimpan otomatis.'),
+    autosaveNote
   )
   await page.locator('details.field-later summary').first().click()
   await page.waitForTimeout(250)
@@ -677,8 +705,10 @@ async function main() {
       ),
       requiredBadges: document.querySelectorAll('.field-photo-required').length,
       requirementText:
-        document.querySelector('.field-photo-requirement-head')?.textContent?.replace(/\s+/g, ' ').trim() ??
-        '',
+        document
+          .querySelector('.field-photo-requirement-head')
+          ?.textContent?.replace(/\s+/g, ' ')
+          .trim() ?? '',
       photoToggle: toggle
         ? {
             text: toggle.textContent?.replace(/\s+/g, ' ').trim() ?? '',
@@ -771,28 +801,71 @@ async function main() {
       collapsedPhotos.meta.includes('1 foto'),
     JSON.stringify(collapsedPhotos)
   )
-
-  const emptyVariantBar = await page.evaluate(() => {
-    const bar = document.querySelector('.field-variant-bar')
+  const compactPhotoLayout = await page.evaluate(() => {
+    const wrap = document.querySelector('[data-photo-scope="product"]')
+    const grid = wrap?.querySelector('.field-photo-grid')
+    const tiles = [...(grid?.children ?? [])].slice(0, 4)
+    const rects = tiles.map((tile) => tile.getBoundingClientRect())
+    const section = wrap?.closest('.field-form__section')
     return {
-      bar: Boolean(bar),
-      button: [...(bar?.querySelectorAll('button') ?? [])].some((node) =>
-        node.textContent?.includes('Tambah varian')
-      ),
-      status: bar?.querySelector('.field-variant-bar__copy strong')?.textContent?.trim() ?? '',
+      columns: new Set(rects.map((rect) => Math.round(rect.top))).size,
+      tileCount: rects.length,
+      tileHeight: Math.round(Math.max(...rects.map((rect) => rect.height))),
+      sectionHeight: Math.round(section?.getBoundingClientRect().height ?? 0),
     }
   })
   check(
-    'Tombol Tambah varian tetap terlihat sebelum produk diisi',
-    emptyVariantBar.bar &&
-      emptyVariantBar.button &&
-      emptyVariantBar.status.includes('nama produk'),
+    'Bagian foto produk ringkas: 4 slot dalam satu baris dan tidak memenuhi layar',
+    compactPhotoLayout.tileCount === 4 &&
+      compactPhotoLayout.columns === 1 &&
+      compactPhotoLayout.tileHeight <= 165 &&
+      compactPhotoLayout.sectionHeight <= 440,
+    JSON.stringify(compactPhotoLayout)
+  )
+
+  check(
+    'Bagian Varian tersembunyi secara default untuk menghemat ruang',
+    await page.evaluate(() => {
+      const details = document.querySelector('details.field-variant-section')
+      return Boolean(
+        details &&
+        details.open === false &&
+        !document.querySelector('.field-variant-body') &&
+        details.querySelector('summary')?.textContent?.includes('Varian')
+      )
+    })
+  )
+  await openVariantSection(page)
+  const emptyVariantBar = await page.evaluate(() => {
+    const section = document.querySelector('.field-variant-section')
+    return {
+      section: Boolean(section),
+      step: section?.querySelector('.field-variant-step strong')?.textContent?.trim() ?? '',
+      legacyPanel: Boolean(document.querySelector('.field-add-variant-panel')),
+      legacyBar: Boolean(section?.querySelector('.field-variant-bar')),
+      contextNote: section?.querySelector('.field-variant-context-note')?.textContent ?? '',
+      variantProductPicker: Boolean(section?.querySelector('input[aria-label="Cari produk"]')),
+      photoGrid: Boolean(
+        section?.querySelector('.field-variant-photos [data-photo-scope="variant"]')
+      ),
+    }
+  })
+  check(
+    'Bagian Varian hanya punya satu jalur: langkah pilih varian memakai produk di atas',
+    emptyVariantBar.section &&
+      emptyVariantBar.step === 'Tambah / pilih varian' &&
+      emptyVariantBar.contextNote.includes('Pilih produk di bagian Produk di atas dulu.') &&
+      emptyVariantBar.variantProductPicker === false &&
+      emptyVariantBar.legacyPanel === false &&
+      emptyVariantBar.legacyBar === false &&
+      emptyVariantBar.photoGrid === false,
     JSON.stringify(emptyVariantBar)
   )
 
   // Validasi gagal tidak menambah item
-  await page.getByRole('button', { name: 'Simpan & tambah barang' }).click()
-  await page.waitForTimeout(200)
+  await page.getByRole('button', { name: 'Selesai & tambah barang' }).click()
+  await page.waitForSelector('.field-alert-dialog')
+  const itemInvalidModal = await page.locator('.field-alert-dialog').innerText()
   const afterInvalid = await page.evaluate(async () => {
     const db = await new Promise((resolve) => {
       const r = indexedDB.open('purchase-field-v1')
@@ -806,17 +879,21 @@ async function main() {
     return count
   })
   check(
-    'Simpan gagal validasi tidak membuat item kosong',
-    afterInvalid === seeded.itemCount,
-    `${afterInvalid}`
+    'Simpan gagal validasi menampilkan modal dan tidak membuat item kosong',
+    itemInvalidModal.includes('Perlu dilengkapi') &&
+      itemInvalidModal.includes('Isi nama produk baru') &&
+      afterInvalid === seeded.itemCount,
+    JSON.stringify({ modal: itemInvalidModal.replace(/\n/g, ' | ').slice(0, 200), count: afterInvalid })
   )
+  await page.locator('.field-alert-dialog .field-alert-close').click()
+  await page.waitForSelector('.field-alert-dialog', { state: 'detached' })
   await page.locator('input[placeholder="Contoh: Lampu LED 12V"]').fill('Produk cepat')
   await page.locator('.field-form__field', { hasText: 'Jumlah barang' }).locator('input').fill('3')
   await page
     .locator('.field-form__field', { hasText: 'Harga satuan' })
     .locator('input')
     .fill('15000')
-  await page.getByRole('button', { name: 'Simpan & tambah barang' }).click()
+  await page.getByRole('button', { name: 'Selesai & tambah barang' }).click()
   await page.waitForTimeout(800)
   const afterSave = await page.evaluate(async () => {
     const db = await new Promise((resolve) => {
@@ -904,11 +981,25 @@ async function main() {
   const submitDisabled = await page
     .getByRole('button', { name: 'Selesaikan Pembelian' })
     .isDisabled()
-  check('Finalisasi lokal terkunci saat checklist belum siap', submitDisabled)
+  check(
+    'Checklist belum siap tetap mengizinkan tombol Selesaikan untuk memberi peringatan',
+    !submitDisabled
+  )
+  await page.getByRole('button', { name: 'Selesaikan Pembelian' }).click()
+  await page.waitForSelector('.field-alert-dialog')
+  const offlineSubmitModal = await page.locator('.field-alert-dialog').innerText()
+  check(
+    'Selesaikan saat offline menampilkan modal peringatan yang jelas',
+    offlineSubmitModal.includes('Terjadi kesalahan') &&
+      offlineSubmitModal.includes('Perangkat sedang offline'),
+    offlineSubmitModal.replace(/\n/g, ' | ').slice(0, 160)
+  )
+  await page.locator('.field-alert-dialog .field-alert-close').click()
+  await page.waitForSelector('.field-alert-dialog', { state: 'detached' })
   await page.locator('.field-issue-item.is-visit .field-button').first().click()
   await page.waitForTimeout(500)
   const editVisitVisible = await page
-    .locator('.field-screen-head h2', { hasText: 'Ubah pembelian' })
+    .locator('.field-step-banner', { hasText: 'Langkah 1 dari 3' })
     .isVisible()
     .catch(() => false)
   check(
@@ -952,29 +1043,218 @@ async function main() {
     `variantControl=${variantControl}`
   )
 
-  await page.getByRole('button', { name: 'Tambah varian', exact: true }).click()
-  await page.waitForSelector('.field-add-variant-panel')
-  const addVariantPanel = page.locator('.field-add-variant-panel')
+  const zoomTrigger = page.getByRole('button', { name: 'Perbesar foto depan' })
+  await zoomTrigger.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+  await page.waitForTimeout(150)
+  await zoomTrigger.click()
+  await page.waitForSelector('.photo-zoom-dialog')
+  const photoZoomState = await page.evaluate(() => {
+    const dialog = document.querySelector('.photo-zoom-dialog')
+    const img = document.querySelector('.photo-zoom-img')
+    const rect = img?.getBoundingClientRect()
+    return {
+      role: dialog?.getAttribute('role') ?? '',
+      ariaModal: dialog?.getAttribute('aria-modal') ?? '',
+      label: dialog?.getAttribute('aria-label') ?? '',
+      caption: document.querySelector('.photo-zoom-dialog .image-zoom-caption')?.textContent ?? '',
+      imgSrc: img?.getAttribute('src') ?? '',
+      imgWidth: Math.round(rect?.width ?? 0),
+      closeButton: Boolean(document.querySelector('.photo-zoom-dialog .image-zoom-close')),
+    }
+  })
   check(
-    'Panel tambah varian tersedia di editor barang',
-    (await addVariantPanel.count()) === 1 &&
-      (await addVariantPanel.getByText('Varian yang sudah ada').count()) >= 0
+    'Klik gambar foto membuka modal zoom yang jelas dengan tombol tutup',
+    photoZoomState.role === 'dialog' &&
+      photoZoomState.ariaModal === 'true' &&
+      photoZoomState.label.includes('Depan') &&
+      photoZoomState.caption.includes('Foto Produk') &&
+      photoZoomState.caption.includes('Depan') &&
+      photoZoomState.imgSrc.startsWith('blob:') &&
+      photoZoomState.imgWidth > 200 &&
+      photoZoomState.closeButton,
+    JSON.stringify(photoZoomState)
   )
-  await addVariantPanel
-    .locator('.field-form__field', { hasText: 'Nama varian baru' })
-    .locator('input')
-    .fill('Merah')
-  await addVariantPanel
-    .locator('.field-form__field', { hasText: 'Kode varian' })
+  await page.keyboard.press('Escape')
+  await page.waitForSelector('.photo-zoom-dialog', { state: 'detached' })
+  check('Escape menutup modal zoom foto', true)
+  await zoomTrigger.click()
+  await page.waitForSelector('.photo-zoom-dialog')
+  await page.locator('.photo-zoom-backdrop').click({ position: { x: 4, y: 4 } })
+  await page.waitForSelector('.photo-zoom-dialog', { state: 'detached' })
+  check('Klik area gelap di luar foto menutup modal zoom', true)
+
+  const variantItemCountBefore = await idbReadAll(page, 'items').then((rows) => rows.length)
+  await openVariantSection(page)
+  const variantPicker = page.getByRole('combobox', { name: 'Pilih varian produk' })
+  await variantPicker.click()
+  await variantPicker.fill('Merah')
+  await page.waitForTimeout(150)
+  const createVariantOption = page
+    .locator('.field-select__menu [role="option"]')
+    .filter({ hasText: 'Buat varian baru' })
+  check(
+    'Satu jalur varian: ketik nama baru langsung menawarkan Buat varian baru',
+    (await createVariantOption.count()) === 1,
+    await createVariantOption.allInnerTexts().then((rows) => rows.join(' | '))
+  )
+  await createVariantOption.click()
+  await page.waitForTimeout(150)
+  await page
+    .locator('.field-variant-section .field-form__field', { hasText: 'Kode varian' })
     .locator('input')
     .fill('MERAH-1')
-  await page.getByRole('button', { name: 'Tambah varian & ambil foto' }).click()
+  await page.waitForTimeout(800)
+  const preSaveVariant = await page.evaluate(() => {
+    const next = document.querySelector('.field-variant-next')
+    const buttons = [...(next?.querySelectorAll('button') ?? [])]
+    const saveButton = buttons.find((node) => node.textContent?.includes('Simpan varian'))
+    const nextButton = buttons.find((node) => node.textContent?.includes('Tambah varian lain'))
+    return {
+      steps: [
+        ...document.querySelectorAll(
+          '.field-variant-step strong, .field-variant-next__status strong'
+        ),
+      ].map((node) => node.textContent?.trim()),
+      statusText:
+        next?.querySelector('.field-variant-next__status small')?.textContent?.trim() ?? '',
+      saveText: saveButton?.textContent?.trim() ?? '',
+      saveDisabled: Boolean(saveButton?.disabled),
+      nextDisabled: Boolean(nextButton?.disabled),
+    }
+  })
+  check(
+    'Tombol Simpan varian tampil jelas setelah varian dipilih sebelum bisa tambah varian lain',
+    JSON.stringify(preSaveVariant.steps) ===
+      JSON.stringify(['Tambah / pilih varian', 'Ambil gambar varian', 'Simpan varian']) &&
+      preSaveVariant.statusText === 'Belum disimpan' &&
+      preSaveVariant.saveText === 'Simpan varian' &&
+      preSaveVariant.saveDisabled === false &&
+      preSaveVariant.nextDisabled === true,
+    JSON.stringify(preSaveVariant)
+  )
+  await page.getByRole('button', { name: 'Simpan varian', exact: true }).click()
+  await page.waitForSelector('.field-variant-saved-dialog')
+  const variantSavedModal = await page.locator('.field-variant-saved-dialog').innerText()
+  const variantSavedButtons = await page
+    .locator('.field-variant-saved-dialog button')
+    .allInnerTexts()
+  check(
+    'Simpan varian menampilkan modal konfirmasi bahwa varian sudah tersimpan',
+    variantSavedModal.includes('Varian tersimpan') &&
+      variantSavedModal.includes('Varian Merah (MERAH-1) sudah tercatat') &&
+      variantSavedButtons.some((text) => text.includes('Tambah varian lain')) &&
+      variantSavedButtons.some((text) => text.includes('Tutup')),
+    JSON.stringify({
+      modal: variantSavedModal.replace(/\n/g, ' | ').slice(0, 220),
+      buttons: variantSavedButtons,
+    })
+  )
+  await page.keyboard.press('Escape')
+  await page.waitForSelector('.field-variant-saved-dialog', { state: 'detached' })
+  const appliedVariant = await page.evaluate(async () => {
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open('purchase-field-v1')
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    const read = (store) =>
+      new Promise((resolve, reject) => {
+        const request = db.transaction(store).objectStore(store).getAll()
+        request.onsuccess = () => resolve(request.result)
+        request.onerror = () => reject(request.error)
+      })
+    const [items, photos] = await Promise.all([read('items'), read('photos')])
+    db.close()
+    return {
+      hash: location.hash,
+      item: items.find((row) => row.id === 'item-ready'),
+      itemCount: items.length,
+      photos: photos.filter((row) => row.itemId === 'item-ready').length,
+      productTilesWithPhoto: document.querySelectorAll(
+        '[data-photo-scope="product"] .field-photo-tile.has-photo'
+      ).length,
+      variantTilesWithPhoto: document.querySelectorAll(
+        '[data-photo-scope="variant"] .field-photo-tile.has-photo'
+      ).length,
+      productGridCount:
+        document.querySelector('[data-photo-scope="product"] .field-count')?.textContent ?? '',
+      variantGridCount:
+        document.querySelector('[data-photo-scope="variant"] .field-count')?.textContent ?? '',
+      legacyPanel: Boolean(document.querySelector('.field-add-variant-panel')),
+      legacyBar: Boolean(document.querySelector('.field-variant-bar')),
+      title: document.querySelector('.field-screen-head h2')?.textContent ?? '',
+      variantValue: document.querySelector('input[aria-label="Pilih varian produk"]')?.value ?? '',
+      steps: [
+        ...document.querySelectorAll(
+          '.field-variant-step strong, .field-variant-next__status strong'
+        ),
+      ].map((node) => node.textContent?.trim()),
+      autosaveText:
+        document.querySelector('.field-variant-next__status small')?.textContent?.trim() ?? '',
+      saveButton: (() => {
+        const button = [...document.querySelectorAll('.field-variant-next button')].find((node) =>
+          /Simpan varian|Tersimpan/.test(node.textContent ?? '')
+        )
+        return {
+          text: button?.textContent?.trim() ?? '',
+          disabled: Boolean(button?.disabled),
+        }
+      })(),
+      nextButton: (() => {
+        const button = [...document.querySelectorAll('.field-variant-next button')].find((node) =>
+          node.textContent?.includes('Tambah varian lain')
+        )
+        return { exists: Boolean(button), disabled: Boolean(button?.disabled) }
+      })(),
+      notice: document.querySelector('.field-banner--success')?.textContent ?? '',
+    }
+  })
+  check(
+    'Pilih varian pada barang tanpa varian memperbarui barang yang sama tanpa membuat item baru',
+    appliedVariant.hash.includes('/item/item-ready') &&
+      appliedVariant.itemCount === variantItemCountBefore &&
+      appliedVariant.item?.variantName === 'Merah' &&
+      appliedVariant.item?.variantCode === 'MERAH-1' &&
+      appliedVariant.legacyPanel === false &&
+      appliedVariant.legacyBar === false &&
+      appliedVariant.variantValue.includes('Merah') &&
+      appliedVariant.variantValue.includes('MERAH-1'),
+    JSON.stringify(appliedVariant)
+  )
+  check(
+    'Simpan varian tercatat: tombol Tersimpan + notifikasi + Tambah varian lain aktif',
+    JSON.stringify(appliedVariant.steps) ===
+      JSON.stringify(['Tambah / pilih varian', 'Ambil gambar varian', 'Simpan varian']) &&
+      appliedVariant.autosaveText === 'Varian tersimpan.' &&
+      appliedVariant.saveButton.text === 'Tersimpan' &&
+      appliedVariant.saveButton.disabled === true &&
+      appliedVariant.nextButton.exists &&
+      appliedVariant.nextButton.disabled === false &&
+      appliedVariant.notice.includes('Varian Merah (MERAH-1) tersimpan.'),
+    JSON.stringify(appliedVariant)
+  )
+  check(
+    'Foto produk yang sudah diambil tetap tersimpan saat memilih varian',
+    appliedVariant.photos === 2 &&
+      appliedVariant.productTilesWithPhoto >= 1 &&
+      appliedVariant.variantTilesWithPhoto === 0 &&
+      appliedVariant.productGridCount === '2 foto' &&
+      appliedVariant.variantGridCount === '0 foto',
+    `photos=${appliedVariant.photos} product=${appliedVariant.productGridCount} variant=${appliedVariant.variantGridCount}`
+  )
+  check(
+    'Judul item menampilkan produk dan varian',
+    appliedVariant.title.includes('Barang siap - Merah'),
+    appliedVariant.title
+  )
+
+  await page.getByRole('button', { name: 'Tambah varian lain', exact: true }).click()
   await page.waitForFunction(
     () => location.hash.includes('/item/') && !location.hash.includes('item-ready'),
     null,
     { timeout: 6000 }
   )
-  await page.waitForTimeout(500)
+  await page.waitForTimeout(700)
   const variantDuplicateId = await page.evaluate(
     () => location.hash.split('/item/')[1].split('/')[0]
   )
@@ -999,18 +1279,32 @@ async function main() {
       duplicate,
       sourcePhotoCount: photos.filter((row) => row.itemId === 'item-ready').length,
       duplicatePhotoCount: photos.filter((row) => row.itemId === newId).length,
-      title: document.querySelector('.field-screen-head h2')?.textContent ?? '',
+      hash: location.hash,
       itemCount: items.length,
+      variantOpen: Boolean(document.querySelector('details.field-variant-section')?.open),
+      variantGrid: Boolean(document.querySelector('[data-photo-scope="variant"]')),
+      steps: [...document.querySelectorAll('.field-variant-step strong')].map((node) =>
+        node.textContent?.trim()
+      ),
+      emptyNote: document.querySelector('.field-variant-empty-note')?.textContent ?? '',
+      title: document.querySelector('.field-screen-head h2')?.textContent ?? '',
     }
   }, variantDuplicateId)
   check(
-    'Duplikat varian membuat item baru dengan data umum, ukuran, dan harga tersalin',
+    'Tambah varian lain menyimpan otomatis lalu membuka barang varian baru siap pilih varian berikutnya',
     Boolean(
       duplicateSnapshot.duplicate &&
       variantDuplicateId !== 'item-ready' &&
+      duplicateSnapshot.hash.includes('/photos') &&
+      duplicateSnapshot.itemCount === variantItemCountBefore + 1 &&
+      duplicateSnapshot.variantOpen &&
+      duplicateSnapshot.variantGrid === false &&
+      JSON.stringify(duplicateSnapshot.steps) === JSON.stringify(['Tambah / pilih varian']) &&
+      duplicateSnapshot.emptyNote.includes('Belum ada varian dipilih') &&
+      duplicateSnapshot.title.trim() === 'Barang siap' &&
+      duplicateSnapshot.duplicate.variantName === null &&
+      duplicateSnapshot.duplicate.variantCode === null &&
       duplicateSnapshot.duplicate.name === 'Barang siap' &&
-      duplicateSnapshot.duplicate.variantName === 'Merah' &&
-      duplicateSnapshot.duplicate.variantCode === 'MERAH-1' &&
       duplicateSnapshot.duplicate.productId === duplicateSnapshot.source.productId &&
       duplicateSnapshot.duplicate.productRef === duplicateSnapshot.source.productRef &&
       duplicateSnapshot.duplicate.qty === duplicateSnapshot.source.qty &&
@@ -1026,25 +1320,96 @@ async function main() {
     JSON.stringify({
       hashId: variantDuplicateId,
       duplicate: duplicateSnapshot.duplicate,
+      snapshot: { ...duplicateSnapshot, source: undefined, duplicate: undefined },
     })
   )
   check(
-    'Duplikat varian berstatus draft dirty dan tidak menyalin foto',
+    'Varian saudara baru berstatus draft dirty dan tidak menyalin foto',
     Boolean(
       duplicateSnapshot.duplicate &&
       duplicateSnapshot.duplicate.version === 1 &&
       duplicateSnapshot.duplicate.dirty === true &&
       duplicateSnapshot.duplicate.syncState === 'pending' &&
       duplicateSnapshot.duplicate.syncError === null &&
+      duplicateSnapshot.source.variantName === 'Merah' &&
+      duplicateSnapshot.source.variantCode === 'MERAH-1' &&
       duplicateSnapshot.sourcePhotoCount === 2 &&
       duplicateSnapshot.duplicatePhotoCount === 0
     ),
     `photos ${duplicateSnapshot.sourcePhotoCount}/${duplicateSnapshot.duplicatePhotoCount}, sync=${duplicateSnapshot.duplicate?.syncState}`
   )
+
+  const newVariantPicker = page.getByRole('combobox', { name: 'Pilih varian produk' })
+  await newVariantPicker.click()
+  await page.waitForTimeout(150)
+  const existingVariantOptions = await page
+    .locator('.field-select__menu [role="option"]')
+    .allInnerTexts()
   check(
-    'Judul item menampilkan produk dan varian',
-    duplicateSnapshot.title.includes('Barang siap - Merah'),
-    duplicateSnapshot.title
+    'Varian yang sudah pernah dibuat muncul sebagai pilihan di barang varian berikutnya',
+    existingVariantOptions.some((label) => label.includes('Merah')),
+    existingVariantOptions.join(' | ')
+  )
+  await newVariantPicker.fill('Kuning')
+  await page.waitForTimeout(150)
+  await page
+    .locator('.field-select__menu [role="option"]')
+    .filter({ hasText: 'Buat varian baru' })
+    .click()
+  await page.waitForTimeout(150)
+  await page
+    .locator('.field-variant-section .field-form__field', { hasText: 'Kode varian' })
+    .locator('input')
+    .fill('KUNING-1')
+  await page.getByRole('button', { name: 'Simpan varian', exact: true }).click()
+  await page.waitForSelector('.field-variant-saved-dialog')
+  await page.locator('.field-variant-saved-dialog .field-alert-close').click()
+  await page.waitForSelector('.field-variant-saved-dialog', { state: 'detached' })
+  await page.waitForTimeout(200)
+  const configuredSibling = await page.evaluate(async (newId) => {
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open('purchase-field-v1')
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    const item = await new Promise((resolve, reject) => {
+      const request = db.transaction('items').objectStore('items').get(newId)
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(request.error)
+    })
+    db.close()
+    return {
+      variantName: item?.variantName ?? null,
+      variantCode: item?.variantCode ?? null,
+      title: document.querySelector('.field-screen-head h2')?.textContent ?? '',
+      steps: [
+        ...document.querySelectorAll(
+          '.field-variant-step strong, .field-variant-next__status strong'
+        ),
+      ].map((node) => node.textContent?.trim()),
+      autosaveText:
+        document.querySelector('.field-variant-next__status small')?.textContent?.trim() ?? '',
+      variantGrid: Boolean(document.querySelector('[data-photo-scope="variant"]')),
+      nextButton: (() => {
+        const button = [...document.querySelectorAll('.field-variant-next button')].find((node) =>
+          node.textContent?.includes('Tambah varian lain')
+        )
+        return { exists: Boolean(button), disabled: Boolean(button?.disabled) }
+      })(),
+    }
+  }, variantDuplicateId)
+  check(
+    'Varian berikutnya dipilih, disimpan, lalu siap tambah varian lain',
+    configuredSibling.variantName === 'Kuning' &&
+      configuredSibling.variantCode === 'KUNING-1' &&
+      configuredSibling.title.includes('Barang siap - Kuning') &&
+      JSON.stringify(configuredSibling.steps) ===
+        JSON.stringify(['Tambah / pilih varian', 'Ambil gambar varian', 'Simpan varian']) &&
+      configuredSibling.autosaveText === 'Varian tersimpan.' &&
+      configuredSibling.variantGrid &&
+      configuredSibling.nextButton.exists &&
+      configuredSibling.nextButton.disabled === false,
+    JSON.stringify(configuredSibling)
   )
 
   await context.setOffline(false)
@@ -1073,9 +1438,9 @@ async function main() {
   }, variantDuplicateId)
   check(
     'Reload tidak menghilangkan varian barang',
-    reloadedVariant.variantName === 'Merah' &&
-      reloadedVariant.variantCode === 'MERAH-1' &&
-      reloadedVariant.title.includes('Barang siap - Merah'),
+    reloadedVariant.variantName === 'Kuning' &&
+      reloadedVariant.variantCode === 'KUNING-1' &&
+      reloadedVariant.title.includes('Barang siap - Kuning'),
     JSON.stringify(reloadedVariant)
   )
 
@@ -1089,7 +1454,7 @@ async function main() {
     await page.waitForTimeout(200)
   }
   await page
-    .locator('.field-photo-tile')
+    .locator('[data-photo-scope="variant"] .field-photo-tile')
     .first()
     .getByRole('button', { name: /Ambil|Tambah/ })
     .click()
@@ -1121,13 +1486,27 @@ async function main() {
     db.close()
     return {
       duplicatePhotos: photos.filter((row) => row.itemId === newId).length,
-      duplicateIds: photos.filter((row) => row.itemId === newId).map((row) => row.id),
+      duplicateIds: photos
+        .filter((row) => row.itemId === newId && row.photoScope === 'variant')
+        .map((row) => row.id),
+      duplicateProductPhotos: photos.filter(
+        (row) => row.itemId === newId && (row.photoScope ?? 'product') === 'product'
+      ).length,
       sourcePhotos: photos.filter((row) => row.itemId === 'item-ready').length,
+      productGridCount:
+        document.querySelector('[data-photo-scope="product"] .field-count')?.textContent ?? '',
+      variantGridCount:
+        document.querySelector('[data-photo-scope="variant"] .field-count')?.textContent ?? '',
     }
   }, variantDuplicateId)
   check(
-    'Foto varian baru tersimpan terpisah dari foto item asal',
-    independentPhoto.duplicatePhotos === 1 && independentPhoto.sourcePhotos === 2,
+    'Foto varian baru tersimpan di grid Foto Varian terpisah dari foto produk',
+    independentPhoto.duplicatePhotos === 1 &&
+      independentPhoto.duplicateIds.length === 1 &&
+      independentPhoto.duplicateProductPhotos === 0 &&
+      independentPhoto.sourcePhotos === 2 &&
+      independentPhoto.productGridCount === '0 foto' &&
+      independentPhoto.variantGridCount === '1 foto',
     JSON.stringify(independentPhoto)
   )
 
@@ -1136,17 +1515,19 @@ async function main() {
   })
   await page.waitForSelector('.field-screen')
   await page.waitForTimeout(300)
-  await page.getByRole('button', { name: 'Tambah varian', exact: true }).click()
-  await page.waitForSelector('.field-add-variant-panel')
+  await openVariantSection(page)
+  const siblingPicker = page.getByRole('combobox', { name: 'Pilih varian produk' })
+  await siblingPicker.click()
+  await page.waitForTimeout(150)
   const siblingVariantOptions = await page
-    .locator('.field-add-variant-panel .field-variant-chip')
+    .locator('.field-select__menu [role="option"]')
     .allInnerTexts()
   check(
-    'Varian yang sudah dibuat muncul sebagai pilihan tambah varian',
-    siblingVariantOptions.some((label) => label.includes('Merah')),
+    'Varian yang sudah dibuat muncul sebagai pilihan varian saudara',
+    siblingVariantOptions.some((label) => label.includes('Kuning')),
     siblingVariantOptions.join(' | ')
   )
-  await page.locator('.field-add-variant-panel').getByRole('button', { name: 'Batal' }).click()
+  await page.keyboard.press('Escape')
 
   // Pencarian, pilih, dan tambah produk
   await page.evaluate(() => {
@@ -1163,7 +1544,7 @@ async function main() {
     .locator('.field-select__menu [role="option"]')
     .allInnerTexts()
   check(
-    'Pencarian produk menemukan produk/SKU terdaftar beserta variannya',
+    'Pencarian produk menampilkan produk bervarian beserta pilihan variannya',
     productOptionTexts.some((text) => text.includes('Produk Master')) &&
       productOptionTexts.some((text) => text.includes('Merah')),
     productOptionTexts.join(' | ')
@@ -1180,41 +1561,150 @@ async function main() {
   )
   await page.keyboard.press('Escape')
   await productSearch.click()
-  await productSearch.fill('Merah')
+  await productSearch.fill('Produk Master')
+  await page.waitForTimeout(150)
+  await page
+    .locator('.field-select__menu [role="option"]')
+    .filter({ hasText: 'Produk Master' })
+    .first()
+    .click()
+  await page.waitForTimeout(250)
+  const productSectionVariantControls = await page.evaluate(() => {
+    const section = [...document.querySelectorAll('.field-form__section')].find(
+      (node) => node.querySelector('.field-form__section-head h3')?.textContent?.trim() === 'Produk'
+    )
+    return {
+      variantPicker: Boolean(section?.querySelector('[aria-label="Pilih varian produk"]')),
+      variantBar: Boolean(section?.querySelector('.field-variant-bar')),
+      variantPanel: Boolean(section?.querySelector('.field-add-variant-panel')),
+    }
+  })
+  check(
+    'Menu Produk tidak lagi menampilkan fitur varian',
+    !productSectionVariantControls.variantPicker &&
+      !productSectionVariantControls.variantBar &&
+      !productSectionVariantControls.variantPanel,
+    JSON.stringify(productSectionVariantControls)
+  )
+  await openVariantSection(page)
+  const variantFieldLayout = await page.evaluate(() => {
+    const fields = [...document.querySelectorAll('.field-variant-fields .field-form__field')]
+    const rects = fields.map((field) => field.getBoundingClientRect())
+    const codeInput = fields[1]?.querySelector('input')
+    return {
+      count: fields.length,
+      sameRow: rects.length === 2 && Math.abs(rects[0].top - rects[1].top) <= 1,
+      codePlaceholder: codeInput?.getAttribute('placeholder') ?? '',
+      codeDisabled: Boolean(codeInput?.disabled),
+    }
+  })
+  check(
+    'Pemilih varian dan contoh kode varian berada sejajar dalam satu baris',
+    variantFieldLayout.count === 2 &&
+      variantFieldLayout.sameRow &&
+      variantFieldLayout.codePlaceholder === 'Contoh: MERAH-1' &&
+      variantFieldLayout.codeDisabled === true,
+    JSON.stringify(variantFieldLayout)
+  )
+  const beforeVariantPick = await page.evaluate(() => ({
+    variantGrid: Boolean(
+      document.querySelector('.field-variant-photos [data-photo-scope="variant"]')
+    ),
+    note: document.querySelector('.field-variant-empty-note')?.textContent ?? '',
+    steps: [...document.querySelectorAll('.field-variant-step strong')].map((node) =>
+      node.textContent?.trim()
+    ),
+  }))
+  check(
+    'Grid Foto Varian baru muncul setelah varian dipilih (langkah 1 → 2)',
+    beforeVariantPick.variantGrid === false &&
+      beforeVariantPick.note.includes('Belum ada varian dipilih') &&
+      JSON.stringify(beforeVariantPick.steps) === JSON.stringify(['Tambah / pilih varian']),
+    JSON.stringify(beforeVariantPick)
+  )
+  const variantSummary = await page
+    .locator('details.field-variant-section summary')
+    .innerText()
+    .then((text) => text.replace(/\s+/g, ' ').trim())
+  check(
+    'Ringkasan Varian tertutup menampilkan produk/varian aktif',
+    variantSummary.includes('Varian') && variantSummary.includes('Tanpa varian'),
+    variantSummary
+  )
+  const productVariantPicker = page.getByRole('combobox', { name: 'Pilih varian produk' })
+  check(
+    'Fitur varian tersedia terpisah di bagian Varian',
+    (await productVariantPicker.count()) === 1,
+    `variantPickers=${await productVariantPicker.count()}`
+  )
+  await productVariantPicker.click()
+  await productVariantPicker.fill('Merah')
   await page.waitForTimeout(150)
   await page
     .locator('.field-select__menu [role="option"]')
     .filter({ hasText: 'Merah' })
     .first()
     .click()
+  await page.waitForTimeout(300)
+  await page.getByRole('button', { name: 'Simpan varian', exact: true }).click()
+  await page.waitForSelector('.field-variant-saved-dialog')
+  await page.keyboard.press('Escape')
+  await page.waitForSelector('.field-variant-saved-dialog', { state: 'detached' })
   await page.waitForTimeout(200)
   const pickedVariant = await page.evaluate(() => ({
     productValue: document.querySelector('input[aria-label="Cari produk"]')?.value ?? '',
-    variantBar: (document.querySelector('.field-variant-bar')?.textContent ?? '')
-      .replace(/\s+/g, ' ')
-      .trim(),
-    addVariantButton: [...document.querySelectorAll('.field-variant-bar button')].some((node) =>
-      node.textContent?.includes('Tambah varian')
+    variantValue: document.querySelector('input[aria-label="Pilih varian produk"]')?.value ?? '',
+    variantLabel:
+      document
+        .querySelector('.field-variant-section .field-form__label')
+        ?.textContent?.replace(/\s+/g, ' ')
+        .trim() ?? '',
+    variantSectionHasProductPicker: Boolean(
+      document.querySelector(
+        '.field-variant-section input[aria-label="Cari produk"], .field-variant-section input[aria-label="Tambah produk"]'
+      )
     ),
+    nextButton: [...document.querySelectorAll('.field-variant-next button')].some(
+      (node) => node.textContent?.includes('Tambah varian lain') && !node.disabled
+    ),
+    steps: [
+      ...document.querySelectorAll(
+        '.field-variant-step strong, .field-variant-next__status strong'
+      ),
+    ].map((node) => node.textContent?.trim()),
+    autosaveText:
+      document.querySelector('.field-variant-next__status small')?.textContent?.trim() ?? '',
+    productGridCount:
+      document.querySelector('[data-photo-scope="product"] .field-count')?.textContent ?? '',
+    variantGridCount:
+      document.querySelector('[data-photo-scope="variant"] .field-count')?.textContent ?? '',
+    productTiles: document.querySelectorAll('[data-photo-scope="product"] .field-photo-tile')
+      .length,
+    variantTiles: document.querySelectorAll('[data-photo-scope="variant"] .field-photo-tile')
+      .length,
   }))
   check(
-    'Varian produk dipilih langsung dari list produk tanpa pemilih varian terpisah',
-    pickedVariant.productValue.includes('Merah') &&
-      pickedVariant.variantBar.includes('Varian barang ini') &&
-      pickedVariant.variantBar.includes('Merah') &&
-      pickedVariant.addVariantButton,
+    'Varian memakai produk yang dipilih di atas tanpa memilih produk lagi',
+    pickedVariant.productValue.includes('Produk Master') &&
+      pickedVariant.variantLabel.includes('Produk Master') &&
+      pickedVariant.variantSectionHasProductPicker === false &&
+      pickedVariant.variantValue.includes('Merah') &&
+      pickedVariant.nextButton,
     JSON.stringify(pickedVariant)
   )
-  const separateVariantPicker = await page
-    .getByRole('combobox', { name: 'Pilih varian produk' })
-    .count()
   check(
-    'Produk terdaftar tidak menampilkan field varian terpisah',
-    separateVariantPicker === 0,
-    `variantPickers=${separateVariantPicker}`
+    'Setelah pilih varian: langkah ambil gambar, Simpan varian, lalu bisa tambah varian lain',
+    JSON.stringify(pickedVariant.steps) ===
+      JSON.stringify(['Tambah / pilih varian', 'Ambil gambar varian', 'Simpan varian']) &&
+      pickedVariant.autosaveText === 'Varian tersimpan.' &&
+      pickedVariant.productGridCount === '2 foto' &&
+      pickedVariant.variantGridCount === '0 foto' &&
+      pickedVariant.productTiles === 4 &&
+      pickedVariant.variantTiles === 4,
+    JSON.stringify(pickedVariant)
   )
   await productSearch.click()
-  await productSearch.fill('Merah')
+  await productSearch.fill('Produk Master')
   await page.waitForTimeout(150)
   const listImageCount = await page.locator('.field-select__menu .field-select__thumb').count()
   await page.locator('.field-select__menu .field-select__thumb-btn').first().click()
@@ -1427,16 +1917,7 @@ async function main() {
       const head = rect('.camera-modal__head')
       const controls = rect('.camera-controls')
       const video = document.querySelector('.camera-preview__video')
-      if (
-        !preview ||
-        !stage ||
-        !guide ||
-        !object ||
-        !hint ||
-        !shutter ||
-        !head ||
-        !controls
-      ) {
+      if (!preview || !stage || !guide || !object || !hint || !shutter || !head || !controls) {
         return { ok: false, reason: 'missing' }
       }
       const eps = 1.5
@@ -1568,16 +2049,16 @@ async function main() {
     history: document.querySelector('.field-photo-history summary')?.textContent?.trim() ?? '',
   }))
   check(
-    'Bagian foto dokumentasi sudah dihapus dan judul bagian cukup Foto',
+    'Bagian foto dokumentasi sudah dihapus dan judul bagian menjadi Foto Produk',
     !docsRemoved.section &&
       docsRemoved.docsGrid === 0 &&
       !docsRemoved.docsButton &&
       !docsRemoved.docsText &&
-      docsRemoved.heading === 'Foto',
+      docsRemoved.heading === 'Foto Produk',
     JSON.stringify(docsRemoved)
   )
 
-  await page.getByRole('button', { name: 'Simpan barang' }).click()
+  await page.getByRole('button', { name: 'Selesai', exact: true }).click()
   await page.waitForFunction(() => location.hash === '#/visit/visit-1', null, {
     timeout: 6000,
   })
@@ -1844,19 +2325,6 @@ async function main() {
     'Header layar tidak lagi menampilkan label ganda PEMBELIAN OFFLINE',
     backButton?.eyebrow === false,
     JSON.stringify(backButton)
-  )
-  await page.getByRole('button', { name: 'Tambah varian', exact: true }).click()
-  await page.waitForSelector('.field-add-variant-panel')
-  const panelBack = await page.evaluate(() => window.__purchaseHandleBack?.() ?? null)
-  await page.waitForTimeout(250)
-  const panelClosed = await page.evaluate(() => ({
-    panel: Boolean(document.querySelector('.field-add-variant-panel')),
-    hash: window.location.hash,
-  }))
-  check(
-    'Back Android menutup panel tambah varian tanpa keluar dari item',
-    panelBack === true && !panelClosed.panel && panelClosed.hash.includes('/item/item-ready'),
-    `handled=${panelBack} panel=${panelClosed.panel} hash=${panelClosed.hash}`
   )
   const itemBeforeBack = (await idbReadAll(page, 'items')).find((row) => row.id === 'item-ready')
   const itemBack = await page.evaluate(() => window.__purchaseHandleBack?.() ?? null)
@@ -2202,8 +2670,9 @@ async function main() {
     .locator('.field-form__field', { hasText: 'Harga satuan' })
     .locator('input')
     .fill('1000')
-  await page.getByRole('button', { name: 'Simpan & tambah barang' }).click()
-  await page.waitForTimeout(350)
+  await page.getByRole('button', { name: 'Selesai & tambah barang' }).click()
+  await page.waitForSelector('.field-alert-dialog')
+  const qtyValidationModal = await page.locator('.field-alert-dialog').innerText()
   const qtyFieldError = await page
     .locator('.field-form__field', { hasText: 'Jumlah barang' })
     .locator('.field-form__error')
@@ -2211,11 +2680,19 @@ async function main() {
     .catch(() => '')
   const itemCountAfterInvalid = (await idbReadAll(page, 'items')).length
   check(
-    'Validasi qty menampilkan pesan spesifik per field',
-    qtyFieldError.includes('Qty harus bilangan bulat minimal 1.') &&
+    'Validasi qty menampilkan modal dan pesan spesifik per field',
+    qtyValidationModal.includes('Perlu dilengkapi') &&
+      qtyValidationModal.includes('Qty harus bilangan bulat minimal 1.') &&
+      qtyFieldError.includes('Qty harus bilangan bulat minimal 1.') &&
       itemCountAfterInvalid === itemCountBeforeInvalid,
-    JSON.stringify({ error: qtyFieldError, count: itemCountAfterInvalid })
+    JSON.stringify({
+      modal: qtyValidationModal.replace(/\n/g, ' | ').slice(0, 180),
+      error: qtyFieldError,
+      count: itemCountAfterInvalid,
+    })
   )
+  await page.locator('.field-alert-dialog .field-alert-close').click()
+  await page.waitForSelector('.field-alert-dialog', { state: 'detached' })
 
   await page.evaluate(() => {
     window.location.hash = '#/visit/visit-1/edit'
@@ -2404,7 +2881,8 @@ async function main() {
       backupJson.summary.photos === backupBefore.photos.length &&
       backupJson.data.photos.some(
         (photo) => typeof photo.blobBase64 === 'string' && photo.blobBase64.length > 0
-      ),
+      ) &&
+      backupJson.data.photos.some((photo) => photo.photoScope === 'variant'),
     JSON.stringify({
       file: backupDownload.suggestedFilename(),
       visits: backupJson.summary.visits,
@@ -2424,18 +2902,17 @@ async function main() {
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify({ format: 'bukan-backup', version: 1 })),
   })
-  await page.waitForTimeout(350)
-  const corruptBackupBanner = await page
-    .locator('.field-banner--error')
-    .innerText()
-    .catch(() => '')
+  await page.waitForSelector('.field-alert-dialog')
+  const corruptBackupModal = await page.locator('.field-alert-dialog').innerText()
   const afterCorruptImport = await idbReadAll(page, 'visits')
   check(
-    'Import menolak file bukan backup tanpa mengubah data',
-    corruptBackupBanner.includes('bukan backup') &&
+    'Import menolak file bukan backup dengan modal tanpa mengubah data',
+    corruptBackupModal.includes('bukan backup') &&
       afterCorruptImport.length === backupBefore.visits.length,
-    corruptBackupBanner.replace(/\n/g, ' | ').slice(0, 200)
+    corruptBackupModal.replace(/\n/g, ' | ').slice(0, 200)
   )
+  await page.locator('.field-alert-dialog .field-alert-close').click()
+  await page.waitForSelector('.field-alert-dialog', { state: 'detached' })
 
   await cleanupVisit(page, 'visit-ready')
   await cleanupVisit(page, 'visit-extra')
@@ -2505,7 +2982,8 @@ async function main() {
       restoredMeasurements.length === backupBefore.measurements.length &&
       restoredVisits.some((visit) => visit.id === 'visit-ready') &&
       !restoredVisits.some((visit) => visit.id === 'visit-extra') &&
-      restoredPhotos.some((photo) => photo.blob?.__blob === true && photo.blob.size > 0),
+      restoredPhotos.some((photo) => photo.blob?.__blob === true && photo.blob.size > 0) &&
+      restoredPhotos.some((photo) => photo.photoScope === 'variant'),
     JSON.stringify({
       visits: restoredVisits.length,
       items: restoredItems.length,
@@ -2692,14 +3170,22 @@ async function main() {
   const visitSyncRequestsAfterFail = syncRequests.filter((request) =>
     request.url.endsWith('/visits/visit-sync')
   )
+  await page.waitForSelector('.field-alert-dialog')
+  const syncFailureModal = await page.locator('.field-alert-dialog').innerText()
   check(
-    'Transaksi gagal sementara menampilkan Gagal, percobaan, dan jadwal retry',
+    'Transaksi gagal sementara menampilkan Gagal, percobaan, jadwal retry, dan modal peringatan',
     failedSyncRowText.includes('Gagal') &&
       failedSyncRowText.includes('Percobaan ke-2') &&
       failedSyncRowText.includes('otomatis dicoba lagi') &&
-      visitSyncRequestsAfterFail.length === 1,
-    failedSyncRowText.replace(/\n/g, ' | ').slice(0, 220)
+      visitSyncRequestsAfterFail.length === 1 &&
+      syncFailureModal.includes('1 gagal'),
+    JSON.stringify({
+      row: failedSyncRowText.replace(/\n/g, ' | ').slice(0, 180),
+      modal: syncFailureModal.replace(/\n/g, ' | ').slice(0, 160),
+    })
   )
+  await page.locator('.field-alert-dialog .field-alert-close').click()
+  await page.waitForSelector('.field-alert-dialog', { state: 'detached' })
 
   syncMode = 'hold'
   await syncQueueRow.getByRole('button', { name: 'Coba lagi' }).click()
@@ -2875,7 +3361,7 @@ async function main() {
     .locator('.field-form__field', { hasText: 'Harga satuan' })
     .locator('input')
     .fill('12000')
-  await page.getByRole('button', { name: 'Simpan barang' }).click()
+  await page.getByRole('button', { name: 'Selesai', exact: true }).click()
   await waitUntil(
     () =>
       syncRequests
@@ -2895,22 +3381,154 @@ async function main() {
     'Mode online utama: simpan pembelian & barang langsung dikirim ke server',
     Boolean(
       onlineSavedVisit &&
-        onlineSavedVisit.syncState === 'synced' &&
-        onlineSavedVisit.dirty === false &&
-        onlineSavedItem &&
-        onlineSavedItem.syncState === 'synced' &&
-        onlineSavedItem.dirty === false &&
-        syncRequests
-          .slice(requestsBeforeOnlineSave)
-          .some((request) => request.method === 'PUT' && /\/visits\//.test(request.url)) &&
-        syncRequests
-          .slice(requestsBeforeOnlineSave)
-          .some((request) => request.method === 'PUT' && /\/items\//.test(request.url))
+      onlineSavedVisit.syncState === 'synced' &&
+      onlineSavedVisit.dirty === false &&
+      onlineSavedItem &&
+      onlineSavedItem.syncState === 'synced' &&
+      onlineSavedItem.dirty === false &&
+      syncRequests
+        .slice(requestsBeforeOnlineSave)
+        .some((request) => request.method === 'PUT' && /\/visits\//.test(request.url)) &&
+      syncRequests
+        .slice(requestsBeforeOnlineSave)
+        .some((request) => request.method === 'PUT' && /\/items\//.test(request.url))
     ),
     JSON.stringify({
       visit: [onlineSavedVisit?.syncState, onlineSavedVisit?.dirty],
       item: [onlineSavedItem?.syncState, onlineSavedItem?.dirty],
       requests: syncRequests.slice(requestsBeforeOnlineSave).length,
+    })
+  )
+
+  // ===== Tahap 5c: Barang belum lengkap dan pembersihan status konflik lama =====
+  const conflictVisitId = 'visit-conflict-fix'
+  const conflictValidItemId = 'item-conflict-valid'
+  const conflictBlankItemId = 'item-conflict-blank'
+  await cleanupVisit(page, conflictVisitId)
+  await idbApply(page, [
+    {
+      type: 'put',
+      store: 'visits',
+      value: testVisit({
+        id: conflictVisitId,
+        name: 'Pembelian konflik uji',
+        supplierId: null,
+        supplierName: 'Supplier Konflik Unik',
+        supplierInvoiceNumber: 'INV-CONFLICT-UNIK',
+        invoiceDate: '2026-12-29',
+        submitStatus: 'conflict',
+        submitMessage: 'Penyelesaian pembelian ditahan karena data belum lengkap.',
+        submitBlockers: [
+          {
+            type: 'product',
+            itemId: conflictBlankItemId,
+            message: 'Pilih produk terdaftar atau kandidat produk baru.',
+          },
+        ],
+        syncState: 'synced',
+        dirty: false,
+      }),
+    },
+    {
+      type: 'put',
+      store: 'items',
+      value: testItem(conflictVisitId, {
+        id: conflictValidItemId,
+        name: 'Barang valid konflik unik',
+        productRef: crypto.randomUUID(),
+      }),
+    },
+    {
+      type: 'put',
+      store: 'items',
+      value: testItem(conflictVisitId, {
+        id: conflictBlankItemId,
+        name: 'Barang baru',
+        productId: null,
+        productRef: null,
+        pricePerUnit: 0,
+      }),
+    },
+  ])
+  await page.evaluate((visitId) => {
+    window.location.hash = `#/visit/${visitId}`
+  }, conflictVisitId)
+  await page.waitForSelector('.field-issue-card')
+  await page.waitForTimeout(600)
+  const conflictSnapshot = await page.evaluate(() => ({
+    summaryState:
+      document.querySelector('.field-summary-card .field-state')?.textContent?.trim() ?? '',
+    issueCard: document.querySelector('.field-issue-card')?.textContent ?? '',
+    itemCards: [...document.querySelectorAll('.field-item-card')].map(
+      (card) => card.textContent ?? ''
+    ),
+    submitCard: document.querySelector('.field-submit-card')?.textContent ?? '',
+  }))
+  check(
+    'Barang placeholder yang belum lengkap ditandai di kartu barang dan daftar perbaikan',
+    conflictSnapshot.summaryState === 'Perlu dilengkapi' &&
+      conflictSnapshot.issueCard.includes('Barang baru belum lengkap: produk') &&
+      conflictSnapshot.itemCards.some((text) => text.includes('Belum lengkap')) &&
+      conflictSnapshot.submitCard.includes('Pembelian perlu diperbaiki'),
+    JSON.stringify({
+      state: conflictSnapshot.summaryState,
+      issue: conflictSnapshot.issueCard.replace(/\n/g, ' | ').slice(0, 160),
+      cards: conflictSnapshot.itemCards.map((text) => text.replace(/\n/g, ' | ').slice(0, 80)),
+    })
+  )
+
+  await page.locator('.field-submit-card .field-button').click()
+  await page.waitForSelector('.field-alert-dialog')
+  const conflictSubmitModal = await page.locator('.field-alert-dialog').innerText()
+  check(
+    'Selesaikan dengan barang belum lengkap menampilkan modal rincian yang sesuai',
+    conflictSubmitModal.includes('Terjadi kesalahan') &&
+      conflictSubmitModal.includes('Pembelian belum bisa diselesaikan') &&
+      conflictSubmitModal.includes('Barang baru belum lengkap: produk'),
+    conflictSubmitModal.replace(/\n/g, ' | ').slice(0, 220)
+  )
+  await page.locator('.field-alert-dialog .field-alert-close').click()
+  await page.waitForSelector('.field-alert-dialog', { state: 'detached' })
+
+  await page.evaluate(
+    ({ visitId, itemId }) => {
+      window.location.hash = `#/visit/${visitId}/item/${itemId}`
+    },
+    { visitId: conflictVisitId, itemId: conflictBlankItemId }
+  )
+  await page.waitForSelector('.field-screen')
+  await page.getByRole('button', { name: 'Hapus barang', exact: true }).click()
+  await page.waitForSelector('.field-confirm-dialog')
+  await page
+    .locator('.field-confirm-dialog')
+    .getByRole('button', { name: 'Hapus barang', exact: true })
+    .click()
+  await page.waitForFunction(
+    (visitId) => location.hash === `#/visit/${visitId}`,
+    conflictVisitId,
+    { timeout: 6000 }
+  )
+  await page.waitForTimeout(700)
+  const fixedConflict = await page.evaluate(() => ({
+    summaryState:
+      document.querySelector('.field-summary-card .field-state')?.textContent?.trim() ?? '',
+    itemCards: [...document.querySelectorAll('.field-item-card')].map(
+      (card) => card.textContent ?? ''
+    ),
+    submitCard: document.querySelector('.field-submit-card')?.textContent ?? '',
+    issueCard: Boolean(document.querySelector('.field-issue-card')),
+  }))
+  check(
+    'Setelah barang bermasalah dihapus, status lama hilang dan pembelian siap dikirim',
+    fixedConflict.summaryState === 'Siap dikirim' &&
+      fixedConflict.itemCards.every((text) => !text.includes('Belum lengkap')) &&
+      fixedConflict.submitCard.includes('Selesaikan pembelian?') &&
+      !fixedConflict.submitCard.includes('Pembelian perlu diperbaiki') &&
+      fixedConflict.issueCard === false,
+    JSON.stringify({
+      state: fixedConflict.summaryState,
+      submit: fixedConflict.submitCard.replace(/\n/g, ' | ').slice(0, 140),
+      issueCard: fixedConflict.issueCard,
     })
   )
 
