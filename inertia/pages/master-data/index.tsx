@@ -60,6 +60,34 @@ function ProductImage({ path, label }: { path: unknown; label: string }) {
   )
 }
 
+function ProductThumbs({ front, side }: { front: unknown; side: unknown }) {
+  const frontPath = typeof front === 'string' && front ? front : null
+  const sidePath = typeof side === 'string' && side ? side : null
+
+  if (!frontPath && !sidePath) {
+    return (
+      <div className="product-thumbs">
+        <ProductImage path={null} label="produk" />
+      </div>
+    )
+  }
+
+  return (
+    <div className="product-thumbs">
+      <ProductImage
+        key={frontPath ? `front:${frontPath}` : 'front:empty'}
+        path={frontPath}
+        label="depan"
+      />
+      <ProductImage
+        key={sidePath ? `side:${sidePath}` : 'side:empty'}
+        path={sidePath}
+        label="samping"
+      />
+    </div>
+  )
+}
+
 function PhotoStatus({ complete }: { complete: boolean }) {
   return (
     <span className={`photo-status${complete ? ' photo-status--complete' : ''}`}>
@@ -205,13 +233,7 @@ export default function MasterDataPage() {
       width: 260,
       render: (_, row) => (
         <div className="product-cell">
-          <div className="product-thumbs">
-            <ProductImage
-              key={`${row.front_image_path ?? ''}|${row.side_image_path ?? ''}`}
-              path={row.front_image_path || row.side_image_path}
-              label="produk"
-            />
-          </div>
+          <ProductThumbs front={row.front_image_path} side={row.side_image_path} />
           <div className="product-cell__text">
             <span className="product-cell__name">{String(row.name ?? '-')}</span>
             <span className="product-cell__meta">{String(row.code ?? '-')}</span>
@@ -362,13 +384,7 @@ export default function MasterDataPage() {
                   <span className="data-card__title">{String(row.name ?? '-')}</span>
                   <span className="data-card__subtitle">{String(row.code ?? '-')}</span>
                 </div>
-                <div className="product-thumbs">
-                  <ProductImage
-                    key={`${row.front_image_path ?? ''}|${row.side_image_path ?? ''}`}
-                    path={row.front_image_path || row.side_image_path}
-                    label="produk"
-                  />
-                </div>
+                <ProductThumbs front={row.front_image_path} side={row.side_image_path} />
               </div>
               <div className="data-card__body">
                 <div className="data-card__row">
