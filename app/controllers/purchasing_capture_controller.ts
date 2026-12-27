@@ -82,10 +82,30 @@ export default class PurchasingCaptureController {
           'shape',
           'updated_at',
           db.raw(
-            `(select 'uploads/products/' || regexp_replace(path, '^.*/', '')
-              from images
-              where owner_type = 'product' and owner_id = products.id and role = 'front'
-              limit 1) as front_image_path`
+            `coalesce(
+              (select 'uploads/products/' || regexp_replace(path, '^.*/', '')
+                from images
+                where owner_type = 'product' and owner_id = products.id and role = 'front'
+                limit 1),
+              (select '/api/purchasing/capture/photos/' || cp.id
+                from purchasing_capture_photos cp
+                join purchasing_capture_items ci on ci.id = cp.item_id
+                where ci.product_id = products.id
+                  and cp.side in ('front', 'back', 'left', 'right', 'top', 'bottom')
+                order by
+                  case cp.side
+                    when 'front' then 0
+                    when 'top' then 1
+                    when 'left' then 2
+                    when 'right' then 3
+                    when 'back' then 4
+                    when 'bottom' then 5
+                    else 6
+                  end,
+                  cp.updated_at desc,
+                  cp.id desc
+                limit 1)
+            ) as front_image_path`
           )
         )
         .orderBy('name', 'asc')

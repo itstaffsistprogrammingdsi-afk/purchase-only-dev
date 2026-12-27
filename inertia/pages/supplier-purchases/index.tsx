@@ -181,8 +181,8 @@ type VariantFormValues = {
 }
 
 const statusOptions = [
-  { value: 'draft', label: 'Draft' },
-  { value: 'finalized', label: 'Final' },
+  { value: 'draft', label: 'Belum selesai' },
+  { value: 'finalized', label: 'Selesai' },
   { value: 'cancelled', label: 'Dibatalkan' },
 ]
 
@@ -517,7 +517,7 @@ export default function SupplierPurchasesPage() {
         targetDivisionId: values.targetDivisionId ?? defaultDivision?.id,
       }),
     onSuccess: async () => {
-      message.success('Item ditambahkan')
+      message.success('Barang ditambahkan')
       itemForm.resetFields()
       await refresh()
     },
@@ -528,7 +528,7 @@ export default function SupplierPurchasesPage() {
     mutationFn: (itemId: string) =>
       apiSend('DELETE', `/api/supplier-purchases/${selectedId}/items/${itemId}`),
     onSuccess: async () => {
-      message.success('Item dihapus')
+      message.success('Barang dihapus')
       await refresh()
     },
     onError: (error: Error) => message.error(error.message),
@@ -539,7 +539,7 @@ export default function SupplierPurchasesPage() {
       apiSend('POST', `/api/supplier-purchases/${selectedId}/${path}`, {}),
     onSuccess: async (_data, variables) => {
       message.success(
-        variables.path === 'finalize' ? 'Pembelian difinalisasi' : 'Pembelian dibatalkan'
+        variables.path === 'finalize' ? 'Pembelian diselesaikan' : 'Pembelian dibatalkan'
       )
       await refresh()
     },
@@ -567,7 +567,14 @@ export default function SupplierPurchasesPage() {
       title: 'Nomor',
       dataIndex: 'internalNumber',
       key: 'internalNumber',
-      render: (value: string) => <span style={{ fontWeight: 500 }}>{value}</span>,
+      render: (value: string, row) => (
+        <div className="product-cell__text">
+          <span style={{ fontWeight: 500 }}>{value}</span>
+          {row.supplierInvoiceNumber && (
+            <span className="product-cell__meta">Invoice {row.supplierInvoiceNumber}</span>
+          )}
+        </div>
+      ),
     },
     {
       title: 'Batch',
@@ -646,14 +653,14 @@ export default function SupplierPurchasesPage() {
             <span className="product-cell__name">{row.product?.name ?? '-'}</span>
             {variant && <span className="product-cell__meta">Varian: {variant}</span>}
             {requestNumber && (
-              <span className="product-cell__meta">Purchase request: {requestNumber}</span>
+              <span className="product-cell__meta">Permintaan pembelian: {requestNumber}</span>
             )}
           </div>
         )
       },
     },
     {
-      title: 'Qty',
+      title: 'Jumlah',
       dataIndex: 'qty',
       key: 'qty',
       align: 'right',
@@ -711,7 +718,7 @@ export default function SupplierPurchasesPage() {
       },
     },
     {
-      title: 'Qty',
+      title: 'Jumlah',
       dataIndex: 'qty',
       key: 'qty',
       align: 'right',
@@ -774,29 +781,21 @@ export default function SupplierPurchasesPage() {
       <div className="field-purchase-panel__head">
         <div>
           <span className="field-purchase-eyebrow">
-            <Smartphone size={15} /> Mode offline
+            <Smartphone size={15} /> Tanpa internet
           </span>
-          <h2>Pembelian tanpa jaringan</h2>
+          <h2>Pembelian di lokasi</h2>
           <p>
-            Buat pembelian, supplier, item, dan foto barang di perangkat. Draft tetap tersimpan saat
-            aplikasi ditutup dan bisa dilanjutkan nanti.
+            Buat pembelian, supplier, barang, dan foto langsung di perangkat. Data tetap aman saat
+            aplikasi ditutup dan dikirim otomatis saat online.
           </p>
-        </div>
-        <div className="field-purchase-actions">
-          {draftCount > 0 && (
-            <Button type="primary" icon={<Plus size={16} />} onClick={() => openField('/new')}>
-              Buat baru
-            </Button>
-          )}
-          <Button onClick={() => openField('/')}>Buka mode offline</Button>
         </div>
       </div>
 
       {fieldDrafts.isLoading ? (
-        <div className="field-purchase-empty">Memuat draft offline…</div>
+        <div className="field-purchase-empty">Memuat pembelian offline…</div>
       ) : fieldDrafts.error ? (
         <div className="field-purchase-empty field-purchase-empty--error">
-          <span>Draft lokal tidak dapat dibaca di browser ini.</span>
+          <span>Data offline tidak dapat dibaca di browser ini.</span>
           <Button size="small" onClick={() => fieldDrafts.refetch()}>
             Coba lagi
           </Button>
@@ -804,11 +803,8 @@ export default function SupplierPurchasesPage() {
       ) : draftCount === 0 ? (
         <div className="field-purchase-empty">
           <Smartphone size={28} />
-          <strong>Belum ada draft offline</strong>
-          <span>Mulai kunjungan pertama; tidak perlu koneksi setelah master tersimpan.</span>
-          <Button type="primary" icon={<Plus size={16} />} onClick={() => openField('/new')}>
-            Buat pembelian offline
-          </Button>
+          <strong>Belum ada pembelian offline</strong>
+          <span>Mulai pembelian pertama lewat tombol di atas; tidak perlu internet.</span>
         </div>
       ) : (
         <div className="field-draft-list">
@@ -820,10 +816,10 @@ export default function SupplierPurchasesPage() {
               onClick={() => openField(`/visit/${draft.id}`)}
             >
               <span className="field-draft-row__main">
-                <strong>{draft.name || 'Kunjungan tanpa nama'}</strong>
+                <strong>{draft.name || 'Pembelian tanpa nama'}</strong>
                 <span>{draft.supplierName ?? 'Supplier baru'}</span>
                 <span>
-                  {draft.itemCount} item · {draft.photoCount} foto ·{' '}
+                  {draft.itemCount} barang · {draft.photoCount} foto ·{' '}
                   {formatDateTime(new Date(draft.updatedAt).toISOString())}
                 </span>
               </span>
@@ -843,22 +839,22 @@ export default function SupplierPurchasesPage() {
                   }`}
                 >
                   {draft.submitStatus === 'finalized'
-                    ? 'Final'
+                    ? 'Selesai'
                     : draft.submitStatus === 'pending_review'
-                      ? 'Review'
+                      ? 'Menunggu persetujuan'
                       : draft.submitStatus === 'conflict' || draft.submitStatus === 'failed'
-                        ? 'Perlu perbaikan'
+                        ? 'Perlu diperbaiki'
                         : draft.syncState === 'synced'
-                          ? 'Tersinkron'
+                          ? 'Terkirim'
                           : draft.syncState === 'conflict'
-                            ? 'Konflik'
+                            ? 'Perlu dicek'
                             : draft.syncState === 'failed'
                               ? 'Gagal'
                               : draft.syncState === 'syncing'
                                 ? 'Mengirim'
                                 : draft.status === 'ready'
-                                  ? 'Siap sync'
-                                  : 'Draft'}
+                                  ? 'Siap dikirim'
+                                  : 'Belum selesai'}
                 </span>
                 <ArrowRight size={16} />
               </span>
@@ -868,8 +864,8 @@ export default function SupplierPurchasesPage() {
       )}
 
       <p className="field-purchase-note">
-        Draft offline tersimpan di browser perangkat ini. Setelah disinkronkan, pembelian masuk ke
-        tab Online dan mengikuti alur finalisasi yang sama.
+        Pembelian offline tersimpan di perangkat ini dan dikirim otomatis saat online. Setelah
+        terkirim, data masuk ke tab Online dan mengikuti alur penyelesaian yang sama.
       </p>
     </section>
   )
@@ -877,7 +873,7 @@ export default function SupplierPurchasesPage() {
   return (
     <Page
       title="Pembelian"
-      description="Kelola pembelian online, atau lanjutkan draft offline yang tersimpan di perangkat ini."
+      description="Kelola pembelian online, atau lanjutkan pembelian offline yang tersimpan di perangkat ini."
       actions={
         mode === 'lapangan' ? (
           <Button type="primary" icon={<Plus size={16} />} onClick={() => openField('/new')}>
@@ -979,11 +975,11 @@ export default function SupplierPurchasesPage() {
       )}
 
       <Modal
-        title="Buat pembelian supplier"
+        title="Buat pembelian"
         open={createOpen}
         onCancel={() => setCreateOpen(false)}
         onOk={() => form.submit()}
-        okText="Buat draft"
+        okText="Simpan pembelian"
         cancelText="Batal"
         confirmLoading={create.isPending}
         destroyOnHidden
@@ -999,7 +995,7 @@ export default function SupplierPurchasesPage() {
         >
           <FormSection
             title="Data pembelian"
-            description="Isi inti pembelian dulu; sisanya opsional dan bisa dilengkapi nanti."
+            description="Isi data wajib dulu; detail lain bisa dibuka di bagian bawah."
           >
             <Form.Item
               name="supplierId"
@@ -1098,85 +1094,88 @@ export default function SupplierPurchasesPage() {
             )}
           </FormSection>
 
-          <FormSection
-            title="Lengkapi nanti (opsional)"
-            description="Tanggal, catatan, dan invoice bisa diisi sekarang atau dilengkapi nanti di detail pembelian."
-          >
-            <Form.Item
-              name="purchaseBatchId"
-              label="Batch / keberangkatan (opsional)"
-              extra="Hanya untuk konsolidasi/pengiriman impor. Pembelian langsung boleh tanpa batch; jika batch dipilih, tipe mengikuti batch."
+          <details className="form-optional-details">
+            <summary>Detail lainnya (opsional)</summary>
+            <FormSection
+              title="Detail pembelian"
+              description="Tanggal, catatan, dan invoice bisa diisi sekarang atau nanti."
             >
-              <Select
-                showSearch
-                optionFilterProp="label"
-                allowClear
-                placeholder="Tanpa batch / pilih batch"
-                onChange={(batchId) => {
-                  const selected = (batches.data ?? []).find((row) => row.id === batchId)
-                  if (selected?.purchaseType) {
-                    form.setFieldsValue({
-                      purchaseType: selected.purchaseType,
-                      ...(selected.purchaseType === 'local'
-                        ? { currency: 'IDR', exchangeRate: 1 }
-                        : {}),
-                    })
-                    setRateHint(
-                      selected.purchaseType === 'local'
-                        ? 'Pembelian lokal otomatis IDR dengan kurs 1.'
-                        : 'Terisi otomatis saat online setelah memilih mata uang; bisa diedit manual.'
-                    )
-                  }
-                }}
-                options={(batches.data ?? []).map((row) => {
-                  const type =
-                    row.purchaseType === 'import'
-                      ? 'Impor'
-                      : row.purchaseType === 'local'
-                        ? 'Lokal'
-                        : null
-                  return {
-                    value: row.id,
-                    label: `${row.batchNumber ?? row.name}${type ? ` · ${type}` : ''}`,
-                  }
-                })}
-              />
-            </Form.Item>
-            <Form.Item name="invoiceDate" label="Tanggal invoice (opsional)">
-              <DatePicker
-                format="DD MMM YYYY"
-                placeholder="Pilih tanggal invoice"
-                style={{ width: '100%' }}
-              />
-            </Form.Item>
-            <Form.Item name="dueDate" label="Jatuh tempo (opsional)">
-              <DatePicker
-                format="DD MMM YYYY"
-                placeholder="Pilih tanggal"
-                style={{ width: '100%' }}
-              />
-            </Form.Item>
-            <div className="form-span-2">
-              <Form.Item name="notes" label="Catatan (opsional)" style={{ marginBottom: 0 }}>
-                <Input.TextArea
-                  rows={3}
-                  maxLength={500}
-                  showCount
-                  placeholder="Konteks pembelian, termin, atau instruksi pengiriman"
+              <Form.Item
+                name="purchaseBatchId"
+                label="Batch pengiriman (opsional)"
+                extra="Untuk pengiriman impor. Pembelian langsung tidak wajib memakai batch; jika dipilih, tipe mengikuti batch."
+              >
+                <Select
+                  showSearch
+                  optionFilterProp="label"
+                  allowClear
+                  placeholder="Tanpa batch / pilih batch"
+                  onChange={(batchId) => {
+                    const selected = (batches.data ?? []).find((row) => row.id === batchId)
+                    if (selected?.purchaseType) {
+                      form.setFieldsValue({
+                        purchaseType: selected.purchaseType,
+                        ...(selected.purchaseType === 'local'
+                          ? { currency: 'IDR', exchangeRate: 1 }
+                          : {}),
+                      })
+                      setRateHint(
+                        selected.purchaseType === 'local'
+                          ? 'Pembelian lokal otomatis IDR dengan kurs 1.'
+                          : 'Terisi otomatis saat online setelah memilih mata uang; bisa diedit manual.'
+                      )
+                    }
+                  }}
+                  options={(batches.data ?? []).map((row) => {
+                    const type =
+                      row.purchaseType === 'import'
+                        ? 'Impor'
+                        : row.purchaseType === 'local'
+                          ? 'Lokal'
+                          : null
+                    return {
+                      value: row.id,
+                      label: `${row.batchNumber ?? row.name}${type ? ` · ${type}` : ''}`,
+                    }
+                  })}
                 />
               </Form.Item>
-            </div>
-            <div className="form-span-2">
-              <Form.Item
-                name="supplierInvoiceNumber"
-                label="Nomor invoice supplier (opsional)"
-                extra="Boleh dikosongkan; membantu pencarian dan deteksi duplikat."
-                style={{ marginBottom: 0 }}
-              >
-                <Input maxLength={120} placeholder="Contoh: INV-2026-001" />
+              <Form.Item name="invoiceDate" label="Tanggal invoice (opsional)">
+                <DatePicker
+                  format="DD MMM YYYY"
+                  placeholder="Pilih tanggal invoice"
+                  style={{ width: '100%' }}
+                />
               </Form.Item>
-            </div>
-          </FormSection>
+              <Form.Item name="dueDate" label="Jatuh tempo (opsional)">
+                <DatePicker
+                  format="DD MMM YYYY"
+                  placeholder="Pilih tanggal"
+                  style={{ width: '100%' }}
+                />
+              </Form.Item>
+              <div className="form-span-2">
+                <Form.Item name="notes" label="Catatan (opsional)" style={{ marginBottom: 0 }}>
+                  <Input.TextArea
+                    rows={3}
+                    maxLength={500}
+                    showCount
+                    placeholder="Konteks pembelian, termin, atau instruksi pengiriman"
+                  />
+                </Form.Item>
+              </div>
+              <div className="form-span-2">
+                <Form.Item
+                  name="supplierInvoiceNumber"
+                  label="Nomor invoice supplier (opsional)"
+                  extra="Boleh dikosongkan; membantu pencarian dan deteksi duplikat."
+                  style={{ marginBottom: 0 }}
+                >
+                  <Input maxLength={120} placeholder="Contoh: INV-2026-001" />
+                </Form.Item>
+              </div>
+            </FormSection>
+          </details>
         </Form>
       </Modal>
 
@@ -1337,7 +1336,7 @@ export default function SupplierPurchasesPage() {
       </Modal>
 
       <Drawer
-        title={current?.internalNumber ?? 'Detail pembelian'}
+        title={current?.internalNumber ?? 'Rincian pembelian'}
         open={Boolean(selectedId)}
         onClose={() => setSelectedId(null)}
         size={mobile ? '100%' : 760}
@@ -1356,7 +1355,7 @@ export default function SupplierPurchasesPage() {
                 <>
                   <ConfirmAction
                     title={`Batalkan ${current.internalNumber}?`}
-                    description="Draft pembelian dan item yang belum difinalisasi akan dibatalkan."
+                    description="Pembelian yang belum diselesaikan akan dibatalkan."
                     okText="Batalkan pembelian"
                     danger
                     onConfirm={() => action.mutate({ path: 'cancel' })}
@@ -1364,14 +1363,14 @@ export default function SupplierPurchasesPage() {
                     Batalkan
                   </ConfirmAction>
                   <ConfirmAction
-                    title={`Finalisasi ${current.internalNumber}?`}
-                    description="Finalisasi membuat purchase detail permanen dan snapshot BOM. Tujuan barang otomatis mengikuti gudang impor."
-                    okText="Finalisasi sekarang"
+                    title={`Selesaikan pembelian ${current.internalNumber}?`}
+                    description="Setelah diselesaikan, rincian pembelian dikunci dan menjadi data resmi. Tindakan ini tidak bisa dibatalkan."
+                    okText="Ya, selesaikan"
                     type="primary"
                     loading={action.isPending}
                     onConfirm={() => action.mutate({ path: 'finalize' })}
                   >
-                    Finalisasi
+                    Selesaikan
                   </ConfirmAction>
                 </>
               )}
@@ -1383,7 +1382,7 @@ export default function SupplierPurchasesPage() {
           <Alert
             type="error"
             showIcon
-            message="Detail gagal dimuat"
+            message="Rincian gagal dimuat"
             description={(detail.error as Error).message}
           />
         )}
@@ -1391,7 +1390,7 @@ export default function SupplierPurchasesPage() {
         {current && (
           <>
             <WorkflowSteps
-              steps={['Draft', 'Finalisasi', 'Purchase detail']}
+              steps={['Belum selesai', 'Diselesaikan', 'Rincian pembelian']}
               completed={current.status === 'finalized' ? 3 : current.status === 'draft' ? 1 : 0}
             />
 
@@ -1403,7 +1402,7 @@ export default function SupplierPurchasesPage() {
                 </span>
               </div>
               <div className="drawer-summary__item">
-                <span className="drawer-summary__label">Batch / keberangkatan</span>
+                <span className="drawer-summary__label">Batch pengiriman</span>
                 <span className="drawer-summary__value">
                   {current.batch?.batchNumber ?? 'Langsung'}
                 </span>
@@ -1444,13 +1443,13 @@ export default function SupplierPurchasesPage() {
                   type="info"
                   showIcon
                   message="Tujuan barang otomatis"
-                  description="Semua barang diarahkan ke gudang impor. Finalisasi tidak bisa dibatalkan."
+                  description="Semua barang diarahkan ke gudang dan divisi default. Penyelesaian tidak bisa dibatalkan."
                   style={{ marginBottom: 16 }}
                 />
 
                 <section className="drawer-section">
                   <div className="drawer-section__heading">
-                    <h3>Item draft</h3>
+                    <h3>Barang belum selesai</h3>
                     <span className="muted tabular">{draftItems.length} item</span>
                   </div>
 
@@ -1489,7 +1488,9 @@ export default function SupplierPurchasesPage() {
                         </div>
                       ))}
                       {draftItems.length === 0 && (
-                        <p className="muted">Belum ada item. Tambahkan item pertama di bawah.</p>
+                        <p className="muted">
+                          Belum ada barang. Tambahkan barang pertama di bawah.
+                        </p>
                       )}
                     </div>
                   ) : (
@@ -1500,14 +1501,14 @@ export default function SupplierPurchasesPage() {
                       dataSource={draftItems}
                       columns={itemColumns}
                       pagination={false}
-                      locale={{ emptyText: 'Belum ada item.' }}
+                      locale={{ emptyText: 'Belum ada barang.' }}
                     />
                   )}
                 </section>
 
                 <section className="drawer-section">
                   <div className="drawer-section__heading">
-                    <h3>Tambah item</h3>
+                    <h3>Tambah barang</h3>
                   </div>
                   <Form
                     form={itemForm}
@@ -1610,12 +1611,12 @@ export default function SupplierPurchasesPage() {
                     ) : null}
                     <Form.Item
                       name="purchaseRequestItemId"
-                      label="Tautkan purchase request item (opsional)"
+                      label="Tautkan ke permintaan pembelian (opsional)"
                       extra={
                         selectedProductId
                           ? matchingRequestItems.length > 0
-                            ? 'Kosongkan untuk pembelian langsung tanpa purchase request.'
-                            : 'Tidak ada item purchase request approved yang cocok dengan produk/varian ini. Pembelian tetap bisa dibuat tanpa PR.'
+                            ? 'Kosongkan untuk pembelian langsung tanpa permintaan pembelian.'
+                            : 'Tidak ada permintaan pembelian yang cocok dengan produk/varian ini. Pembelian tetap bisa dibuat tanpa permintaan.'
                           : 'Pilih produk terlebih dahulu, atau kosongkan untuk pembelian langsung.'
                       }
                     >
@@ -1623,7 +1624,7 @@ export default function SupplierPurchasesPage() {
                         allowClear
                         showSearch
                         optionFilterProp="label"
-                        placeholder="Tanpa purchase request"
+                        placeholder="Tanpa permintaan pembelian"
                         disabled={matchingRequestItems.length === 0}
                         options={matchingRequestItems.map((row) => {
                           const remaining = Number(row.approvedQty) - Number(row.fulfilledQty ?? 0)
@@ -1637,8 +1638,8 @@ export default function SupplierPurchasesPage() {
                     </Form.Item>
                     <Form.Item
                       name="qty"
-                      label="Qty"
-                      rules={[{ required: true, message: 'Isi qty.' }]}
+                      label="Jumlah"
+                      rules={[{ required: true, message: 'Isi jumlah.' }]}
                     >
                       <InputNumber
                         min={1}
@@ -1663,7 +1664,7 @@ export default function SupplierPurchasesPage() {
                     </Form.Item>
                     <Form.Item
                       label="Tujuan barang"
-                      extra="Otomatis - tidak perlu dipilih. Semua barang masuk ke gudang impor."
+                      extra="Otomatis — semua barang masuk ke gudang dan divisi default."
                     >
                       <span className="muted">
                         {defaultWarehouse?.name ?? 'Gudang impor belum tersedia'}
@@ -1678,7 +1679,7 @@ export default function SupplierPurchasesPage() {
                         icon={<Plus size={16} />}
                         block
                       >
-                        Tambah item
+                        Tambah barang
                       </Button>
                     </div>
                   </Form>
@@ -1687,9 +1688,9 @@ export default function SupplierPurchasesPage() {
             ) : (
               <section className="drawer-section">
                 <div className="drawer-section__heading">
-                  <h3>Purchase detail</h3>
+                  <h3>Rincian pembelian</h3>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <span className="muted tabular">{details.length} detail</span>
+                    <span className="muted tabular">{details.length} rincian</span>
                     {current.status === 'finalized' && (
                       <Button
                         size="small"
@@ -1746,7 +1747,7 @@ export default function SupplierPurchasesPage() {
             {(current.fieldPhotos?.length ?? 0) > 0 && (
               <section className="drawer-section">
                 <div className="drawer-section__heading">
-                  <h3>Foto offline</h3>
+                  <h3>Foto lapangan</h3>
                   <span className="muted tabular">{current.fieldPhotos?.length ?? 0} foto</span>
                 </div>
                 <div className="detail-field-photos">

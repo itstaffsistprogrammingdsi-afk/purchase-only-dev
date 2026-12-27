@@ -21,7 +21,8 @@ Web/PWA `/purchasing/offline` tetap tersedia sebagai target tambahan.
 | Saat perangkat offline | gerbang “Butuh koneksi internet” memblokir aplikasi | banner cadangan lokal + data tetap bisa dibuka/diisi     |
 
 Keduanya memakai server API mobile yang sama dan data akun yang sama; token
-login disimpan per aplikasi karena application ID berbeda.
+login disimpan per aplikasi karena application ID berbeda. Versi debug saat
+ini **5.1 / versionCode 36** (kedua flavor).
 
 ## Kenapa perlu token
 
@@ -51,7 +52,8 @@ Semua di bawah prefix `/api/mobile` dan memakai guard `api`:
 - `PUT /capture/items/:id`
 - `PUT /capture/items/:id/photos/:side`
 - `POST /capture/visits/:id/submit`
-- `GET /capture/photos/:id`
+- `GET /capture/photos/:id` (foto privat; dipakai juga oleh thumbnail produk hasil
+  fallback foto capture dari bootstrap)
 
 CSRF dikecualikan untuk prefix ini di `config/shield.ts`. CORS produksi
 mengizinkan origin WebView Capacitor (`https://localhost`,
@@ -128,8 +130,10 @@ APK debug cukup untuk uji lapangan (ditandatangani debug key). Untuk rilis:
 - **Sinkron master data wajib** sebelum mencatat pembelian; supplier/toko,
   produk/SKU, gudang, dan satuan diunduh dari `GET /api/mobile/capture/bootstrap`.
   Supplier/toko dan produk tetap bisa dicari, dipilih, atau ditambahkan dari
-  form.
-- **Satu produk satu SKU dengan varian:** pemilih produk/SKU terdaftar menampilkan produk dasar beserta tiap variannya sehingga produk bervarian tetap muncul dan bisa langsung dipilih; produk baru cukup mengisi nama produk. Ambil **Foto Produk** pada strip grid 4 kolom yang ringkas dan klik thumbnail untuk membuka modal zoom foto; setelah Jumlah & Harga, di atas **Lengkapi nanti** tersedia bagian **Varian** yang tertutup secara default (ringkasan menampilkan status varian) dan otomatis memakai produk yang dipilih di atas tanpa memilih produk ulang. Hanya ada satu jalur varian: (1) pilih/buat varian dengan input **Kode varian** sejajar di sebelahnya (`Contoh: MERAH-1`), (2) ambil gambar varian pada grid **Foto Varian** terpisah yang ringkas, (3) tekan **Simpan varian** untuk memastikan varian tercatat (`Varian tersimpan.`, tombol berubah `Tersimpan`, dan modal konfirmasi `Varian tersimpan` dengan aksi `Tambah varian lain`/`Tutup`), lalu tombol **Tambah varian lain** aktif dan langsung membuat barang varian baru siap pilih varian berikutnya agar SLA per SKU tercapai. Validasi/peringatan/error (termasuk peringatan duplikat dan error sinkron) tampil sebagai modal `AlertModal`; detail pembelian menandai barang yang belum lengkap dan menghapus status gagal lama setelah data diperbaiki. Catatan status di atas tombol bawah menegaskan perubahan tersimpan otomatis; tombol bawah bernama **Selesai & tambah barang** dan **Selesai**.
+  form. Foto produk pada pemilih produk berasal dari `imageUrl` bootstrap
+  (foto produk `images` atau fallback foto capture `/api/purchasing/capture/photos/:id`
+  yang di APK dipetakan ke `/api/mobile/capture/photos/:id` dengan bearer token).
+- **Satu produk satu SKU dengan varian:** pemilih produk/SKU terdaftar menampilkan produk dasar beserta tiap variannya sehingga produk bervarian tetap muncul dan bisa langsung dipilih; produk baru cukup mengisi nama produk. Ambil **Foto Produk** pada strip grid 4 kolom yang ringkas dan klik thumbnail untuk membuka modal zoom foto; setelah Jumlah & Harga, di atas **Lengkapi nanti** tersedia bagian **Varian** yang tertutup secara default (ringkasan menampilkan status varian) dan otomatis memakai produk yang dipilih di atas tanpa memilih produk ulang. Hanya ada satu jalur varian: (1) pilih/buat varian dengan input **Kode varian** sejajar di sebelahnya (`Contoh: MERAH-1`), (2) ambil gambar varian pada grid **Foto Varian** terpisah yang ringkas, (3) tekan **Simpan varian** untuk memastikan varian tercatat (`Varian tersimpan.`, tombol berubah `Tersimpan`, dan modal konfirmasi `Varian tersimpan` dengan aksi `Tambah varian lain`/`Tutup`), lalu tombol **Tambah varian lain** aktif dan langsung membuat barang varian baru siap pilih varian berikutnya agar target cepat 30–60 detik per barang tercapai. Validasi/peringatan/error (termasuk peringatan duplikat dan error sinkron) tampil sebagai modal `AlertModal`; detail pembelian menandai barang yang belum lengkap dan menghapus status gagal lama setelah data diperbaiki. Status lapangan konsisten: `Data lengkap`/`Menunggu persetujuan`/`Selesai`/`Perlu diperbaiki` + `Status pengiriman`; web/PWA memakai label `Mode Lapangan`, sedangkan APK memakai `APK Online/Offline`. Back Android menutup dialog konfirmasi juga; Manifest memakai `adjustResize` untuk keyboard. Catatan status di atas tombol bawah menegaskan perubahan tersimpan otomatis; tombol bawah bernama **Selesai & tambah barang** dan **Selesai**.
 - **Pembelian lokal dan impor** didukung; purchase request tidak wajib.
 - **Pengukuran tidak ada di APK:** pengukuran dilakukan saat barang masuk
   gudang. Bagian **Foto** menampilkan 4 format utama di atas (depan, kanan,

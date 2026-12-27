@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { App, Button, Form, Input, Modal, Image, Select, Tabs } from 'antd'
+import { App, Button, Form, Input, Modal, Image, Select } from 'antd'
 import { ImageIcon, Plus } from 'lucide-react'
 import type { ColumnsType } from 'antd/es/table'
 import { usePage } from '@inertiajs/react'
@@ -22,7 +22,7 @@ import {
   SupplierContactsPanel,
 } from '~/components/master_data_catalogs'
 import { apiGet, apiSend } from '~/lib/api'
-import { useDebouncedValue, useMediaQuery } from '~/lib/hooks'
+import { useDebouncedValue } from '~/lib/hooks'
 
 type Row = Record<string, unknown> & { id: string }
 
@@ -44,11 +44,13 @@ function ProductImage({ path, label }: { path: unknown; label: string }) {
     )
   }
 
+  const src = path.startsWith('/') || /^https?:\/\//.test(path) ? path : `/${path}`
+
   return (
     <Image
       width={38}
       height={38}
-      src={`/${path}`}
+      src={src}
       className="product-thumb"
       style={{ objectFit: 'cover' }}
       onError={() => setFailed(true)}
@@ -149,7 +151,6 @@ export default function MasterDataPage() {
   const queryClient = useQueryClient()
   const role = page.props.user?.role ?? ''
   const canAddVariant = ['superadmin', 'procurement'].includes(role)
-  const mobile = useMediaQuery('(max-width: 1023px)')
   const [activeTab, setActiveTab] = useState('products')
   const [search, setSearch] = useState('')
   const [variantProduct, setVariantProduct] = useState<Row | null>(null)
@@ -205,8 +206,11 @@ export default function MasterDataPage() {
       render: (_, row) => (
         <div className="product-cell">
           <div className="product-thumbs">
-            <ProductImage path={row.front_image_path} label="depan" />
-            <ProductImage path={row.side_image_path} label="samping" />
+            <ProductImage
+              key={`${row.front_image_path ?? ''}|${row.side_image_path ?? ''}`}
+              path={row.front_image_path || row.side_image_path}
+              label="produk"
+            />
           </div>
           <div className="product-cell__text">
             <span className="product-cell__name">{String(row.name ?? '-')}</span>
@@ -270,7 +274,7 @@ export default function MasterDataPage() {
       render: (value) => value ?? '-',
     },
     {
-      title: 'CBM / unit',
+      title: 'Volume (CBM)',
       dataIndex: 'cbm_per_unit',
       key: 'cbm_per_unit',
       align: 'right',
@@ -359,8 +363,11 @@ export default function MasterDataPage() {
                   <span className="data-card__subtitle">{String(row.code ?? '-')}</span>
                 </div>
                 <div className="product-thumbs">
-                  <ProductImage path={row.front_image_path} label="depan" />
-                  <ProductImage path={row.side_image_path} label="samping" />
+                  <ProductImage
+                    key={`${row.front_image_path ?? ''}|${row.side_image_path ?? ''}`}
+                    path={row.front_image_path || row.side_image_path}
+                    label="produk"
+                  />
                 </div>
               </div>
               <div className="data-card__body">
@@ -398,7 +405,7 @@ export default function MasterDataPage() {
                   </span>
                 </div>
                 <div className="data-card__row">
-                  <span className="label">CBM per unit</span>
+                  <span className="label">Volume per unit (CBM)</span>
                   <span className="value">{Number(row.cbm_per_unit ?? 0).toFixed(6)}</span>
                 </div>
                 <div className="data-card__row">
@@ -415,7 +422,7 @@ export default function MasterDataPage() {
     },
     {
       key: 'categories',
-      label: 'Kategori Produk',
+      label: 'Kategori',
       children: (
         <MasterTable
           rows={categories.data ?? []}
@@ -440,12 +447,12 @@ export default function MasterDataPage() {
     },
     {
       key: 'types',
-      label: 'Tipe Produk',
+      label: 'Tipe',
       children: <ProductTypePanel search={debouncedSearch} />,
     },
     {
       key: 'units',
-      label: 'Satuan Produk',
+      label: 'Satuan',
       children: <UnitPanel search={debouncedSearch} />,
     },
     {
@@ -455,12 +462,12 @@ export default function MasterDataPage() {
     },
     {
       key: 'warehouses',
-      label: 'Data Gudang',
+      label: 'Gudang',
       children: <WarehousePanel search={debouncedSearch} />,
     },
     {
       key: 'persons',
-      label: 'Person',
+      label: 'Orang',
       children: <PersonsPanel search={debouncedSearch} />,
     },
     {
@@ -509,22 +516,22 @@ export default function MasterDataPage() {
     },
     {
       key: 'supplier-contacts',
-      label: 'Kontak Supplier',
+      label: 'Kontak supplier',
       children: <SupplierContactsPanel search={debouncedSearch} />,
     },
     {
       key: 'calculation-templates',
-      label: 'Template Kalkulasi',
+      label: 'Template hitung',
       children: <CalculationTemplatesPanel search={debouncedSearch} />,
     },
     {
       key: 'calculation-items',
-      label: 'Item Kalkulasi',
+      label: 'Item hitung',
       children: <CalculationItemsPanel search={debouncedSearch} />,
     },
     {
       key: 'calculation-operands',
-      label: 'Operand Kalkulasi',
+      label: 'Operand hitung',
       children: <CalculationOperandsPanel search={debouncedSearch} />,
     },
     {
@@ -539,8 +546,8 @@ export default function MasterDataPage() {
   return (
     <Page
       wide
-      title="Master data"
-      description="Kelola data referensi purchase. Divisi, tipe produk, satuan, dan gudang bisa diubah langsung; produk, supplier, dan referensi lain diperbarui lewat tab Pengajuan."
+      title="Data Master"
+      description="Kelola data produk, supplier, gudang, dan referensi lain. Perubahan produk dan supplier baru masuk lewat Pengajuan."
     >
       <FilterBar
         search={search}
@@ -550,33 +557,25 @@ export default function MasterDataPage() {
         onReset={() => setSearch('')}
       />
 
-      {mobile ? (
-        <>
-          <div className="master-mobile-tabs">
-            <Select
-              value={activeTab}
-              onChange={(value) => {
-                setActiveTab(value)
-                setSearch('')
-              }}
-              options={tabs.map((tab) => ({ value: tab.key, label: tab.label }))}
-              style={{ width: '100%' }}
-              aria-label="Pilih kategori master data"
-            />
-          </div>
-          {active.children}
-        </>
-      ) : (
-        <Tabs
-          className="master-tabs"
-          activeKey={activeTab}
+      <div className="master-categories">
+        <label className="field-label" htmlFor="master-category-select">
+          Kategori data
+        </label>
+        <Select
+          id="master-category-select"
+          showSearch
+          optionFilterProp="label"
+          value={activeTab}
           onChange={(value) => {
             setActiveTab(value)
             setSearch('')
           }}
-          items={tabs}
+          options={tabs.map((tab) => ({ value: tab.key, label: tab.label }))}
+          style={{ width: 'min(360px, 100%)' }}
+          aria-label="Pilih kategori data master"
         />
-      )}
+      </div>
+      {active.children}
       <Modal
         title={`Tambah varian${variantProduct ? ` - ${String(variantProduct.name ?? '')}` : ''}`}
         open={Boolean(variantProduct)}

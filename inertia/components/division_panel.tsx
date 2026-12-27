@@ -152,7 +152,7 @@ export default function DivisionPanel({ search }: { search: string }) {
                   confirm({
                     title: `Hapus divisi ${row.name}?`,
                     description:
-                      'Divisi yang masih dipakai purchase request, detail, atau item pembelian tidak bisa dihapus.',
+                      'Divisi yang masih dipakai permintaan pembelian, rincian, atau barang pembelian tidak bisa dihapus.',
                     okText: 'Hapus divisi',
                     danger: true,
                     onConfirm: () => remove.mutate(row.id),
@@ -186,7 +186,7 @@ export default function DivisionPanel({ search }: { search: string }) {
         onRetry={() => divisions.refetch()}
         isFiltered={Boolean(search.trim())}
         emptyTitle="Belum ada divisi"
-        emptyDescription="Divisi dipakai sebagai tujuan purchase request dan detail pembelian."
+        emptyDescription="Divisi dipakai sebagai tujuan permintaan pembelian dan rincian pembelian."
         emptyAction={
           canManage ? (
             <Button type="primary" icon={<Plus size={16} />} onClick={openCreate}>
@@ -224,7 +224,7 @@ export default function DivisionPanel({ search }: { search: string }) {
                         confirm({
                           title: `Hapus divisi ${row.name}?`,
                           description:
-                            'Divisi yang masih dipakai purchase request, detail, atau item pembelian tidak bisa dihapus.',
+                            'Divisi yang masih dipakai permintaan pembelian, rincian, atau barang pembelian tidak bisa dihapus.',
                           okText: 'Hapus divisi',
                           danger: true,
                           onConfirm: () => remove.mutate(row.id),
@@ -259,7 +259,7 @@ export default function DivisionPanel({ search }: { search: string }) {
                     confirm({
                       title: `Hapus divisi ${editing.name}?`,
                       description:
-                        'Divisi yang masih dipakai purchase request, detail, atau item pembelian tidak bisa dihapus.',
+                        'Divisi yang masih dipakai permintaan pembelian, rincian, atau barang pembelian tidak bisa dihapus.',
                       okText: 'Hapus divisi',
                       danger: true,
                       onConfirm: () => remove.mutate(editing.id),

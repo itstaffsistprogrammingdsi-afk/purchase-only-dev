@@ -137,7 +137,7 @@ function PhotoTile({
       <div className="field-photo-tile__actions">
         <button type="button" className="field-photo-action" onClick={onCapture} disabled={busy}>
           <Camera size={14} />
-          {photo ? 'Tambah' : 'Ambil'}
+          {photo ? 'Ganti' : 'Ambil'}
         </button>
         {photo && backup?.status === 'incomplete' && onRetry && (
           <button

@@ -1,4 +1,5 @@
 import { formatDateTime } from '@shared/format'
+import { auditActionLabel, auditResourceLabel } from '~/lib/audit_labels'
 
 export type AuditEventRow = {
   id: string
@@ -25,16 +26,17 @@ export default function AuditTimeline({ events }: { events: AuditEventRow[] }) {
             <span className="audit-timeline__dot" aria-hidden="true" />
             <div className="audit-timeline__body">
               <div className="audit-timeline__head">
-                <strong>{event.action}</strong>
+                <strong>{auditActionLabel(event.action)}</strong>
                 <span className="muted tabular">{formatDateTime(event.createdAt)}</span>
               </div>
               <p className="audit-timeline__meta">
-                {event.actor?.fullName ?? event.actor?.username ?? 'Sistem'} · {event.resourceType}
+                {event.actor?.fullName ?? event.actor?.username ?? 'Sistem'} ·{' '}
+                {auditResourceLabel(event.resourceType)}
                 {event.resourceId ? ` · ${event.resourceId.slice(0, 8)}` : ''}
               </p>
               {changes && (
                 <details className="audit-timeline__changes">
-                  <summary>Lihat perubahan</summary>
+                  <summary>Lihat rincian teknis</summary>
                   <pre>{JSON.stringify(changes, null, 2)}</pre>
                 </details>
               )}

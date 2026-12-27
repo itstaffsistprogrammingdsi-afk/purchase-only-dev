@@ -1,0 +1,374 @@
+{
+  "pages": [
+    {
+      "slug": "dashboard",
+      "vp": "360",
+      "file": "dashboard-360.jpg",
+      "overflow": 0,
+      "small": 0
+    },
+    {
+      "slug": "dashboard",
+      "vp": "390",
+      "file": "dashboard-390.jpg",
+      "overflow": 0,
+      "small": 0
+    },
+    {
+      "slug": "dashboard",
+      "vp": "768",
+      "file": "dashboard-768.jpg",
+      "overflow": 0,
+      "small": 1
+    },
+    {
+      "slug": "dashboard",
+      "vp": "1440",
+      "file": "dashboard-1440.jpg",
+      "overflow": 0,
+      "small": 9
+    },
+    {
+      "slug": "purchase-requests",
+      "vp": "360",
+      "file": "purchase-requests-360.jpg",
+      "overflow": 0,
+      "small": 1
+    },
+    {
+      "slug": "purchase-requests",
+      "vp": "390",
+      "file": "purchase-requests-390.jpg",
+      "overflow": 0,
+      "small": 1
+    },
+    {
+      "slug": "purchase-requests",
+      "vp": "768",
+      "file": "purchase-requests-768.jpg",
+      "overflow": 0,
+      "small": 2
+    },
+    {
+      "slug": "purchase-requests",
+      "vp": "1440",
+      "file": "purchase-requests-1440.jpg",
+      "overflow": 0,
+      "small": 11
+    },
+    {
+      "slug": "purchase-batches",
+      "vp": "360",
+      "file": "purchase-batches-360.jpg",
+      "overflow": 0,
+      "small": 0
+    },
+    {
+      "slug": "purchase-batches",
+      "vp": "390",
+      "file": "purchase-batches-390.jpg",
+      "overflow": 0,
+      "small": 0
+    },
+    {
+      "slug": "purchase-batches",
+      "vp": "768",
+      "file": "purchase-batches-768.jpg",
+      "overflow": 0,
+      "small": 2
+    },
+    {
+      "slug": "purchase-batches",
+      "vp": "1440",
+      "file": "purchase-batches-1440.jpg",
+      "overflow": 0,
+      "small": 10
+    },
+    {
+      "slug": "batch-detail",
+      "vp": "360",
+      "file": "batch-detail-360.jpg",
+      "overflow": 0,
+      "small": 0
+    },
+    {
+      "slug": "batch-detail",
+      "vp": "390",
+      "file": "batch-detail-390.jpg",
+      "overflow": 0,
+      "small": 0
+    },
+    {
+      "slug": "batch-detail",
+      "vp": "768",
+      "file": "batch-detail-768.jpg",
+      "overflow": 0,
+      "small": 1
+    },
+    {
+      "slug": "batch-detail",
+      "vp": "1440",
+      "file": "batch-detail-1440.jpg",
+      "overflow": 0,
+      "small": 8
+    },
+    {
+      "slug": "supplier-purchases",
+      "vp": "360",
+      "file": "supplier-purchases-360.jpg",
+      "overflow": 0,
+      "small": 0
+    },
+    {
+      "slug": "supplier-purchases",
+      "vp": "390",
+      "file": "supplier-purchases-390.jpg",
+      "overflow": 0,
+      "small": 0
+    },
+    {
+      "slug": "supplier-purchases",
+      "vp": "768",
+      "file": "supplier-purchases-768.jpg",
+      "overflow": 0,
+      "small": 4
+    },
+    {
+      "slug": "supplier-purchases",
+      "vp": "1440",
+      "file": "supplier-purchases-1440.jpg",
+      "overflow": 0,
+      "small": 19
+    },
+    {
+      "slug": "purchase-tracking",
+      "vp": "360",
+      "file": "purchase-tracking-360.jpg",
+      "overflow": 0,
+      "small": 0
+    },
+    {
+      "slug": "purchase-tracking",
+      "vp": "390",
+      "file": "purchase-tracking-390.jpg",
+      "overflow": 0,
+      "small": 0
+    },
+    {
+      "slug": "purchase-tracking",
+      "vp": "768",
+      "file": "purchase-tracking-768.jpg",
+      "overflow": 0,
+      "small": 3
+    },
+    {
+      "slug": "purchase-tracking",
+      "vp": "1440",
+      "file": "purchase-tracking-1440.jpg",
+      "overflow": 0,
+      "small": 17
+    },
+    {
+      "slug": "marking-codes",
+      "vp": "360",
+      "file": "marking-codes-360.jpg",
+      "overflow": 0,
+      "small": 0
+    },
+    {
+      "slug": "marking-codes",
+      "vp": "390",
+      "file": "marking-codes-390.jpg",
+      "overflow": 0,
+      "small": 0
+    },
+    {
+      "slug": "marking-codes",
+      "vp": "768",
+      "file": "marking-codes-768.jpg",
+      "overflow": 0,
+      "small": 1
+    },
+    {
+      "slug": "marking-codes",
+      "vp": "1440",
+      "file": "marking-codes-1440.jpg",
+      "overflow": 0,
+      "small": 15
+    },
+    {
+      "slug": "master-data",
+      "vp": "360",
+      "file": "master-data-360.jpg",
+      "overflow": 0,
+      "small": 0
+    },
+    {
+      "slug": "master-data",
+      "vp": "390",
+      "file": "master-data-390.jpg",
+      "overflow": 0,
+      "small": 0
+    },
+    {
+      "slug": "master-data",
+      "vp": "768",
+      "file": "master-data-768.jpg",
+      "overflow": 0,
+      "small": 2
+    },
+    {
+      "slug": "master-data",
+      "vp": "1440",
+      "file": "master-data-1440.jpg",
+      "overflow": 0,
+      "small": 13
+    },
+    {
+      "slug": "reconciliation",
+      "vp": "360",
+      "file": "reconciliation-360.jpg",
+      "overflow": 0,
+      "small": 0
+    },
+    {
+      "slug": "reconciliation",
+      "vp": "390",
+      "file": "reconciliation-390.jpg",
+      "overflow": 0,
+      "small": 0
+    },
+    {
+      "slug": "reconciliation",
+      "vp": "768",
+      "file": "reconciliation-768.jpg",
+      "overflow": 0,
+      "small": 2
+    },
+    {
+      "slug": "reconciliation",
+      "vp": "1440",
+      "file": "reconciliation-1440.jpg",
+      "overflow": 0,
+      "small": 8
+    },
+    {
+      "slug": "audit-events",
+      "vp": "360",
+      "file": "audit-events-360.jpg",
+      "overflow": 0,
+      "small": 0
+    },
+    {
+      "slug": "audit-events",
+      "vp": "390",
+      "file": "audit-events-390.jpg",
+      "overflow": 0,
+      "small": 0
+    },
+    {
+      "slug": "audit-events",
+      "vp": "768",
+      "file": "audit-events-768.jpg",
+      "overflow": 0,
+      "small": 3
+    },
+    {
+      "slug": "audit-events",
+      "vp": "1440",
+      "file": "audit-events-1440.jpg",
+      "overflow": 0,
+      "small": 17
+    },
+    {
+      "slug": "offline-pwa",
+      "vp": "360",
+      "file": "offline-pwa-360.jpg",
+      "overflow": 0,
+      "small": 0
+    },
+    {
+      "slug": "offline-pwa",
+      "vp": "390",
+      "file": "offline-pwa-390.jpg",
+      "overflow": 0,
+      "small": 0
+    },
+    {
+      "slug": "offline-pwa",
+      "vp": "768",
+      "file": "offline-pwa-768.jpg",
+      "overflow": 0,
+      "small": 0
+    },
+    {
+      "slug": "offline-pwa",
+      "vp": "1440",
+      "file": "offline-pwa-1440.jpg",
+      "overflow": 0,
+      "small": 0
+    }
+  ],
+  "roles": [
+    {
+      "role": "superadmin",
+      "file": "role-superadmin-dashboard-390.jpg",
+      "overflow": 0,
+      "hasPurchaseLatest": true,
+      "emptyPurchaseRequest": false
+    },
+    {
+      "role": "procurement",
+      "file": "role-procurement-dashboard-390.jpg",
+      "overflow": 0,
+      "hasPurchaseLatest": true,
+      "emptyPurchaseRequest": false
+    },
+    {
+      "role": "main_warehouse_supervisor",
+      "file": "role-main_warehouse_supervisor-dashboard-390.jpg",
+      "overflow": 0,
+      "hasPurchaseLatest": false,
+      "emptyPurchaseRequest": false
+    },
+    {
+      "role": "main_warehouse_staff",
+      "file": "role-main_warehouse_staff-dashboard-390.jpg",
+      "overflow": 0,
+      "hasPurchaseLatest": false,
+      "emptyPurchaseRequest": false
+    },
+    {
+      "role": "branch_warehouse_staff",
+      "file": "role-branch_warehouse_staff-dashboard-390.jpg",
+      "overflow": 0,
+      "hasPurchaseLatest": false,
+      "emptyPurchaseRequest": false
+    },
+    {
+      "role": "cogs_staff",
+      "file": "role-cogs_staff-dashboard-390.jpg",
+      "overflow": 0,
+      "hasPurchaseLatest": false,
+      "emptyPurchaseRequest": false
+    }
+  ],
+  "login": [
+    {
+      "vp": "360",
+      "overflow": 0
+    },
+    {
+      "vp": "390",
+      "overflow": 0
+    },
+    {
+      "vp": "768",
+      "overflow": 0
+    },
+    {
+      "vp": "1440",
+      "overflow": 0
+    }
+  ]
+}

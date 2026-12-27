@@ -135,7 +135,7 @@ export default function PurchaseBatchesPage() {
     confirm({
       title: `Hapus batch ${row.batchNumber}?`,
       description:
-        'Batch dan row purchases compatibility dengan ID yang sama akan dihapus permanen. Batch yang sudah dipakai pembelian atau detail akan ditolak sistem.',
+        'Batch pengiriman akan dihapus permanen. Batch yang sudah dipakai pembelian tidak dapat dihapus.',
       okText: 'Hapus batch',
       danger: true,
       onConfirm: () => remove.mutate(row.id),
@@ -170,7 +170,7 @@ export default function PurchaseBatchesPage() {
       },
     },
     {
-      title: 'Target CBM',
+      title: 'Target volume (CBM)',
       dataIndex: 'targetCbm',
       key: 'targetCbm',
       align: 'right',
@@ -178,7 +178,7 @@ export default function PurchaseBatchesPage() {
       render: (value: string) => <span className="tabular">{formatQuantity(value)}</span>,
     },
     {
-      title: 'Total CBM',
+      title: 'Total volume (CBM)',
       dataIndex: 'grandTotalCbm',
       key: 'grandTotalCbm',
       align: 'right',
@@ -203,7 +203,7 @@ export default function PurchaseBatchesPage() {
           items={[
             {
               key: 'detail',
-              label: canManage ? 'Buka detail purchase' : 'Buka detail & pengukuran',
+              label: canManage ? 'Buka rincian pembelian' : 'Buka rincian & pengukuran',
               onClick: () => router.visit(`/purchase-batches/${row.id}`),
             },
             ...(canManage
@@ -225,11 +225,11 @@ export default function PurchaseBatchesPage() {
 
   return (
     <Page
-      title="Purchase batch"
+      title="Batch Pengiriman"
       description={
         canManage
-          ? 'Kelola keberangkatan impor dan lokal. Batch yang sudah dipakai pembelian tidak bisa dihapus.'
-          : 'Pilih batch untuk membuka detail purchase dan melakukan pengukuran gudang.'
+          ? 'Kelola kelompok pengiriman impor dan lokal. Batch yang sudah dipakai pembelian tidak bisa dihapus.'
+          : 'Pilih batch untuk melihat rincian pembelian dan melakukan pengukuran gudang.'
       }
       actions={
         canManage ? (
@@ -269,7 +269,7 @@ export default function PurchaseBatchesPage() {
         error={batches.error as Error | null}
         onRetry={() => batches.refetch()}
         isFiltered={Boolean(search.trim() || typeFilter)}
-        emptyTitle="Belum ada purchase batch"
+        emptyTitle="Belum ada batch pengiriman"
         emptyDescription="Batch dipakai untuk mengelompokkan pembelian dalam satu keberangkatan."
         emptyAction={
           canManage ? (
@@ -282,7 +282,7 @@ export default function PurchaseBatchesPage() {
           <>
             <div className="data-card__head">
               <div className="data-card__identity">
-                <span className="data-card__eyebrow">Purchase batch</span>
+                <span className="data-card__eyebrow">Batch pengiriman</span>
                 <span className="data-card__title">{row.batchNumber}</span>
               </div>
               <StatusTag status={row.purchaseType} />
@@ -295,7 +295,7 @@ export default function PurchaseBatchesPage() {
                 </span>
               </div>
               <div className="data-card__row">
-                <span className="label">Target / total CBM</span>
+                <span className="label">Target / total volume (CBM)</span>
                 <span className="value">
                   {formatQuantity(row.targetCbm)} / {formatQuantity(row.grandTotalCbm)}
                 </span>
@@ -311,7 +311,7 @@ export default function PurchaseBatchesPage() {
                 items={[
                   {
                     key: 'detail',
-                    label: canManage ? 'Buka detail purchase' : 'Buka detail & pengukuran',
+                    label: canManage ? 'Buka rincian pembelian' : 'Buka rincian & pengukuran',
                     onClick: () => router.visit(`/purchase-batches/${row.id}`),
                   },
                   ...(canManage
@@ -333,7 +333,7 @@ export default function PurchaseBatchesPage() {
       />
 
       <Modal
-        title={editing ? `Ubah batch ${editing.batchNumber}` : 'Tambah purchase batch'}
+        title={editing ? `Ubah batch ${editing.batchNumber}` : 'Tambah batch pengiriman'}
         open={open}
         onCancel={() => {
           setOpen(false)
@@ -366,7 +366,7 @@ export default function PurchaseBatchesPage() {
             </Form.Item>
             <Form.Item
               name="purchaseType"
-              label="Tipe batch"
+              label="Tipe pengiriman"
               rules={[{ required: true, message: 'Pilih tipe batch.' }]}
             >
               <Select
@@ -426,7 +426,7 @@ export default function PurchaseBatchesPage() {
                 style={{ width: '100%' }}
               />
             </Form.Item>
-            <Form.Item name="targetCbm" label="Target CBM (opsional)">
+            <Form.Item name="targetCbm" label="Target volume (CBM, opsional)">
               <InputNumber
                 min={0}
                 precision={3}

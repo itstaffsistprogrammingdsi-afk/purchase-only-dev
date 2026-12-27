@@ -25,10 +25,10 @@ const allRoles: AppRole[] = [
 ]
 
 export const navigation: NavItem[] = [
-  { href: '/dashboard', label: 'Dashboard', group: 'Operasional', roles: allRoles },
+  { href: '/dashboard', label: 'Beranda', group: 'Operasional', roles: allRoles },
   {
     href: '/purchase-requests',
-    label: 'Purchase Request',
+    label: 'Permintaan Pembelian',
     group: 'Operasional',
     roles: [
       'superadmin',
@@ -39,7 +39,7 @@ export const navigation: NavItem[] = [
   },
   {
     href: '/purchase-batches',
-    label: 'Purchase Batch',
+    label: 'Batch Pengiriman',
     group: 'Operasional',
     roles: [
       'superadmin',
@@ -57,19 +57,19 @@ export const navigation: NavItem[] = [
   },
   {
     href: '/purchase-tracking',
-    label: 'Tracking Pembelian',
+    label: 'Pelacakan Barang',
     group: 'Operasional',
     roles: ['superadmin', 'procurement'],
   },
   {
     href: '/marking-codes',
-    label: 'Marking Code',
+    label: 'Kode Label Karton',
     group: 'Data',
     roles: ['superadmin', 'procurement'],
   },
   {
     href: '/master-data',
-    label: 'Master Data',
+    label: 'Data Master',
     group: 'Data',
     roles: allRoles,
   },
@@ -81,7 +81,7 @@ export const navigation: NavItem[] = [
   },
   {
     href: '/audit-events',
-    label: 'Audit',
+    label: 'Riwayat Aktivitas',
     group: 'Kontrol',
     roles: ['superadmin', 'procurement'],
   },

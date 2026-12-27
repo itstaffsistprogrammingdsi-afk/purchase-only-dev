@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { LogIn, Moon, Sun } from 'lucide-react'
 import logoMark from '~/assets/brand/logo-mark.png?inline'
 import { BootstrapError, mobileLogin } from './api'
-import { ONLINE_MODE, writeDeviceName, writeToken } from './runtime'
+import { NATIVE_APP, ONLINE_MODE, writeDeviceName, writeToken } from './runtime'
 import type { AppTheme } from './theme'
 import type { BootstrapUser } from './types'
 import { AlertModal, Field } from './ui'
@@ -79,9 +79,13 @@ export default function LoginScreen({
           <span className="field-eyebrow">Masuk perangkat</span>
           <h2>Masuk ke akun Anda</h2>
           <p className="field-note">
-            {ONLINE_MODE
-              ? 'APK Online langsung terhubung ke server. Koneksi internet wajib selama login dan pengisian; tidak ada penyimpanan atau antrean offline.'
-              : 'APK Offline menyimpan pembelian sebagai cadangan lokal saat perangkat tidak terhubung, lalu mengirimkannya otomatis ke server saat online. Login pertama membutuhkan internet.'}
+            {NATIVE_APP
+              ? ONLINE_MODE
+                ? 'APK Online langsung terhubung ke server. Koneksi internet wajib selama login dan pengisian; tidak ada penyimpanan atau antrean offline.'
+                : 'APK Offline menyimpan pembelian di perangkat saat tidak ada koneksi, lalu mengirimkannya otomatis ke server saat online. Login pertama membutuhkan internet.'
+              : ONLINE_MODE
+                ? 'Mode lapangan langsung terhubung ke server. Koneksi internet diperlukan selama login dan pengisian.'
+                : 'Pembelian tersimpan aman di perangkat ini dan dikirim otomatis ke server saat online. Login pertama membutuhkan internet.'}
           </p>
 
           <form onSubmit={submit}>

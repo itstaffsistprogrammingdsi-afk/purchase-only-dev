@@ -213,6 +213,7 @@ router
         router
           .post('/products/image-search', [MasterData, 'imageSearch'])
           .as('products.imageSearch')
+        router.get('/products/photos/:id', [MasterData, 'productPhoto']).as('products.photo')
         router.get('/products', [MasterData, 'products']).as('products')
         router.get('/suppliers', [MasterData, 'suppliers']).as('suppliers')
         router.post('/suppliers', [Suppliers, 'store']).as('suppliers.store')

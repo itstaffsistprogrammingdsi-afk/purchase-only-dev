@@ -199,6 +199,7 @@ export default function PurchaseDetailPage() {
   const canMeasure = measureRoles.includes(role)
   const purchaseId = (page.props as unknown as { purchaseId?: string }).purchaseId ?? ''
   const [measureDetail, setMeasureDetail] = useState<DetailRow | null>(null)
+  const [detailTab, setDetailTab] = useState('details')
   const [measureForm] = Form.useForm<MeasureFormValues>()
   const measureShape = Form.useWatch('shape', measureForm) ?? 'box'
   const detail = useQuery({
@@ -272,7 +273,7 @@ export default function PurchaseDetailPage() {
       ),
     },
     {
-      title: 'Qty',
+      title: 'Jumlah',
       dataIndex: 'orderedQty',
       key: 'orderedQty',
       align: 'right',
@@ -425,7 +426,7 @@ export default function PurchaseDetailPage() {
       render: (_, row) => row.supplier?.name ?? '-',
     },
     {
-      title: 'Total CBM',
+      title: 'Total volume (CBM)',
       dataIndex: 'totalCbm',
       key: 'totalCbm',
       align: 'right',
@@ -453,22 +454,22 @@ export default function PurchaseDetailPage() {
   const title = data?.purchase.batchNumber
     ? isDirectPurchase
       ? 'Pembelian langsung'
-      : `Purchase ${data.purchase.batchNumber}`
-    : 'Detail purchase'
+      : `Batch ${data.purchase.batchNumber}`
+    : 'Rincian pembelian'
 
   return (
     <Page
       title={title}
-      description="Pantau penerimaan, sisa, penyimpanan, marking code, dan riwayat audit untuk purchase ini."
+      description="Pantau barang yang dipesan, diterima, disimpan, kode label, dan riwayat perubahan."
       actions={
         <Button icon={<ArrowLeft size={16} />} onClick={() => router.visit('/purchase-batches')}>
-          Kembali ke daftar purchase
+          Kembali
         </Button>
       }
     >
       {detail.isError && (
         <ErrorState
-          title="Detail purchase gagal dimuat"
+          title="Rincian pembelian gagal dimuat"
           description={(detail.error as Error).message}
           action={<Button onClick={() => detail.refetch()}>Coba lagi</Button>}
         />
@@ -487,7 +488,7 @@ export default function PurchaseDetailPage() {
               <span className="data-card__eyebrow">
                 {data.purchase.batchNumber?.startsWith('DIRECT/')
                   ? 'Pembelian langsung'
-                  : 'Batch / keberangkatan'}
+                  : 'Batch pengiriman'}
               </span>
               <h2 className="purchase-identity__title">
                 {data.purchase.batchNumber?.startsWith('DIRECT/')
@@ -508,15 +509,15 @@ export default function PurchaseDetailPage() {
             </div>
             <dl className="purchase-identity__meta">
               <div>
-                <dt>Target CBM</dt>
+                <dt>Target volume (CBM)</dt>
                 <dd className="tabular">{formatQuantity(data.purchase.targetCbm)}</dd>
               </div>
               <div>
-                <dt>Total CBM</dt>
+                <dt>Total volume (CBM)</dt>
                 <dd className="tabular">{formatQuantity(data.purchase.grandTotalCbm)}</dd>
               </div>
               <div>
-                <dt>Detail</dt>
+                <dt>Jumlah rincian</dt>
                 <dd className="tabular">{data.monitoring.detailsTotal}</dd>
               </div>
               <div>
@@ -530,24 +531,24 @@ export default function PurchaseDetailPage() {
             <StatCard
               label="Dipesan"
               value={formatQuantity(data.monitoring.orderedQty)}
-              hint={`${data.monitoring.detailsTotal} detail purchase`}
+              hint={`${data.monitoring.detailsTotal} rincian pembelian`}
             />
             <StatCard
               label="Diterima"
               value={formatQuantity(data.monitoring.receivedQty)}
-              hint={`${data.monitoring.receivedDetails} detail sudah menerima barang`}
+              hint={`${data.monitoring.receivedDetails} rincian sudah diterima`}
               tone="success"
             />
             <StatCard
               label="Sisa"
               value={formatQuantity(data.monitoring.remainingQty)}
-              hint={`${data.monitoring.pendingDetails} detail belum lengkap`}
+              hint={`${data.monitoring.pendingDetails} rincian belum lengkap`}
               tone="warning"
             />
             <StatCard
               label="Tersimpan"
               value={formatQuantity(data.monitoring.storedQty)}
-              hint={`${data.monitoring.fullyStoredDetails} detail tersimpan penuh`}
+              hint={`${data.monitoring.fullyStoredDetails} rincian tersimpan penuh`}
             />
           </div>
 
@@ -573,24 +574,43 @@ export default function PurchaseDetailPage() {
             </div>
           </section>
 
+          <div className="detail-tabs-mobile">
+            <Select
+              aria-label="Pilih bagian rincian"
+              value={detailTab}
+              onChange={setDetailTab}
+              options={[
+                { value: 'details', label: `Rincian (${data.details.length})` },
+                {
+                  value: 'supplier-purchases',
+                  label: `Pembelian (${data.supplierPurchases.length})`,
+                },
+                { value: 'marking-codes', label: `Kode label (${data.markingCodes.length})` },
+                { value: 'field-photos', label: `Foto lapangan (${data.fieldPhotos.length})` },
+                { value: 'audit', label: `Riwayat (${data.auditEvents.length})` },
+              ]}
+            />
+          </div>
           <Tabs
             className="detail-tabs"
+            activeKey={detailTab}
+            onChange={setDetailTab}
             items={[
               {
                 key: 'details',
-                label: `Detail (${data.details.length})`,
+                label: `Rincian (${data.details.length})`,
                 children: (
                   <DataTable
                     rows={data.details}
                     columns={detailColumns}
                     rowKey="id"
-                    emptyTitle="Belum ada detail purchase"
-                    emptyDescription="Detail purchase dibuat setelah pembelian supplier difinalisasi."
+                    emptyTitle="Belum ada rincian pembelian"
+                    emptyDescription="Rincian pembelian dibuat setelah pembelian diselesaikan."
                     mobileCard={(row) => (
                       <>
                         <div className="data-card__head">
                           <div className="data-card__identity">
-                            <span className="data-card__eyebrow">Purchase detail</span>
+                            <span className="data-card__eyebrow">Rincian pembelian</span>
                             <span className="data-card__title">{row.product?.name ?? '-'}</span>
                             <span className="data-card__subtitle">{row.product?.code ?? '-'}</span>
                           </div>
@@ -651,13 +671,13 @@ export default function PurchaseDetailPage() {
                     rows={data.supplierPurchases}
                     columns={supplierColumns}
                     rowKey="id"
-                    emptyTitle="Belum ada pembelian supplier"
-                    emptyDescription="Pembelian supplier yang terhubung ke batch ini akan tampil di sini."
+                    emptyTitle="Belum ada pembelian"
+                    emptyDescription="Pembelian yang terhubung ke batch ini akan tampil di sini."
                     mobileCard={(row) => (
                       <>
                         <div className="data-card__head">
                           <div className="data-card__identity">
-                            <span className="data-card__eyebrow">Pembelian supplier</span>
+                            <span className="data-card__eyebrow">Pembelian</span>
                             <span className="data-card__title">{row.internalNumber}</span>
                             <span className="data-card__subtitle">
                               {row.supplier?.name ?? 'Supplier'}
@@ -691,7 +711,7 @@ export default function PurchaseDetailPage() {
               },
               {
                 key: 'marking-codes',
-                label: `Marking code (${data.markingCodes.length})`,
+                label: `Kode label (${data.markingCodes.length})`,
                 children:
                   data.markingCodes.length > 0 ? (
                     <DataTable
@@ -702,7 +722,7 @@ export default function PurchaseDetailPage() {
                         <>
                           <div className="data-card__head">
                             <div className="data-card__identity">
-                              <span className="data-card__eyebrow">Marking code</span>
+                              <span className="data-card__eyebrow">Kode label karton</span>
                               <span className="data-card__title mono" style={{ fontSize: 13 }}>
                                 {row.code}
                               </span>
@@ -714,7 +734,7 @@ export default function PurchaseDetailPage() {
                               <span className="value">{row.supplier?.name ?? '-'}</span>
                             </div>
                             <div className="data-card__row">
-                              <span className="label">Total CBM</span>
+                              <span className="label">Total volume (CBM)</span>
                               <span className="value">{formatQuantity(row.totalCbm)}</span>
                             </div>
                             <div className="data-card__row">
@@ -727,11 +747,11 @@ export default function PurchaseDetailPage() {
                     />
                   ) : (
                     <EmptyState
-                      title="Belum ada marking code"
-                      description="Marking code untuk purchase ini belum dibuat."
+                      title="Belum ada kode label"
+                      description="Kode label karton untuk pembelian ini belum dibuat."
                       action={
                         <Button onClick={() => router.visit('/marking-codes')}>
-                          Buka halaman marking code
+                          Buka halaman kode label
                         </Button>
                       }
                     />
@@ -739,7 +759,7 @@ export default function PurchaseDetailPage() {
               },
               {
                 key: 'field-photos',
-                label: `Foto offline (${data.fieldPhotos.length})`,
+                label: `Foto lapangan (${data.fieldPhotos.length})`,
                 children:
                   data.fieldPhotos.length > 0 ? (
                     <div className="detail-field-photos">
@@ -766,8 +786,8 @@ export default function PurchaseDetailPage() {
                     </div>
                   ) : (
                     <EmptyState
-                      title="Belum ada foto offline"
-                      description="Foto item dari pembelian offline akan tampil di sini setelah finalisasi."
+                      title="Belum ada foto lapangan"
+                      description="Foto barang dari pembelian lapangan akan tampil di sini setelah pembelian selesai."
                     />
                   ),
               },
@@ -794,7 +814,8 @@ export default function PurchaseDetailPage() {
         className="app-modal"
       >
         <p className="muted" style={{ marginBottom: 16 }}>
-          Ukur barang setelah diterima di gudang. CBM dan total pembelian akan dihitung ulang.
+          Ukur barang setelah diterima di gudang. Volume (CBM) dan total pembelian akan dihitung
+          ulang.
         </p>
         <Form
           form={measureForm}
@@ -878,8 +899,8 @@ export default function PurchaseDetailPage() {
           ) : null}
           <Form.Item
             name="cbmPerUnit"
-            label="CBM per unit (opsional)"
-            extra="Diisi hanya jika ingin override hasil hitung otomatis dari dimensi."
+            label="Volume per unit (CBM, opsional)"
+            extra="Isi hanya jika ingin mengganti hasil hitung otomatis dari dimensi."
           >
             <InputNumber min={0.000001} precision={6} style={{ width: '100%' }} />
           </Form.Item>

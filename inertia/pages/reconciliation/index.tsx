@@ -50,14 +50,14 @@ type RunDetail = RunRow & {
 }
 
 const exceptionLabels: Record<string, string> = {
-  over_receipt: 'Kelebihan terima',
-  under_receipt: 'Kurang terima',
-  storage_gap: 'Belum tersimpan',
-  duplicate_candidate: 'Kandidat duplikat',
-  missing_bridge: 'Bridge purchase hilang',
-  missing_master: 'Master tujuan kosong',
-  total_mismatch: 'Total tidak cocok',
-  orphan_reference: 'Referensi yatim',
+  over_receipt: 'Barang diterima lebih banyak',
+  under_receipt: 'Barang diterima kurang',
+  storage_gap: 'Belum semua tersimpan',
+  duplicate_candidate: 'Kemungkinan data ganda',
+  missing_bridge: 'Data batch/pembelian tidak terhubung',
+  missing_master: 'Tujuan barang belum diisi',
+  total_mismatch: 'Total nilai tidak cocok',
+  orphan_reference: 'Data rincian tidak ditemukan',
 }
 
 const runRoles = ['superadmin', 'procurement']
@@ -97,7 +97,7 @@ export default function ReconciliationPage() {
   const run = useMutation({
     mutationFn: () => apiSend<RunRow>('POST', '/api/reconciliation/runs'),
     onSuccess: async (created) => {
-      message.success('Rekonsiliasi selesai dijalankan')
+      message.success('Pemeriksaan selesai dijalankan')
       await refresh()
       setSelectedId(created.id)
     },
@@ -206,25 +206,29 @@ export default function ReconciliationPage() {
   return (
     <Page
       title="Rekonsiliasi"
-      description="Bandingkan jumlah dipesan, diterima, dan tersimpan. Temuan terbuka dibawa ke run berikutnya sampai diselesaikan."
+      description="Bandingkan jumlah yang dipesan, diterima, dan tersimpan. Temuan yang belum selesai akan diperiksa lagi sampai diperbaiki."
       actions={
         canRun ? (
           <ConfirmAction
-            title="Jalankan rekonsiliasi sekarang?"
-            description="Rekonsiliasi memeriksa seluruh purchase detail final sampai waktu sekarang. Temuan yang belum selesai akan diperbarui, bukan diduplikasi."
+            title="Jalankan pemeriksaan sekarang?"
+            description="Semua rincian pembelian yang sudah selesai akan diperiksa. Temuan yang belum selesai akan diperbarui, bukan diduplikasi."
             okText="Jalankan"
             type="primary"
             icon={<Play size={16} />}
             loading={run.isPending}
             onConfirm={() => run.mutate()}
           >
-            Jalankan rekonsiliasi
+            Jalankan pemeriksaan
           </ConfirmAction>
         ) : undefined
       }
     >
       <div className="stats-grid monitoring-stats">
-        <StatCard label="Total run" value={runs.data?.length ?? 0} hint="Riwayat rekonsiliasi" />
+        <StatCard
+          label="Total pemeriksaan"
+          value={runs.data?.length ?? 0}
+          hint="Riwayat pemeriksaan"
+        />
         <StatCard
           label="Temuan terbuka"
           value={openExceptions}
@@ -232,7 +236,7 @@ export default function ReconciliationPage() {
           tone={openExceptions > 0 ? 'warning' : 'success'}
         />
         <StatCard
-          label="Run selesai"
+          label="Pemeriksaan selesai"
           value={(runs.data ?? []).filter((row) => row.status === 'completed').length}
           hint="Berhasil dieksekusi"
         />
@@ -242,7 +246,7 @@ export default function ReconciliationPage() {
           hint={
             runs.data?.[0]?.startedAt
               ? formatDateTime(runs.data[0].startedAt)
-              : 'Waktu run terakhir'
+              : 'Waktu pemeriksaan terakhir'
           }
         />
       </div>
@@ -278,20 +282,20 @@ export default function ReconciliationPage() {
         error={runs.error as Error | null}
         onRetry={() => runs.refetch()}
         isFiltered={Boolean(search.trim() || statusFilter)}
-        emptyTitle="Belum ada rekonsiliasi"
-        emptyDescription="Jalankan rekonsiliasi untuk membandingkan penerimaan dan penyimpanan."
+        emptyTitle="Belum ada pemeriksaan"
+        emptyDescription="Jalankan pemeriksaan untuk membandingkan penerimaan dan penyimpanan."
         emptyAction={
           canRun ? (
             <ConfirmAction
-              title="Jalankan rekonsiliasi pertama?"
-              description="Seluruh purchase detail final akan diperiksa dan temuan akan dicatat."
+              title="Jalankan pemeriksaan pertama?"
+              description="Seluruh rincian pembelian yang sudah selesai akan diperiksa dan temuannya dicatat."
               okText="Jalankan"
               type="primary"
               icon={<Play size={16} />}
               loading={run.isPending}
               onConfirm={() => run.mutate()}
             >
-              Jalankan rekonsiliasi
+              Jalankan pemeriksaan
             </ConfirmAction>
           ) : undefined
         }
@@ -299,7 +303,7 @@ export default function ReconciliationPage() {
           <>
             <div className="data-card__head">
               <div className="data-card__identity">
-                <span className="data-card__eyebrow">Rekonsiliasi</span>
+                <span className="data-card__eyebrow">Pemeriksaan data</span>
                 <span className="data-card__title">{formatDate(row.runDate)}</span>
                 <span className="data-card__subtitle">{formatDateTime(row.startedAt)}</span>
               </div>
@@ -330,7 +334,7 @@ export default function ReconciliationPage() {
 
       <Drawer
         title={
-          detail.data ? `Rekonsiliasi ${formatDate(detail.data.runDate)}` : 'Detail rekonsiliasi'
+          detail.data ? `Pemeriksaan ${formatDate(detail.data.runDate)}` : 'Detail pemeriksaan'
         }
         open={Boolean(selectedId)}
         onClose={() => setSelectedId(null)}
@@ -349,7 +353,7 @@ export default function ReconciliationPage() {
                 </span>
               </div>
               <div className="drawer-summary__item">
-                <span className="drawer-summary__label">Cutoff</span>
+                <span className="drawer-summary__label">Dipotong sampai</span>
                 <span className="drawer-summary__value">
                   {formatDateTime(detail.data.cutoffAt)}
                 </span>
@@ -387,7 +391,7 @@ export default function ReconciliationPage() {
                         {formatQuantity(exception.storedQty)}
                       </span>
                       <span className="item-row__meta">
-                        Variance {formatQuantity(exception.varianceQty)}
+                        Selisih {formatQuantity(exception.varianceQty)}
                         {exception.resolutionNotes ? ` · ${exception.resolutionNotes}` : ''}
                       </span>
                       <div style={{ marginTop: 8 }}>
@@ -413,7 +417,7 @@ export default function ReconciliationPage() {
                   </div>
                 ))}
                 {detail.data.exceptions.length === 0 && (
-                  <p className="muted">Tidak ada temuan pada run ini.</p>
+                  <p className="muted">Tidak ada temuan pada pemeriksaan ini.</p>
                 )}
               </div>
             </section>
@@ -422,7 +426,7 @@ export default function ReconciliationPage() {
       </Drawer>
 
       <Modal
-        title="Selesaikan pengecualian"
+        title="Selesaikan temuan"
         open={Boolean(resolving)}
         onCancel={() => setResolving(null)}
         onOk={() => resolveForm.submit()}

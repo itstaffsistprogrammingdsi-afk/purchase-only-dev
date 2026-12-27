@@ -26,6 +26,7 @@ import {
   APP_MODE,
   MODE_LABEL,
   NATIVE_APP,
+  PLATFORM_LABEL,
   ONLINE_MODE,
   readToken,
   webUrl,
@@ -262,8 +263,8 @@ function OnlineConnectionGate() {
         </span>
         <h2 id="connection-gate-title">Butuh koneksi internet</h2>
         <p>
-          APK Online langsung terhubung ke server dan tidak menyimpan antrean offline. Sambungkan
-          perangkat ke internet, lalu coba lagi.
+          {NATIVE_APP ? 'APK Online' : 'Mode lapangan online'} langsung terhubung ke server dan
+          tidak menyimpan antrean offline. Sambungkan perangkat ke internet, lalu coba lagi.
         </p>
         <button
           type="button"
@@ -380,6 +381,7 @@ export default function OfflineApp() {
 
     if (closeModal('.camera-modal .camera-modal__close')) return true
     if (closeModal('.field-alert-dialog .field-alert-close')) return true
+    if (closeModal('.field-confirm-dialog .field-confirm-actions .field-button')) return true
     if (closeModal('.field-duplicate-panel .field-duplicate-cancel')) return true
 
     if (route.name === 'home') return false
@@ -468,10 +470,16 @@ export default function OfflineApp() {
 
       if (!navigator.onLine) {
         if (ONLINE_MODE) {
-          if (!quiet) setError('APK Online membutuhkan koneksi internet untuk memuat data master.')
+          if (!quiet) {
+            setError(
+              NATIVE_APP
+                ? 'APK Online membutuhkan koneksi internet untuk memuat data master.'
+                : 'Perangkat sedang offline. Sambungkan ke internet untuk memuat data master.'
+            )
+          }
         } else if (quiet) {
           setNotice(
-            'Data master belum bisa diunduh tanpa koneksi. Sambungkan internet untuk menyiapkan cadangan lokal.'
+            'Data master belum bisa diunduh tanpa koneksi. Sambungkan internet untuk menyiapkan data di perangkat.'
           )
         } else {
           setError('Perangkat sedang offline. Sambungkan ke internet untuk menyiapkan data master.')
@@ -523,13 +531,13 @@ export default function OfflineApp() {
               ? caught.message
               : ONLINE_MODE
                 ? 'Gagal memuat data master dari server.'
-                : 'Gagal menyiapkan cadangan lokal.'
+                : 'Gagal menyiapkan data di perangkat.'
 
         if (quiet) {
           setNotice(
             ONLINE_MODE
               ? `Data master belum bisa dimuat. ${message}`
-              : `Data master belum bisa diunduh. ${message} Sambungkan internet untuk menyiapkan cadangan lokal.`
+              : `Data master belum bisa diunduh. ${message} Sambungkan internet untuk menyiapkan data di perangkat.`
           )
         } else {
           setError(message)
@@ -1228,15 +1236,21 @@ export default function OfflineApp() {
       <section className={`field-hero${myDrafts.length > 0 ? ' field-hero--compact' : ''}`}>
         <div>
           <span className="field-hero__eyebrow">
-            {ONLINE_MODE ? 'APK Online · langsung ke server' : 'APK Offline · cadangan lokal'}
+            {NATIVE_APP
+              ? ONLINE_MODE
+                ? 'APK Online · langsung ke server'
+                : 'APK Offline · tersimpan di HP'
+              : `${MODE_LABEL} · ${ONLINE_MODE ? 'langsung ke server' : 'tersimpan di perangkat'}`}
           </span>
           <h2>{canCapture ? 'Catat pembelian di lokasi' : 'Siapkan akses sebelum ke lokasi'}</h2>
           <p>
             {ONLINE_MODE
-              ? 'Setiap pembelian, barang, dan foto dikirim langsung ke server saat disimpan. APK Online membutuhkan koneksi internet.'
+              ? NATIVE_APP
+                ? 'Setiap pembelian, barang, dan foto dikirim langsung ke server saat disimpan. APK Online membutuhkan koneksi internet.'
+                : 'Setiap pembelian, barang, dan foto dikirim langsung ke server saat disimpan. Koneksi internet diperlukan.'
               : online
-                ? 'Terhubung — perubahan dikirim ke server saat online; cadangan lokal tetap tersimpan di perangkat.'
-                : 'Koneksi terputus — cadangan lokal aktif. Data disimpan di perangkat dan dikirim otomatis ke server saat online kembali.'}
+                ? 'Terhubung — perubahan dikirim ke server saat online; data tetap tersimpan aman di perangkat ini.'
+                : 'Koneksi terputus — data aman tersimpan di perangkat dan dikirim otomatis ke server saat online kembali.'}
           </p>
         </div>
         <div className="field-hero__actions">
@@ -1257,7 +1271,7 @@ export default function OfflineApp() {
               disabled={!online || busy}
             >
               <RefreshCw size={16} className={busy ? 'is-spinning' : undefined} />
-              Sinkronkan sesi &amp; data master
+              Unduh data untuk dipakai offline
             </button>
           )}
         </div>
@@ -1321,8 +1335,8 @@ export default function OfflineApp() {
               <div>
                 <strong>Tambah barang</strong>
                 <span>
-                  Cari produk/SKU lalu isi varian, jumlah, dan harga. Foto semua sisi opsional;
-                  target SLA 30–60 detik per SKU.
+                  Cari produk atau kode barang, lalu isi varian, jumlah, dan harga. Foto semua sisi
+                  opsional; target cepat 30–60 detik per barang.
                 </span>
               </div>
             </li>
@@ -1330,12 +1344,14 @@ export default function OfflineApp() {
               <span className="field-howto__num">3</span>
               <div>
                 <strong>
-                  {ONLINE_MODE ? 'Simpan langsung ke server' : 'Simpan lalu sinkronkan'}
+                  {ONLINE_MODE ? 'Simpan langsung ke server' : 'Aman tersimpan di HP'}
                 </strong>
                 <span>
                   {ONLINE_MODE
-                    ? 'Setiap perubahan dikirim langsung ke server. APK Online membutuhkan koneksi internet.'
-                    : 'Data tersimpan sebagai cadangan lokal di perangkat dan dikirim otomatis ke server saat online.'}
+                    ? NATIVE_APP
+                      ? 'Setiap perubahan dikirim langsung ke server. APK Online membutuhkan koneksi internet.'
+                      : 'Setiap perubahan dikirim langsung ke server. Koneksi internet diperlukan.'
+                    : 'Data tersimpan otomatis di perangkat dan dikirim ke server saat online kembali.'}
                 </span>
               </div>
             </li>
@@ -1347,7 +1363,7 @@ export default function OfflineApp() {
         <div className="field-card__head">
           <div>
             <span className="field-eyebrow">
-              {ONLINE_MODE ? 'Tersinkron dengan server' : 'Cadangan lokal di perangkat'}
+              {ONLINE_MODE ? 'Tersambung ke server' : 'Tersimpan di perangkat'}
             </span>
             <h3 id="visits-title">Daftar pembelian</h3>
           </div>
@@ -1471,11 +1487,11 @@ export default function OfflineApp() {
   const syncTab = (
     <>
       <header className="field-tab-head">
-        <span className="field-eyebrow">Sinkronisasi</span>
-        <h2>Cadangan lokal &amp; sinkronisasi</h2>
+        <span className="field-eyebrow">Pengiriman data</span>
+        <h2>Data aman &amp; pengiriman</h2>
         <p>
-          APK Offline menyimpan pembelian sebagai cadangan lokal di perangkat, lalu mengirimkannya
-          otomatis ke server saat online. Status antrean tampil di sini.
+          Pembelian lapangan tersimpan aman di perangkat ini dan dikirim otomatis ke server saat
+          online kembali. Status antrean tampil di sini.
         </p>
       </header>
 
@@ -1489,7 +1505,7 @@ export default function OfflineApp() {
                 ? `${syncProgress.label} · ${syncProgress.current}/${syncProgress.total}`
                 : online
                   ? 'Terkirim otomatis ke server; tombol di samping untuk mengirim ulang sekarang.'
-                  : 'Mode cadangan lokal: data aman di perangkat dan dikirim otomatis saat online.'}
+                  : 'Data aman di perangkat ini dan dikirim otomatis saat online.'}
             </span>
           </div>
           <button
@@ -1509,7 +1525,7 @@ export default function OfflineApp() {
             <strong>Semua perubahan sudah tersimpan di server</strong>
             <span>
               {lastSync
-                ? `Terakhir sinkron ${formatDateTime(lastSync)}.`
+                ? `Terakhir terkirim ${formatDateTime(lastSync)}.`
                 : 'Belum ada perubahan yang menunggu dikirim.'}
             </span>
           </div>
@@ -1604,8 +1620,8 @@ export default function OfflineApp() {
         <h2>Data master &amp; sesi</h2>
         <p>
           {ONLINE_MODE
-            ? 'Periksa status APK Online, data master, dan akun di HP ini.'
-            : 'Periksa status APK Offline, data master, cadangan lokal, dan akun di HP ini.'}
+            ? `Periksa status ${MODE_LABEL}, data master, dan akun di perangkat ini.`
+            : `Periksa status ${MODE_LABEL}, data master, penyimpanan lokal, dan akun di perangkat ini.`}
         </p>
       </header>
 
@@ -1614,15 +1630,17 @@ export default function OfflineApp() {
           <div>
             <span className="field-eyebrow">Mode aplikasi</span>
             <h3>
-              {ONLINE_MODE ? 'Online · langsung ke server' : 'Offline · cadangan lokal + sinkron'}
+              {ONLINE_MODE ? 'Online · langsung ke server' : 'Offline · tersimpan di perangkat'}
             </h3>
           </div>
           <span className={`field-state${ONLINE_MODE ? ' is-ready' : ''}`}>{MODE_LABEL}</span>
         </div>
         <p className="field-muted-copy">
           {ONLINE_MODE
-            ? 'APK Online membutuhkan koneksi internet. Tidak ada antrean, draft, atau backup offline di perangkat ini.'
-            : 'APK Offline menyimpan pembelian di perangkat sebagai cadangan lokal, lalu mengirimkannya otomatis ke server saat online.'}
+            ? NATIVE_APP
+              ? 'APK Online membutuhkan koneksi internet. Tidak ada antrean, draft, atau backup offline di perangkat ini.'
+              : 'Mode online membutuhkan koneksi internet; data tidak disimpan sebagai antrean offline.'
+            : 'Data pembelian tersimpan di perangkat ini dan dikirim otomatis ke server saat online.'}
         </p>
       </section>
 
@@ -1639,8 +1657,10 @@ export default function OfflineApp() {
           </div>
           <p className="field-muted-copy">
             {ONLINE_MODE
-              ? 'Data master diambil langsung dari server. Pencarian produk/supplier di APK Online membutuhkan koneksi internet.'
-              : 'Data master disimpan di perangkat sebagai cadangan pencarian. Saat online, data master diperbarui dari server.'}
+              ? NATIVE_APP
+                ? 'Data master diambil langsung dari server. Pencarian produk/supplier di APK Online membutuhkan koneksi internet.'
+                : 'Data master diambil langsung dari server; koneksi internet diperlukan untuk pencarian.'
+              : 'Data master disimpan di perangkat agar pencarian tetap jalan saat offline. Saat online, data diperbarui dari server.'}
           </p>
           <button
             type="button"
@@ -1673,18 +1693,18 @@ export default function OfflineApp() {
               ONLINE_MODE
                 ? NATIVE_APP
                   ? 'APK Online langsung terhubung ke server; tidak ada penyimpanan offline.'
-                  : 'Mode online langsung terhubung ke server.'
+                  : 'Mode online langsung terhubung ke server; tidak ada penyimpanan offline.'
                 : NATIVE_APP
                   ? 'APK Offline tersedia di perangkat; data dikirim ke server saat online.'
                   : serviceWorkerReady
-                    ? 'APK Offline/PWA bisa dibuka saat online maupun offline.'
+                    ? 'Aplikasi bisa dibuka saat online maupun offline.'
                     : 'Aktif setelah aplikasi dibuka sekali saat online.'
             }
           />
           <ReadinessRow
             ready
-            title="Alur cepat &amp; SLA"
-            description="Target 30–60 detik per SKU. Pengukuran barang dilakukan saat masuk gudang."
+            title="Target kecepatan"
+            description="Target 30–60 detik per barang. Pengukuran barang dilakukan saat masuk gudang."
           />
           <ReadinessRow
             ready={masterReady}
@@ -1693,10 +1713,10 @@ export default function OfflineApp() {
               summary
                 ? ONLINE_MODE
                   ? `${masterTotal.toLocaleString('id-ID')} data · dimuat dari server ${formatDateTime(lastSync)}`
-                  : `${masterTotal.toLocaleString('id-ID')} data · cadangan ${formatDateTime(lastSync)}`
+                  : `${masterTotal.toLocaleString('id-ID')} data · tersimpan ${formatDateTime(lastSync)}`
                 : ONLINE_MODE
                   ? 'Belum dimuat. Sambungkan ke internet untuk mengambil data master.'
-                  : 'Belum diunduh. Sinkronkan saat online untuk pencarian produk/supplier.'
+                  : 'Belum diunduh. Sambungkan internet untuk mengunduh data produk dan supplier.'
             }
           />
           {!ONLINE_MODE && (
@@ -1883,9 +1903,7 @@ export default function OfflineApp() {
             <ArrowLeft size={15} /> Kembali saat online
           </span>
         )}
-        <span>
-          {ONLINE_MODE ? 'Pembelian Lapangan · APK Online' : 'Pembelian Lapangan · APK Offline'}
-        </span>
+        <span>{`Pembelian Lapangan · ${PLATFORM_LABEL}`}</span>
       </footer>
     </>
   )
@@ -1924,8 +1942,8 @@ export default function OfflineApp() {
           <div className="field-banner field-banner--offline" role="status">
             <CloudOff size={17} />
             <span>
-              Mode cadangan lokal. Data tetap tersimpan di perangkat dan dikirim otomatis ke server
-              saat online kembali.
+              Data tersimpan aman di perangkat ini dan dikirim otomatis ke server saat online
+              kembali.
             </span>
           </div>
         )}
@@ -1967,7 +1985,7 @@ export default function OfflineApp() {
                     ? 'Pembelian dikirim ke server…'
                     : online
                       ? 'Pembelian tersimpan. Mengirim ke server…'
-                      : 'Pembelian tersimpan sebagai cadangan lokal.'
+                      : 'Pembelian tersimpan aman di perangkat.'
                 )
                 void (async () => {
                   await syncVisitNow(next.id)
@@ -2095,10 +2113,12 @@ export default function OfflineApp() {
                     </strong>
                     <span>
                       {ONLINE_MODE
-                        ? 'Masuk dengan koneksi internet untuk memakai APK Online yang langsung terhubung ke server.'
+                        ? NATIVE_APP
+                          ? 'Masuk dengan koneksi internet untuk memakai APK Online yang langsung terhubung ke server.'
+                          : 'Masuk dengan koneksi internet untuk memakai mode lapangan online.'
                         : online
-                          ? 'Masuk dan muat data master untuk memakai mode lapangan; cadangan lokal aktif saat koneksi terputus.'
-                          : 'Buka halaman ini sekali saat online dengan akun Anda. Setelah itu aplikasi tetap dapat dibuka dalam mode cadangan lokal.'}
+                          ? 'Masuk dan muat data master untuk memakai mode lapangan; data tetap tersimpan di perangkat saat koneksi terputus.'
+                          : 'Buka halaman ini sekali saat online dengan akun Anda. Setelah itu aplikasi tetap dapat dibuka tanpa internet.'}
                     </span>
                   </>
                 ) : (
@@ -2115,8 +2135,8 @@ export default function OfflineApp() {
                       {ONLINE_MODE
                         ? 'Muat data master dari server untuk memakai pencarian produk/supplier.'
                         : online
-                          ? 'Sinkronkan data master untuk memakai pencarian produk/supplier dan cadangan lokal.'
-                          : 'Sambungkan ke internet untuk sinkronisasi data master.'}
+                          ? 'Unduh data master agar pencarian produk/supplier tetap jalan offline.'
+                          : 'Sambungkan ke internet untuk mengunduh data master.'}
                     </span>
                   </>
                 )}

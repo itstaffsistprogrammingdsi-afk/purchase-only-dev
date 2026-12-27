@@ -55,7 +55,7 @@ export default function MarkingCodesPage() {
   const remove = useMutation({
     mutationFn: (id: string) => apiSend('DELETE', `/api/marking-codes/${id}`),
     onSuccess: async () => {
-      message.success('Marking code dihapus')
+      message.success('Kode label dihapus')
       setSelected(null)
       await queryClient.invalidateQueries({ queryKey: ['marking-codes'] })
       await queryClient.invalidateQueries({ queryKey: ['purchase-detail'] })
@@ -69,7 +69,7 @@ export default function MarkingCodesPage() {
       const response = await fetch(`/api/marking-codes/${row.id}/download`)
       if (!response.ok) {
         const body = await response.json().catch(() => ({}))
-        throw new Error(body.error ?? 'Gagal mengunduh marking code')
+        throw new Error(body.error ?? 'Gagal mengunduh kode label')
       }
 
       const blob = await response.blob()
@@ -90,9 +90,9 @@ export default function MarkingCodesPage() {
 
   function confirmDelete(row: MarkingCodeRow) {
     confirm({
-      title: `Hapus marking code ${row.code}?`,
-      description: 'Marking code dan seluruh baris detailnya akan dihapus permanen.',
-      okText: 'Hapus marking code',
+      title: `Hapus kode label ${row.code}?`,
+      description: 'Kode label dan semua rinciannya akan dihapus permanen.',
+      okText: 'Hapus kode label',
       danger: true,
       onConfirm: () => remove.mutate(row.id),
     })
@@ -122,7 +122,7 @@ export default function MarkingCodesPage() {
       ),
     },
     {
-      title: 'Batch',
+      title: 'Batch pengiriman',
       dataIndex: 'purchaseBatch',
       key: 'purchaseBatch',
       width: 190,
@@ -135,7 +135,7 @@ export default function MarkingCodesPage() {
       render: (_, row) => row.supplier?.name ?? '-',
     },
     {
-      title: 'Total CBM',
+      title: 'Total volume (CBM)',
       dataIndex: 'totalCbm',
       key: 'totalCbm',
       align: 'right',
@@ -191,11 +191,11 @@ export default function MarkingCodesPage() {
 
   return (
     <Page
-      title="Marking code"
-      description="Buat kode penandaan dari pembelian supplier, unduh PDF ber-QR, dan kelola riwayatnya."
+      title="Kode Label Karton"
+      description="Buat kode label karton dari pembelian, unduh PDF ber-QR, dan kelola riwayatnya."
       actions={
         <Button type="primary" icon={<Plus size={16} />} onClick={() => setCreateOpen(true)}>
-          Buat marking code
+          Buat kode label
         </Button>
       }
     >
@@ -220,18 +220,18 @@ export default function MarkingCodesPage() {
         error={markingCodes.error as Error | null}
         onRetry={() => markingCodes.refetch()}
         isFiltered={Boolean(search.trim())}
-        emptyTitle="Belum ada marking code"
-        emptyDescription="Marking code dibuat dari pembelian supplier yang sudah memiliki detail."
+        emptyTitle="Belum ada kode label"
+        emptyDescription="Kode label dibuat dari pembelian yang sudah memiliki rincian."
         emptyAction={
           <Button type="primary" icon={<Plus size={16} />} onClick={() => setCreateOpen(true)}>
-            Buat marking code pertama
+            Buat kode label pertama
           </Button>
         }
         mobileCard={(row) => (
           <>
             <div className="data-card__head">
               <div className="data-card__identity">
-                <span className="data-card__eyebrow">Marking code</span>
+                <span className="data-card__eyebrow">Kode label karton</span>
                 <span className="data-card__title mono" style={{ fontSize: 13 }}>
                   {row.code}
                 </span>
@@ -239,7 +239,7 @@ export default function MarkingCodesPage() {
             </div>
             <div className="data-card__body">
               <div className="data-card__row">
-                <span className="label">Batch</span>
+                <span className="label">Batch pengiriman</span>
                 <span className="value">{row.purchaseBatch ?? '-'}</span>
               </div>
               <div className="data-card__row">
@@ -247,7 +247,7 @@ export default function MarkingCodesPage() {
                 <span className="value">{row.supplier?.name ?? '-'}</span>
               </div>
               <div className="data-card__row">
-                <span className="label">Total CBM</span>
+                <span className="label">Total volume (CBM)</span>
                 <span className="value">{formatQuantity(row.totalCbm)}</span>
               </div>
               <div className="data-card__row">
@@ -291,7 +291,7 @@ export default function MarkingCodesPage() {
           <>
             <div className="drawer-summary">
               <div className="drawer-summary__item">
-                <span className="drawer-summary__label">Batch</span>
+                <span className="drawer-summary__label">Batch pengiriman</span>
                 <span className="drawer-summary__value">{selected.purchaseBatch ?? '-'}</span>
               </div>
               <div className="drawer-summary__item">
@@ -299,7 +299,7 @@ export default function MarkingCodesPage() {
                 <span className="drawer-summary__value">{selected.supplier?.name ?? '-'}</span>
               </div>
               <div className="drawer-summary__item">
-                <span className="drawer-summary__label">Total CBM</span>
+                <span className="drawer-summary__label">Total volume (CBM)</span>
                 <span className="drawer-summary__value drawer-summary__value--amount">
                   {formatQuantity(selected.totalCbm)}
                 </span>
@@ -320,7 +320,7 @@ export default function MarkingCodesPage() {
 
             <section className="drawer-section">
               <div className="drawer-section__heading">
-                <h3>Baris marking code</h3>
+                <h3>Rincian kode label</h3>
                 <span className="muted tabular">{selected.details.length} baris</span>
               </div>
               <div className="item-list">
@@ -339,7 +339,7 @@ export default function MarkingCodesPage() {
                   </div>
                 ))}
                 {selected.details.length === 0 && (
-                  <p className="muted">Belum ada baris detail untuk marking code ini.</p>
+                  <p className="muted">Belum ada rincian untuk kode label ini.</p>
                 )}
               </div>
             </section>

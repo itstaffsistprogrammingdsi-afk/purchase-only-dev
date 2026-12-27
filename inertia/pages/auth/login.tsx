@@ -11,7 +11,7 @@ export default function Login() {
     <>
       <div className="login-heading">
         <p className="login-heading__eyebrow">Masuk ke ruang kerja</p>
-        <h1 className="login-heading__title">Purchase App</h1>
+        <h1 className="login-heading__title">DSI Purchase</h1>
         <p className="login-heading__description">
           Gunakan akun sistem yang sudah terdaftar. Hubungi superadmin jika akses belum aktif.
         </p>
@@ -32,7 +32,7 @@ export default function Login() {
           <div className="login-form">
             <div className="field">
               <label className="field__label" htmlFor="username">
-                Username
+                Nama pengguna
               </label>
               <Input
                 id="username"
@@ -44,7 +44,7 @@ export default function Login() {
                 autoCapitalize="none"
                 aria-invalid={errors.username ? 'true' : 'false'}
                 aria-describedby={errors.username ? 'username-error' : undefined}
-                placeholder="Username akun"
+                placeholder="Masukkan nama pengguna"
               />
               {errors.username && (
                 <span className="field__error" id="username-error">
@@ -55,7 +55,7 @@ export default function Login() {
 
             <div className="field">
               <label className="field__label" htmlFor="password">
-                Password
+                Kata sandi
               </label>
               <Input.Password
                 id="password"
@@ -65,7 +65,7 @@ export default function Login() {
                 autoComplete="current-password"
                 aria-invalid={errors.password ? 'true' : 'false'}
                 aria-describedby={errors.password ? 'password-error' : undefined}
-                placeholder="Password akun"
+                placeholder="Masukkan kata sandi"
               />
               {errors.password && (
                 <span className="field__error" id="password-error">

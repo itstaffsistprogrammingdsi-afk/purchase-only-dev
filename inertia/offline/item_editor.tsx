@@ -733,7 +733,7 @@ export default function ItemEditor({
     confirm({
       title: 'Hapus barang ini?',
       description:
-        'Barang beserta fotonya akan dihapus dari draft. Salinan foto di Galeri tetap disimpan sebagai arsip.',
+        'Barang beserta fotonya akan dihapus dari pembelian ini. Salinan foto di Galeri tetap disimpan sebagai arsip.',
       confirmLabel: 'Hapus barang',
       danger: true,
       onConfirm: async () => {
@@ -790,7 +790,7 @@ export default function ItemEditor({
 
       <div className={`item-sla is-${slaState}`} data-sla-state={slaState} role="status">
         <span className="item-sla__target">
-          <Timer size={14} aria-hidden="true" /> Target SLA 30–60 dtk/SKU
+          <Timer size={14} aria-hidden="true" /> Target cepat 30–60 dtk/barang
         </span>
         <strong>{elapsedLabel}</strong>
         <span className="item-sla__status">{slaLabel}</span>
@@ -862,7 +862,7 @@ export default function ItemEditor({
           scope="product"
           title="Foto Produk"
           description="Opsional · 7 format"
-          hint={ONLINE_MODE ? 'Tersimpan di server.' : 'Tersimpan otomatis.'}
+          hint={ONLINE_MODE ? 'Tersimpan di server.' : 'Foto tersimpan di perangkat.'}
           onPersisted={() => onPersisted?.(itemRef.current)}
           setError={setError}
           setNotice={setNotice}
@@ -1159,7 +1159,9 @@ export default function ItemEditor({
         className={`field-autosave-note${autosaveState === 'saving' ? ' is-saving' : ''}`}
         role="status"
       >
-        {autosaveState === 'saving' ? 'Menyimpan…' : 'Tersimpan otomatis.'}
+        {autosaveState === 'saving'
+          ? 'Menyimpan perubahan…'
+          : 'Tersimpan otomatis. Tekan Selesai jika sudah selesai.'}
       </p>
 
       <div className="field-sticky-actions field-sticky-actions--item">

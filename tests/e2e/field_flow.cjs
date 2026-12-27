@@ -596,7 +596,18 @@ async function main() {
       return
     errors.push(`${text} @ ${message.location().url}`)
   })
-  await page.addInitScript(() => localStorage.setItem('purchase-field-api-token', 'test-token'))
+  await page.addInitScript(() => {
+    localStorage.setItem('purchase-field-api-token', 'test-token')
+    const media = navigator.mediaDevices
+    if (media?.getUserMedia) {
+      const original = media.getUserMedia.bind(media)
+      window.__gumCalls = []
+      media.getUserMedia = (constraints) => {
+        window.__gumCalls.push(constraints ?? {})
+        return original(constraints)
+      }
+    }
+  })
   await page.goto(BASE)
   await page.waitForSelector('.field-app', { timeout: 10000 })
   const seeded = await seed(page)
@@ -767,7 +778,7 @@ async function main() {
   )
   check(
     'Target SLA 30–60 detik per SKU ditampilkan',
-    noMeasureUi.slaText.includes('Target SLA 30–60 dtk/SKU') &&
+    noMeasureUi.slaText.includes('Target cepat 30–60 dtk/barang') &&
       ['fast', 'within', 'over'].includes(noMeasureUi.slaState),
     `${noMeasureUi.slaText} · ${noMeasureUi.slaState}`
   )
@@ -883,7 +894,10 @@ async function main() {
     itemInvalidModal.includes('Perlu dilengkapi') &&
       itemInvalidModal.includes('Isi nama produk baru') &&
       afterInvalid === seeded.itemCount,
-    JSON.stringify({ modal: itemInvalidModal.replace(/\n/g, ' | ').slice(0, 200), count: afterInvalid })
+    JSON.stringify({
+      modal: itemInvalidModal.replace(/\n/g, ' | ').slice(0, 200),
+      count: afterInvalid,
+    })
   )
   await page.locator('.field-alert-dialog .field-alert-close').click()
   await page.waitForSelector('.field-alert-dialog', { state: 'detached' })
@@ -1023,7 +1037,7 @@ async function main() {
   check(
     'Pembelian lengkap (foto + dimensi bentuk) siap dikirim',
     !readySubmitDisabled &&
-      (await page.locator('.field-app').innerText()).toLowerCase().includes('siap dikirim'),
+      (await page.locator('.field-app').innerText()).toLowerCase().includes('data lengkap'),
     `disabled=${readySubmitDisabled} text=${readyText.slice(0, 180).replace(/\n/g, ' | ')} issues=${readyIssues.slice(0, 300).replace(/\n/g, ' | ')}`
   )
 
@@ -1456,7 +1470,7 @@ async function main() {
   await page
     .locator('[data-photo-scope="variant"] .field-photo-tile')
     .first()
-    .getByRole('button', { name: /Ambil|Tambah/ })
+    .getByRole('button', { name: /Ambil|Ganti|Tambah/ })
     .click()
   await page.waitForSelector('.camera-modal')
   await page
@@ -1753,9 +1767,23 @@ async function main() {
   const captureButton = page
     .locator('.field-photo-tile')
     .first()
-    .getByRole('button', { name: /Ambil|Tambah/ })
+    .getByRole('button', { name: /Ambil|Ganti|Tambah/ })
+  await page.evaluate(() => {
+    window.__gumCalls = []
+  })
+  const cameraOpenStartedAt = Date.now()
   await captureButton.click()
   await page.waitForSelector('.camera-modal')
+  await page
+    .getByRole('button', { name: 'Ambil foto' })
+    .waitFor({ state: 'visible', timeout: 5000 })
+  const cameraReadyMs = Date.now() - cameraOpenStartedAt
+  const cameraGumCalls = await page.evaluate(() => window.__gumCalls?.length ?? 0)
+  check(
+    'Kamera dalam aplikasi siap cepat dengan satu permintaan kamera',
+    cameraReadyMs < 2500 && cameraGumCalls === 1,
+    `readyMs=${cameraReadyMs}, gumCalls=${cameraGumCalls}`
+  )
   await page.waitForTimeout(1200)
   const cameraText = await page.locator('.camera-modal').innerText()
   const fallbackButton = await page.getByRole('button', { name: /Kamera sistem/ }).count()
@@ -1890,7 +1918,7 @@ async function main() {
     const captureButton2 = page
       .locator('.field-photo-tile')
       .first()
-      .getByRole('button', { name: /Ambil|Tambah/ })
+      .getByRole('button', { name: /Ambil|Ganti|Tambah/ })
     await captureButton2.click()
     await page.waitForSelector('.camera-modal')
     await page.waitForTimeout(500)
@@ -1994,7 +2022,7 @@ async function main() {
   await page
     .locator('.field-photo-tile')
     .first()
-    .getByRole('button', { name: /Ambil|Tambah/ })
+    .getByRole('button', { name: /Ambil|Ganti|Tambah/ })
     .click()
   await page.waitForSelector('.camera-modal')
   await page
@@ -2233,7 +2261,7 @@ async function main() {
     'Tab Sinkron membuka halaman sinkronisasi yang nyata dari posisi atas',
     syncTab.hash === '#/sync' &&
       syncTab.scrollY === 0 &&
-      syncTab.heading === 'Cadangan lokal & sinkronisasi' &&
+      syncTab.heading === 'Data aman & pengiriman' &&
       syncTab.active.includes('Sinkron') &&
       syncTab.hasNav &&
       syncTab.overflow === 0,
@@ -2360,6 +2388,31 @@ async function main() {
     headerBackHash === '#/visit/visit-ready',
     headerBackHash
   )
+
+  // Back Android harus menutup dialog konfirmasi, bukan keluar dari layar
+  await page.evaluate(() => {
+    window.location.hash = '#/visit/visit-ready/item/item-ready'
+  })
+  await page.waitForSelector('.field-screen')
+  await page.waitForTimeout(300)
+  await page.getByRole('button', { name: 'Hapus barang', exact: true }).click()
+  await page.waitForSelector('.field-confirm-dialog')
+  const backWhileConfirm = await page.evaluate(() => window.__purchaseHandleBack?.() ?? null)
+  await page.waitForSelector('.field-confirm-dialog', { state: 'detached' })
+  const confirmBackState = await page.evaluate(() => ({
+    hash: window.location.hash,
+    dialog: Boolean(document.querySelector('.field-confirm-dialog')),
+    itemStillThere: Boolean(document.querySelector('.field-item-card')),
+  }))
+  check(
+    'Back Android menutup dialog konfirmasi tanpa keluar dari layar',
+    backWhileConfirm === true &&
+      confirmBackState.hash === '#/visit/visit-ready/item/item-ready' &&
+      confirmBackState.dialog === false,
+    JSON.stringify({ backWhileConfirm, ...confirmBackState })
+  )
+  await page.locator('.field-screen-head .field-icon-button--back').click()
+  await page.waitForTimeout(400)
 
   // ===== Tahap 1: Autosave dan pemulihan draft =====
   await context.setOffline(true)
@@ -3466,7 +3519,7 @@ async function main() {
   }))
   check(
     'Barang placeholder yang belum lengkap ditandai di kartu barang dan daftar perbaikan',
-    conflictSnapshot.summaryState === 'Perlu dilengkapi' &&
+    conflictSnapshot.summaryState === 'Perlu diperbaiki' &&
       conflictSnapshot.issueCard.includes('Barang baru belum lengkap: produk') &&
       conflictSnapshot.itemCards.some((text) => text.includes('Belum lengkap')) &&
       conflictSnapshot.submitCard.includes('Pembelian perlu diperbaiki'),
@@ -3503,11 +3556,9 @@ async function main() {
     .locator('.field-confirm-dialog')
     .getByRole('button', { name: 'Hapus barang', exact: true })
     .click()
-  await page.waitForFunction(
-    (visitId) => location.hash === `#/visit/${visitId}`,
-    conflictVisitId,
-    { timeout: 6000 }
-  )
+  await page.waitForFunction((visitId) => location.hash === `#/visit/${visitId}`, conflictVisitId, {
+    timeout: 6000,
+  })
   await page.waitForTimeout(700)
   const fixedConflict = await page.evaluate(() => ({
     summaryState:
@@ -3520,7 +3571,7 @@ async function main() {
   }))
   check(
     'Setelah barang bermasalah dihapus, status lama hilang dan pembelian siap dikirim',
-    fixedConflict.summaryState === 'Siap dikirim' &&
+    fixedConflict.summaryState === 'Data lengkap' &&
       fixedConflict.itemCards.every((text) => !text.includes('Belum lengkap')) &&
       fixedConflict.submitCard.includes('Selesaikan pembelian?') &&
       !fixedConflict.submitCard.includes('Pembelian perlu diperbaiki') &&

@@ -22,6 +22,8 @@ const MIME = {
 }
 const results = []
 const requests = []
+const PNG_1X1 =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Zl1sAAAAASUVORK5CYII='
 
 async function startServer() {
   if (!fs.existsSync(path.join(DIST, 'index.html'))) {
@@ -99,6 +101,7 @@ function bootstrapPayload() {
           heightCm: null,
           diameterCm: null,
           shape: null,
+          imageUrl: '/api/purchasing/capture/photos/photo-1',
           updatedAt: null,
         },
       ],
@@ -146,6 +149,13 @@ async function routeApi(page) {
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify(bootstrapPayload()),
+      })
+    }
+    if (url.pathname === '/api/mobile/capture/photos/photo-1' && method === 'GET') {
+      return route.fulfill({
+        status: 200,
+        contentType: 'image/png',
+        body: Buffer.from(PNG_1X1, 'base64'),
       })
     }
     if (url.pathname.startsWith('/api/mobile/capture/visits/') && method === 'PUT') {
@@ -292,6 +302,39 @@ async function main() {
   await page.getByRole('button', { name: 'Simpan & lanjut ke barang' }).click()
   await page.waitForFunction(() => location.hash.includes('/item/'), null, { timeout: 8000 })
   await page.waitForSelector('.field-screen')
+  await page.getByRole('combobox', { name: 'Cari produk' }).click()
+  await page
+    .locator('.field-select__menu [role="option"]')
+    .filter({ hasText: 'Lampu LED 12V' })
+    .first()
+    .waitFor({ timeout: 5000 })
+  await page.waitForFunction(
+    () => {
+      const image = document.querySelector('.field-select__menu img.field-select__thumb')
+      return Boolean(image && image.complete && image.naturalWidth > 0)
+    },
+    null,
+    { timeout: 5000 }
+  )
+  const productPhotoLoaded = await page.evaluate(() => {
+    const image = document.querySelector('.field-select__menu img.field-select__thumb')
+    return {
+      naturalWidth: image?.naturalWidth ?? 0,
+      alt: image?.getAttribute('alt') ?? '',
+    }
+  })
+  check(
+    'Foto produk dari capture termuat di pemilih produk APK Online',
+    productPhotoLoaded.naturalWidth > 0 &&
+      productPhotoLoaded.alt.includes('Lampu LED 12V') &&
+      requests.some(
+        (request) =>
+          request.method === 'GET' && request.path === '/api/mobile/capture/photos/photo-1'
+      ),
+    JSON.stringify(productPhotoLoaded)
+  )
+  await page.keyboard.press('Escape')
+  await page.locator('.field-select__menu').waitFor({ state: 'detached' })
   await page.getByRole('button', { name: 'Produk baru' }).click()
   await page.locator('input[placeholder="Contoh: Lampu LED 12V"]').fill('Produk Online APK')
   await page
@@ -322,6 +365,11 @@ async function main() {
       item: items.find((row) => row.name === 'Produk Online APK'),
     }
   })
+  const savedVisitHash = saved.visit?.id ? `#/visit/${saved.visit.id}` : null
+  const savedItemHash =
+    saved.visit?.id && saved.item?.id
+      ? `#/visit/${saved.visit.id}/item/${saved.item.id}/photos`
+      : null
   const savedRequests = requests.slice(requestsBeforeSave)
   check(
     'APK Online mengirim pembelian dan barang langsung ke server',
@@ -386,6 +434,39 @@ async function main() {
     JSON.stringify(apkTheme)
   )
   await darkContext.close()
+
+  const responsiveViewports = [
+    [320, 568],
+    [360, 800],
+    [390, 844],
+    [430, 932],
+    [768, 1024],
+    [844, 390],
+    [1024, 768],
+  ]
+  const responsiveFailures = []
+  const responsiveHashes = ['#/', '#/device', '#/new', savedVisitHash, savedItemHash].filter(
+    Boolean
+  )
+  for (const [width, height] of responsiveViewports) {
+    await page.setViewportSize({ width, height })
+    for (const hash of responsiveHashes) {
+      await page.evaluate((target) => {
+        window.location.hash = target
+      }, hash)
+      await page.waitForTimeout(500)
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+      )
+      if (overflow > 1) responsiveFailures.push(`${width}x${height}${hash}:${overflow}`)
+    }
+  }
+  await page.setViewportSize({ width: 390, height: 844 })
+  check(
+    'APK Online responsif tanpa overflow horizontal di semua ukuran',
+    responsiveFailures.length === 0,
+    responsiveFailures.join(', ')
+  )
 
   const realErrors = errors.filter(
     (message) => !/ERR_INTERNET_DISCONNECTED|Failed to fetch|NetworkError/i.test(message)

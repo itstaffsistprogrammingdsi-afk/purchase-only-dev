@@ -1306,6 +1306,12 @@
   line-height: 1.4;
 }
 
+.field-state.is-warning {
+  border-color: color-mix(in srgb, var(--tone-warning-fg) 24%, var(--line));
+  background: var(--tone-warning-bg);
+  color: var(--tone-warning-fg);
+}
+
 .field-state.is-danger {
   border-color: color-mix(in srgb, var(--tone-danger-fg) 24%, var(--line));
   background: var(--tone-danger-bg);

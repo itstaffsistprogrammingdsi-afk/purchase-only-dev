@@ -17,7 +17,12 @@ export type AppMode = 'online' | 'offline'
 export const APP_MODE: AppMode = configuredMode === 'online' ? 'online' : 'offline'
 export const ONLINE_MODE = APP_MODE === 'online'
 export const OFFLINE_MODE = APP_MODE === 'offline'
-export const MODE_LABEL = ONLINE_MODE ? 'APK Online' : 'APK Offline'
+export const MODE_LABEL = NATIVE_APP
+  ? ONLINE_MODE
+    ? 'APK Online'
+    : 'APK Offline'
+  : 'Mode Lapangan'
+export const PLATFORM_LABEL = NATIVE_APP ? MODE_LABEL : 'Web/PWA'
 
 const TOKEN_KEY = 'purchase-field-api-token'
 const DEVICE_KEY = 'purchase-field-device-name'

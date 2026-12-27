@@ -128,7 +128,7 @@ export default function PurchaseTrackingPage() {
         },
       },
       {
-        title: 'Nominal (IDR)',
+        title: 'Nilai (IDR)',
         dataIndex: 'nominalIdr',
         align: 'right',
         width: 130,
@@ -180,8 +180,8 @@ export default function PurchaseTrackingPage() {
 
   return (
     <Page
-      title="Tracking Pembelian"
-      description="Pantau lokasi terakhir dan riwayat pergerakan barang dari setiap pembelian."
+      title="Pelacakan Barang"
+      description="Lihat lokasi terakhir dan riwayat perpindahan barang dari setiap pembelian."
     >
       <div className="stats-grid" aria-busy={tracking.isLoading}>
         <StatCard
@@ -261,16 +261,17 @@ export default function PurchaseTrackingPage() {
         error={tracking.error as Error | null}
         onRetry={() => tracking.refetch()}
         isFiltered={Boolean(search.trim() || batch.trim() || locationId)}
-        emptyTitle="Belum ada data tracking"
-        emptyDescription="Tracking muncul dari detail pembelian yang sudah tercatat."
+        emptyTitle="Belum ada data pelacakan"
+        emptyDescription="Data pelacakan muncul setelah rincian pembelian tercatat."
         pageSize={10}
         scrollX={1116}
         mobileCard={(row) => (
           <>
             <div className="data-card__head">
               <div className="data-card__identity">
-                <span className="data-card__eyebrow">Tracking pembelian</span>
-                <span className="data-card__title">{movementLabel(row)}</span>
+                <span className="data-card__eyebrow">Pelacakan barang</span>
+                <span className="data-card__title">{row.product?.name ?? movementLabel(row)}</span>
+                <span className="data-card__subtitle">{movementLabel(row)}</span>
               </div>
             </div>
             <div className="data-card__body">
@@ -279,7 +280,7 @@ export default function PurchaseTrackingPage() {
                 <span className="value">{row.product?.name ?? '-'}</span>
               </div>
               <div className="data-card__row">
-                <span className="label">Qty</span>
+                <span className="label">Jumlah</span>
                 <span className="value tabular">{formatQuantity(row.qty)}</span>
               </div>
               <div className="data-card__row">
@@ -287,7 +288,7 @@ export default function PurchaseTrackingPage() {
                 <span className="value">{row.latestLocation?.name ?? 'Belum ada lokasi'}</span>
               </div>
               <div className="data-card__row">
-                <span className="label">Nominal</span>
+                <span className="label">Nilai</span>
                 <span className="value tabular">{formatCurrency(row.nominalIdr)}</span>
               </div>
               <div className="data-card__row">

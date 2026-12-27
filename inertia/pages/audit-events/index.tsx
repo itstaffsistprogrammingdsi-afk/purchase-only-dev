@@ -7,6 +7,7 @@ import AppLayout from '~/layouts/app'
 import DataTable from '~/components/data_table'
 import FilterBar from '~/components/filter_bar'
 import { apiGet, formatDateTime } from '~/lib/api'
+import { auditActionLabel, auditResourceLabel } from '~/lib/audit_labels'
 import { useDebouncedValue, useMediaQuery } from '~/lib/hooks'
 
 type AuditEventRow = {
@@ -47,7 +48,14 @@ export default function AuditEventsPage() {
       if (action && row.action !== action) return false
       if (resourceType && row.resourceType !== resourceType) return false
       if (!needle) return true
-      return [row.action, row.resourceType, row.resourceId, row.actor?.username]
+      return [
+        row.action,
+        auditActionLabel(row.action),
+        row.resourceType,
+        auditResourceLabel(row.resourceType),
+        row.resourceId,
+        row.actor?.username,
+      ]
         .filter(Boolean)
         .some((value) => String(value).toLowerCase().includes(needle))
     })
@@ -62,19 +70,19 @@ export default function AuditEventsPage() {
       render: (value: string) => <span className="tabular">{formatDateTime(value)}</span>,
     },
     {
-      title: 'Aksi',
+      title: 'Aktivitas',
       dataIndex: 'action',
       key: 'action',
-      width: 260,
-      render: (value: string) => <span style={{ fontWeight: 500 }}>{value}</span>,
+      width: 280,
+      render: (value: string) => <span style={{ fontWeight: 500 }}>{auditActionLabel(value)}</span>,
     },
     {
-      title: 'Resource',
+      title: 'Jenis data',
       key: 'resource',
       width: 220,
       render: (_, row) => (
         <div className="product-cell__text">
-          <span>{row.resourceType}</span>
+          <span>{auditResourceLabel(row.resourceType)}</span>
           <span className="product-cell__meta mono">
             {row.resourceId ? row.resourceId.slice(0, 8) : '-'}
           </span>
@@ -82,20 +90,20 @@ export default function AuditEventsPage() {
       ),
     },
     {
-      title: 'Aktor',
+      title: 'Pelaku',
       key: 'actor',
       width: 160,
       render: (_, row) => row.actor?.fullName ?? row.actor?.username ?? 'Sistem',
     },
     {
-      title: 'IP',
+      title: 'Alamat IP',
       dataIndex: 'ipAddress',
       key: 'ipAddress',
       width: 130,
       render: (value: string | null) => value ?? '-',
     },
     {
-      title: 'Aksi',
+      title: '',
       key: 'actions',
       width: 90,
       align: 'right',
@@ -109,13 +117,13 @@ export default function AuditEventsPage() {
 
   return (
     <Page
-      title="Audit event"
-      description="Jejak perubahan purchase, batch, pembelian supplier, master data, dan rekonsiliasi."
+      title="Riwayat Aktivitas"
+      description="Catatan perubahan permintaan, batch, pembelian, data master, kode label, dan rekonsiliasi."
     >
       <FilterBar
         search={search}
         onSearchChange={setSearch}
-        searchPlaceholder="Cari aksi, resource, atau aktor"
+        searchPlaceholder="Cari aktivitas, jenis data, atau pelaku"
         activeCount={(search ? 1 : 0) + (action ? 1 : 0) + (resourceType ? 1 : 0)}
         onReset={() => {
           setAction(undefined)
@@ -126,25 +134,28 @@ export default function AuditEventsPage() {
             <Select
               allowClear
               showSearch
-              placeholder="Semua aksi"
+              placeholder="Semua aktivitas"
               value={action}
               onChange={setAction}
-              options={(facets.data?.actions ?? []).map((value) => ({ value, label: value }))}
+              options={(facets.data?.actions ?? []).map((value) => ({
+                value,
+                label: auditActionLabel(value),
+              }))}
               style={{ width: 220 }}
-              aria-label="Filter aksi audit"
+              aria-label="Filter aktivitas"
             />
             <Select
               allowClear
               showSearch
-              placeholder="Semua resource"
+              placeholder="Semua jenis data"
               value={resourceType}
               onChange={setResourceType}
               options={(facets.data?.resourceTypes ?? []).map((value) => ({
                 value,
-                label: value,
+                label: auditResourceLabel(value),
               }))}
               style={{ width: 190 }}
-              aria-label="Filter resource audit"
+              aria-label="Filter jenis data"
             />
           </>
         }
@@ -158,15 +169,15 @@ export default function AuditEventsPage() {
         error={events.error as Error | null}
         onRetry={() => events.refetch()}
         isFiltered={Boolean(search.trim() || action || resourceType)}
-        emptyTitle="Belum ada audit event"
-        emptyDescription="Setiap aksi tulis dari aplikasi akan tercatat di sini."
+        emptyTitle="Belum ada riwayat aktivitas"
+        emptyDescription="Setiap perubahan data dari aplikasi akan tercatat di sini."
         mobileCard={(row) => (
           <>
             <div className="data-card__head">
               <div className="data-card__identity">
-                <span className="data-card__eyebrow">Audit event</span>
-                <span className="data-card__title">{row.action}</span>
-                <span className="data-card__subtitle">{row.resourceType}</span>
+                <span className="data-card__eyebrow">Riwayat aktivitas</span>
+                <span className="data-card__title">{auditActionLabel(row.action)}</span>
+                <span className="data-card__subtitle">{auditResourceLabel(row.resourceType)}</span>
               </div>
             </div>
             <div className="data-card__body">
@@ -193,7 +204,7 @@ export default function AuditEventsPage() {
       />
 
       <Drawer
-        title="Detail audit event"
+        title="Detail aktivitas"
         open={Boolean(selected)}
         onClose={() => setSelected(null)}
         size={mobile ? '100%' : 620}
@@ -204,21 +215,23 @@ export default function AuditEventsPage() {
           <>
             <div className="drawer-summary">
               <div className="drawer-summary__item drawer-summary__item--wide">
-                <span className="drawer-summary__label">Aksi</span>
-                <span className="drawer-summary__value">{selected.action}</span>
+                <span className="drawer-summary__label">Aktivitas</span>
+                <span className="drawer-summary__value">{auditActionLabel(selected.action)}</span>
               </div>
               <div className="drawer-summary__item">
-                <span className="drawer-summary__label">Resource</span>
-                <span className="drawer-summary__value">{selected.resourceType}</span>
+                <span className="drawer-summary__label">Jenis data</span>
+                <span className="drawer-summary__value">
+                  {auditResourceLabel(selected.resourceType)}
+                </span>
               </div>
               <div className="drawer-summary__item">
-                <span className="drawer-summary__label">Resource ID</span>
+                <span className="drawer-summary__label">ID data</span>
                 <span className="drawer-summary__value mono" style={{ fontSize: 12 }}>
                   {selected.resourceId ?? '-'}
                 </span>
               </div>
               <div className="drawer-summary__item">
-                <span className="drawer-summary__label">Aktor</span>
+                <span className="drawer-summary__label">Pelaku</span>
                 <span className="drawer-summary__value">
                   {selected.actor?.fullName ?? selected.actor?.username ?? 'Sistem'}
                 </span>
@@ -229,20 +242,20 @@ export default function AuditEventsPage() {
               </div>
             </div>
 
-            {selected.oldValues && (
-              <section className="drawer-section">
-                <div className="drawer-section__heading">
-                  <h3>Nilai lama</h3>
-                </div>
-                <pre className="json-block">{JSON.stringify(selected.oldValues, null, 2)}</pre>
-              </section>
-            )}
-
             <section className="drawer-section">
-              <div className="drawer-section__heading">
-                <h3>Nilai baru</h3>
-              </div>
-              <pre className="json-block">{JSON.stringify(selected.newValues ?? {}, null, 2)}</pre>
+              <details className="audit-raw-details">
+                <summary>Detail teknis (JSON)</summary>
+                {selected.oldValues && (
+                  <>
+                    <h4>Nilai sebelumnya</h4>
+                    <pre className="json-block">{JSON.stringify(selected.oldValues, null, 2)}</pre>
+                  </>
+                )}
+                <h4>Nilai sesudah</h4>
+                <pre className="json-block">
+                  {JSON.stringify(selected.newValues ?? {}, null, 2)}
+                </pre>
+              </details>
             </section>
           </>
         )}

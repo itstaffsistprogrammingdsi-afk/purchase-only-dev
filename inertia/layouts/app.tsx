@@ -141,8 +141,8 @@ export default function AppLayout({ children }: { children: ReactNode }) {
             <Logo size={26} href="/dashboard" />
             {!collapsed && (
               <div className="app-sidebar__wordmark">
-                <strong>Purchase</strong>
-                <span>Operations</span>
+                <strong>DSI Purchase</strong>
+                <span>Ruang kerja pembelian</span>
               </div>
             )}
           </div>
@@ -189,7 +189,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                     {
                       title: (
                         <Link href="/dashboard" className="app-breadcrumb__home">
-                          Purchase
+                          Beranda
                         </Link>
                       ),
                     },
@@ -197,7 +197,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
                   ]}
                 />
               </div>
-              <span className="app-header__mobile-title">{current?.label ?? 'Purchase'}</span>
+              <span className="app-header__mobile-title">{current?.label ?? 'DSI Purchase'}</span>
             </div>
 
             <div className="app-header__right">

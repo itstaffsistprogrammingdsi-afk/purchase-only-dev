@@ -32,13 +32,14 @@ Variabel opsional: `FIELD_E2E_CHROME` untuk menunjuk executable Chrome/Chromium.
   ke server (mode cadangan lokal saat offline).
 - APK tanpa menu pengukuran; tujuh format foto (depan, belakang, kanan, kiri,
   atas, bawah, penggaris) tersedia dan semuanya opsional, plus dokumentasi.
-- Kamera foto/dokumentasi di dalam aplikasi (tanpa deteksi kartu), review
-  kualitas buram/gelap, fallback kamera sistem, layout 320×568–1024×768 dan
-  landscape.
+- Kamera foto/dokumentasi di dalam aplikasi (tanpa deteksi kartu), dibuka
+  dengan satu permintaan kamera dan siap cepat (<2,5 dtk di browser uji),
+  review kualitas buram/gelap, tombol Coba lagi + fallback kamera sistem,
+  layout 320×568–1024×768 dan landscape.
 - Varian, duplikat sebagai varian lain, simpan cepat, draft/autosave,
   pencarian dan filter offline, peringatan pembelian mirip, backup/restore.
 - Pencarian supplier/toko dan produk dengan aksi tambah baru, tombol cari
   produk dari foto, validasi form, peringatan duplikat, antrean sinkronisasi,
   retry idempoten, audit, dan tanpa overflow horizontal.
 
-- **Khusus APK Online (`online_mode.cjs`):** badge mode “APK Online”, hanya 2 tab bawah (tanpa Sinkron), Perangkat tanpa backup/pulihkan/penyimpanan, form tanpa draft lokal, simpan pembelian + barang langsung `PUT` ke server, dan gerbang “Butuh koneksi internet” saat offline.
+- **Khusus APK Online (`online_mode.cjs`):** badge mode “APK Online”, hanya 2 tab bawah (tanpa Sinkron), Perangkat tanpa backup/pulihkan/penyimpanan, form tanpa draft lokal, thumbnail foto produk capture termuat lewat `/api/mobile/capture/photos/:id`, simpan pembelian + barang langsung `PUT` ke server, gerbang “Butuh koneksi internet” saat offline, dan tanpa overflow horizontal 320–1024 px pada layar Beranda/Perangkat/Form/Detail/Barang.

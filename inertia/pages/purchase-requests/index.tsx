@@ -69,12 +69,12 @@ const manageRoles = ['superadmin', 'branch_warehouse_staff', 'main_warehouse_sup
 const approveRoles = ['superadmin', 'main_warehouse_supervisor']
 
 const statusOptions = [
-  { value: 'draft', label: 'Draft' },
+  { value: 'draft', label: 'Belum selesai' },
   { value: 'submitted', label: 'Diajukan' },
   { value: 'approved', label: 'Disetujui' },
   { value: 'rejected', label: 'Ditolak' },
   { value: 'cancelled', label: 'Dibatalkan' },
-  { value: 'fulfilled', label: 'Dipenuhi' },
+  { value: 'fulfilled', label: 'Terpenuhi' },
 ]
 
 function personName(person?: Person | null) {
@@ -111,6 +111,7 @@ export default function PurchaseRequestsPage() {
   const confirm = useConfirmAction()
   const queryClient = useQueryClient()
   const [selected, setSelected] = useState<PurchaseRequestRow | null>(null)
+  const [formOpen, setFormOpen] = useState(false)
   const [rejecting, setRejecting] = useState<PurchaseRequestRow | null>(null)
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<string | undefined>()
@@ -173,18 +174,27 @@ export default function PurchaseRequestsPage() {
 
   async function loadRequest(id: string) {
     const row = await apiGet<PurchaseRequestRow>(`/api/purchase-requests/${id}`)
+    setFormOpen(true)
     setSelected(row)
     form.setFieldsValue(toFormValues(row, row.status === 'draft'))
   }
 
   function startNew() {
     setSelected(null)
+    setFormOpen(true)
     setRejecting(null)
     form.resetFields()
     form.setFieldsValue({
       sourceWarehouseId: defaultSourceWarehouseId,
       items: [emptyItem()],
     })
+  }
+
+  function closeEditor() {
+    setFormOpen(false)
+    setSelected(null)
+    setRejecting(null)
+    form.resetFields()
   }
 
   async function saveDraft(submit: boolean) {
@@ -227,9 +237,9 @@ export default function PurchaseRequestsPage() {
 
       await refresh()
       await loadRequest(saved.id)
-      message.success(submit ? 'Request diajukan' : 'Draft disimpan')
+      message.success(submit ? 'Permintaan diajukan' : 'Permintaan disimpan sementara')
     } catch (error) {
-      message.error(error instanceof Error ? error.message : 'Gagal menyimpan purchase request')
+      message.error(error instanceof Error ? error.message : 'Gagal menyimpan permintaan pembelian')
       await refresh()
     } finally {
       setSaving(false)
@@ -242,7 +252,7 @@ export default function PurchaseRequestsPage() {
     const values = await form.validateFields().catch(() => null)
     if (!values) return
     if (values.items.some((item) => !item.id)) {
-      message.error('Item request belum lengkap.')
+      message.error('Barang permintaan belum lengkap.')
       return
     }
     if (values.items.every((item) => Number(item.approvedQty) <= 0)) {
@@ -260,9 +270,9 @@ export default function PurchaseRequestsPage() {
       })
       await refresh()
       await loadRequest(selected.id)
-      message.success('Request disetujui')
+      message.success('Permintaan disetujui')
     } catch (error) {
-      message.error(error instanceof Error ? error.message : 'Gagal menyetujui request')
+      message.error(error instanceof Error ? error.message : 'Gagal menyetujui permintaan')
     } finally {
       setSaving(false)
     }
@@ -282,9 +292,9 @@ export default function PurchaseRequestsPage() {
       await refresh()
       await loadRequest(rejecting.id)
       setRejecting(null)
-      message.success('Request ditolak')
+      message.success('Permintaan ditolak')
     } catch (error) {
-      message.error(error instanceof Error ? error.message : 'Gagal menolak request')
+      message.error(error instanceof Error ? error.message : 'Gagal menolak permintaan')
     } finally {
       setSaving(false)
     }
@@ -296,8 +306,8 @@ export default function PurchaseRequestsPage() {
     confirm({
       title: `Batalkan ${selected.requestNumber}?`,
       description:
-        'Status request berubah menjadi dibatalkan. Request tidak bisa dilanjutkan sebelum dibuat ulang.',
-      okText: 'Batalkan request',
+        'Status permintaan berubah menjadi dibatalkan. Permintaan tidak bisa dilanjutkan sebelum dibuat ulang.',
+      okText: 'Batalkan permintaan',
       danger: true,
       onConfirm: async () => {
         setSaving(true)
@@ -305,9 +315,9 @@ export default function PurchaseRequestsPage() {
           await apiSend('POST', `/api/purchase-requests/${selected.id}/cancel`, {})
           await refresh()
           await loadRequest(selected.id)
-          message.success('Request dibatalkan')
+          message.success('Permintaan dibatalkan')
         } catch (error) {
-          message.error(error instanceof Error ? error.message : 'Gagal membatalkan request')
+          message.error(error instanceof Error ? error.message : 'Gagal membatalkan permintaan')
         } finally {
           setSaving(false)
         }
@@ -321,7 +331,7 @@ export default function PurchaseRequestsPage() {
     confirm({
       title: `Hapus ${selected.requestNumber}?`,
       description:
-        'Request beserta item dan riwayat statusnya akan dihapus permanen. Tindakan ini tidak bisa dibatalkan.',
+        'Permintaan beserta barang dan riwayat statusnya akan dihapus permanen. Tindakan ini tidak bisa dibatalkan.',
       okText: 'Hapus permanen',
       danger: true,
       onConfirm: async () => {
@@ -330,9 +340,9 @@ export default function PurchaseRequestsPage() {
           await apiSend('DELETE', `/api/purchase-requests/${selected.id}`)
           startNew()
           await refresh()
-          message.success('Purchase request dihapus')
+          message.success('Permintaan pembelian dihapus')
         } catch (error) {
-          message.error(error instanceof Error ? error.message : 'Gagal menghapus request')
+          message.error(error instanceof Error ? error.message : 'Gagal menghapus permintaan')
         } finally {
           setSaving(false)
         }
@@ -353,7 +363,7 @@ export default function PurchaseRequestsPage() {
 
   const columns: ColumnsType<PurchaseRequestRow> = [
     {
-      title: 'Nomor Request',
+      title: 'Nomor Permintaan',
       dataIndex: 'requestNumber',
       render: (value: string, row) => (
         <Button
@@ -372,7 +382,7 @@ export default function PurchaseRequestsPage() {
       render: (status: string) => <StatusTag status={status} />,
     },
     {
-      title: 'Jumlah Item',
+      title: 'Jumlah barang',
       align: 'right',
       width: 64,
       render: (_, row) => row.items?.length ?? 0,
@@ -393,369 +403,383 @@ export default function PurchaseRequestsPage() {
     },
   ]
 
+  const showEditor = Boolean(selected) || (canManage && formOpen)
   const statusMessage = selected
     ? selected.status === 'approved'
-      ? 'Request sudah disetujui dan tidak bisa diedit. Qty approved di bawah adalah hasil persetujuan.'
+      ? 'Permintaan sudah disetujui dan tidak bisa diubah. Jumlah disetujui di bawah adalah hasil persetujuan.'
       : selected.status === 'submitted' && canApprove
-        ? 'Sesuaikan Qty Approved per item, lalu klik Approve.'
+        ? 'Sesuaikan jumlah disetujui per barang, lalu tekan Setujui.'
         : selected.status === 'submitted'
-          ? 'Request menunggu persetujuan. Hanya supervisor yang dapat mengubah Qty Approved.'
+          ? 'Permintaan menunggu persetujuan. Hanya supervisor yang dapat mengubah jumlah disetujui.'
           : ['rejected', 'cancelled', 'fulfilled'].includes(selected.status)
-            ? 'Request ini bersifat read-only.'
+            ? 'Permintaan ini hanya bisa dilihat.'
             : null
     : null
 
   return (
     <Page
-      title="Purchase Request"
+      title="Permintaan Pembelian"
       description="Buat, tinjau, dan setujui permintaan pembelian dari gudang cabang."
       wide
       actions={
-        <Button icon={<FilePlus2 size={16} />} onClick={startNew}>
-          Baru
-        </Button>
+        canManage ? (
+          <Button type="primary" icon={<FilePlus2 size={16} />} onClick={startNew}>
+            Buat permintaan
+          </Button>
+        ) : undefined
       }
     >
       <Row gutter={[16, 16]}>
-        <Col xs={24} xl={12}>
-          <section className="panel-card">
-            <div className="section-heading">
-              <h2>
-                {selected ? `Purchase Request ${selected.requestNumber}` : 'Form Purchase Request'}
-              </h2>
-              <span className="muted" style={{ fontSize: 12 }}>
-                {selected ? selected.status : 'Draft baru'}
-              </span>
-            </div>
+        {showEditor && (
+          <Col xs={24} xl={12}>
+            <section className="panel-card">
+              <div className="section-heading">
+                <h2>
+                  {selected ? `Permintaan ${selected.requestNumber}` : 'Permintaan Pembelian Baru'}
+                </h2>
+                <div className="section-heading__actions">
+                  {selected ? (
+                    <StatusTag status={selected.status} />
+                  ) : (
+                    <span className="muted" style={{ fontSize: 12 }}>
+                      Formulir baru
+                    </span>
+                  )}
+                  <Button size="small" onClick={closeEditor}>
+                    Tutup
+                  </Button>
+                </div>
+              </div>
 
-            {statusMessage && (
-              <Alert
-                type={selected?.status === 'approved' ? 'success' : 'info'}
-                showIcon
-                title={statusMessage}
-                style={{ marginBottom: 16 }}
-              />
-            )}
-
-            {!warehouses.isLoading &&
-              !warehouses.error &&
-              !defaultSourceWarehouseId &&
-              !selected?.sourceWarehouseId && (
+              {statusMessage && (
                 <Alert
-                  type="warning"
+                  type={selected?.status === 'approved' ? 'success' : 'info'}
                   showIcon
-                  title="Gudang sumber belum tersedia. Tambahkan gudang utama terlebih dahulu."
+                  title={statusMessage}
                   style={{ marginBottom: 16 }}
                 />
               )}
 
-            {masterError && (
-              <Alert
-                type="error"
-                showIcon
-                message="Data master gagal dimuat"
-                description={masterError.message}
-                action={
-                  <Button
-                    size="small"
-                    onClick={() => {
-                      void warehouses.refetch()
-                      void divisions.refetch()
-                      void products.refetch()
-                    }}
-                  >
-                    Coba lagi
-                  </Button>
-                }
-                style={{ marginBottom: 16 }}
-              />
-            )}
+              {!warehouses.isLoading &&
+                !warehouses.error &&
+                !defaultSourceWarehouseId &&
+                !selected?.sourceWarehouseId && (
+                  <Alert
+                    type="warning"
+                    showIcon
+                    title="Gudang sumber belum tersedia. Tambahkan gudang utama terlebih dahulu."
+                    style={{ marginBottom: 16 }}
+                  />
+                )}
 
-            <Form
-              form={form}
-              layout="vertical"
-              initialValues={{ items: [emptyItem()] }}
-              onValuesChange={handleValuesChange}
-            >
-              <Form.Item name="sourceWarehouseId" hidden rules={[{ required: true }]}>
-                <Input />
-              </Form.Item>
+              {masterError && (
+                <Alert
+                  type="error"
+                  showIcon
+                  message="Data master gagal dimuat"
+                  description={masterError.message}
+                  action={
+                    <Button
+                      size="small"
+                      onClick={() => {
+                        void warehouses.refetch()
+                        void divisions.refetch()
+                        void products.refetch()
+                      }}
+                    >
+                      Coba lagi
+                    </Button>
+                  }
+                  style={{ marginBottom: 16 }}
+                />
+              )}
 
-              <Row gutter={16}>
-                <Col xs={24} md={12}>
-                  <Form.Item
-                    name="requesterWarehouseId"
-                    label="Gudang request"
-                    rules={[{ required: true, message: 'Pilih gudang request.' }]}
-                  >
-                    <Select
-                      showSearch
-                      optionFilterProp="label"
-                      placeholder="Cari gudang"
-                      disabled={!canEdit}
-                      options={(warehouses.data ?? []).map((row) => ({
-                        value: row.id,
-                        label: `${row.name} (${row.code ?? '-'})`,
-                      }))}
-                    />
-                  </Form.Item>
-                </Col>
-                <Col xs={24} md={12}>
-                  <Form.Item
-                    name="requesterDivisionId"
-                    label="Divisi request"
-                    rules={[{ required: true, message: 'Pilih divisi request.' }]}
-                  >
-                    <Select
-                      showSearch
-                      optionFilterProp="label"
-                      placeholder="Cari divisi"
-                      disabled={!canEdit}
-                      options={(divisions.data ?? []).map((row) => ({
-                        value: row.id,
-                        label: `${row.name} (${row.code ?? '-'})`,
-                      }))}
-                    />
-                  </Form.Item>
-                </Col>
-                <Col span={24}>
-                  <Form.Item name="notes" label="Catatan">
-                    <Input.TextArea
-                      rows={2}
-                      maxLength={2000}
-                      disabled={!canEdit}
-                      placeholder="Kebutuhan, tenggat, atau konteks tambahan"
-                    />
-                  </Form.Item>
-                </Col>
-              </Row>
+              <Form
+                form={form}
+                layout="vertical"
+                initialValues={{ items: [emptyItem()] }}
+                onValuesChange={handleValuesChange}
+              >
+                <Form.Item name="sourceWarehouseId" hidden rules={[{ required: true }]}>
+                  <Input />
+                </Form.Item>
 
-              <Form.List name="items">
-                {(fields, { add, remove }) => (
-                  <>
-                    <Space orientation="vertical" size={12} style={{ width: '100%' }}>
-                      {fields.map((field, index) => (
-                        <div className="purchase-request-item" key={field.key}>
-                          <div className="purchase-request-item__head">
-                            <strong>Item {index + 1}</strong>
-                            <Button
-                              type="text"
-                              danger
-                              aria-label={`Hapus item ${index + 1}`}
-                              icon={<Trash2 size={16} />}
-                              disabled={!canEdit || fields.length === 1}
-                              onClick={() => remove(field.name)}
-                            />
-                          </div>
+                <Row gutter={16}>
+                  <Col xs={24} md={12}>
+                    <Form.Item
+                      name="requesterWarehouseId"
+                      label="Gudang pemohon"
+                      rules={[{ required: true, message: 'Pilih gudang pemohon.' }]}
+                    >
+                      <Select
+                        showSearch
+                        optionFilterProp="label"
+                        placeholder="Cari gudang"
+                        disabled={!canEdit}
+                        options={(warehouses.data ?? []).map((row) => ({
+                          value: row.id,
+                          label: `${row.name} (${row.code ?? '-'})`,
+                        }))}
+                      />
+                    </Form.Item>
+                  </Col>
+                  <Col xs={24} md={12}>
+                    <Form.Item
+                      name="requesterDivisionId"
+                      label="Divisi pemohon"
+                      rules={[{ required: true, message: 'Pilih divisi pemohon.' }]}
+                    >
+                      <Select
+                        showSearch
+                        optionFilterProp="label"
+                        placeholder="Cari divisi"
+                        disabled={!canEdit}
+                        options={(divisions.data ?? []).map((row) => ({
+                          value: row.id,
+                          label: `${row.name} (${row.code ?? '-'})`,
+                        }))}
+                      />
+                    </Form.Item>
+                  </Col>
+                  <Col span={24}>
+                    <Form.Item name="notes" label="Catatan">
+                      <Input.TextArea
+                        rows={2}
+                        maxLength={2000}
+                        disabled={!canEdit}
+                        placeholder="Kebutuhan, tenggat, atau konteks tambahan"
+                      />
+                    </Form.Item>
+                  </Col>
+                </Row>
 
-                          <Form.Item name={[field.name, 'id']} hidden>
-                            <Input />
-                          </Form.Item>
+                <Form.List name="items">
+                  {(fields, { add, remove }) => (
+                    <>
+                      <Space orientation="vertical" size={12} style={{ width: '100%' }}>
+                        {fields.map((field, index) => (
+                          <div className="purchase-request-item" key={field.key}>
+                            <div className="purchase-request-item__head">
+                              <strong>Barang {index + 1}</strong>
+                              <Button
+                                type="text"
+                                danger
+                                aria-label={`Hapus barang ${index + 1}`}
+                                icon={<Trash2 size={16} />}
+                                disabled={!canEdit || fields.length === 1}
+                                onClick={() => remove(field.name)}
+                              />
+                            </div>
 
-                          <Form.Item
-                            name={[field.name, 'productId']}
-                            label="Produk"
-                            rules={[{ required: true, message: 'Pilih produk.' }]}
-                          >
-                            <Select
-                              showSearch
-                              optionFilterProp="label"
-                              placeholder="Cari produk"
-                              disabled={!canEdit}
-                              onChange={() =>
-                                form.setFieldValue(['items', field.name, 'variantId'], undefined)
-                              }
-                              options={(products.data ?? []).map((row) => ({
-                                value: row.id,
-                                label: `${row.name} (${row.code ?? '-'})`,
-                              }))}
-                            />
-                          </Form.Item>
+                            <Form.Item name={[field.name, 'id']} hidden>
+                              <Input />
+                            </Form.Item>
 
-                          <Form.Item noStyle dependencies={[['items', field.name, 'productId']]}>
-                            {({ getFieldValue }) => {
-                              const productId = getFieldValue(['items', field.name, 'productId'])
-                              const product = (products.data ?? []).find(
-                                (row) => row.id === productId
-                              )
-                              const variants = product?.variants ?? []
-                              return (
-                                <Form.Item
-                                  name={[field.name, 'variantId']}
-                                  label="Varian (opsional)"
-                                  extra={
-                                    product
-                                      ? variants.length > 0
-                                        ? 'Pilih varian warna/atribut untuk SKU ini.'
-                                        : 'SKU ini belum memiliki varian.'
-                                      : undefined
-                                  }
-                                >
-                                  <Select
-                                    allowClear
-                                    showSearch
-                                    optionFilterProp="label"
-                                    placeholder={
-                                      variants.length > 0 ? 'Pilih varian' : 'Belum ada varian'
+                            <Form.Item
+                              name={[field.name, 'productId']}
+                              label="Produk"
+                              rules={[{ required: true, message: 'Pilih produk.' }]}
+                            >
+                              <Select
+                                showSearch
+                                optionFilterProp="label"
+                                placeholder="Cari produk"
+                                disabled={!canEdit}
+                                onChange={() =>
+                                  form.setFieldValue(['items', field.name, 'variantId'], undefined)
+                                }
+                                options={(products.data ?? []).map((row) => ({
+                                  value: row.id,
+                                  label: `${row.name} (${row.code ?? '-'})`,
+                                }))}
+                              />
+                            </Form.Item>
+
+                            <Form.Item noStyle dependencies={[['items', field.name, 'productId']]}>
+                              {({ getFieldValue }) => {
+                                const productId = getFieldValue(['items', field.name, 'productId'])
+                                const product = (products.data ?? []).find(
+                                  (row) => row.id === productId
+                                )
+                                const variants = product?.variants ?? []
+                                return (
+                                  <Form.Item
+                                    name={[field.name, 'variantId']}
+                                    label="Varian (opsional)"
+                                    extra={
+                                      product
+                                        ? variants.length > 0
+                                          ? 'Pilih varian warna/atribut untuk SKU ini.'
+                                          : 'SKU ini belum memiliki varian.'
+                                        : undefined
                                     }
-                                    disabled={!canEdit || variants.length === 0}
-                                    options={variants.map((variant) => ({
-                                      value: variant.id,
-                                      label: `${variant.name}${variant.code ? ` (${variant.code})` : ''}`,
-                                    }))}
+                                  >
+                                    <Select
+                                      allowClear
+                                      showSearch
+                                      optionFilterProp="label"
+                                      placeholder={
+                                        variants.length > 0 ? 'Pilih varian' : 'Belum ada varian'
+                                      }
+                                      disabled={!canEdit || variants.length === 0}
+                                      options={variants.map((variant) => ({
+                                        value: variant.id,
+                                        label: `${variant.name}${variant.code ? ` (${variant.code})` : ''}`,
+                                      }))}
+                                    />
+                                  </Form.Item>
+                                )
+                              }}
+                            </Form.Item>
+
+                            <Row gutter={12}>
+                              <Col xs={24} md={8}>
+                                <Form.Item
+                                  name={[field.name, 'requestedQty']}
+                                  label="Jumlah diminta"
+                                  rules={[
+                                    { required: true, message: 'Isi jumlah diminta.' },
+                                    { type: 'number', min: 1, message: 'Minimal 1.' },
+                                  ]}
+                                >
+                                  <InputNumber
+                                    min={1}
+                                    precision={0}
+                                    disabled={!canEdit}
+                                    style={{ width: '100%' }}
                                   />
                                 </Form.Item>
-                              )
-                            }}
-                          </Form.Item>
-
-                          <Row gutter={12}>
-                            <Col xs={24} md={8}>
-                              <Form.Item
-                                name={[field.name, 'requestedQty']}
-                                label="Qty request"
-                                rules={[
-                                  { required: true, message: 'Isi qty request.' },
-                                  { type: 'number', min: 1, message: 'Minimal 1.' },
-                                ]}
-                              >
-                                <InputNumber
-                                  min={1}
-                                  precision={0}
-                                  disabled={!canEdit}
-                                  style={{ width: '100%' }}
-                                />
-                              </Form.Item>
-                            </Col>
-                            <Col xs={24} md={8}>
-                              <Form.Item
-                                name={[field.name, 'approvedQty']}
-                                label="Qty approved"
-                                dependencies={[['items', field.name, 'requestedQty']]}
-                                rules={[
-                                  { required: true, message: 'Isi qty approved.' },
-                                  ({ getFieldValue }) => ({
-                                    validator(_, value) {
-                                      const requested = Number(
-                                        getFieldValue(['items', field.name, 'requestedQty']) ?? 0
-                                      )
-                                      if (value === undefined || value === null) {
-                                        return Promise.resolve()
-                                      }
-                                      if (Number(value) < 0) {
-                                        return Promise.reject(new Error('Minimal 0.'))
-                                      }
-                                      if (Number(value) > requested) {
-                                        return Promise.reject(
-                                          new Error(`Maksimal ${formatQuantity(requested)}.`)
+                              </Col>
+                              <Col xs={24} md={8}>
+                                <Form.Item
+                                  name={[field.name, 'approvedQty']}
+                                  label="Jumlah disetujui"
+                                  dependencies={[['items', field.name, 'requestedQty']]}
+                                  rules={[
+                                    { required: true, message: 'Isi jumlah disetujui.' },
+                                    ({ getFieldValue }) => ({
+                                      validator(_, value) {
+                                        const requested = Number(
+                                          getFieldValue(['items', field.name, 'requestedQty']) ?? 0
                                         )
-                                      }
-                                      return Promise.resolve()
-                                    },
-                                  }),
-                                ]}
-                              >
-                                <InputNumber
-                                  min={0}
-                                  precision={0}
-                                  disabled={!approvedEditable}
-                                  style={{ width: '100%' }}
-                                />
-                              </Form.Item>
-                            </Col>
-                            <Col xs={24} md={8}>
-                              <Form.Item name={[field.name, 'notes']} label="Catatan item">
-                                <Input disabled={!canEdit} placeholder="Opsional" />
-                              </Form.Item>
-                            </Col>
-                          </Row>
-                        </div>
-                      ))}
-                    </Space>
+                                        if (value === undefined || value === null) {
+                                          return Promise.resolve()
+                                        }
+                                        if (Number(value) < 0) {
+                                          return Promise.reject(new Error('Minimal 0.'))
+                                        }
+                                        if (Number(value) > requested) {
+                                          return Promise.reject(
+                                            new Error(`Maksimal ${formatQuantity(requested)}.`)
+                                          )
+                                        }
+                                        return Promise.resolve()
+                                      },
+                                    }),
+                                  ]}
+                                >
+                                  <InputNumber
+                                    min={0}
+                                    precision={0}
+                                    disabled={!approvedEditable}
+                                    style={{ width: '100%' }}
+                                  />
+                                </Form.Item>
+                              </Col>
+                              <Col xs={24} md={8}>
+                                <Form.Item name={[field.name, 'notes']} label="Catatan barang">
+                                  <Input disabled={!canEdit} placeholder="Opsional" />
+                                </Form.Item>
+                              </Col>
+                            </Row>
+                          </div>
+                        ))}
+                      </Space>
 
-                    {canEdit && (
-                      <Button
-                        icon={<Plus size={16} />}
-                        style={{ marginTop: 12 }}
-                        onClick={() => add(emptyItem())}
-                      >
-                        Tambah Item
-                      </Button>
-                    )}
-                  </>
-                )}
-              </Form.List>
+                      {canEdit && (
+                        <Button
+                          icon={<Plus size={16} />}
+                          style={{ marginTop: 12 }}
+                          onClick={() => add(emptyItem())}
+                        >
+                          Tambah barang
+                        </Button>
+                      )}
+                    </>
+                  )}
+                </Form.List>
 
-              <Space wrap style={{ marginTop: 20 }}>
-                {canEdit && (
-                  <Button
-                    icon={<Save size={16} />}
-                    loading={saving}
-                    onClick={() => void saveDraft(false)}
-                  >
-                    Simpan draft
-                  </Button>
-                )}
-                {canEdit && (
-                  <Button
-                    type="primary"
-                    icon={<Send size={16} />}
-                    loading={saving}
-                    onClick={() => void saveDraft(true)}
-                  >
-                    Ajukan
-                  </Button>
-                )}
-                {selected?.status === 'submitted' && canApprove && (
-                  <Button
-                    type="primary"
-                    icon={<CheckCircle2 size={16} />}
-                    loading={saving}
-                    onClick={() => void approveRequest()}
-                  >
-                    Setujui
-                  </Button>
-                )}
-                {selected?.status === 'submitted' && canApprove && (
-                  <Button
-                    danger
-                    icon={<XCircle size={16} />}
-                    disabled={saving}
-                    onClick={openReject}
-                  >
-                    Tolak
-                  </Button>
-                )}
-                {selected &&
-                  ['draft', 'submitted', 'approved'].includes(selected.status) &&
-                  canManage && (
-                    <Button icon={<Ban size={16} />} disabled={saving} onClick={cancelRequest}>
-                      Batalkan
+                <Space wrap style={{ marginTop: 20 }}>
+                  {canEdit && (
+                    <Button
+                      icon={<Save size={16} />}
+                      loading={saving}
+                      onClick={() => void saveDraft(false)}
+                    >
+                      Simpan sementara
                     </Button>
                   )}
-                {selected &&
-                  ['draft', 'rejected', 'cancelled'].includes(selected.status) &&
-                  canManage && (
+                  {canEdit && (
+                    <Button
+                      type="primary"
+                      icon={<Send size={16} />}
+                      loading={saving}
+                      onClick={() => void saveDraft(true)}
+                    >
+                      Ajukan permintaan
+                    </Button>
+                  )}
+                  {selected?.status === 'submitted' && canApprove && (
+                    <Button
+                      type="primary"
+                      icon={<CheckCircle2 size={16} />}
+                      loading={saving}
+                      onClick={() => void approveRequest()}
+                    >
+                      Setujui
+                    </Button>
+                  )}
+                  {selected?.status === 'submitted' && canApprove && (
                     <Button
                       danger
-                      icon={<Trash2 size={16} />}
+                      icon={<XCircle size={16} />}
                       disabled={saving}
-                      onClick={deleteRequest}
+                      onClick={openReject}
                     >
-                      Hapus
+                      Tolak
                     </Button>
                   )}
-              </Space>
-            </Form>
-          </section>
-        </Col>
+                  {selected &&
+                    ['draft', 'submitted', 'approved'].includes(selected.status) &&
+                    canManage && (
+                      <Button icon={<Ban size={16} />} disabled={saving} onClick={cancelRequest}>
+                        Batalkan
+                      </Button>
+                    )}
+                  {selected &&
+                    ['draft', 'rejected', 'cancelled'].includes(selected.status) &&
+                    canManage && (
+                      <Button
+                        danger
+                        icon={<Trash2 size={16} />}
+                        disabled={saving}
+                        onClick={deleteRequest}
+                      >
+                        Hapus
+                      </Button>
+                    )}
+                </Space>
+              </Form>
+            </section>
+          </Col>
+        )}
 
-        <Col xs={24} xl={12}>
+        <Col xs={24} xl={showEditor ? 12 : 24}>
           <section className="panel-card">
             <div className="section-heading">
-              <h2>Daftar Purchase Request</h2>
+              <h2>Daftar Permintaan</h2>
               <span className="muted" style={{ fontSize: 12 }}>
-                {filtered.length} request
+                {filtered.length} permintaan
               </span>
             </div>
 
@@ -765,7 +789,7 @@ export default function PurchaseRequestsPage() {
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder="Cari nomor atau pemohon"
-                aria-label="Cari purchase request"
+                aria-label="Cari permintaan pembelian"
                 style={{ width: 200 }}
               />
               <Select
@@ -774,7 +798,7 @@ export default function PurchaseRequestsPage() {
                 onChange={setStatusFilter}
                 placeholder="Semua status"
                 options={statusOptions}
-                aria-label="Filter status purchase request"
+                aria-label="Filter status permintaan"
                 style={{ width: 150 }}
               />
             </Space>
@@ -788,16 +812,16 @@ export default function PurchaseRequestsPage() {
                 error={requests.error as Error | null}
                 onRetry={() => requests.refetch()}
                 isFiltered={Boolean(search.trim() || statusFilter)}
-                emptyTitle="Belum ada purchase request"
+                emptyTitle="Belum ada permintaan pembelian"
                 emptyDescription={
                   canManage
-                    ? 'Mulai dengan membuat request pertama untuk kebutuhan gudang atau divisi.'
-                    : 'Request yang masuk akan tampil di sini setelah dibuat oleh pemohon.'
+                    ? 'Mulai dengan membuat permintaan pertama untuk kebutuhan gudang atau divisi.'
+                    : 'Permintaan yang masuk akan tampil di sini setelah dibuat oleh pemohon.'
                 }
                 emptyAction={
                   canManage ? (
                     <Button type="primary" icon={<Plus size={16} />} onClick={startNew}>
-                      Buat request pertama
+                      Buat permintaan pertama
                     </Button>
                   ) : undefined
                 }
@@ -806,14 +830,14 @@ export default function PurchaseRequestsPage() {
                   <>
                     <div className="data-card__head">
                       <div className="data-card__identity">
-                        <span className="data-card__eyebrow">Purchase request</span>
+                        <span className="data-card__eyebrow">Permintaan pembelian</span>
                         <span className="data-card__title">{row.requestNumber}</span>
                       </div>
                       <StatusTag status={row.status} />
                     </div>
                     <div className="data-card__body">
                       <div className="data-card__row">
-                        <span className="label">Item</span>
+                        <span className="label">Barang</span>
                         <span className="value">{row.items?.length ?? 0} item</span>
                       </div>
                       <div className="data-card__row">
@@ -843,11 +867,11 @@ export default function PurchaseRequestsPage() {
       </Row>
 
       <Modal
-        title={rejecting ? `Tolak ${rejecting.requestNumber}` : 'Tolak request'}
+        title={rejecting ? `Tolak ${rejecting.requestNumber}` : 'Tolak permintaan'}
         open={Boolean(rejecting)}
         onCancel={() => setRejecting(null)}
         onOk={() => rejectForm.submit()}
-        okText="Tolak request"
+        okText="Tolak permintaan"
         cancelText="Batal"
         okButtonProps={{ danger: true }}
         confirmLoading={saving}
@@ -855,7 +879,7 @@ export default function PurchaseRequestsPage() {
         className="app-modal"
       >
         <p className="muted" style={{ marginBottom: 16 }}>
-          Sertakan alasan yang bisa dibaca pemohon. Status request akan berubah menjadi ditolak.
+          Sertakan alasan yang bisa dibaca pemohon. Status permintaan akan berubah menjadi ditolak.
         </p>
         <Form form={rejectForm} layout="vertical" onFinish={rejectRequest}>
           <Form.Item

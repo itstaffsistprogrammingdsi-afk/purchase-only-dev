@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { App, Button, Form, Input, InputNumber, Modal, Select } from 'antd'
+import { App, Button, Form, Input, InputNumber, Modal, Select, Space } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { Plus } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -218,6 +218,34 @@ export default function MasterDataRequestPanel({ search = '' }: { search?: strin
     return items
   }
 
+  function primaryActionFor(row: MasterDataRequestRow) {
+    if (!canReview) return null
+    if (
+      row.requestType === 'product' &&
+      row.source === 'offline_capture' &&
+      role === 'superadmin' &&
+      ['submitted', 'approved'].includes(row.status)
+    ) {
+      return {
+        label: 'Buat produk',
+        onClick: () => openCreateProduct(row),
+      }
+    }
+    if (row.status === 'submitted') {
+      return {
+        label: 'Tinjau',
+        onClick: () =>
+          confirm({
+            title: `Setujui pengajuan ${String(row.payload?.name ?? '')}?`,
+            description: 'Pengajuan yang disetujui bisa dipenuhi ke data master resmi.',
+            okText: 'Setujui',
+            onConfirm: () => action.mutate({ id: row.id, path: 'approve' }),
+          }),
+      }
+    }
+    return null
+  }
+
   const columns: ColumnsType<MasterDataRequestRow> = [
     {
       title: 'Tipe',
@@ -256,9 +284,21 @@ export default function MasterDataRequestPanel({ search = '' }: { search?: strin
     {
       title: 'Aksi',
       key: 'actions',
-      width: 64,
+      width: 170,
       align: 'right',
-      render: (_, row) => <RowActions items={actionsFor(row)} label="Aksi pengajuan" />,
+      render: (_, row) => {
+        const primary = primaryActionFor(row)
+        return (
+          <Space size={4}>
+            {primary && (
+              <Button type="primary" size="small" onClick={primary.onClick}>
+                {primary.label}
+              </Button>
+            )}
+            <RowActions items={actionsFor(row)} label="Aksi lainnya" />
+          </Space>
+        )
+      },
     },
   ]
 
@@ -311,7 +351,14 @@ export default function MasterDataRequestPanel({ search = '' }: { search?: strin
             </div>
             {actionsFor(row).length > 0 && (
               <div className="data-card__actions">
-                <RowActions items={actionsFor(row)} label="Aksi pengajuan" />
+                <Space wrap>
+                  {primaryActionFor(row) && (
+                    <Button type="primary" onClick={() => primaryActionFor(row)?.onClick()}>
+                      {primaryActionFor(row)?.label}
+                    </Button>
+                  )}
+                  <RowActions items={actionsFor(row)} label="Aksi lainnya" />
+                </Space>
               </div>
             )}
           </>
@@ -338,7 +385,7 @@ export default function MasterDataRequestPanel({ search = '' }: { search?: strin
         >
           <FormSection
             title="Data yang diajukan"
-            description="Pengajuan akan ditinjau sebelum dipetakan ke master data resmi."
+            description="Pengajuan akan ditinjau sebelum masuk ke data master resmi."
           >
             <Form.Item
               name="requestType"
@@ -452,7 +499,7 @@ export default function MasterDataRequestPanel({ search = '' }: { search?: strin
         open={Boolean(creatingProduct)}
         onCancel={() => setCreatingProduct(null)}
         onOk={() => productForm.submit()}
-        okText="Buat produk & penuhi"
+        okText="Simpan produk"
         cancelText="Batal"
         confirmLoading={createProduct.isPending}
         destroyOnHidden
@@ -460,10 +507,9 @@ export default function MasterDataRequestPanel({ search = '' }: { search?: strin
         className="app-modal"
       >
         <p className="muted" style={{ marginBottom: 16 }}>
-          Data dari lapangan bisa hanya berisi nama produk. Lengkapi kode, kategori, tipe, satuan,
-          bentuk, dan dimensi di sini agar produk bisa dipakai untuk finalisasi pembelian. Untuk
-          barang tabung atau bola, isi diameter dan tinggi sesuai bentuknya. Setelah disimpan,
-          pengajuan dipenuhi dan pembelian offline dilanjutkan otomatis.
+          Lengkapi data produk dari lapangan. Kode dan kategori wajib diisi; tipe, satuan, dan
+          dimensi boleh dilengkapi kemudian. Setelah disimpan, pengajuan dipenuhi dan pembelian
+          lapangan dilanjutkan otomatis.
         </p>
         <Form
           form={productForm}
@@ -525,7 +571,7 @@ export default function MasterDataRequestPanel({ search = '' }: { search?: strin
                 }))}
               />
             </Form.Item>
-            <Form.Item name="cbmPerUnit" label="CBM per unit">
+            <Form.Item name="cbmPerUnit" label="Volume per unit (CBM)">
               <InputNumber min={0} step={0.000001} style={{ width: '100%' }} />
             </Form.Item>
             <Form.Item

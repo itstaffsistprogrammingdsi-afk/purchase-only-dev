@@ -21,6 +21,7 @@ export default class HttpExceptionHandler extends ExceptionHandler {
    * to return the HTML contents to send as an HTTP response.
    */
   protected statusPages: Record<StatusPageRange, StatusPageRenderer> = {
+    '403': (_, { inertia }) => inertia.render('errors/forbidden', {}),
     '404': (_, { inertia }) => inertia.render('errors/not_found', {}),
     '500..599': (_, { inertia }) => inertia.render('errors/server_error', {}),
   }
@@ -46,6 +47,11 @@ export default class HttpExceptionHandler extends ExceptionHandler {
         ...(current !== undefined ? { current } : {}),
         requestId: ctx.request.id(),
       })
+    }
+
+    const status = (error as { status?: number }).status
+    if (status === 403) {
+      return ctx.response.status(403).send(await ctx.inertia.render('errors/forbidden', {}))
     }
 
     return super.handle(error, ctx)

@@ -2,7 +2,15 @@ import { useQuery } from '@tanstack/react-query'
 import { Alert, Button, Skeleton } from 'antd'
 import { Link } from '@adonisjs/inertia/react'
 import { router, usePage } from '@inertiajs/react'
-import { Boxes, ClipboardCheck, Database, Plus, ShoppingBasket, ShoppingCart } from 'lucide-react'
+import {
+  Boxes,
+  ClipboardCheck,
+  Database,
+  Plus,
+  ShoppingBasket,
+  ShoppingCart,
+  Sparkles,
+} from 'lucide-react'
 import Page from '~/components/page'
 import StatCard from '~/components/stat_card'
 import StatusTag from '~/components/status_tag'
@@ -47,6 +55,9 @@ export default function Dashboard() {
   const hasRequests = canAccess(role, '/purchase-requests')
   const hasBatches = canAccess(role, '/purchase-batches')
   const hasPurchases = canAccess(role, '/supplier-purchases')
+  const hasReconciliation = canAccess(role, '/reconciliation')
+  const roleStatCount = [hasRequests, hasBatches, hasPurchases].filter(Boolean).length
+  const showSupplierCard = roleStatCount < 3
 
   const requests = useQuery({
     queryKey: ['purchase-requests'],
@@ -118,26 +129,40 @@ export default function Dashboard() {
 
   return (
     <Page
-      title="Dashboard"
-      description={`Ringkasan pekerjaan purchase per ${today}.`}
+      title="Beranda"
+      description={`Ringkasan pekerjaan pembelian hari ini, ${today}.`}
       actions={
         <div className="quick-actions">
-          {hasRequests && (
-            <Button icon={<Plus size={16} />} onClick={() => router.visit('/purchase-requests')}>
-              Purchase request
-            </Button>
-          )}
           {hasPurchases && (
             <Button
+              type="primary"
               icon={<ShoppingBasket size={16} />}
               onClick={() => router.visit('/supplier-purchases')}
             >
               Pembelian
             </Button>
           )}
+          {hasRequests && (
+            <Button
+              type={hasPurchases ? 'default' : 'primary'}
+              icon={<Plus size={16} />}
+              onClick={() => router.visit('/purchase-requests')}
+            >
+              Permintaan pembelian
+            </Button>
+          )}
           {hasBatches && (
             <Button icon={<Boxes size={16} />} onClick={() => router.visit('/purchase-batches')}>
-              Batch
+              Batch pengiriman
+            </Button>
+          )}
+          {!hasPurchases && !hasRequests && !hasBatches && hasReconciliation && (
+            <Button
+              type="primary"
+              icon={<Sparkles size={16} />}
+              onClick={() => router.visit('/reconciliation')}
+            >
+              Rekonsiliasi
             </Button>
           )}
         </div>
@@ -163,9 +188,9 @@ export default function Dashboard() {
       )}
 
       <div className="stats-grid" aria-busy={loading}>
-        {hasRequests ? (
+        {hasRequests && (
           <StatCard
-            label="Purchase request"
+            label="Permintaan pembelian"
             value={requests.isLoading ? <Skeleton.Input active size="small" /> : requestRows.length}
             hint={
               requests.isLoading ? 'Memuat data' : `${pendingRequests.length} menunggu persetujuan`
@@ -174,78 +199,36 @@ export default function Dashboard() {
             href="/purchase-requests"
             tone={pendingRequests.length > 0 ? 'warning' : 'neutral'}
           />
-        ) : (
-          <StatCard
-            label="Produk master"
-            value={
-              products.isLoading ? (
-                <Skeleton.Input active size="small" />
-              ) : (
-                (products.data?.length ?? 0)
-              )
-            }
-            hint="Produk aktif di master data"
-            icon={<Database size={18} />}
-            href="/master-data"
-          />
         )}
 
-        {hasBatches ? (
+        {hasBatches && (
           <StatCard
-            label="Batch / keberangkatan"
+            label="Batch pengiriman"
             value={batches.isLoading ? <Skeleton.Input active size="small" /> : batchRows.length}
             hint={
               batches.isLoading
                 ? 'Memuat data'
-                : `${importBatches.length} import · ${batchRows.length - importBatches.length} lokal · opsional`
+                : `${importBatches.length} impor · ${batchRows.length - importBatches.length} lokal · opsional`
             }
             icon={<Boxes size={18} />}
             href="/purchase-batches"
           />
-        ) : (
-          <StatCard
-            label="Supplier"
-            value={
-              suppliers.isLoading ? (
-                <Skeleton.Input active size="small" />
-              ) : (
-                (suppliers.data?.length ?? 0)
-              )
-            }
-            hint="Supplier terdaftar"
-            icon={<ShoppingBasket size={18} />}
-            href="/master-data"
-          />
         )}
 
-        {hasPurchases ? (
+        {hasPurchases && (
           <StatCard
-            label="Pembelian supplier"
+            label="Pembelian"
             value={
               purchases.isLoading ? <Skeleton.Input active size="small" /> : purchaseRows.length
             }
             hint={
               purchases.isLoading
                 ? 'Memuat data'
-                : `${draftPurchases.length} draft · ${finalizedPurchases.length} final · ${directPurchases.length} langsung`
+                : `${draftPurchases.length} belum selesai · ${finalizedPurchases.length} selesai · ${directPurchases.length} langsung`
             }
             icon={<ShoppingBasket size={18} />}
             href="/supplier-purchases"
             tone={draftPurchases.length > 0 ? 'warning' : 'neutral'}
-          />
-        ) : (
-          <StatCard
-            label="Master data"
-            value={
-              products.isLoading ? (
-                <Skeleton.Input active size="small" />
-              ) : (
-                (products.data?.length ?? 0)
-              )
-            }
-            hint="Produk dan referensi purchase"
-            icon={<Database size={18} />}
-            href="/master-data"
           />
         )}
 
@@ -258,15 +241,30 @@ export default function Dashboard() {
               (products.data?.length ?? 0)
             )
           }
-          hint={
-            suppliers.isLoading
-              ? 'Memuat supplier'
-              : `${suppliers.data?.length ?? 0} supplier terdaftar`
-          }
+          hint="Produk aktif di data master"
           icon={<Database size={18} />}
           href="/master-data"
-          tone="accent"
         />
+
+        {showSupplierCard && (
+          <StatCard
+            label="Supplier"
+            value={
+              suppliers.isLoading ? (
+                <Skeleton.Input active size="small" />
+              ) : (
+                (suppliers.data?.length ?? 0)
+              )
+            }
+            hint={
+              suppliers.isLoading
+                ? 'Memuat supplier'
+                : `${suppliers.data?.length ?? 0} supplier terdaftar`
+            }
+            icon={<Database size={18} />}
+            href="/master-data"
+          />
+        )}
       </div>
 
       <div className="dashboard-grid">
@@ -319,8 +317,8 @@ export default function Dashboard() {
                 <div className="form-static-note">
                   <ClipboardCheck size={16} />
                   <span>
-                    <strong>Tidak ada yang menunggu.</strong> Semua request dan draft pembelian
-                    sudah diproses.
+                    <strong>Tidak ada yang menunggu.</strong> Semua permintaan dan pembelian sudah
+                    diproses.
                   </span>
                 </div>
               )}
@@ -353,7 +351,7 @@ export default function Dashboard() {
                 )
               })}
             </div>
-          ) : (
+          ) : hasPurchases ? (
             <div className="progress-list">
               {purchaseStatuses.map((status) => {
                 const count = purchaseRows.filter((row) => row.status === status).length
@@ -371,13 +369,24 @@ export default function Dashboard() {
                 )
               })}
             </div>
+          ) : (
+            <div className="form-static-note">
+              <ClipboardCheck size={16} />
+              <span>Belum ada ringkasan status untuk peran ini.</span>
+            </div>
           )}
         </section>
       </div>
 
       <section className="panel-card" aria-labelledby="recent-title" style={{ marginTop: 16 }}>
         <div className="section-heading">
-          <h2 id="recent-title">Pembelian terbaru</h2>
+          <h2 id="recent-title">
+            {hasPurchases
+              ? 'Pembelian terbaru'
+              : hasRequests
+                ? 'Permintaan pembelian terbaru'
+                : 'Aktivitas terbaru'}
+          </h2>
           {hasPurchases && <Link href="/supplier-purchases">Lihat semua</Link>}
         </div>
 
@@ -430,7 +439,11 @@ export default function Dashboard() {
         ) : (
           <div className="form-static-note">
             <ShoppingCart size={16} />
-            <span>Belum ada aktivitas purchase request.</span>
+            <span>
+              {hasRequests
+                ? 'Belum ada permintaan pembelian.'
+                : 'Belum ada aktivitas untuk peran ini.'}
+            </span>
           </div>
         )}
       </section>
@@ -440,11 +453,11 @@ export default function Dashboard() {
 
 function statusLabel(status: string) {
   const labels: Record<string, string> = {
-    draft: 'Draft',
+    draft: 'Belum selesai',
     submitted: 'Diajukan',
     approved: 'Disetujui',
     rejected: 'Ditolak',
-    finalized: 'Final',
+    finalized: 'Selesai',
   }
   return labels[status] ?? status
 }

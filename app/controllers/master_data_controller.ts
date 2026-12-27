@@ -1,6 +1,11 @@
 import type { HttpContext } from '@adonisjs/core/http'
+import { createReadStream } from 'node:fs'
+import { stat } from 'node:fs/promises'
 import db from '@adonisjs/lucid/services/db'
+import CapturePhotoService from '#services/capture_photo_service'
 import ProductImageSearchService from '#services/product_image_search_service'
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /**
  * Read-only master data endpoints used by purchase forms and the master data
@@ -51,16 +56,52 @@ export default class MasterDataController {
     if (withImages) {
       query.select(
         db.raw(
-          `(select 'uploads/products/' || regexp_replace(path, '^.*/', '')
-            from images
-            where owner_type = 'product' and owner_id = products.id and role = 'front'
-            limit 1) as front_image_path`
+          `coalesce(
+            (select 'uploads/products/' || regexp_replace(path, '^.*/', '')
+              from images
+              where owner_type = 'product' and owner_id = products.id and role = 'front'
+              limit 1),
+            (select '/api/master/products/photos/' || cp.id
+              from purchasing_capture_photos cp
+              join purchasing_capture_items ci on ci.id = cp.item_id
+              where ci.product_id = products.id
+                and cp.side in ('front', 'back', 'left', 'right', 'top', 'bottom')
+              order by
+                case cp.side
+                  when 'front' then 0
+                  when 'top' then 1
+                  when 'left' then 2
+                  when 'right' then 3
+                  when 'back' then 4
+                  when 'bottom' then 5
+                  else 6
+                end,
+                cp.updated_at desc,
+                cp.id desc
+              limit 1)
+          ) as front_image_path`
         ),
         db.raw(
-          `(select 'uploads/products/' || regexp_replace(path, '^.*/', '')
-            from images
-            where owner_type = 'product' and owner_id = products.id and role = 'side'
-            limit 1) as side_image_path`
+          `coalesce(
+            (select 'uploads/products/' || regexp_replace(path, '^.*/', '')
+              from images
+              where owner_type = 'product' and owner_id = products.id and role = 'side'
+              limit 1),
+            (select '/api/master/products/photos/' || cp.id
+              from purchasing_capture_photos cp
+              join purchasing_capture_items ci on ci.id = cp.item_id
+              where ci.product_id = products.id
+                and cp.side in ('right', 'left', 'back')
+              order by
+                case cp.side
+                  when 'right' then 0
+                  when 'left' then 1
+                  else 2
+                end,
+                cp.updated_at desc,
+                cp.id desc
+              limit 1)
+          ) as side_image_path`
         )
       )
     }
@@ -85,6 +126,45 @@ export default class MasterDataController {
     }
 
     return response.ok(await query)
+  }
+
+  async productPhoto({ params, response }: HttpContext) {
+    if (!UUID_PATTERN.test(String(params.id))) {
+      return response.notFound({ error: 'Foto produk tidak ditemukan.' })
+    }
+
+    const photo = await db
+      .from('purchasing_capture_photos as cp')
+      .join('purchasing_capture_items as ci', 'ci.id', 'cp.item_id')
+      .where('cp.id', params.id)
+      .whereNotNull('ci.product_id')
+      .select('cp.path')
+      .first()
+
+    if (!photo) {
+      return response.notFound({ error: 'Foto produk tidak ditemukan.' })
+    }
+
+    let absolutePath: string
+    try {
+      absolutePath = CapturePhotoService.absolutePath(String(photo.path))
+    } catch {
+      return response.notFound({ error: 'File foto produk tidak valid.' })
+    }
+
+    const fileStat = await stat(absolutePath).catch(() => null)
+    if (!fileStat?.isFile()) {
+      return response.notFound({ error: 'File foto produk tidak ditemukan.' })
+    }
+
+    const contentType = CapturePhotoService.mimeType(absolutePath)
+    if (!contentType) {
+      return response.status(415).send({ error: 'Tipe foto produk tidak didukung.' })
+    }
+
+    response.header('Content-Type', contentType)
+    response.header('Cache-Control', 'private, max-age=300')
+    return response.stream(createReadStream(absolutePath), () => ['Gambar tidak dapat dibaca', 500])
   }
 
   async imageSearch({ request, response }: HttpContext) {

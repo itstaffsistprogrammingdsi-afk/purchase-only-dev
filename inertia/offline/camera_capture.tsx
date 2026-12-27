@@ -30,50 +30,102 @@ type CameraStageStyle = CSSProperties & {
   '--camera-guide-bottom': string
 }
 
-async function openCameraStream() {
-  const preferred: CameraVideoConstraints = {
-    facingMode: { ideal: 'environment' },
-    width: { ideal: 1600 },
-    height: { ideal: 1200 },
-    aspectRatio: { ideal: 4 / 3 },
-    // Hindari crop-and-scale WebView yang mempersempit bidang pandang kamera.
-    resizeMode: { ideal: 'none' },
+function requestCameraStream(
+  video: CameraVideoConstraints,
+  timeoutMs: number
+): Promise<MediaStream> {
+  return new Promise((resolve, reject) => {
+    let settled = false
+    const timer = window.setTimeout(() => {
+      if (settled) return
+      settled = true
+      const timeout = new Error('Kamera lambat merespons.')
+      timeout.name = 'CameraTimeoutError'
+      reject(timeout)
+    }, timeoutMs)
+
+    navigator.mediaDevices
+      .getUserMedia({ audio: false, video })
+      .then((stream) => {
+        if (settled) {
+          for (const track of stream.getTracks()) track.stop()
+          return
+        }
+        settled = true
+        window.clearTimeout(timer)
+        resolve(stream)
+      })
+      .catch((caught) => {
+        if (settled) return
+        settled = true
+        window.clearTimeout(timer)
+        reject(caught)
+      })
+  })
+}
+
+async function cameraTimeoutMs() {
+  try {
+    const permission = await navigator.permissions?.query({
+      name: 'camera' as PermissionName,
+    })
+    // Saat izin pertama kali diminta, beri waktu pengguna menjawab dialog.
+    return permission?.state === 'prompt' ? 12000 : 4500
+  } catch {
+    return 7000
   }
+}
+
+function waitForVideoMetadata(video: HTMLVideoElement) {
+  if (video.readyState >= 1 && video.videoWidth > 0) return Promise.resolve()
+  return new Promise<void>((resolve) => {
+    let settled = false
+    let timer = 0
+    const finish = () => {
+      if (settled) return
+      settled = true
+      window.clearTimeout(timer)
+      video.removeEventListener('loadedmetadata', finish)
+      video.removeEventListener('playing', finish)
+      resolve()
+    }
+    timer = window.setTimeout(finish, 2000)
+    video.addEventListener('loadedmetadata', finish, { once: true })
+    video.addEventListener('playing', finish, { once: true })
+    void video.play().catch(finish)
+  })
+}
+
+async function openCameraStream() {
+  const timeoutMs = await cameraTimeoutMs()
   const candidates: CameraVideoConstraints[] = [
-    preferred,
     {
       facingMode: { ideal: 'environment' },
-      width: { ideal: 1600 },
-      height: { ideal: 1200 },
-      aspectRatio: { ideal: 4 / 3 },
+      width: { ideal: 1280 },
+      height: { ideal: 960 },
+      resizeMode: { ideal: 'none' },
     },
-    { facingMode: { ideal: 'environment' }, width: { ideal: 1600 }, height: { ideal: 1200 } },
     { facingMode: { ideal: 'environment' } },
+    {},
   ]
   let lastError: unknown
-  for (const video of candidates) {
+  for (const [index, video] of candidates.entries()) {
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video })
-      const settings = (stream.getVideoTracks()[0]?.getSettings?.() ?? {}) as {
-        resizeMode?: string
-      }
-      if (video === preferred && settings.resizeMode === 'crop-and-scale') {
-        for (const track of stream.getTracks()) track.stop()
-        try {
-          const strict: CameraVideoConstraints = {
-            ...preferred,
-            resizeMode: { exact: 'none' },
-          }
-          return await navigator.mediaDevices.getUserMedia({ audio: false, video: strict })
-        } catch {
-          // Coba kandidat berikutnya bila resizeMode exact tidak didukung.
-        }
-        continue
+      const stream = await requestCameraStream(video, index === 0 ? timeoutMs : 2500)
+      const track = stream.getVideoTracks()[0]
+      const settings = track?.getSettings?.() as { resizeMode?: string } | undefined
+      // Coba hilangkan crop-and-scale tanpa menutup/membuka kamera ulang.
+      if (index === 0 && settings?.resizeMode === 'crop-and-scale') {
+        void track
+          .applyConstraints({ resizeMode: { ideal: 'none' } } as MediaTrackConstraints)
+          .catch(() => undefined)
       }
       return stream
     } catch (caught) {
       lastError = caught
       const name = caught instanceof DOMException ? caught.name : ''
+      const errorName = caught instanceof Error ? caught.name : ''
+      if (errorName === 'CameraTimeoutError') break
       const retryable =
         name === 'OverconstrainedError' ||
         name === 'ConstraintNotSatisfiedError' ||
@@ -95,6 +147,9 @@ type CapturedPhoto = {
 
 function cameraErrorMessage(caught: unknown) {
   const name = caught instanceof DOMException ? caught.name : ''
+  if (caught instanceof Error && caught.name === 'CameraTimeoutError') {
+    return 'Kamera lambat merespons. Coba lagi atau pakai kamera sistem / pilih foto.'
+  }
   if (name === 'NotAllowedError' || name === 'SecurityError') {
     return 'Izin kamera ditolak. Beri izin kamera atau pakai kamera sistem / pilih foto.'
   }
@@ -267,9 +322,14 @@ export default function CameraCapture({
       const video = videoRef.current
       if (video) {
         video.srcObject = stream
-        await video.play().catch(() => undefined)
+        await waitForVideoMetadata(video)
+        if (captureAttempt.current !== attempt) {
+          stopStream()
+          return
+        }
         syncFrameAspect()
       }
+      if (captureAttempt.current !== attempt) return
       setStatus('ready')
     } catch (caught) {
       if (captureAttempt.current !== attempt) return
@@ -478,7 +538,9 @@ export default function CameraCapture({
             />
           )}
         </div>
-        {status === 'starting' && <div className="camera-preview__status">Membuka kamera…</div>}
+        {status === 'starting' && (
+          <div className="camera-preview__status">Membuka kamera… Izinkan kamera bila diminta.</div>
+        )}
         {status === 'error' && (
           <div className="camera-preview__status camera-preview__status--error" role="alert">
             {error}
@@ -525,6 +587,15 @@ export default function CameraCapture({
                 <RefreshCw size={15} /> Ambil ulang
               </button>
             </>
+          )}
+          {status === 'error' && (
+            <button
+              type="button"
+              className="field-button field-button--primary"
+              onClick={() => void startCamera()}
+            >
+              <RefreshCw size={15} /> Coba lagi
+            </button>
           )}
           <button type="button" className="field-button" onClick={fallback}>
             <ImageIcon size={16} /> Kamera sistem / pilih foto

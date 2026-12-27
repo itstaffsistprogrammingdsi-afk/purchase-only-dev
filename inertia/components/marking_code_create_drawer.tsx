@@ -8,6 +8,7 @@ import FormSection from '~/components/form_section'
 import { apiGet, apiSend, formatQuantity } from '~/lib/api'
 import { useDebouncedValue } from '~/lib/hooks'
 import { focusFirstError } from '~/lib/forms'
+import { useMediaQuery } from '~/lib/hooks'
 
 type PurchaseOption = {
   id: string
@@ -56,6 +57,7 @@ function formatPurchaseDate(value?: string) {
 
 export default function MarkingCodeCreateDrawer({ open, onClose, onCreated }: Props) {
   const { message } = App.useApp()
+  const mobile = useMediaQuery('(max-width: 1023px)')
   const queryClient = useQueryClient()
   const [form] = Form.useForm<FormValues>()
   const [selectedPurchase, setSelectedPurchase] = useState<PurchaseOption>()
@@ -130,7 +132,7 @@ export default function MarkingCodeCreateDrawer({ open, onClose, onCreated }: Pr
         purchaseDetailIds: selectedRows.map((row) => row.id),
       }),
     onSuccess: async () => {
-      message.success('Marking code dibuat')
+      message.success('Kode label dibuat')
       resetDrawer()
       onCreated()
       onClose()
@@ -172,15 +174,15 @@ export default function MarkingCodeCreateDrawer({ open, onClose, onCreated }: Pr
 
   async function handleSubmit(values: FormValues) {
     if (!selectedPurchase) {
-      message.warning('Pilih pembelian terlebih dahulu')
+      message.warning('Pilih pembelian dulu.')
       return
     }
     if (!selectedPurchase.batch?.batchNumber) {
-      message.warning('Pembelian harus memiliki batch sebelum membuat marking code')
+      message.warning('Pembelian harus punya batch pengiriman sebelum dibuatkan kode label.')
       return
     }
     if (selectedRows.length < 1) {
-      message.warning('Pilih minimal satu detail pembelian')
+      message.warning('Pilih minimal satu rincian pembelian.')
       return
     }
     create.mutate(values)
@@ -211,7 +213,7 @@ export default function MarkingCodeCreateDrawer({ open, onClose, onCreated }: Pr
       render: (_, row) => row.supplier?.name ?? '-',
     },
     {
-      title: 'Qty',
+      title: 'Jumlah',
       dataIndex: 'qty',
       key: 'qty',
       align: 'right',
@@ -225,7 +227,7 @@ export default function MarkingCodeCreateDrawer({ open, onClose, onCreated }: Pr
       render: (_, row) => row.product?.unit?.name ?? '-',
     },
     {
-      title: 'CBM',
+      title: 'Volume (CBM)',
       dataIndex: 'totalCbm',
       key: 'totalCbm',
       align: 'right',
@@ -236,10 +238,10 @@ export default function MarkingCodeCreateDrawer({ open, onClose, onCreated }: Pr
 
   return (
     <Drawer
-      title="Buat marking code"
+      title="Buat kode label karton"
       open={open}
       onClose={handleClose}
-      size={920}
+      size={mobile ? '100%' : 920}
       destroyOnHidden
       className="app-drawer"
       footer={
@@ -267,8 +269,8 @@ export default function MarkingCodeCreateDrawer({ open, onClose, onCreated }: Pr
         onFinishFailed={(errorInfo) => focusFirstError(form, errorInfo)}
       >
         <FormSection
-          title="Sumber pembelian"
-          description="Pilih satu pembelian supplier yang sudah memiliki detail purchase."
+          title="Pilih pembelian"
+          description="Pilih satu pembelian yang sudah selesai dan memiliki rincian."
           columns={1}
         >
           <Form.Item label="Pembelian" required>
@@ -291,14 +293,14 @@ export default function MarkingCodeCreateDrawer({ open, onClose, onCreated }: Pr
         </FormSection>
 
         <FormSection
-          title="Detail pembelian"
-          description="Centang detail yang akan dicetak. Semua detail harus dari supplier yang sama."
+          title="Pilih rincian"
+          description="Centang barang yang akan dicetak. Semua rincian harus dari supplier yang sama."
           columns={1}
         >
           <Input.Search
             allowClear
             value={detailSearch}
-            placeholder="Cari produk atau nomor detail"
+            placeholder="Cari produk atau nomor rincian"
             disabled={!selectedPurchase}
             onChange={(event) => setDetailSearch(event.target.value)}
             style={{ marginBottom: 12 }}
@@ -313,8 +315,8 @@ export default function MarkingCodeCreateDrawer({ open, onClose, onCreated }: Pr
             pagination={{ pageSize: 8 }}
             locale={{
               emptyText: selectedPurchase
-                ? 'Detail pembelian tidak ditemukan'
-                : 'Pilih pembelian terlebih dahulu',
+                ? 'Rincian pembelian tidak ditemukan'
+                : 'Pilih pembelian dulu',
             }}
             rowSelection={{
               selectedRowKeys,
@@ -330,17 +332,17 @@ export default function MarkingCodeCreateDrawer({ open, onClose, onCreated }: Pr
         <FormSection title="Generator" columns={2}>
           <div className="drawer-summary form-span-2">
             <div className="drawer-summary__item">
-              <span className="drawer-summary__label">Item terpilih</span>
+              <span className="drawer-summary__label">Rincian terpilih</span>
               <span className="drawer-summary__value">{selectedRows.length}</span>
             </div>
             <div className="drawer-summary__item">
-              <span className="drawer-summary__label">Default CBM</span>
+              <span className="drawer-summary__label">Total volume (CBM)</span>
               <span className="drawer-summary__value drawer-summary__value--amount">
                 {formatQuantity(computedTotalCbm)}
               </span>
             </div>
             <div className="drawer-summary__item">
-              <span className="drawer-summary__label">Kemasan karton</span>
+              <span className="drawer-summary__label">Jumlah karton</span>
               <span className="drawer-summary__value">{formatQuantity(cartonQty)}</span>
             </div>
             <div className="drawer-summary__item">
@@ -363,18 +365,22 @@ export default function MarkingCodeCreateDrawer({ open, onClose, onCreated }: Pr
             >
               {previewCode}
             </Typography.Text>
+            <p className="form-help" style={{ marginTop: 6 }}>
+              Urutan kode: kota / batch / kode supplier / tanggal / metode / nomor urut. Nomor urut
+              diisi otomatis saat disimpan.
+            </p>
           </div>
 
           <Form.Item
             name="cityCode"
-            label="Kode kota"
+            label="Kota tujuan"
             rules={[{ required: true, message: 'Pilih kode kota.' }]}
           >
             <Select
-              placeholder="Pilih kode kota"
+              placeholder="Pilih kota tujuan"
               options={[
-                { value: 'GZ', label: 'GZ' },
-                { value: 'YW', label: 'YW' },
+                { value: 'GZ', label: 'Guangzhou (GZ)' },
+                { value: 'YW', label: 'Yiwu (YW)' },
               ]}
             />
           </Form.Item>
@@ -386,8 +392,8 @@ export default function MarkingCodeCreateDrawer({ open, onClose, onCreated }: Pr
           >
             <Select
               options={[
-                { value: 'SEA', label: 'SEA' },
-                { value: 'AIR', label: 'AIR' },
+                { value: 'SEA', label: 'Laut (SEA)' },
+                { value: 'AIR', label: 'Udara (AIR)' },
               ]}
             />
           </Form.Item>

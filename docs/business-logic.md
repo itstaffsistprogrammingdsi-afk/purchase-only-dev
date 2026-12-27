@@ -57,7 +57,7 @@ Detail policy:
 - **APK:** bearer token `pot_...` dibuat lewat `/api/mobile/login`, berlaku 90 hari, disimpan sebagai hash di tabel access token (`app/models/user.ts`). Token disimpan di `localStorage` perangkat (`inertia/offline/runtime.ts`). Logout mencabut token (`POST /api/mobile/logout`). CSRF dikecualikan untuk prefix `/api/mobile/` (`config/shield.ts`).
 - **Rate limit login mobile:** maksimal 5 percobaan gagal per 15 menit per kunci `IP|username` di memori proses; reset saat login berhasil. Karena disimpan di memori, pembatasan ini per instance service.
 - **API error:** semua route `/api/*` mengembalikan JSON `{ error, messages?, current?, requestId }`; status 5xx tanpa `expose` disamarkan menjadi “Internal server error” (`app/exceptions/handler.ts`). Konflik versi mengembalikan `current` (snapshot server) dengan status 409.
-- **Foto privat:** foto bukti pergerakan dan foto capture disimpan di luar `public/` (`UPLOAD_PATH`, default `storage/uploads`) dan hanya disajikan lewat endpoint terautentikasi (`/api/images/:id/file`, `/api/purchasing/capture/photos/:id`, `/api/mobile/capture/photos/:id`). Path legacy `public/uploads` tetap didukung untuk gambar lama.
+- **Foto privat:** foto bukti pergerakan dan foto capture disimpan di luar `public/` (`UPLOAD_PATH`, default `storage/uploads`) dan hanya disajikan lewat endpoint terautentikasi (`/api/images/:id/file`, `/api/purchasing/capture/photos/:id`, `/api/mobile/capture/photos/:id`, `/api/master/products/photos/:id`). Path legacy `public/uploads` tetap didukung untuk gambar lama.
 
 ---
 
@@ -271,6 +271,13 @@ Sumber: `app/services/master_data_request_service.ts`, `app/controllers/master_d
   - membuat baris `products`, mengubah request menjadi `fulfilled` dengan `resolvedMasterId = product.id`; audit `master_data_request.product_created`.
 - `fulfill` dan `createProduct` memanggil `PurchasingCaptureSubmitService.resumeByRequest(requestId)` untuk melanjutkan finalisasi capture yang menunggu produk tersebut; kegagalan resume hanya dicatat di log, respons utama tetap sukses.
 - Pengajuan dari lapangan memakai `source = 'offline_capture'` dan `source_entity_id = product_ref`, dengan unique index `(source, source_entity_id)` sehingga satu kandidat produk tidak membuat request ganda.
+
+### 5.4 Foto produk Master Data & pemilih produk APK
+
+- `GET /api/master/products?include=images` mengisi `front_image_path` dari foto produk `images` (`role = 'front'`) bila ada; bila belum ada, fallback ke foto capture produk (`purchasing_capture_photos` + `purchasing_capture_items.product_id`) dengan prioritas sisi `front → top → left → right → back → bottom` dan foto terbaru. `side_image_path` memakai `images` role `'side'`, lalu fallback capture sisi `right/left/back`. Foto `documentation`/`ruler` tidak dipakai sebagai foto produk.
+- Path fallback web berbentuk `/api/master/products/photos/:id`; route terautentikasi ini memvalidasi UUID, memastikan foto terhubung ke item yang punya `product_id`, lalu menyajikan file dari `UPLOAD_PATH` (aman terhadap path traversal) dengan `Cache-Control: private, max-age=300`.
+- `GET /api/purchasing/capture/bootstrap` dan `GET /api/mobile/capture/bootstrap` memakai fallback yang sama untuk `imageUrl`: `/api/purchasing/capture/photos/:id` (di APK dipetakan ke `/api/mobile/capture/photos/:id` dengan bearer token). `ProductThumb` mengambil path privat lewat `fetch` bertoken/bercookie lalu menampilkan blob; bila foto tidak ada/gagal dimuat tampil placeholder “Foto belum tersedia”.
+- `ProductImage` di halaman Data Master menormalkan path relatif/absolut, me-remount saat path berubah, dan menampilkan placeholder `role="img"` saat path kosong atau gagal dimuat.
 
 ---
 
@@ -553,9 +560,10 @@ Sumber: `inertia/offline/photo_grid.tsx`, `camera_capture.tsx`, `photos.ts`, `ph
   - menghapus foto/item tidak menghapus salinan Galeri (arsip).
 - **PWA web:** file diunduh ke folder Download dan **tidak pernah diklaim aman di HP** karena tidak bisa diverifikasi otomatis; status `local-only`; tidak memblokir submit.
 - **Kamera dalam aplikasi (`camera_capture.tsx`):**
-  - memakai `getUserMedia` kamera belakang dengan constraint FOV penuh (`aspectRatio` 4:3, `resizeMode` none) lalu fallback bila tidak didukung; stage mengikuti rasio stream dan viewport (`ResizeObserver`), overlay panduan dihitung dari posisi header/kontrol aktual;
-  - loop deteksi kartu live setiap ±650 ms pada frame maksimal 640 px: `detectCardQuad` + `assessCardQuadPlacement`, status `Mencari kartu acuan…` / `Kartu siap difoto` / `Kartu terdeteksi — periksa posisi` / `Posisi kartu belum siap`; loop berhenti sementara saat pengambilan foto (`captureBusyRef`);
-  - tombol ambil tetap aktif walau kartu belum terdeteksi; fallback ke kamera sistem/pilih foto selalu tersedia;
+  - membuka kamera belakang dengan satu permintaan `getUserMedia` utama (`facingMode ideal environment`, `width/height ideal 1280×960`, `resizeMode ideal none`); hanya bila constraint ditolak (`OverconstrainedError`/`NotSupportedError`/`TypeError`) baru mencoba `{ facingMode: 'environment' }` lalu `{}` — tidak ada buka-tutup ulang kamera untuk `resizeMode`; bila track melaporkan `crop-and-scale`, `applyConstraints({ resizeMode: ideal none })` dipanggil tanpa menunggu/menutup stream;
+  - batas waktu permintaan kamera 4,5 dtk saat izin sudah diberikan (12 dtk saat izin masih `prompt` agar pengguna sempat menjawab dialog; fallback 7 dtk bila Permissions API tidak tersedia). Timeout menampilkan pesan “Kamera lambat merespons” dengan tombol **Coba lagi** dan fallback kamera sistem/pilih foto;
+  - status `ready` menunggu metadata video siap (maksimal 2 dtk) tanpa menunggu promise `video.play()`; stage mengikuti rasio stream dan viewport (`ResizeObserver`), overlay panduan dihitung dari posisi header/kontrol aktual;
+  - tombol ambil baru tampil setelah pratinjau siap; fallback ke kamera sistem/pilih foto selalu tersedia;
   - saat capture: frame digambar ke canvas maksimal 1600 px, stream dihentikan sebelum encoding, JPEG di-encode satu kali, kualitas gambar dinilai paralel (`assessImageQuality`: luminance, contrast, sharpness). Jika kualitas `rejected`, pengguna masuk layar review dengan pilihan `Tetap pakai foto ini` atau `Ambil ulang`; jika lolos langsung `onCapture`;
   - error `QuotaExceededError` menampilkan pesan memori penuh; track kamera selalu dihentikan saat keluar/fallback.
 
@@ -784,7 +792,7 @@ Sumber: `shared/backup_format.ts`, `inertia/offline/backup.ts`, `backup_file.ts`
 - **Back Android** (`window.__purchaseHandleBack`): menutup panduan ukur/kamera/layar ukur/panel duplikat lebih dulu; dari tab Sinkron/Perangkat kembali ke Beranda; dari editor/barang kembali ke detail; dari detail ke Beranda; di Beranda mengembalikan `false` agar aplikasi keluar. `MainActivity` memanggil handler ini.
 - **Tema offline:** `theme.ts` menyimpan pilihan manual di `localStorage` `dsi-purchase-theme`; default APK (`NATIVE_APP`) adalah **tema terang** meskipun perangkat memakai mode gelap dan tidak mengikuti perubahan preferensi sistem, sedangkan web/PWA memakai fallback `prefers-color-scheme`; toggle tema ringkas ada di header login; `meta theme-color` mengikuti tema (`#14110f` dark / `#141c27` light).
 - **Tautan ke aplikasi web dari APK:** `webUrl()` di `inertia/offline/runtime.ts` memakai path relatif di web/PWA dan base server absolut (`API_BASE`) di APK. Tombol **Buka pembelian** di detail selesai dan footer **Kembali ke Pembelian** memakai helper ini agar tidak jatuh ke origin lokal `https://localhost` (shell offline) saat dibuka dari APK.
-- **UI/aksesibilitas:** token desain di `inertia/css/app.css` + `inertia/lib/design_tokens.ts`; dialog konfirmasi `confirm_dialog.tsx` (alertdialog, focus trap, Escape, restore focus, status sibuk) menggantikan `window.confirm`; `AlertModal` di `ui.tsx` untuk error/validasi/duplikat/konfirmasi varian; `dialog_focus.ts` untuk kamera/panduan; label dan tombol 44 px; banner notice sukses auto-dismiss 4,5 detik; notifikasi error kini berupa modal sampai ditutup.
+- **UI/aksesibilitas:** token desain di `inertia/css/app.css` + `inertia/lib/design_tokens.ts`; dialog konfirmasi `confirm_dialog.tsx` (alertdialog, focus trap, Escape, restore focus, status sibuk) menggantikan `window.confirm`; `AlertModal` di `ui.tsx` untuk error/validasi/duplikat/konfirmasi varian; `dialog_focus.ts` untuk kamera/panduan; label dan tombol 44 px (termasuk perbaikan selector AntD v6 `.ant-select`, `.ant-select-content`, `.ant-modal-container`); banner notice sukses auto-dismiss 4,5 detik; notifikasi error berupa modal sampai ditutup; halaman 403 berbahasa Indonesia; `[hidden]` global menyembunyikan input file; kontras teks panel gelap ≥4,5:1; halaman utama web memakai istilah Indonesia dan label platform lapangan dinamis (`Mode Lapangan` untuk PWA/web, `APK Online/Offline` untuk APK); `Back Android` menutup dialog konfirmasi sebelum navigasi.
 
 ---
 

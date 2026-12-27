@@ -140,6 +140,27 @@ export default function VisitDetail({
     () => new Set((assessment?.issues ?? []).map((issue) => issue.itemId).filter(Boolean)),
     [assessment]
   )
+  const summaryLabel = !assessment
+    ? 'Memeriksa…'
+    : visit.submitStatus === 'finalized'
+      ? 'Selesai'
+      : visit.submitStatus === 'pending_review'
+        ? 'Menunggu persetujuan'
+        : visit.submitStatus === 'conflict' || visit.submitStatus === 'failed'
+          ? 'Perlu diperbaiki'
+          : ready
+            ? 'Data lengkap'
+            : 'Perlu dilengkapi'
+  const summaryClass =
+    visit.submitStatus === 'finalized' || (ready && !visit.submitStatus)
+      ? ' is-ready'
+      : visit.submitStatus === 'pending_review'
+        ? ' is-warning'
+        : visit.submitStatus === 'conflict' ||
+            visit.submitStatus === 'failed' ||
+            (assessment && !ready)
+          ? ' is-danger'
+          : ''
 
   const photoById = useMemo(() => new Map(photos.map((photo) => [photo.id, photo])), [photos])
   const itemById = useMemo(() => new Map(items.map((item) => [item.id, item])), [items])
@@ -232,7 +253,7 @@ export default function VisitDetail({
   function removeVisit() {
     confirm({
       title: `Hapus pembelian "${visit.name || 'Pembelian tanpa nama'}"?`,
-      description: `Pembelian beserta ${items.length} barang dan ${photos.length} foto akan dihapus dari draft. Salinan foto di Galeri tidak dihapus otomatis.`,
+      description: `Pembelian beserta ${items.length} barang dan ${photos.length} foto akan dihapus dari perangkat. Salinan foto di Galeri tidak dihapus otomatis.`,
       confirmLabel: 'Hapus pembelian',
       danger: true,
       onConfirm: onDeleteVisit,
@@ -264,13 +285,7 @@ export default function VisitDetail({
       <div className="field-summary-card">
         <div className="field-summary-card__head">
           <span className="field-eyebrow">Ringkasan</span>
-          <span
-            className={`field-state${
-              ready ? ' is-ready' : assessment && assessment.issues.length > 0 ? ' is-danger' : ''
-            }`}
-          >
-            {!assessment ? 'Memeriksa…' : ready ? 'Siap dikirim' : 'Perlu dilengkapi'}
-          </span>
+          <span className={`field-state${summaryClass}`}>{summaryLabel}</span>
         </div>
         <dl className="field-summary-list">
           <div>
@@ -292,7 +307,7 @@ export default function VisitDetail({
         {visit.notes && <p className="field-summary-note">{visit.notes}</p>}
         <div className="field-sync-inline">
           <div>
-            <span className="field-eyebrow">Status sinkron</span>
+            <span className="field-eyebrow">Status pengiriman</span>
             <strong className={`field-sync-badge is-${syncStatus}`}>
               {syncStatusLabel(syncStatus)}
             </strong>
@@ -372,6 +387,10 @@ export default function VisitDetail({
                           <span className="field-item-card__side">
                             {incompleteItemIds.has(item.id) ? (
                               <span className="field-warn">Belum lengkap</span>
+                            ) : visit.submitStatus === 'finalized' ? (
+                              <span className="field-ok">Selesai</span>
+                            ) : visit.submitStatus === 'pending_review' ? (
+                              <span className="field-warn">Menunggu persetujuan</span>
                             ) : (
                               <span className="field-ok">Siap</span>
                             )}
@@ -427,7 +446,7 @@ export default function VisitDetail({
           <p className="field-note">
             {nativeBackup
               ? 'Foto disalin ke Galeri lewat aplikasi dan sudah diperiksa.'
-              : 'Foto tersimpan di browser ini.'}
+              : 'Tersimpan di perangkat ini.'}
           </p>
           {nativeBackup && problemPhotos.length > 0 && (
             <>
@@ -518,36 +537,38 @@ export default function VisitDetail({
         </section>
       )}
 
-      <details className="field-card field-details">
-        <summary className="field-details__summary">
-          <span>
-            <strong>Kelengkapan pembelian</strong>
-            <small>Daftar syarat sebelum dikirim</small>
-          </span>
-          <span className="field-count">
-            {assessment
-              ? `${assessment.checks.filter((check) => check.ready).length}/${assessment.checks.length}`
-              : '-'}
-          </span>
-        </summary>
-        <div className="field-details__body">
-          <ul className="field-checklist">
-            {(assessment?.checks ?? []).map((check) => (
-              <li key={check.id} className={check.ready ? 'is-ready' : undefined}>
-                <span className="field-checklist__icon">
-                  {check.ready ? <Check size={13} /> : <span />}
-                </span>
-                {check.label}
-              </li>
-            ))}
-          </ul>
-          <p className="field-photo-hint">
-            {ONLINE_MODE
-              ? 'Data dikirim langsung ke server saat disimpan; APK Online membutuhkan koneksi internet.'
-              : 'Data tetap aman di HP. Cadangan lokal bisa dikirim lebih awal lewat tab Sinkron.'}
-          </p>
-        </div>
-      </details>
+      {!readOnly && (
+        <details className="field-card field-details">
+          <summary className="field-details__summary">
+            <span>
+              <strong>Kelengkapan data</strong>
+              <small>Daftar syarat sebelum dikirim</small>
+            </span>
+            <span className="field-count">
+              {assessment
+                ? `${assessment.checks.filter((check) => check.ready).length}/${assessment.checks.length}`
+                : '-'}
+            </span>
+          </summary>
+          <div className="field-details__body">
+            <ul className="field-checklist">
+              {(assessment?.checks ?? []).map((check) => (
+                <li key={check.id} className={check.ready ? 'is-ready' : undefined}>
+                  <span className="field-checklist__icon">
+                    {check.ready ? <Check size={13} /> : <span />}
+                  </span>
+                  {check.label}
+                </li>
+              ))}
+            </ul>
+            <p className="field-photo-hint">
+              {ONLINE_MODE
+                ? 'Data dikirim langsung ke server saat disimpan; koneksi internet diperlukan.'
+                : 'Data aman di perangkat ini dan dikirim otomatis saat online. Kamu juga bisa mengirim lebih awal lewat tab Sinkron.'}
+            </p>
+          </div>
+        </details>
+      )}
 
       {duplicateMatches.length > 0 && (
         <AlertModal
@@ -662,7 +683,7 @@ export default function VisitDetail({
             <strong>Selesaikan pembelian?</strong>
             <span>
               {ready
-                ? 'Semua sudah lengkap. Tekan tombol untuk mengirim dan menyelesaikan pembelian.'
+                ? 'Semua data sudah lengkap. Tekan tombol untuk mengirim dan menyelesaikan pembelian.'
                 : assessment
                   ? `Masih perlu dilengkapi: ${issueSummary(assessment.issues)}`
                   : 'Memeriksa kelengkapan…'}

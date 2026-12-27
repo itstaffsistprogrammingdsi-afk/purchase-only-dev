@@ -6,6 +6,7 @@ import dayjs, { type Dayjs } from 'dayjs'
 import { useConfirmAction } from '~/components/confirm_action'
 import { apiGet, apiSend, apiUpload } from '~/lib/api'
 import { saveRecentCaptureToGallery } from '~/lib/device_gallery'
+import { useMediaQuery } from '~/lib/hooks'
 
 export type TrackingLocation = {
   id: string
@@ -72,12 +73,14 @@ export default function MovementDrawer({
   onSaved,
 }: Props) {
   const { message } = App.useApp()
+  const mobile = useMediaQuery('(max-width: 1023px)')
   const confirm = useConfirmAction()
   const [form] = Form.useForm<FormValues>()
   const [fileList, setFileList] = useState<UploadFile[]>([])
   const [saving, setSaving] = useState(false)
   const [previewOpen, setPreviewOpen] = useState(false)
   const [previewImage, setPreviewImage] = useState('')
+  const [attemptedSubmit, setAttemptedSubmit] = useState(false)
   const cameraInputRef = useRef<HTMLInputElement>(null)
   const movementId = movement?.id
 
@@ -165,6 +168,7 @@ export default function MovementDrawer({
   }
 
   async function handleSubmit() {
+    setAttemptedSubmit(true)
     if (!detail) {
       message.error('Detail pembelian tidak ditemukan')
       return
@@ -174,7 +178,7 @@ export default function MovementDrawer({
     if (!values) return
 
     if (fileList.length < 1) {
-      message.error('Minimal upload 1 gambar bukti pergerakan')
+      message.error('Minimal unggah 1 foto bukti pergerakan')
       return
     }
 
@@ -246,7 +250,7 @@ export default function MovementDrawer({
         title={title}
         open={open}
         onClose={onClose}
-        size={520}
+        size={mobile ? '100%' : 520}
         destroyOnHidden
         className="app-drawer"
         footer={
@@ -304,10 +308,12 @@ export default function MovementDrawer({
           <Form.Item
             label="Foto bukti"
             required
-            validateStatus={fileList.length < 1 ? 'error' : undefined}
+            validateStatus={attemptedSubmit && fileList.length < 1 ? 'error' : undefined}
             help={
               fileList.length < 1
-                ? 'Minimal upload 1 gambar bukti pergerakan'
+                ? attemptedSubmit
+                  ? 'Minimal unggah 1 foto bukti pergerakan'
+                  : 'Wajib 1 foto bukti, maksimal 8 foto'
                 : `${fileList.length}/${MAX_FILES} gambar`
             }
           >
@@ -324,7 +330,7 @@ export default function MovementDrawer({
               {fileList.length >= MAX_FILES ? null : (
                 <button type="button" style={{ border: 0, background: 'none' }}>
                   <Plus size={18} />
-                  <div style={{ marginTop: 6 }}>Upload</div>
+                  <div style={{ marginTop: 6 }}>Unggah</div>
                 </button>
               )}
             </Upload>

@@ -29,10 +29,10 @@ test.group('UI formatting', () => {
 
 test.group('UI status metadata', () => {
   test('maps purchase statuses to Indonesian labels and tones', ({ assert }) => {
-    assert.deepEqual(statusMeta('draft'), { label: 'Draft', tone: 'neutral' })
+    assert.deepEqual(statusMeta('draft'), { label: 'Belum selesai', tone: 'neutral' })
     assert.deepEqual(statusMeta('submitted'), { label: 'Diajukan', tone: 'info' })
     assert.deepEqual(statusMeta('approved'), { label: 'Disetujui', tone: 'success' })
-    assert.deepEqual(statusMeta('finalized'), { label: 'Final', tone: 'success' })
+    assert.deepEqual(statusMeta('finalized'), { label: 'Selesai', tone: 'success' })
   })
 
   test('falls back to a readable label for unknown statuses', ({ assert }) => {
