@@ -273,7 +273,7 @@ export default class KeycloakService {
     })
     if (!response.ok) {
       const errorCode = text(body.error)
-      if (errorCode === 'invalid_client') {
+      if (errorCode === 'invalid_client' || errorCode === 'unauthorized_client') {
         throw new KeycloakError('CONFIG', 503, CONFIG_MESSAGE)
       }
       if (response.status === 400 || response.status === 401) {

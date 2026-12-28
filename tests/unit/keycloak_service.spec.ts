@@ -267,19 +267,25 @@ test.group('Keycloak OIDC service', (group) => {
       assert.equal((error as KeycloakError).status, 401)
     }
 
-    const invalidClient = mockFetch({
-      tokenHandler: () => jsonResponse({ error: 'invalid_client' }, 401),
-    })
-    try {
-      await KeycloakService.passwordGrant(
-        baseConfig,
-        'audit-user',
-        'secret',
-        invalidClient.fetchImpl
-      )
-      assert.fail('invalid client should fail')
-    } catch (error) {
-      assert.equal((error as KeycloakError).code, 'CONFIG')
+    for (const payload of [
+      { status: 401, error: 'invalid_client' },
+      { status: 400, error: 'unauthorized_client' },
+    ]) {
+      const invalidClient = mockFetch({
+        tokenHandler: () => jsonResponse({ error: payload.error }, payload.status),
+      })
+      try {
+        await KeycloakService.passwordGrant(
+          baseConfig,
+          'audit-user',
+          'secret',
+          invalidClient.fetchImpl
+        )
+        assert.fail(`${payload.error} should fail`)
+      } catch (error) {
+        assert.instanceOf(error, KeycloakError)
+        assert.equal((error as KeycloakError).code, 'CONFIG')
+      }
     }
   })
 
