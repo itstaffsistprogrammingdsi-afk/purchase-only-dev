@@ -34,4 +34,16 @@ export default await Env.create(new URL('../', import.meta.url), {
 
   // Uploads
   UPLOAD_PATH: Env.schema.string.optional(),
+
+  // Keycloak / OIDC (optional; disabled by default)
+  KEYCLOAK_ENABLED: Env.schema.boolean.optional(),
+  KEYCLOAK_ISSUER: Env.schema.string.optional(),
+  KEYCLOAK_CLIENT_ID: Env.schema.string.optional(),
+  KEYCLOAK_CLIENT_SECRET: Env.schema.secret.optional(),
+  KEYCLOAK_MOBILE_CLIENT_ID: Env.schema.string.optional(),
+  KEYCLOAK_MOBILE_CLIENT_SECRET: Env.schema.secret.optional(),
+  KEYCLOAK_USERNAME_CLAIM: Env.schema.string.optional(),
+  KEYCLOAK_SCOPES: Env.schema.string.optional(),
+  KEYCLOAK_REDIRECT_URI: Env.schema.string.optional(),
+  KEYCLOAK_POST_LOGOUT_REDIRECT_URI: Env.schema.string.optional(),
 })
