@@ -221,7 +221,7 @@ export default class KeycloakService {
     params.set('code_verifier', input.codeVerifier)
     try {
       return await this.postToken(discovery.token_endpoint, params, fetchImpl, {
-        invalidMessage: 'Login Keycloak gagal. Silakan coba lagi.',
+        invalidMessage: 'Login Satu DSI gagal. Silakan coba lagi.',
         invalidCode: 'TOKEN_EXCHANGE_FAILED',
       })
     } catch (error) {
@@ -433,7 +433,7 @@ export default class KeycloakService {
       throw new KeycloakError(
         'USERNAME_MISSING',
         403,
-        'Akun Keycloak tidak memiliki identitas pengguna yang dikenali.'
+        'Akun Satu DSI tidak memiliki identitas pengguna yang dikenali.'
       )
     }
     return username
@@ -448,7 +448,7 @@ export default class KeycloakService {
       throw new KeycloakError(
         'USERNAME_MISSING',
         403,
-        'Akun Keycloak belum terdaftar di aplikasi. Hubungi superadmin.'
+        'Akun Satu DSI belum terdaftar di aplikasi. Hubungi superadmin.'
       )
     }
     if (!Object.values(UserRole).includes(user.role as UserRole)) {

@@ -17,7 +17,7 @@ function sameValue(left: string, right: string) {
 export default class KeycloakAuthController {
   async login({ response, session, logger }: HttpContext) {
     if (!KeycloakService.isEnabled()) {
-      session.flash('error', 'Login Keycloak tidak diaktifkan.')
+      session.flash('error', 'Login Satu DSI tidak diaktifkan.')
       return response.redirect().withQs(false).toRoute('session.create')
     }
     try {
@@ -36,7 +36,7 @@ export default class KeycloakAuthController {
       logger.error({ err: error, scope: 'keycloak.login' }, 'Keycloak login start failed')
       session.flash(
         'error',
-        'Tidak dapat memulai login Keycloak. Periksa konfigurasi atau hubungi admin.'
+        'Tidak dapat memulai login Satu DSI. Periksa konfigurasi atau hubungi admin.'
       )
       return response.redirect().withQs(false).toRoute('session.create')
     }
@@ -52,11 +52,11 @@ export default class KeycloakAuthController {
     const state = String(request.input('state') ?? '').trim()
 
     if (oauthError) {
-      session.flash('error', 'Login Keycloak dibatalkan atau ditolak.')
+      session.flash('error', 'Login Satu DSI dibatalkan atau ditolak.')
       return response.redirect().withQs(false).toRoute('session.create')
     }
     if (!saved || !code || !state || !saved.state || !sameValue(state, saved.state)) {
-      session.flash('error', 'Sesi login Keycloak tidak valid. Silakan coba lagi.')
+      session.flash('error', 'Sesi login Satu DSI tidak valid. Silakan coba lagi.')
       return response.redirect().withQs(false).toRoute('session.create')
     }
 
@@ -82,7 +82,7 @@ export default class KeycloakAuthController {
         error instanceof KeycloakError &&
         (error.code === 'USERNAME_MISSING' || error.code === 'ROLE_UNKNOWN')
           ? error.message
-          : 'Login Keycloak gagal. Silakan coba lagi atau hubungi admin.'
+          : 'Login Satu DSI gagal. Silakan coba lagi atau hubungi admin.'
       session.flash('error', message)
       return response.redirect().withQs(false).toRoute('session.create')
     }

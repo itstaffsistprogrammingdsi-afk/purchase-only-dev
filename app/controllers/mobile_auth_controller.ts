@@ -110,7 +110,7 @@ export default class MobileAuthController {
           return response.forbidden({ error: error.message })
         }
         return response.serviceUnavailable({
-          error: 'Layanan login Keycloak sedang tidak tersedia. Coba lagi nanti.',
+          error: 'Layanan login Satu DSI sedang tidak tersedia. Coba lagi nanti.',
         })
       }
       if ((error as { code?: string }).code !== 'E_INVALID_CREDENTIALS') {

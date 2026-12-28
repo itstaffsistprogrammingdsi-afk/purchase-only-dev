@@ -16,7 +16,7 @@ export default function Login() {
         <h1 className="login-heading__title">DSI Purchase</h1>
         <p className="login-heading__description">
           {keycloakEnabled
-            ? 'Gunakan akun Keycloak organisasi Anda. Hubungi superadmin jika akses belum aktif.'
+            ? 'Gunakan akun Satu DSI organisasi Anda. Hubungi superadmin jika akses belum aktif.'
             : 'Gunakan akun sistem yang sudah terdaftar. Hubungi superadmin jika akses belum aktif.'}
         </p>
       </div>
@@ -41,10 +41,10 @@ export default function Login() {
             icon={<KeyRound size={18} aria-hidden="true" />}
             className="login-form__submit"
           >
-            Masuk dengan Keycloak
+            Masuk dengan Satu DSI
           </Button>
           <p className="login-heading__description">
-            Anda akan diarahkan ke halaman login Keycloak, lalu kembali ke aplikasi.
+            Anda akan diarahkan ke halaman login Satu DSI, lalu kembali ke aplikasi.
           </p>
         </div>
       ) : (
