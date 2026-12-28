@@ -3402,3 +3402,20 @@ button:disabled,
     height: 64px;
   }
 }
+
+.photo-measure-section {
+  margin-bottom: 16px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.photo-measure-section h3 {
+  margin: 0 0 4px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.photo-measure-section > p {
+  margin: 0 0 10px;
+  font-size: 12px;
+}

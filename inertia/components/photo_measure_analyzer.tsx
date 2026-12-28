@@ -90,6 +90,12 @@ function nextMissingKind(shape: ShapeKind, values: Values, current: MeasureKind)
   return ordered.find((kind) => values[dimensionKey(kind)] === null) ?? current
 }
 
+function cardCm(valueMm: number) {
+  return (Math.round((valueMm / 10) * 100) / 100).toLocaleString('id-ID', {
+    maximumFractionDigits: 2,
+  })
+}
+
 export default function PhotoMeasureAnalyzer({
   photos,
   shape,
@@ -482,6 +488,7 @@ export default function PhotoMeasureAnalyzer({
           type="file"
           accept="image/*"
           capture="environment"
+          hidden
           onChange={(event) => {
             onUpload(event.target.files?.[0])
             event.target.value = ''
@@ -521,7 +528,7 @@ export default function PhotoMeasureAnalyzer({
             options={[
               ...presets.map((preset) => ({
                 value: preset.id,
-                label: `${preset.name} (${preset.widthMm / 10} × ${preset.heightMm / 10} cm)`,
+                label: `${preset.name} (${cardCm(preset.widthMm)} × ${cardCm(preset.heightMm)} cm)`,
               })),
               { value: 'custom', label: 'Kustom' },
             ]}

@@ -11,6 +11,8 @@ import StatusTag from '~/components/status_tag'
 import { useConfirmAction } from '~/components/confirm_action'
 import { apiGet, apiSend, formatDateTime } from '~/lib/api'
 import { focusFirstError } from '~/lib/forms'
+import PhotoMeasureAnalyzer from '~/components/photo_measure_analyzer'
+import { cbmFromDimensionsMm, dimensionsCmFromMm } from '@shared/measure/photo_analysis'
 
 type MasterDataRequestRow = {
   id: string
@@ -21,6 +23,7 @@ type MasterDataRequestRow = {
   requester?: { username: string } | null
   payload: Record<string, unknown>
   source?: string | null
+  photos?: { id: string; side: string }[]
 }
 
 type Option = { id: string; name: string; code?: string | null }
@@ -33,6 +36,24 @@ const shapeOptions = [
 ]
 
 const reviewRoles = ['superadmin', 'main_warehouse_supervisor']
+
+const shapeShortLabels: Record<string, string> = {
+  box: 'Kotak',
+  cylinder: 'Tabung',
+  sphere: 'Bola',
+  irregular: 'Tidak beraturan',
+}
+
+const photoSideLabels: Record<string, string> = {
+  front: 'Depan',
+  back: 'Belakang',
+  left: 'Kiri',
+  right: 'Kanan',
+  top: 'Atas',
+  bottom: 'Bawah',
+  ruler: 'Penggaris',
+  documentation: 'Dokumentasi',
+}
 
 function payloadNumber(value: unknown) {
   const parsed = Number(value ?? 0)
@@ -56,6 +77,45 @@ function shapeFromPayload(payload: Record<string, unknown>) {
   return 'box'
 }
 
+function payloadPositive(value: unknown) {
+  const parsed = Number(value ?? 0)
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined
+}
+
+function requestDisplayName(row: MasterDataRequestRow) {
+  return String(row.payload?.productName ?? row.payload?.name ?? '-')
+}
+
+function payloadMeasurementSummary(payload: Record<string, unknown>) {
+  if (
+    payload.kind !== 'dimension_update' &&
+    payloadPositive(payload.lengthMm) === undefined &&
+    payloadPositive(payload.diameterMm) === undefined
+  ) {
+    return null
+  }
+  const shape = shapeFromPayload(payload)
+  const cm = (value: unknown) => {
+    const parsed = Number(value ?? 0)
+    if (!Number.isFinite(parsed) || parsed <= 0) return null
+    return String(Math.round((parsed / 10) * 100) / 100).replace('.', ',')
+  }
+  const length = cm(payload.lengthMm)
+  const width = cm(payload.widthMm)
+  const height = cm(payload.heightMm)
+  const diameter = cm(payload.diameterMm)
+  let dims = ''
+  if (shape === 'sphere') {
+    dims = diameter ? `⌀ ${diameter} cm` : ''
+  } else if (shape === 'cylinder') {
+    dims = diameter && height ? `⌀ ${diameter} × ${height} cm` : ''
+  } else if (length && width && height) {
+    dims = `${length} × ${width} × ${height} cm`
+  }
+  if (!dims) return null
+  return `${shapeShortLabels[shape] ?? shape} · ${dims}`
+}
+
 export default function MasterDataRequestPanel({ search = '' }: { search?: string }) {
   const page = usePage()
   const role = page.props.user?.role ?? ''
@@ -70,6 +130,7 @@ export default function MasterDataRequestPanel({ search = '' }: { search?: strin
   const [rejectForm] = Form.useForm()
   const [fulfillForm] = Form.useForm()
   const [productForm] = Form.useForm()
+  const watchedProductShape = Form.useWatch('shape', productForm)
 
   const canReview = reviewRoles.includes(role)
 
@@ -146,6 +207,17 @@ export default function MasterDataRequestPanel({ search = '' }: { search?: strin
     onError: (error: Error) => message.error(error.message),
   })
 
+  const approveMeasurement = useMutation({
+    mutationFn: (id: string) =>
+      apiSend('POST', `/api/master-data-requests/${id}/approve-measurement`, {}),
+    onSuccess: async () => {
+      message.success('Ukuran produk disetujui dan diterapkan ke Master Data')
+      await refresh()
+      await queryClient.invalidateQueries({ queryKey: ['master', 'products'] })
+    },
+    onError: (error: Error) => message.error(error.message),
+  })
+
   function openCreateProduct(row: MasterDataRequestRow) {
     const payload = row.payload
     const unit = payload.unit
@@ -187,6 +259,12 @@ export default function MasterDataRequestPanel({ search = '' }: { search?: strin
   function actionsFor(row: MasterDataRequestRow) {
     if (!canReview) return []
     const items = []
+    if (row.source === 'warehouse_measurement') {
+      if (row.status === 'submitted') {
+        items.push({ key: 'reject', label: 'Tolak pengajuan', onClick: () => setRejecting(row) })
+      }
+      return items
+    }
     if (row.status === 'submitted') {
       items.push({
         key: 'approve',
@@ -220,6 +298,20 @@ export default function MasterDataRequestPanel({ search = '' }: { search?: strin
 
   function primaryActionFor(row: MasterDataRequestRow) {
     if (!canReview) return null
+    if (row.source === 'warehouse_measurement') {
+      if (row.status !== 'submitted') return null
+      return {
+        label: 'Setujui ukuran',
+        onClick: () =>
+          confirm({
+            title: `Setujui ukuran ${requestDisplayName(row)}?`,
+            description:
+              'Dimensi dan volume produk di Master Data akan diperbarui sesuai hasil pengukuran gudang.',
+            okText: 'Setujui & terapkan',
+            onConfirm: () => approveMeasurement.mutate(row.id),
+          }),
+      }
+    }
     if (
       row.requestType === 'product' &&
       row.source === 'offline_capture' &&
@@ -257,9 +349,18 @@ export default function MasterDataRequestPanel({ search = '' }: { search?: strin
     {
       title: 'Nama diusulkan',
       key: 'name',
-      render: (_, row) => (
-        <span style={{ fontWeight: 500 }}>{String(row.payload?.name ?? '-')}</span>
-      ),
+      render: (_, row) => {
+        const summary = payloadMeasurementSummary(row.payload)
+        return (
+          <div className="product-cell__text">
+            <span style={{ fontWeight: 500 }}>{requestDisplayName(row)}</span>
+            {row.source === 'warehouse_measurement' && (
+              <span className="product-cell__meta">Perubahan ukuran produk</span>
+            )}
+            {summary && <span className="product-cell__meta">{summary}</span>}
+          </div>
+        )
+      },
     },
     {
       title: 'Pemohon',
@@ -334,8 +435,12 @@ export default function MasterDataRequestPanel({ search = '' }: { search?: strin
             <div className="data-card__head">
               <div className="data-card__identity">
                 <span className="data-card__eyebrow">Pengajuan master data</span>
-                <span className="data-card__title">{String(row.payload?.name ?? '-')}</span>
-                <span className="data-card__subtitle">{typeLabel(row.requestType)}</span>
+                <span className="data-card__title">{requestDisplayName(row)}</span>
+                <span className="data-card__subtitle">
+                  {row.source === 'warehouse_measurement'
+                    ? 'Perubahan ukuran produk'
+                    : typeLabel(row.requestType)}
+                </span>
               </div>
               <StatusTag status={row.status} />
             </div>
@@ -348,6 +453,12 @@ export default function MasterDataRequestPanel({ search = '' }: { search?: strin
                 <span className="label">Dibuat</span>
                 <span className="value">{formatDateTime(row.createdAt)}</span>
               </div>
+              {payloadMeasurementSummary(row.payload) && (
+                <div className="data-card__row">
+                  <span className="label">Ukuran</span>
+                  <span className="value">{payloadMeasurementSummary(row.payload)}</span>
+                </div>
+              )}
             </div>
             {actionsFor(row).length > 0 && (
               <div className="data-card__actions">
@@ -503,7 +614,7 @@ export default function MasterDataRequestPanel({ search = '' }: { search?: strin
         cancelText="Batal"
         confirmLoading={createProduct.isPending}
         destroyOnHidden
-        width={640}
+        width={860}
         className="app-modal"
       >
         <p className="muted" style={{ marginBottom: 16 }}>
@@ -511,6 +622,43 @@ export default function MasterDataRequestPanel({ search = '' }: { search?: strin
           dimensi boleh dilengkapi kemudian. Setelah disimpan, pengajuan dipenuhi dan pembelian
           lapangan dilanjutkan otomatis.
         </p>
+        <div className="photo-measure-section">
+          <h3>Analisa foto untuk mengisi dimensi</h3>
+          <p className="muted">
+            Gunakan foto lapangan yang sudah diunggah atau ambil foto baru dengan kartu acuan. Hasil
+            ukur akan mengisi bentuk dan dimensi produk di bawah.
+          </p>
+          <PhotoMeasureAnalyzer
+            key={creatingProduct?.id ?? 'product-photo'}
+            photos={(creatingProduct?.photos ?? []).map((photo) => ({
+              id: photo.id,
+              side: photo.side,
+              label: photoSideLabels[photo.side] ?? photo.side,
+              url: `/api/purchasing/capture/photos/${photo.id}`,
+            }))}
+            shape={watchedProductShape ?? shapeFromPayload(creatingProduct?.payload ?? {})}
+            initialValues={{
+              lengthMm: payloadPositive(creatingProduct?.payload?.lengthMm),
+              widthMm: payloadPositive(creatingProduct?.payload?.widthMm),
+              heightMm: payloadPositive(creatingProduct?.payload?.heightMm),
+              diameterMm: payloadPositive(creatingProduct?.payload?.diameterMm),
+            }}
+            onShapeChange={(shape) => productForm.setFieldValue('shape', shape)}
+            onApply={(result) => {
+              const dims = dimensionsCmFromMm(result)
+              const cbm = cbmFromDimensionsMm(result)
+              productForm.setFieldsValue({
+                shape: result.shape,
+                lengthCm: dims.lengthCm,
+                widthCm: dims.widthCm,
+                heightCm: dims.heightCm,
+                diameterCm: dims.diameterCm,
+                cbmPerUnit: cbm > 0 ? cbm : undefined,
+              })
+              message.success('Hasil ukur diterapkan ke dimensi produk.')
+            }}
+          />
+        </div>
         <Form
           form={productForm}
           layout="vertical"

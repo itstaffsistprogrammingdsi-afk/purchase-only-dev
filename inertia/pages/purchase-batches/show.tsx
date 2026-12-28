@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
+  Alert,
   App,
   Button,
   Form,
@@ -9,6 +10,7 @@ import {
   InputNumber,
   Modal,
   Progress,
+  Segmented,
   Select,
   Skeleton,
   Tabs,
@@ -24,6 +26,7 @@ import ErrorState from '~/components/error_state'
 import StatCard from '~/components/stat_card'
 import StatusTag from '~/components/status_tag'
 import AuditTimeline, { type AuditEventRow } from '~/components/audit_timeline'
+import PhotoMeasureAnalyzer from '~/components/photo_measure_analyzer'
 import { apiGet, apiSend, formatCurrency, formatDateTime, formatQuantity } from '~/lib/api'
 import { countryName } from '@shared/countries'
 
@@ -34,6 +37,7 @@ const fieldPhotoSideLabel: Record<string, string> = {
   right: 'Kanan',
   front: 'Depan',
   back: 'Belakang',
+  ruler: 'Penggaris',
   documentation: 'Dokumentasi',
 }
 
@@ -45,6 +49,7 @@ type DetailMeasurement = {
   diameterMm: number | null
   cbmPerUnit: number | null
   method?: string | null
+  source?: string | null
   notes?: string | null
 }
 
@@ -71,6 +76,7 @@ type MeasureFormValues = {
   diameterMm?: number
   cbmPerUnit?: number
   notes?: string
+  source?: 'warehouse' | 'web_photo'
 }
 
 function variantLabel(row: DetailRow) {
@@ -101,6 +107,13 @@ function measurementSummary(measurement?: DetailMeasurement | null) {
   return parts.join(' · ') || null
 }
 
+function measurementRequestLabel(status: string | null | undefined) {
+  if (status === 'submitted') return 'Menunggu persetujuan Master Data'
+  if (status === 'fulfilled') return 'Disetujui ke Master Data'
+  if (status === 'rejected') return 'Pengajuan ukuran ditolak'
+  return null
+}
+
 type DetailRow = {
   id: string
   product?: { id: string; code: string; name: string; shape?: string | null } | null
@@ -127,6 +140,7 @@ type DetailRow = {
   status: string
   measurementStatus?: 'pending' | 'completed' | 'not_required' | null
   measurement?: DetailMeasurement | null
+  measurementRequest?: { id: string; status: string; updatedAt?: string | null } | null
   cbmPerUnit?: number
   totalCbm?: number
   markingCodes: string[]
@@ -199,6 +213,9 @@ export default function PurchaseDetailPage() {
   const canMeasure = measureRoles.includes(role)
   const purchaseId = (page.props as unknown as { purchaseId?: string }).purchaseId ?? ''
   const [measureDetail, setMeasureDetail] = useState<DetailRow | null>(null)
+  const [measureTab, setMeasureTab] = useState<'photo' | 'manual'>('photo')
+  const [measureSource, setMeasureSource] = useState<'warehouse' | 'web_photo'>('warehouse')
+  const [photoApplied, setPhotoApplied] = useState(false)
   const [detailTab, setDetailTab] = useState('details')
   const [measureForm] = Form.useForm<MeasureFormValues>()
   const measureShape = Form.useWatch('shape', measureForm) ?? 'box'
@@ -210,9 +227,17 @@ export default function PurchaseDetailPage() {
 
   const saveMeasurement = useMutation({
     mutationFn: ({ detailId, values }: { detailId: string; values: MeasureFormValues }) =>
-      apiSend('PUT', `/api/purchases/${detailId}/measurement`, values),
-    onSuccess: async () => {
-      message.success('Pengukuran gudang tersimpan')
+      apiSend<{ masterDataRequest?: { id: string; status: string } | null }>(
+        'PUT',
+        `/api/purchases/${detailId}/measurement`,
+        values
+      ),
+    onSuccess: async (result) => {
+      message.success(
+        result.masterDataRequest
+          ? 'Pengukuran tersimpan. Pengajuan perubahan ukuran menunggu persetujuan Master Data.'
+          : 'Pengukuran tersimpan dan sudah sesuai dengan Master Data.'
+      )
       setMeasureDetail(null)
       await queryClient.invalidateQueries({ queryKey: ['purchase-detail', purchaseId] })
     },
@@ -221,6 +246,9 @@ export default function PurchaseDetailPage() {
 
   function openMeasurement(row: DetailRow) {
     setMeasureDetail(row)
+    setMeasureTab('photo')
+    setMeasureSource('warehouse')
+    setPhotoApplied(false)
     const measurement = row.measurement
     const productShape = row.product?.shape
     const shape: MeasureFormValues['shape'] =
@@ -242,6 +270,17 @@ export default function PurchaseDetailPage() {
   }
 
   const data = detail.data
+  const measureFieldPhotos =
+    measureDetail && data
+      ? data.fieldPhotos
+          .filter((photo) => photo.purchaseDetailId === measureDetail.id)
+          .map((photo) => ({
+            id: photo.photoId,
+            side: photo.side,
+            label: fieldPhotoSideLabel[photo.side] ?? photo.side,
+            url: `/api/purchases/${purchaseId}/field-photos/${photo.photoId}`,
+          }))
+      : []
 
   const detailColumns: ColumnsType<DetailRow> = [
     {
@@ -321,6 +360,7 @@ export default function PurchaseDetailPage() {
       render: (_, row) => {
         const summary =
           row.measurementStatus === 'completed' ? measurementSummary(row.measurement) : null
+        const requestLabel = measurementRequestLabel(row.measurementRequest?.status)
         return (
           <div className="product-cell__text">
             <span>
@@ -330,7 +370,11 @@ export default function PurchaseDetailPage() {
                   ? 'Tidak perlu'
                   : 'Belum diukur'}
             </span>
+            {row.measurementStatus === 'pending' && (
+              <span className="product-cell__meta">Wajib sebelum inbound</span>
+            )}
             {summary && <span className="product-cell__meta">{summary}</span>}
+            {requestLabel && <span className="product-cell__meta">{requestLabel}</span>}
           </div>
         )
       },
@@ -347,7 +391,7 @@ export default function PurchaseDetailPage() {
           {
             title: 'Aksi',
             key: 'actions',
-            width: 96,
+            width: 120,
             align: 'right' as const,
             render: (_: unknown, row: DetailRow) => (
               <Button size="small" icon={<Ruler size={14} />} onClick={() => openMeasurement(row)}>
@@ -641,7 +685,10 @@ export default function PurchaseDetailPage() {
                                 ? (measurementSummary(row.measurement) ?? 'Selesai')
                                 : row.measurementStatus === 'not_required'
                                   ? 'Tidak perlu'
-                                  : 'Belum diukur'}
+                                  : 'Belum diukur — wajib sebelum inbound'}
+                              {measurementRequestLabel(row.measurementRequest?.status)
+                                ? ` · ${measurementRequestLabel(row.measurementRequest?.status)}`
+                                : ''}
                             </span>
                           </div>
                           {canMeasure && (
@@ -801,7 +848,7 @@ export default function PurchaseDetailPage() {
         </>
       )}
       <Modal
-        title={`Pengukuran gudang${measureDetail?.product?.name ? ` - ${measureDetail.product.name}` : ''}`}
+        title={`Pengukuran sebelum inbound${measureDetail?.product?.name ? ` - ${measureDetail.product.name}` : ''}`}
         open={Boolean(measureDetail)}
         onCancel={() => setMeasureDetail(null)}
         onOk={() => measureForm.submit()}
@@ -810,20 +857,90 @@ export default function PurchaseDetailPage() {
         confirmLoading={saveMeasurement.isPending}
         destroyOnHidden={false}
         forceRender
-        width={520}
+        width={860}
         className="app-modal"
       >
-        <p className="muted" style={{ marginBottom: 16 }}>
-          Ukur barang setelah diterima di gudang. Volume (CBM) dan total pembelian akan dihitung
-          ulang.
-        </p>
+        <Alert
+          type="info"
+          showIcon
+          style={{ marginBottom: 12 }}
+          message="Pengukuran wajib sebelum inbound"
+          description="Selesaikan pengukuran sebelum barang diproses inbound. Hasil ukur otomatis diajukan ke Master Data untuk disetujui."
+        />
+        {measureDetail?.measurementRequest && (
+          <Alert
+            type={measureDetail.measurementRequest.status === 'rejected' ? 'error' : 'success'}
+            showIcon
+            style={{ marginBottom: 12 }}
+            message={
+              measurementRequestLabel(measureDetail.measurementRequest.status) ??
+              'Status persetujuan Master Data'
+            }
+            description={
+              measureDetail.measurementRequest.status === 'submitted'
+                ? 'Reviewer Master Data akan menyetujui dimensi produk dari hasil pengukuran ini.'
+                : undefined
+            }
+          />
+        )}
+        <Segmented
+          block
+          value={measureTab}
+          onChange={(value) => setMeasureTab(value as 'photo' | 'manual')}
+          options={[
+            { label: 'Analisa foto', value: 'photo' },
+            { label: 'Isi manual', value: 'manual' },
+          ]}
+          style={{ marginBottom: 12 }}
+        />
+        {measureTab === 'photo' && (
+          <>
+            {photoApplied && (
+              <Alert
+                type="success"
+                showIcon
+                style={{ marginBottom: 12 }}
+                message="Hasil ukur diterapkan ke formulir."
+                description="Periksa di tab Isi manual bila perlu, lalu klik Simpan pengukuran."
+              />
+            )}
+            <PhotoMeasureAnalyzer
+              key={measureDetail?.id ?? 'measure-photo'}
+              photos={measureFieldPhotos}
+              shape={measureShape}
+              initialValues={{
+                lengthMm: measureDetail?.measurement?.lengthMm ?? undefined,
+                widthMm: measureDetail?.measurement?.widthMm ?? undefined,
+                heightMm: measureDetail?.measurement?.heightMm ?? undefined,
+                diameterMm: measureDetail?.measurement?.diameterMm ?? undefined,
+              }}
+              onShapeChange={(shape) => measureForm.setFieldValue('shape', shape)}
+              onApply={(result) => {
+                measureForm.setFieldsValue({
+                  shape: result.shape,
+                  lengthMm: result.lengthMm ?? undefined,
+                  widthMm: result.widthMm ?? undefined,
+                  heightMm: result.heightMm ?? undefined,
+                  diameterMm: result.diameterMm ?? undefined,
+                  cbmPerUnit: undefined,
+                })
+                setMeasureSource('web_photo')
+                setPhotoApplied(true)
+              }}
+            />
+          </>
+        )}
         <Form
           form={measureForm}
           layout="vertical"
           initialValues={{ shape: 'box' }}
+          style={{ display: measureTab === 'manual' ? undefined : 'none' }}
           onFinish={(values) => {
             if (!measureDetail) return
-            const payload: Record<string, unknown> = { shape: values.shape }
+            const payload: Record<string, unknown> = {
+              shape: values.shape,
+              source: measureSource,
+            }
             for (const key of [
               'lengthMm',
               'widthMm',

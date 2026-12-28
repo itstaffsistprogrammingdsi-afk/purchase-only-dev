@@ -743,7 +743,9 @@ export default function SupplierPurchasesPage() {
         }
         return (
           <span className="muted">
-            {row.measurementStatus === 'not_required' ? 'Tidak perlu' : 'Belum diukur'}
+            {row.measurementStatus === 'not_required'
+              ? 'Tidak perlu'
+              : 'Belum diukur — wajib sebelum inbound'}
           </span>
         )
       },
@@ -1697,7 +1699,7 @@ export default function SupplierPurchasesPage() {
                         icon={<Ruler size={14} />}
                         onClick={() => router.visit(`/purchase-batches/${current.id}`)}
                       >
-                        Pengukuran gudang
+                        Pengukuran sebelum inbound
                       </Button>
                     )}
                   </div>
@@ -1720,7 +1722,7 @@ export default function SupplierPurchasesPage() {
                                 'Ukur selesai')
                               : row.measurementStatus === 'not_required'
                                 ? 'Ukur tidak perlu'
-                                : 'Belum diukur'}
+                                : 'Belum diukur — wajib sebelum inbound'}
                           </span>
                         </div>
                         <span className="item-row__amount">
