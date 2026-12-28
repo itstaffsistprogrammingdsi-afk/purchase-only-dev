@@ -2,6 +2,7 @@ import type { HttpContext } from '@adonisjs/core/http'
 import User from '#models/user'
 import { loginValidator } from '#validators/user'
 import { UserRole } from '#types/enums'
+import KeycloakService, { KeycloakError } from '#services/keycloak_service'
 
 /**
  * Login untuk aplikasi lapangan (APK). Web tetap memakai sesi cookie lewat
@@ -65,7 +66,17 @@ export default class MobileAuthController {
     }
 
     try {
-      const user = await User.verifyCredentials(username, password)
+      let user: User
+      if (KeycloakService.isEnabled()) {
+        const config = KeycloakService.config()
+        const tokens = await KeycloakService.passwordGrant(config, username, password)
+        const claims = await KeycloakService.verifyIdToken(config, tokens.idToken, {
+          expectedAudience: config.mobileClientId,
+        })
+        user = await KeycloakService.findLocalUser(config, claims)
+      } else {
+        user = await User.verifyCredentials(username, password)
+      }
 
       if (!allowedRoles.includes(user.role)) {
         return response.forbidden({
@@ -90,6 +101,18 @@ export default class MobileAuthController {
         user: serializeUser(user),
       })
     } catch (error) {
+      if (error instanceof KeycloakError) {
+        if (error.code === 'INVALID_CREDENTIALS') {
+          recordFailure(key)
+          return response.unauthorized({ error: 'Username atau password salah.' })
+        }
+        if (error.code === 'USERNAME_MISSING' || error.code === 'ROLE_UNKNOWN') {
+          return response.forbidden({ error: error.message })
+        }
+        return response.serviceUnavailable({
+          error: 'Layanan login Keycloak sedang tidak tersedia. Coba lagi nanti.',
+        })
+      }
       if ((error as { code?: string }).code !== 'E_INVALID_CREDENTIALS') {
         throw error
       }
