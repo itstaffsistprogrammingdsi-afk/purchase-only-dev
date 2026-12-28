@@ -500,6 +500,7 @@ p {
   color: inherit;
   cursor: pointer;
   text-align: left;
+  text-decoration: none;
 }
 .app-content {
   min-height: calc(100vh - 64px);

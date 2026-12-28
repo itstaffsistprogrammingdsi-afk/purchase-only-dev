@@ -33,15 +33,20 @@ const AuditEvents = () => import('#controllers/audit_events_controller')
 const Reconciliation = () => import('#controllers/reconciliation_controller')
 const MobileAuth = () => import('#controllers/mobile_auth_controller')
 const ExchangeRates = () => import('#controllers/exchange_rates_controller')
+const KeycloakAuth = () => import('#controllers/keycloak_auth_controller')
 
 router.get('/api/exchange-rate', [ExchangeRates, 'show']).as('exchangeRate')
 
 router.on('/').redirectToPath('/login')
 
+router.get('/auth/keycloak/logout', [KeycloakAuth, 'logout']).as('keycloak.logout')
+
 router
   .group(() => {
     router.get('login', [controllers.Session, 'create']).as('session.create')
     router.post('login', [controllers.Session, 'store']).as('session.store')
+    router.get('/auth/keycloak', [KeycloakAuth, 'login']).as('keycloak.login')
+    router.get('/auth/keycloak/callback', [KeycloakAuth, 'callback']).as('keycloak.callback')
   })
   .use(middleware.guest())
 

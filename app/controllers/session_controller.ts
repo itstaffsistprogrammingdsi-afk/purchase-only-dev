@@ -1,6 +1,7 @@
 import User from '#models/user'
 import { loginValidator } from '#validators/user'
 import type { HttpContext } from '@adonisjs/core/http'
+import KeycloakService from '#services/keycloak_service'
 
 export default class SessionController {
   async create({ inertia }: HttpContext) {
@@ -8,6 +9,9 @@ export default class SessionController {
   }
 
   async store({ request, auth, response, session }: HttpContext) {
+    if (KeycloakService.isEnabled()) {
+      return response.redirect('/auth/keycloak')
+    }
     const { username, password } = await request.validateUsing(loginValidator)
 
     try {
@@ -30,6 +34,6 @@ export default class SessionController {
 
   async destroy({ auth, response }: HttpContext) {
     await auth.use('web').logout()
-    response.redirect().toRoute('session.create')
+    return response.redirect().toRoute('session.create')
   }
 }

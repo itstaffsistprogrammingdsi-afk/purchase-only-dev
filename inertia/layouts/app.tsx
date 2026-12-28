@@ -50,6 +50,7 @@ function useCollapsed() {
 export default function AppLayout({ children }: { children: ReactNode }) {
   const page = usePage()
   const user = page.props.user
+  const keycloakEnabled = Boolean((page.props as { keycloakEnabled?: boolean }).keycloakEnabled)
   const currentPath = page.url.split('?')[0]
   const items = visibleNavigation(user?.role)
   const [collapsed, setCollapsed] = useCollapsed()
@@ -106,7 +107,11 @@ export default function AppLayout({ children }: { children: ReactNode }) {
       { type: 'divider' },
       {
         key: 'logout',
-        label: (
+        label: keycloakEnabled ? (
+          <a href="/auth/keycloak/logout" className="user-menu__logout">
+            <LogOut size={16} /> Keluar
+          </a>
+        ) : (
           <Form route="session.destroy">
             <button type="submit" className="user-menu__logout">
               <LogOut size={16} /> Keluar
@@ -247,11 +252,17 @@ export default function AppLayout({ children }: { children: ReactNode }) {
         />
         <div className="app-drawer__footer">
           <ThemeToggle compact={false} />
-          <Form route="session.destroy">
-            <Button type="text" icon={<LogOut size={17} />} htmlType="submit" block>
+          {keycloakEnabled ? (
+            <Button href="/auth/keycloak/logout" type="text" icon={<LogOut size={17} />} block>
               Keluar
             </Button>
-          </Form>
+          ) : (
+            <Form route="session.destroy">
+              <Button type="text" icon={<LogOut size={17} />} htmlType="submit" block>
+                Keluar
+              </Button>
+            </Form>
+          )}
         </div>
       </Drawer>
 

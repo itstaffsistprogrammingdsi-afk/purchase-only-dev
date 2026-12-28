@@ -1,5 +1,6 @@
 import { createHash, createPublicKey, randomBytes, verify, type KeyObject } from 'node:crypto'
 import User from '#models/user'
+import { UserRole } from '#types/enums'
 import { buildKeycloakConfig, type KeycloakConfig } from '#config/keycloak'
 
 export type KeycloakDiscovery = {
@@ -30,6 +31,7 @@ export type KeycloakErrorCode =
   | 'INVALID_CREDENTIALS'
   | 'INVALID_TOKEN'
   | 'USERNAME_MISSING'
+  | 'ROLE_UNKNOWN'
   | 'TOKEN_EXCHANGE_FAILED'
 
 export class KeycloakError extends Error {
@@ -447,6 +449,13 @@ export default class KeycloakService {
         'USERNAME_MISSING',
         403,
         'Akun Keycloak belum terdaftar di aplikasi. Hubungi superadmin.'
+      )
+    }
+    if (!Object.values(UserRole).includes(user.role as UserRole)) {
+      throw new KeycloakError(
+        'ROLE_UNKNOWN',
+        403,
+        'Role akun lokal tidak dikenal. Hubungi superadmin.'
       )
     }
     return user
