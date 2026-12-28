@@ -60,6 +60,7 @@ export default class KeycloakAuthController {
       return response.redirect().withQs(false).toRoute('session.create')
     }
 
+    let attemptedUsername = ''
     try {
       const config = KeycloakService.config()
       KeycloakService.assertWebConfig(config)
@@ -72,12 +73,16 @@ export default class KeycloakAuthController {
         nonce: saved.nonce,
         expectedAudience: config.clientId,
       })
+      attemptedUsername = KeycloakService.localUsername(config, claims)
       const user = await KeycloakService.findLocalUser(config, claims)
       await auth.use('web').login(user)
       session.put('keycloak_id_token', tokens.idToken)
       return response.redirect().withQs(false).toRoute('dashboard')
     } catch (error) {
-      logger.error({ err: error, scope: 'keycloak.callback' }, 'Keycloak login failed')
+      logger.error(
+        { err: error, scope: 'keycloak.callback', username: attemptedUsername || undefined },
+        'Keycloak login failed'
+      )
       const message =
         error instanceof KeycloakError &&
         (error.code === 'USERNAME_MISSING' || error.code === 'ROLE_UNKNOWN')
