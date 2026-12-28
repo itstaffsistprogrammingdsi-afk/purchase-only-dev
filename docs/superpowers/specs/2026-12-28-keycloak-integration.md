@@ -1,7 +1,7 @@
 # Integrasi Keycloak (OIDC) untuk Web dan APK
 
 Tanggal: 28 Desember 2026
-Status: disepakati pengguna (jawaban klarifikasi 28 Des 2026)
+Status: diimplementasikan (28 Des 2026); default `KEYCLOAK_ENABLED=false`, menunggu kredensial Keycloak asli untuk aktivasi
 
 ## Tujuan
 

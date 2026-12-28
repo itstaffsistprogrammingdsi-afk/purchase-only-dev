@@ -55,6 +55,7 @@ Detail policy:
 
 - **Web:** login memakai `users` existing dengan hash scrypt; parameter dikunci ke `n=16384, r=8, p=1` dan test memastikan hash existing tidak perlu rehash (`docs/progress.md`). Login gagal selalu mengembalikan pesan generik “Username atau password salah.” untuk mencegah enumerasi akun (`app/controllers/session_controller.ts`). Tidak ada remember-me token (`config/auth.ts`).
 - **APK:** bearer token `pot_...` dibuat lewat `/api/mobile/login`, berlaku 90 hari, disimpan sebagai hash di tabel access token (`app/models/user.ts`). Token disimpan di `localStorage` perangkat (`inertia/offline/runtime.ts`). Logout mencabut token (`POST /api/mobile/logout`). CSRF dikecualikan untuk prefix `/api/mobile/` (`config/shield.ts`).
+- **Keycloak (opsional, `KEYCLOAK_ENABLED` default `false`):** saat aktif, login lokal web dan mobile dinonaktifkan dan verifikasi password dipindahkan ke Keycloak OIDC; user/role tetap dari tabel `users` lokal tanpa auto-provision atau sinkronisasi role. Web memakai Authorization Code + PKCE S256 (`GET /auth/keycloak` → discovery `${KEYCLOAK_ISSUER}/.well-known/openid-configuration` → callback verifikasi `state`/`nonce`/tanda tangan ID token via JWKS), memetakan claim `KEYCLOAK_USERNAME_CLAIM` (default `preferred_username`) case-insensitive ke `users.username`, menyimpan sesi Adonis + `id_token`, lalu redirect `/dashboard`; `GET /auth/keycloak/logout` menghapus sesi lokal lalu redirect ke `end_session_endpoint` (`id_token_hint`, `post_logout_redirect_uri`) dengan fallback `/login`. APK tetap memakai `POST /api/mobile/login` (UI dan token `pot_...` 90 hari tidak berubah): server memakai OAuth2 password grant (Direct Access Grant) ke `KEYCLOAK_MOBILE_CLIENT_ID` (default client web), memverifikasi ID token, mencocokkan user lokal, mempertahankan cek role `superadmin`/`procurement`, lalu menerbitkan token aplikasi. Error mobile: kredensial salah 401 generik, user lokal tidak ada/role tidak diizinkan 403, Keycloak tidak terjangkau/konfigurasi tidak lengkap 503, rate limit 429. Detail teknis hanya di log; kredensial/secret/token tidak pernah ditulis ke log.
 - **Rate limit login mobile:** maksimal 5 percobaan gagal per 15 menit per kunci `IP|username` di memori proses; reset saat login berhasil. Karena disimpan di memori, pembatasan ini per instance service.
 - **API error:** semua route `/api/*` mengembalikan JSON `{ error, messages?, current?, requestId }`; status 5xx tanpa `expose` disamarkan menjadi “Internal server error” (`app/exceptions/handler.ts`). Konflik versi mengembalikan `current` (snapshot server) dengan status 409.
 - **Foto privat:** foto bukti pergerakan dan foto capture disimpan di luar `public/` (`UPLOAD_PATH`, default `storage/uploads`) dan hanya disajikan lewat endpoint terautentikasi (`/api/images/:id/file`, `/api/purchasing/capture/photos/:id`, `/api/mobile/capture/photos/:id`, `/api/master/products/photos/:id`). Path legacy `public/uploads` tetap didukung untuk gambar lama.
@@ -852,7 +853,8 @@ Sumber: `shared/backup_format.ts`, `inertia/offline/backup.ts`, `backup_file.ts`
 
 ### 12.1 Web session/JSON
 
-- `POST /login`, `POST /logout` — sesi web.
+- `POST /login`, `POST /logout` — sesi web lokal (login lokal dinonaktifkan saat Keycloak aktif; `POST /logout` tetap tersedia untuk logout lokal).
+- `GET /auth/keycloak`, `GET /auth/keycloak/callback`, `GET /auth/keycloak/logout` — login OIDC Authorization Code + PKCE dan logout Keycloak saat `KEYCLOAK_ENABLED=true`.
 - Halaman Inertia: `/dashboard`, `/purchase-requests`, `/purchase-batches`, `/purchase-batches/:id`, `/supplier-purchases`, `/purchase-tracking`, `/marking-codes`, `/master-data`, `/reconciliation`, `/audit-events`, `/purchasing/offline`.
 - API di bawah middleware `auth` (session):
   - `/api/purchase-requests` (CRUD, submit/approve/reject/cancel, fulfillable)
@@ -869,7 +871,7 @@ Sumber: `shared/backup_format.ts`, `inertia/offline/backup.ts`, `backup_file.ts`
   - `/api/master-data-requests` (list + `photos` untuk offline_capture, create, show, approve, reject, fulfill, create-product, approve-measurement)
   - `/api/master/*` (read-only shared master + CRUD warehouse/division/type/unit)
   - `/api/purchasing/capture/*` (bootstrap, visit/item/measurement/photo upsert, submit, photo viewer)
-- API mobile di bawah `/api/mobile` dengan guard `api` (bearer token), kecuali `/api/mobile/login` publik: `/me`, `/logout`, `/capture/*` (mirror endpoint capture).
+- API mobile di bawah `/api/mobile` dengan guard `api` (bearer token), kecuali `/api/mobile/login` publik (lokal atau Keycloak password grant saat aktif, tetap menerbitkan bearer `pot_...`): `/me`, `/logout`, `/capture/*` (mirror endpoint capture).
 
 ### 12.2 Format error
 
@@ -937,6 +939,7 @@ Catatan `docs/progress.md` menunjukkan beberapa keputusan yang berubah selama im
 | Pengukuran foto (web)      | `shared/measure/photo_analysis.ts`, `inertia/components/photo_measure_analyzer.tsx`, `purchase_detail_service.ts`, `master_data_request_service.ts`                  | `docs/progress.md` (28 Des 2026), `docs/superpowers/specs/2026-12-28-web-photo-measurement-inbound-approval.md`                       |
 | Backup/restore             | `shared/backup_format.ts`, `inertia/offline/backup.ts`, `backup_file.ts`                                                                                             | `docs/progress.md` (19 Des 2026)                                                                                                      |
 | Mobile auth/APK            | `app/controllers/mobile_auth_controller.ts`, `app/models/user.ts`, `config/auth.ts`, `docs/mobile-apk.md`                                                            | `docs/mobile-apk.md`, `docs/handoff-2026-12-14-offline-purchasing.md`                                                                 |
+| Keycloak / OIDC            | `config/keycloak.ts`, `app/services/keycloak_service.ts`, `app/controllers/keycloak_auth_controller.ts`, `app/controllers/mobile_auth_controller.ts`                 | `docs/superpowers/specs/2026-12-28-keycloak-integration.md`, `docs/deployment-sumopod.md`                                             |
 | UI/UX & tema               | `inertia/css/app.css`, `inertia/lib/design_tokens.ts`, `inertia/lib/theme.ts`, `DESIGN.md`, `inertia/offline/theme.ts`, `confirm_dialog.tsx`, `dialog_focus.ts`      | `docs/ui-audit.md`, `docs/progress.md` (20 Des 2026)                                                                                  |
 | Test/verifikasi            | `tests/unit/*`, `tests/functional/*`, `tests/integration/*`, `tests/e2e/*`                                                                                           | `docs/progress.md`, `docs/handoff-2026-12-14-offline-purchasing.md`                                                                   |
 

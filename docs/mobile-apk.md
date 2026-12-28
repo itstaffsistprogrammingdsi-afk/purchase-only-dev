@@ -39,6 +39,16 @@ Token dibuat lewat `POST /api/mobile/login`, disimpan di `localStorage`
 perangkat, berlaku 90 hari, dan bisa dicabut (`POST /api/mobile/logout`).
 Token disimpan sebagai hash SHA-256 di tabel `auth_access_tokens`.
 
+Saat server mengaktifkan Keycloak (`KEYCLOAK_ENABLED=true`), APK tidak perlu
+diubah atau di-build ulang: layar login dan kontrak respons `POST /api/mobile/login`
+tetap sama. Server memeriksa username/password ke Keycloak memakai OAuth2 Direct
+Access Grant (password grant) dengan client mobile, memverifikasi ID token,
+mencocokkan akun ke user lokal (role tetap dari database lokal), lalu tetap
+menerbitkan token `pot_...` 90 hari. Token yang sudah tersimpan tetap dipakai
+untuk mode offline dan sinkronisasi. Error kredensial salah tetap 401 generik,
+akun lokal tidak ada/role tidak diizinkan 403, Keycloak tidak tersedia atau
+konfigurasi belum lengkap 503, dan terlalu banyak percobaan 429.
+
 ## Endpoint mobile
 
 Semua di bawah prefix `/api/mobile` dan memakai guard `api`:

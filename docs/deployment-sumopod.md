@@ -59,6 +59,51 @@ ssh sumopod '
 
 Jangan menyalin `.env` lokal ke server. Environment production ada di `/etc/purchase-only/app.env`.
 
+## Keycloak / OIDC (opsional, default nonaktif)
+
+Autentikasi Keycloak hanya menggantikan verifikasi password; user dan role tetap
+di tabel `users` lokal (tanpa auto-provision, tanpa migrasi schema). Default
+`KEYCLOAK_ENABLED=false` mempertahankan login lokal seperti sekarang.
+
+1. Di Keycloak, buat confidential client web (Standard Flow + PKCE S256):
+   - Valid redirect URI: `https://purchase-only.103-42-244-197.sslip.io/auth/keycloak/callback`
+   - Valid post logout redirect URI: `https://purchase-only.103-42-244-197.sslip.io/login`
+   - Web origins: `https://purchase-only.103-42-244-197.sslip.io`
+2. Untuk APK Online/Offline, aktifkan **Direct Access Grants** pada client
+   mobile (boleh client terpisah dengan confidential/public sesuai kebijakan
+   Keycloak, atau client web yang sama bila Direct Access Grants diaktifkan).
+   APK tetap memakai layar dan endpoint `POST /api/mobile/login`; respons token
+   `pot_...` 90 hari tidak berubah.
+3. Tambahkan placeholder berikut ke `/etc/purchase-only/app.env` (jangan commit
+   kredensial asli):
+
+```dotenv
+KEYCLOAK_ENABLED=false
+KEYCLOAK_ISSUER=https://keycloak.example.com/realms/your-realm
+KEYCLOAK_CLIENT_ID=purchase-web
+KEYCLOAK_CLIENT_SECRET=
+# Kosongkan mobile client untuk memakai client web (wajib Direct Access Grants).
+KEYCLOAK_MOBILE_CLIENT_ID=
+KEYCLOAK_MOBILE_CLIENT_SECRET=
+KEYCLOAK_USERNAME_CLAIM=preferred_username
+KEYCLOAK_SCOPES=openid profile email
+KEYCLOAK_REDIRECT_URI=https://purchase-only.103-42-244-197.sslip.io/auth/keycloak/callback
+KEYCLOAK_POST_LOGOUT_REDIRECT_URI=https://purchase-only.103-42-244-197.sslip.io/login
+```
+
+4. Set `KEYCLOAK_ENABLED=true` setelah semua nilai wajib terisi, lalu restart:
+
+```bash
+ssh sumopod 'systemctl restart purchase-only.service && systemctl is-active purchase-only.service'
+```
+
+Saat aktif, login password lokal web dan mobile dinonaktifkan; konfigurasi yang
+belum lengkap gagal tertutup (redirect `/login` + flash aman di web, HTTP 503
+di API mobile). Username dari claim Keycloak dicocokkan case-insensitive ke
+`users.username`; bila user/role tidak ada, login ditolak. Instance debug saat
+ini tetap memakai default `KEYCLOAK_ENABLED=false` sampai kredensial Keycloak
+asli diberikan.
+
 ## Database
 
 Database debug dibuat dari:
