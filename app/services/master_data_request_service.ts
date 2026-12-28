@@ -6,6 +6,8 @@ import PurchaseAuditService from '#services/purchase_audit_service'
 import { MasterDataRequestStatus, MasterDataRequestType, UserRole } from '#types/enums'
 import type User from '#models/user'
 
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
 export class MasterDataRequestError extends Error {
   constructor(
     message: string,
@@ -300,6 +302,181 @@ export default class MasterDataRequestService {
 
       return { request, product }
     })
+  }
+
+  static async approveProductMeasurement(actor: User, requestId: string, notes?: string) {
+    return db.transaction(async (trx) => {
+      const request = await this.lockRequest(requestId, trx)
+      if (request.source !== 'warehouse_measurement') {
+        throw new MasterDataRequestError('Pengajuan ini bukan pengajuan perubahan ukuran.', 422)
+      }
+      this.assertStatus(request, [MasterDataRequestStatus.submitted])
+
+      const payload = this.objectPayload(request.payload)
+      const productId = String(payload.productId ?? '')
+      if (!UUID_PATTERN.test(productId)) {
+        throw new MasterDataRequestError('Produk tujuan tidak ditemukan.', 404)
+      }
+      const product = await trx.from('products').where('id', productId).forUpdate().first()
+      if (!product) {
+        throw new MasterDataRequestError('Produk tujuan tidak ditemukan.', 404)
+      }
+
+      const shapeRaw = String(payload.shape ?? 'box')
+      const shape: MeasurementShape = PRODUCT_SHAPES.has(shapeRaw)
+        ? (shapeRaw as MeasurementShape)
+        : 'box'
+      const mm = (value: unknown) => {
+        const parsed = Number(value ?? 0)
+        return Number.isFinite(parsed) && parsed > 0 ? parsed : 0
+      }
+      const measurement = {
+        shape,
+        lengthMm: mm(payload.lengthMm),
+        widthMm: mm(payload.widthMm),
+        heightMm: mm(payload.heightMm),
+        diameterMm: mm(payload.diameterMm),
+        cbmPerUnit: Number(payload.cbmPerUnit ?? 0),
+      }
+      const dimensions = this.measurementCm(shape, measurement)
+      const requiredPositive =
+        shape === 'sphere'
+          ? dimensions.diameter > 0
+          : shape === 'cylinder'
+            ? dimensions.diameter > 0 && dimensions.height > 0
+            : dimensions.length > 0 && dimensions.width > 0 && dimensions.height > 0
+      const cbmPerUnit =
+        Number.isFinite(measurement.cbmPerUnit) && measurement.cbmPerUnit > 0
+          ? measurement.cbmPerUnit
+          : computeCbm(shape, {
+              lengthCm: dimensions.length,
+              widthCm: dimensions.width,
+              heightCm: dimensions.height,
+              diameterCm: dimensions.diameter,
+            })
+      if (!requiredPositive || !(cbmPerUnit > 0)) {
+        throw new MasterDataRequestError('Data ukuran pada pengajuan tidak lengkap.', 422)
+      }
+
+      const reviewedAt = DateTime.now()
+      await trx
+        .from('products')
+        .where('id', productId)
+        .update({
+          shape,
+          length_cm: dimensions.length,
+          width_cm: dimensions.width,
+          height_cm: dimensions.height,
+          diameter_cm: dimensions.diameter,
+          cbm_per_unit: Math.round(cbmPerUnit * 1_000_000) / 1_000_000,
+          updated_at: new Date(),
+        })
+
+      const previous = request.status
+      request.status = MasterDataRequestStatus.fulfilled
+      request.resolvedMasterId = productId
+      request.reviewedBy = actor.id
+      request.reviewedAt = reviewedAt
+      if (notes !== undefined) request.notes = notes
+      await request.save()
+
+      await PurchaseAuditService.record(
+        {
+          actorUserId: actor.id,
+          action: 'master_data_request.measurement_approved',
+          resourceType: 'purchase_master_data_request',
+          resourceId: request.id,
+          oldValues: {
+            status: previous,
+            product: {
+              shape: product.shape,
+              lengthCm: product.length_cm,
+              widthCm: product.width_cm,
+              heightCm: product.height_cm,
+              diameterCm: product.diameter_cm,
+              cbmPerUnit: product.cbm_per_unit,
+            },
+          },
+          newValues: {
+            status: request.status,
+            resolvedMasterId: productId,
+            product: {
+              shape,
+              lengthCm: dimensions.length,
+              widthCm: dimensions.width,
+              heightCm: dimensions.height,
+              diameterCm: dimensions.diameter,
+              cbmPerUnit,
+            },
+          },
+        },
+        trx
+      )
+
+      return request
+    })
+  }
+
+  static async attachPhotos(requests: PurchaseMasterDataRequest[]) {
+    const serialized = requests.map((request) => ({
+      ...(request.serialize() as Record<string, unknown>),
+      id: request.id,
+      source: request.source,
+      photos: [] as { id: string; side: string }[],
+    }))
+    const offline = requests.filter((request) => request.source === 'offline_capture')
+    if (offline.length === 0) return serialized
+
+    const requestIds = offline.map((request) => request.id)
+    const payloadItemIds = offline
+      .map((request) => {
+        const payload = this.objectPayload(request.payload)
+        return typeof payload.captureItemId === 'string' ? payload.captureItemId : null
+      })
+      .filter((value): value is string => Boolean(value && UUID_PATTERN.test(value)))
+
+    const items = await db
+      .from('purchasing_capture_items')
+      .where((builder) => {
+        builder.whereIn('master_data_request_id', requestIds)
+        if (payloadItemIds.length > 0) builder.orWhereIn('id', payloadItemIds)
+      })
+      .select('id', 'master_data_request_id')
+
+    const itemOwner = new Map<string, string>()
+    for (const item of items) {
+      if (item.master_data_request_id) {
+        itemOwner.set(String(item.id), String(item.master_data_request_id))
+      }
+    }
+    for (const request of offline) {
+      const payload = this.objectPayload(request.payload)
+      if (typeof payload.captureItemId === 'string') {
+        itemOwner.set(payload.captureItemId, request.id)
+      }
+    }
+
+    const itemIds = [...itemOwner.keys()]
+    if (itemIds.length === 0) return serialized
+    const photoRows = await db
+      .from('purchasing_capture_photos')
+      .whereIn('item_id', itemIds)
+      .select('id', 'item_id', 'side')
+      .orderBy('side', 'asc')
+    const photosByRequest = new Map<string, { id: string; side: string }[]>()
+    for (const photo of photoRows) {
+      const owner = itemOwner.get(String(photo.item_id))
+      if (!owner) continue
+      const list = photosByRequest.get(owner) ?? []
+      list.push({ id: String(photo.id), side: String(photo.side) })
+      photosByRequest.set(owner, list)
+    }
+    for (const entry of serialized) {
+      if (entry.source === 'offline_capture') {
+        entry.photos = photosByRequest.get(entry.id) ?? []
+      }
+    }
+    return serialized
   }
 
   /**

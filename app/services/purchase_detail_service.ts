@@ -14,6 +14,7 @@ import MasterDataRequestService, {
 import type User from '#models/user'
 
 const MEASUREMENT_SHAPES = new Set<MeasurementShape>(['box', 'cylinder', 'sphere', 'irregular'])
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export class PurchaseDetailError extends Error {
   constructor(
@@ -254,6 +255,19 @@ export default class PurchaseDetailService {
       markingCodes,
       auditEvents,
     }
+  }
+
+  static async fieldPhotoPath(purchaseId: string, photoId: string) {
+    if (!UUID_PATTERN.test(purchaseId) || !UUID_PATTERN.test(photoId)) return null
+    const photo = await db
+      .from('purchasing_capture_photos as p')
+      .join('purchasing_capture_items as i', 'i.id', 'p.item_id')
+      .join('purchase_details as d', 'd.id', 'i.purchase_detail_id')
+      .where('p.id', photoId)
+      .where('d.purchase_id', purchaseId)
+      .select('p.path')
+      .first()
+    return photo ? String(photo.path) : null
   }
 
   static async recordWarehouseMeasurement(

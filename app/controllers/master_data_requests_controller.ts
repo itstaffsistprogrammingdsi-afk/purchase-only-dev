@@ -17,7 +17,7 @@ export default class MasterDataRequestsController {
   async index({ bouncer, response, auth }: HttpContext) {
     await bouncer.with(MasterDataRequestPolicy).authorize('view')
     const requests = await MasterDataRequestService.list(auth.user!)
-    return response.ok(requests)
+    return response.ok(await MasterDataRequestService.attachPhotos(requests))
   }
 
   async store({ request, bouncer, response, auth }: HttpContext) {
@@ -41,7 +41,18 @@ export default class MasterDataRequestsController {
       return response.forbidden()
     }
 
-    return response.ok(found)
+    return response.ok((await MasterDataRequestService.attachPhotos([found]))[0])
+  }
+
+  async approveMeasurement({ params, bouncer, response, auth, request }: HttpContext) {
+    await bouncer.with(MasterDataRequestPolicy).authorize('review')
+    const payload = await request.validateUsing(approveMasterDataRequestValidator)
+    const updated = await MasterDataRequestService.approveProductMeasurement(
+      auth.user!,
+      params.id,
+      payload.notes
+    )
+    return response.ok(updated)
   }
 
   async approve({ params, bouncer, response, auth, request }: HttpContext) {

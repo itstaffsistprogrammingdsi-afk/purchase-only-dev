@@ -1,12 +1,19 @@
 import { test } from '@japa/runner'
 import db from '@adonisjs/lucid/services/db'
+import { mkdir, unlink, writeFile } from 'node:fs/promises'
+import { dirname } from 'node:path'
 import User from '#models/user'
+import CapturePhotoService from '#services/capture_photo_service'
 import { UserRole } from '#types/enums'
+
+const PNG_BASE64 =
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Zl1sAAAAASUVORK5CYII='
 
 test.group('Purchase measurement approval flow', (group) => {
   let worker: User
   let supervisor: User
   let superadmin: User
+  let cogsUser: User
   let batchId: string
   let supplierId: string
   let productId: string
@@ -19,6 +26,8 @@ test.group('Purchase measurement approval flow', (group) => {
   const requestIds: string[] = []
   const visitIds: string[] = []
   const captureItemIds: string[] = []
+  const photoIds: string[] = []
+  const storedPhotoPaths: string[] = []
 
   group.setup(async () => {
     worker = await User.create({
@@ -38,6 +47,12 @@ test.group('Purchase measurement approval flow', (group) => {
       password: 'local-test-password',
       fullName: 'Measure Admin',
       role: UserRole.superadmin,
+    })
+    cogsUser = await User.create({
+      username: `measure-cogs-${suffix}`,
+      password: 'local-test-password',
+      fullName: 'Measure Cogs',
+      role: UserRole.cogs_staff,
     })
 
     productId = crypto.randomUUID()
@@ -109,6 +124,12 @@ test.group('Purchase measurement approval flow', (group) => {
   })
 
   group.teardown(async () => {
+    if (photoIds.length > 0) {
+      await db.from('purchasing_capture_photos').whereIn('id', photoIds).delete()
+    }
+    for (const path of storedPhotoPaths) {
+      await unlink(CapturePhotoService.absolutePath(path)).catch(() => undefined)
+    }
     if (captureItemIds.length > 0) {
       await db.from('purchasing_capture_items').whereIn('id', captureItemIds).delete()
     }
@@ -381,5 +402,200 @@ test.group('Purchase measurement approval flow', (group) => {
       .from('purchase_master_data_requests')
       .where({ source: 'warehouse_measurement', source_entity_id: detailId })
     assert.lengthOf(extra, 0)
+  })
+
+  test('reviewer approves a measurement request into the product master', async ({
+    client,
+    assert,
+  }) => {
+    await db.from('products').where('id', productId).update({
+      shape: 'box',
+      length_cm: 0,
+      width_cm: 0,
+      height_cm: 0,
+      diameter_cm: 0,
+      cbm_per_unit: 0,
+      updated_at: new Date(),
+    })
+    const detailId = await createDetail()
+    const saved = await client
+      .put(`/api/purchases/${detailId}/measurement`)
+      .loginAs(worker)
+      .withCsrfToken()
+      .json({ shape: 'box', lengthMm: 200, widthMm: 120, heightMm: 50, source: 'web_photo' })
+    saved.assertStatus(200)
+    const requestId = saved.body().masterDataRequest.id
+    requestIds.push(requestId)
+
+    const forbidden = await client
+      .post(`/api/master-data-requests/${requestId}/approve-measurement`)
+      .loginAs(worker)
+      .withCsrfToken()
+      .json({})
+    forbidden.assertStatus(403)
+
+    const approved = await client
+      .post(`/api/master-data-requests/${requestId}/approve-measurement`)
+      .loginAs(supervisor)
+      .withCsrfToken()
+      .json({ notes: 'Sesuai hasil ukur' })
+    approved.assertStatus(200)
+    assert.equal(approved.body().status, 'fulfilled')
+    assert.equal(approved.body().resolvedMasterId, productId)
+    assert.equal(approved.body().reviewedBy, supervisor.id)
+
+    const product = await db.from('products').where('id', productId).firstOrFail()
+    assert.equal(product.shape, 'box')
+    assert.equal(Number(product.length_cm), 20)
+    assert.equal(Number(product.width_cm), 12)
+    assert.equal(Number(product.height_cm), 5)
+    assert.equal(Number(product.diameter_cm), 0)
+    assert.equal(Number(product.cbm_per_unit), 0.0012)
+
+    const audit = await db
+      .from('purchase_audit_events')
+      .where({ resource_id: requestId, action: 'master_data_request.measurement_approved' })
+      .firstOrFail()
+    assert.equal(audit.actor_user_id, supervisor.id)
+
+    const repeat = await client
+      .post(`/api/master-data-requests/${requestId}/approve-measurement`)
+      .loginAs(supervisor)
+      .withCsrfToken()
+      .json({})
+    repeat.assertStatus(409)
+  })
+
+  test('approve-measurement rejects non-measurement requests and missing products', async ({
+    client,
+  }) => {
+    const manual = await client
+      .post('/api/master-data-requests')
+      .loginAs(worker)
+      .withCsrfToken()
+      .json({ requestType: 'product', payload: { name: 'Manual' } })
+    manual.assertStatus(201)
+    requestIds.push(manual.body().id)
+
+    const wrongSource = await client
+      .post(`/api/master-data-requests/${manual.body().id}/approve-measurement`)
+      .loginAs(supervisor)
+      .withCsrfToken()
+      .json({})
+    wrongSource.assertStatus(422)
+
+    const badRequestId = crypto.randomUUID()
+    requestIds.push(badRequestId)
+    await db.table('purchase_master_data_requests').insert({
+      id: badRequestId,
+      request_type: 'product',
+      requested_by: worker.id,
+      payload: {
+        kind: 'dimension_update',
+        productId: crypto.randomUUID(),
+        shape: 'box',
+        lengthMm: 100,
+        widthMm: 100,
+        heightMm: 100,
+        cbmPerUnit: 0.001,
+      },
+      status: 'submitted',
+      source: 'warehouse_measurement',
+      source_entity_id: crypto.randomUUID(),
+      created_at: new Date(),
+      updated_at: new Date(),
+    })
+
+    const missing = await client
+      .post(`/api/master-data-requests/${badRequestId}/approve-measurement`)
+      .loginAs(supervisor)
+      .withCsrfToken()
+      .json({})
+    missing.assertStatus(404)
+  })
+
+  test('master data request list includes capture photos and field photo access is guarded', async ({
+    client,
+    assert,
+  }) => {
+    const detailId = await createDetail()
+    const requestId = crypto.randomUUID()
+    requestIds.push(requestId)
+    const visitId = crypto.randomUUID()
+    visitIds.push(visitId)
+    const captureItemId = crypto.randomUUID()
+    captureItemIds.push(captureItemId)
+    const photoId = crypto.randomUUID()
+    photoIds.push(photoId)
+
+    const relativePath = `purchasing-capture/test-${suffix}-${photoId}.png`
+    const absolutePath = CapturePhotoService.absolutePath(relativePath)
+    await mkdir(dirname(absolutePath), { recursive: true })
+    await writeFile(absolutePath, Buffer.from(PNG_BASE64, 'base64'))
+    storedPhotoPaths.push(relativePath)
+
+    await db.table('purchasing_capture_visits').insert({
+      id: visitId,
+      user_id: worker.id,
+      name: `Kunjungan Foto ${suffix}`,
+      version: 1,
+      created_at: new Date(),
+      updated_at: new Date(),
+    })
+    await db.table('purchase_master_data_requests').insert({
+      id: requestId,
+      request_type: 'product',
+      requested_by: worker.id,
+      payload: { name: `Produk Foto ${suffix}`, captureItemId },
+      status: 'submitted',
+      source: 'offline_capture',
+      created_at: new Date(),
+      updated_at: new Date(),
+    })
+    await db.table('purchasing_capture_items').insert({
+      id: captureItemId,
+      visit_id: visitId,
+      name: `Produk Foto ${suffix}`,
+      qty: 1,
+      price_per_unit: 0,
+      version: 1,
+      master_data_request_id: requestId,
+      purchase_detail_id: detailId,
+      created_at: new Date(),
+      updated_at: new Date(),
+    })
+    await db.table('purchasing_capture_photos').insert({
+      id: photoId,
+      item_id: captureItemId,
+      side: 'front',
+      path: relativePath,
+      sha256: 'a'.repeat(64),
+      created_at: new Date(),
+      updated_at: new Date(),
+    })
+
+    const list = await client.get('/api/master-data-requests').loginAs(supervisor)
+    list.assertStatus(200)
+    const request = list.body().find((row: { id: string }) => row.id === requestId)
+    assert.deepEqual(request.photos, [{ id: photoId, side: 'front' }])
+
+    const allowed = await client
+      .get(`/api/purchases/${batchId}/field-photos/${photoId}`)
+      .loginAs(worker)
+    allowed.assertStatus(200)
+    assert.include(allowed.header('content-type') ?? '', 'image/png')
+
+    const otherPurchase = await client
+      .get(`/api/purchases/${crypto.randomUUID()}/field-photos/${photoId}`)
+      .loginAs(worker)
+    otherPurchase.assertStatus(404)
+
+    const denied = await client
+      .get(`/api/purchases/${batchId}/field-photos/${photoId}`)
+      .loginAs(cogsUser)
+    denied.assertStatus(403)
+
+    const anonymous = await client.get(`/api/purchases/${batchId}/field-photos/${photoId}`)
+    anonymous.assertStatus(401)
   })
 })

@@ -76,6 +76,9 @@ router
         router.post('/', [MasterDataRequests, 'store']).as('store')
         router.get('/:id', [MasterDataRequests, 'show']).as('show')
         router.post('/:id/approve', [MasterDataRequests, 'approve']).as('approve')
+        router
+          .post('/:id/approve-measurement', [MasterDataRequests, 'approveMeasurement'])
+          .as('approveMeasurement')
         router.post('/:id/reject', [MasterDataRequests, 'reject']).as('reject')
         router.post('/:id/fulfill', [MasterDataRequests, 'fulfill']).as('fulfill')
         router
@@ -88,6 +91,7 @@ router
     router
       .group(() => {
         router.get('/:id', [PurchaseDetails, 'show']).as('show')
+        router.get('/:id/field-photos/:photoId', [PurchaseDetails, 'fieldPhoto']).as('fieldPhoto')
         router.put('/:id/measurement', [PurchaseDetails, 'measure']).as('measurement')
       })
       .prefix('/api/purchases')
