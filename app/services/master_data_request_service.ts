@@ -21,6 +21,32 @@ export type CreateMasterDataRequestInput = {
   notes?: string
 }
 
+export type MeasurementShape = 'box' | 'cylinder' | 'sphere' | 'irregular'
+
+export type SyncMeasurementRequestInput = {
+  actorId: string
+  detail: { id: string; purchaseId: string | null; productId: string; qty: number }
+  product: {
+    id: string
+    name: string
+    shape: string | null
+    length_cm: unknown
+    width_cm: unknown
+    height_cm: unknown
+    diameter_cm: unknown
+    cbm_per_unit: unknown
+  }
+  measurement: {
+    shape: MeasurementShape
+    lengthMm: number | null
+    widthMm: number | null
+    heightMm: number | null
+    diameterMm: number | null
+    cbmPerUnit: number
+  }
+  measuredAt: Date
+}
+
 export type CreateProductFromRequestInput = {
   code: string
   name?: string
@@ -274,6 +300,178 @@ export default class MasterDataRequestService {
 
       return { request, product }
     })
+  }
+
+  /**
+   * Menyinkronkan hasil pengukuran gudang ke pengajuan Master Data:
+   * - pengajuan produk baru lapangan yang masih terbuka diisi dimensi terbaru;
+   * - selain itu beda terhadap master produk dibuatkan pengajuan perubahan ukuran.
+   */
+  static async syncMeasurementRequest(
+    input: SyncMeasurementRequestInput,
+    trx: QueryClientContract
+  ) {
+    const { actorId, detail, product, measurement, measuredAt } = input
+
+    const captureItem = await trx
+      .from('purchasing_capture_items')
+      .where('purchase_detail_id', detail.id)
+      .whereNotNull('master_data_request_id')
+      .orderBy('updated_at', 'desc')
+      .first()
+
+    if (captureItem?.master_data_request_id) {
+      const pendingRequest = await trx
+        .from('purchase_master_data_requests')
+        .where('id', String(captureItem.master_data_request_id))
+        .where('request_type', 'product')
+        .where('source', 'offline_capture')
+        .whereIn('status', [MasterDataRequestStatus.submitted, MasterDataRequestStatus.approved])
+        .forUpdate()
+        .first()
+
+      if (pendingRequest) {
+        const previousPayload = this.objectPayload(pendingRequest.payload)
+        await trx
+          .from('purchase_master_data_requests')
+          .where('id', pendingRequest.id)
+          .update({
+            payload: {
+              ...previousPayload,
+              shape: measurement.shape,
+              lengthMm: measurement.lengthMm,
+              widthMm: measurement.widthMm,
+              heightMm: measurement.heightMm,
+              diameterMm: measurement.diameterMm,
+              cbmPerUnit: measurement.cbmPerUnit,
+              measuredAt: measuredAt.toISOString(),
+              measuredBy: actorId,
+            },
+            updated_at: measuredAt,
+          })
+        return { id: String(pendingRequest.id), status: String(pendingRequest.status) }
+      }
+    }
+
+    if (!this.measurementDiffersFromMaster(product, measurement)) return null
+
+    const payload = {
+      kind: 'dimension_update',
+      productId: product.id,
+      productName: product.name,
+      purchaseId: detail.purchaseId,
+      purchaseDetailId: detail.id,
+      shape: measurement.shape,
+      lengthMm: measurement.lengthMm,
+      widthMm: measurement.widthMm,
+      heightMm: measurement.heightMm,
+      diameterMm: measurement.diameterMm,
+      cbmPerUnit: measurement.cbmPerUnit,
+      measuredAt: measuredAt.toISOString(),
+      measuredBy: actorId,
+    }
+
+    const existing = await trx
+      .from('purchase_master_data_requests')
+      .where('request_type', 'product')
+      .where('source', 'warehouse_measurement')
+      .where('source_entity_id', detail.id)
+      .where('status', MasterDataRequestStatus.submitted)
+      .orderBy('created_at', 'desc')
+      .forUpdate()
+      .first()
+
+    if (existing) {
+      await trx
+        .from('purchase_master_data_requests')
+        .where('id', existing.id)
+        .update({ payload, updated_at: measuredAt })
+      return { id: String(existing.id), status: String(existing.status) }
+    }
+
+    const requestId = crypto.randomUUID()
+    await trx.table('purchase_master_data_requests').insert({
+      id: requestId,
+      request_type: 'product',
+      requested_by: actorId,
+      payload,
+      status: MasterDataRequestStatus.submitted,
+      source: 'warehouse_measurement',
+      source_entity_id: detail.id,
+      created_at: measuredAt,
+      updated_at: measuredAt,
+    })
+    return { id: requestId, status: MasterDataRequestStatus.submitted }
+  }
+
+  static measurementDiffersFromMaster(
+    product: SyncMeasurementRequestInput['product'],
+    measurement: SyncMeasurementRequestInput['measurement']
+  ) {
+    const shape = measurement.shape
+    if ((product.shape ?? null) !== shape) return true
+    const master = {
+      length: this.round2(Number(product.length_cm ?? 0)),
+      width: this.round2(Number(product.width_cm ?? 0)),
+      height: this.round2(Number(product.height_cm ?? 0)),
+      diameter: this.round2(Number(product.diameter_cm ?? 0)),
+    }
+    const measured = this.measurementCm(shape, measurement)
+    if (
+      master.length !== measured.length ||
+      master.width !== measured.width ||
+      master.height !== measured.height ||
+      master.diameter !== measured.diameter
+    ) {
+      return true
+    }
+    const masterCbm = Number(product.cbm_per_unit ?? 0)
+    return Math.abs(masterCbm - measurement.cbmPerUnit) > 0.000001
+  }
+
+  private static measurementCm(
+    shape: MeasurementShape,
+    measurement: SyncMeasurementRequestInput['measurement']
+  ) {
+    const cm = (mm: number | null) => this.round2((Number(mm ?? 0) || 0) / 10)
+    if (shape === 'sphere') {
+      return { length: 0, width: 0, height: 0, diameter: cm(measurement.diameterMm) }
+    }
+    if (shape === 'cylinder') {
+      return {
+        length: 0,
+        width: 0,
+        height: cm(measurement.heightMm),
+        diameter: cm(measurement.diameterMm),
+      }
+    }
+    return {
+      length: cm(measurement.lengthMm),
+      width: cm(measurement.widthMm),
+      height: cm(measurement.heightMm),
+      diameter: 0,
+    }
+  }
+
+  private static round2(value: number) {
+    return Math.round(value * 100) / 100
+  }
+
+  private static objectPayload(value: unknown): Record<string, unknown> {
+    if (value && typeof value === 'object' && !Array.isArray(value)) {
+      return value as Record<string, unknown>
+    }
+    if (typeof value === 'string') {
+      try {
+        const parsed = JSON.parse(value)
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          return parsed as Record<string, unknown>
+        }
+      } catch {
+        return {}
+      }
+    }
+    return {}
   }
 
   /**

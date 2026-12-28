@@ -8,7 +8,12 @@ import PurchaseAuditEvent from '#models/purchase_audit_event'
 import WarehouseReadRepository from '#services/warehouse_read_repository'
 import { derivePurchaseStatus } from '#services/purchase_status_service'
 import PurchaseAuditService from '#services/purchase_audit_service'
+import MasterDataRequestService, {
+  type MeasurementShape,
+} from '#services/master_data_request_service'
 import type User from '#models/user'
+
+const MEASUREMENT_SHAPES = new Set<MeasurementShape>(['box', 'cylinder', 'sphere', 'irregular'])
 
 export class PurchaseDetailError extends Error {
   constructor(
@@ -52,12 +57,34 @@ export default class PurchaseDetailService {
     }
 
     const detailIds = details.map((detail) => detail.id)
-    const [receiptRows, storageRows] = await Promise.all([
+    const [receiptRows, storageRows, measurementRequestRows] = await Promise.all([
       WarehouseReadRepository.receiptSummary(detailIds),
       WarehouseReadRepository.finishedStorageSummary(detailIds),
+      detailIds.length > 0
+        ? db
+            .from('purchase_master_data_requests')
+            .where('source', 'warehouse_measurement')
+            .whereIn('source_entity_id', detailIds)
+            .orderBy('updated_at', 'desc')
+            .select('id', 'status', 'source_entity_id', 'updated_at')
+        : Promise.resolve([] as Record<string, unknown>[]),
     ])
     const receiptByDetail = new Map(receiptRows.map((row) => [row.purchase_detail_id, row]))
     const storageByDetail = new Map(storageRows.map((row) => [row.purchase_detail_id, row]))
+    const measurementRequestByDetail = new Map<
+      string,
+      { id: string; status: string; updatedAt: unknown }
+    >()
+    for (const row of measurementRequestRows) {
+      const detailId = String(row.source_entity_id)
+      if (!measurementRequestByDetail.has(detailId)) {
+        measurementRequestByDetail.set(detailId, {
+          id: String(row.id),
+          status: String(row.status),
+          updatedAt: row.updated_at ?? null,
+        })
+      }
+    }
 
     const detailRows = details.map((detail) => {
       const receipt = receiptByDetail.get(detail.id)
@@ -87,6 +114,7 @@ export default class PurchaseDetailService {
             ? { id: null, name: detail.variantName, code: detail.variantCode }
             : null,
         measurementStatus: detail.measurementStatus,
+        measurementRequest: measurementRequestByDetail.get(detail.id) ?? null,
         cbmPerUnit: numberValue(detail.cbmPerUnit),
         totalCbm: numberValue(detail.totalCbm),
         measurement: detail.measurements[0]
@@ -239,6 +267,7 @@ export default class PurchaseDetailService {
       diameterMm?: number
       cbmPerUnit?: number
       notes?: string
+      source?: 'warehouse' | 'web_photo'
     }
   ) {
     return db.transaction(async (trx) => {
@@ -251,9 +280,24 @@ export default class PurchaseDetailService {
       const product = await trx
         .from('products')
         .where('id', detail.productId)
-        .select('shape')
+        .select(
+          'id',
+          'name',
+          'shape',
+          'length_cm',
+          'width_cm',
+          'height_cm',
+          'diameter_cm',
+          'cbm_per_unit'
+        )
         .first()
-      const shape = input.shape ?? product?.shape ?? 'box'
+      const productShape =
+        product?.shape && MEASUREMENT_SHAPES.has(product.shape as MeasurementShape)
+          ? (product.shape as MeasurementShape)
+          : 'box'
+      const shape: MeasurementShape = input.shape ?? productShape
+      const source = input.source === 'web_photo' ? 'web_photo' : 'warehouse'
+      const method = source === 'web_photo' ? 'photo_analysis' : 'warehouse'
       const lengthMm = this.positiveMeasurement(input.lengthMm, 'Panjang')
       const widthMm = this.positiveMeasurement(input.widthMm, 'Lebar')
       const heightMm = this.positiveMeasurement(input.heightMm, 'Tinggi')
@@ -300,8 +344,8 @@ export default class PurchaseDetailService {
           height_mm: heightMm,
           diameter_mm: diameterMm,
           cbm_per_unit: cbmPerUnit,
-          method: 'warehouse',
-          source: 'warehouse',
+          method,
+          source,
           measured_by: actor.id,
           measured_at: measuredAt,
           notes: input.notes ?? null,
@@ -315,8 +359,8 @@ export default class PurchaseDetailService {
           height_mm: heightMm,
           diameter_mm: diameterMm,
           cbm_per_unit: cbmPerUnit,
-          method: 'warehouse',
-          source: 'warehouse',
+          method,
+          source,
           measured_by: actor.id,
           measured_at: measuredAt,
           notes: input.notes ?? null,
@@ -347,13 +391,56 @@ export default class PurchaseDetailService {
           .update({ grand_total_cbm: Number(total?.total ?? 0), updated_at: measuredAt })
       }
 
+      const masterDataRequest = product
+        ? await MasterDataRequestService.syncMeasurementRequest(
+            {
+              actorId: actor.id,
+              detail: {
+                id: detail.id,
+                purchaseId: detail.purchaseId ?? null,
+                productId: detail.productId,
+                qty: Number(detail.qty),
+              },
+              product: {
+                id: String(product.id),
+                name: String(product.name),
+                shape: product.shape ? String(product.shape) : null,
+                length_cm: product.length_cm,
+                width_cm: product.width_cm,
+                height_cm: product.height_cm,
+                diameter_cm: product.diameter_cm,
+                cbm_per_unit: product.cbm_per_unit,
+              },
+              measurement: {
+                shape,
+                lengthMm,
+                widthMm,
+                heightMm,
+                diameterMm,
+                cbmPerUnit,
+              },
+              measuredAt,
+            },
+            trx
+          )
+        : null
+
       await PurchaseAuditService.record(
         {
           actorUserId: actor.id,
           action: 'purchase_detail.warehouse_measured',
           resourceType: 'purchase_detail',
           resourceId: detail.id,
-          newValues: { shape, lengthMm, widthMm, heightMm, diameterMm, cbmPerUnit },
+          newValues: {
+            shape,
+            lengthMm,
+            widthMm,
+            heightMm,
+            diameterMm,
+            cbmPerUnit,
+            source,
+            masterDataRequestId: masterDataRequest?.id ?? null,
+          },
         },
         trx
       )
@@ -368,6 +455,9 @@ export default class PurchaseDetailService {
         cbmPerUnit,
         totalCbm,
         measuredAt: measuredAt.toISOString(),
+        source,
+        method,
+        masterDataRequest,
       }
     })
   }

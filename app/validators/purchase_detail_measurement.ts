@@ -8,4 +8,5 @@ export const purchaseDetailMeasurementValidator = vine.create({
   diameterMm: vine.number().positive().max(500000).optional(),
   cbmPerUnit: vine.number().positive().optional(),
   notes: vine.string().trim().maxLength(2000).optional(),
+  source: vine.enum(['warehouse', 'web_photo']).optional(),
 })
