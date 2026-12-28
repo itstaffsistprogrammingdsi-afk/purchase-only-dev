@@ -41,7 +41,8 @@ export default class MasterDataRequestsController {
       return response.forbidden()
     }
 
-    return response.ok((await MasterDataRequestService.attachPhotos([found]))[0])
+    const [request] = await MasterDataRequestService.attachPhotos([found])
+    return response.ok(request)
   }
 
   async approveMeasurement({ params, bouncer, response, auth, request }: HttpContext) {
