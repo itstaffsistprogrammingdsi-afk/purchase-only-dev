@@ -96,6 +96,7 @@ export enum ReconciliationExceptionStatus {
 
 export enum DerivedPurchaseStatus {
   draft = 'draft',
+  pending_measurement = 'pending_measurement',
   ready_for_inbound = 'ready_for_inbound',
   partially_received = 'partially_received',
   received = 'received',

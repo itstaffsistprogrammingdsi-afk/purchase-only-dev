@@ -14,6 +14,7 @@ const statusMap: Record<string, StatusMeta> = {
   fulfilled: { label: 'Terpenuhi', tone: 'accent' },
   cancelled: { label: 'Dibatalkan', tone: 'neutral' },
   finalized: { label: 'Selesai', tone: 'success' },
+  pending_measurement: { label: 'Menunggu pengukuran', tone: 'warning' },
   ready_for_inbound: { label: 'Siap diterima', tone: 'info' },
   partially_received: { label: 'Diterima sebagian', tone: 'warning' },
   received: { label: 'Diterima', tone: 'success' },

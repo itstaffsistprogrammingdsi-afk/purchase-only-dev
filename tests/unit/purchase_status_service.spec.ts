@@ -13,6 +13,7 @@ const base = {
   storedQty: 0,
   hasDestination: true,
   hasCode: true,
+  measurementStatus: 'completed' as const,
 }
 
 test.group('Purchase status derivation', () => {
@@ -31,8 +32,35 @@ test.group('Purchase status derivation', () => {
     assert.equal(derivePurchaseStatus({ ...base, hasCode: false }), DerivedPurchaseStatus.draft)
   })
 
-  test('finalized detail with no receipt is ready for inbound', ({ assert }) => {
+  test('finalized detail with no receipt is ready for inbound only after measurement', ({
+    assert,
+  }) => {
     assert.equal(derivePurchaseStatus(base), DerivedPurchaseStatus.ready_for_inbound)
+    assert.equal(
+      derivePurchaseStatus({ ...base, measurementStatus: 'pending' }),
+      DerivedPurchaseStatus.pending_measurement
+    )
+    assert.equal(
+      derivePurchaseStatus({ ...base, measurementStatus: undefined }),
+      DerivedPurchaseStatus.pending_measurement
+    )
+    assert.equal(
+      derivePurchaseStatus({ ...base, measurementStatus: 'not_required' }),
+      DerivedPurchaseStatus.ready_for_inbound
+    )
+  })
+
+  test('already received detail keeps receipt status even if measurement is pending', ({
+    assert,
+  }) => {
+    assert.equal(
+      derivePurchaseStatus({ ...base, receivedQty: 4, measurementStatus: 'pending' }),
+      DerivedPurchaseStatus.partially_received
+    )
+    assert.equal(
+      derivePurchaseStatus({ ...base, receivedQty: 10, measurementStatus: 'pending' }),
+      DerivedPurchaseStatus.received
+    )
   })
 
   test('partial, full, and over receipt are distinguished', ({ assert }) => {

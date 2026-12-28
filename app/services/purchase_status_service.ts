@@ -7,6 +7,7 @@ export type StatusInput = {
   storedQty: number
   hasDestination: boolean
   hasCode: boolean
+  measurementStatus?: 'pending' | 'completed' | 'not_required' | null
 }
 
 /**
@@ -21,7 +22,13 @@ export function derivePurchaseStatus(input: StatusInput): DerivedPurchaseStatus 
     return DerivedPurchaseStatus.draft
   }
 
-  if (input.receivedQty <= 0) return DerivedPurchaseStatus.ready_for_inbound
+  if (input.receivedQty <= 0) {
+    const measured =
+      input.measurementStatus === 'completed' || input.measurementStatus === 'not_required'
+    return measured
+      ? DerivedPurchaseStatus.ready_for_inbound
+      : DerivedPurchaseStatus.pending_measurement
+  }
   if (input.receivedQty > input.orderedQty) return DerivedPurchaseStatus.over_received
   if (input.receivedQty === input.orderedQty) return DerivedPurchaseStatus.received
   return DerivedPurchaseStatus.partially_received

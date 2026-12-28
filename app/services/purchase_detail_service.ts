@@ -132,6 +132,7 @@ export default class PurchaseDetailService {
           storedQty: stored,
           hasDestination,
           hasCode,
+          measurementStatus: detail.measurementStatus,
         }),
         markingCodes: detail.markingCodeDetails
           .map((row) => row.markingCode?.code)
