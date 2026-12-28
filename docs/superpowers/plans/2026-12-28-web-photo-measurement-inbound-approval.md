@@ -10,6 +10,8 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-28-web-photo-measurement-inbound-approval.md`
 
+**Status:** selesai diimplementasikan dan diverifikasi (28 Des 2026).
+
 ## Global Constraints
 
 - No database schema/migration changes; reuse existing columns (`purchase_details.measurement_status`, `purchase_detail_measurements.method/source`, `purchase_master_data_requests.source/payload`, `products.*`).

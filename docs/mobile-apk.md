@@ -135,11 +135,13 @@ APK debug cukup untuk uji lapangan (ditandatangani debug key). Untuk rilis:
   yang di APK dipetakan ke `/api/mobile/capture/photos/:id` dengan bearer token).
 - **Satu produk satu SKU dengan varian:** pemilih produk/SKU terdaftar menampilkan produk dasar beserta tiap variannya sehingga produk bervarian tetap muncul dan bisa langsung dipilih; produk baru cukup mengisi nama produk. Ambil **Foto Produk** pada strip grid 4 kolom yang ringkas dan klik thumbnail untuk membuka modal zoom foto; setelah Jumlah & Harga, di atas **Lengkapi nanti** tersedia bagian **Varian** yang tertutup secara default (ringkasan menampilkan status varian) dan otomatis memakai produk yang dipilih di atas tanpa memilih produk ulang. Hanya ada satu jalur varian: (1) pilih/buat varian dengan input **Kode varian** sejajar di sebelahnya (`Contoh: MERAH-1`), (2) ambil gambar varian pada grid **Foto Varian** terpisah yang ringkas, (3) tekan **Simpan varian** untuk memastikan varian tercatat (`Varian tersimpan.`, tombol berubah `Tersimpan`, dan modal konfirmasi `Varian tersimpan` dengan aksi `Tambah varian lain`/`Tutup`), lalu tombol **Tambah varian lain** aktif dan langsung membuat barang varian baru siap pilih varian berikutnya agar target cepat 30–60 detik per barang tercapai. Validasi/peringatan/error (termasuk peringatan duplikat dan error sinkron) tampil sebagai modal `AlertModal`; detail pembelian menandai barang yang belum lengkap dan menghapus status gagal lama setelah data diperbaiki. Status lapangan konsisten: `Data lengkap`/`Menunggu persetujuan`/`Selesai`/`Perlu diperbaiki` + `Status pengiriman`; web/PWA memakai label `Mode Lapangan`, sedangkan APK memakai `APK Online/Offline`. Back Android menutup dialog konfirmasi juga; Manifest memakai `adjustResize` untuk keyboard. Catatan status di atas tombol bawah menegaskan perubahan tersimpan otomatis; tombol bawah bernama **Selesai & tambah barang** dan **Selesai**.
 - **Pembelian lokal dan impor** didukung; purchase request tidak wajib.
-- **Pengukuran tidak ada di APK:** pengukuran dilakukan saat barang masuk
-  gudang. Bagian **Foto** menampilkan 4 format utama di atas (depan, kanan,
-  kiri, dengan penggaris) dan 3 format lainnya (belakang, atas, bawah) bisa
-  dibuka lewat tombol `Tampilkan 3 foto lainnya`; semuanya opsional. Bagian
-  foto dokumentasi dihapus dari editor APK.
+- **Pengukuran tidak ada di APK:** pengukuran lewat foto dilakukan di web
+  sebelum inbound (detail batch/pembelian dan pengajuan produk baru), bukan di
+  APK; pengukuran wajib selesai sebelum detail dianggap siap inbound. Bagian
+  **Foto** menampilkan 4 format utama di atas (depan, kanan, kiri, dengan
+  penggaris) dan 3 format lainnya (belakang, atas, bawah) bisa dibuka lewat
+  tombol `Tampilkan 3 foto lainnya`; semuanya opsional. Bagian foto dokumentasi
+  dihapus dari editor APK.
 - **SLA alur APK:** target 30–60 detik per SKU, ditampilkan sebagai timer dan
   dicatat pada audit saat item disimpan.
 - **Pencarian gambar** produk membutuhkan koneksi internet; pencarian

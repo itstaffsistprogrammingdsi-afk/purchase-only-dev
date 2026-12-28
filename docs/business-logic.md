@@ -214,22 +214,40 @@ Pembatalan hanya untuk draft: `status = cancelled`, `workflow_status = cancelled
 
 Status turunan (`derivePurchaseStatus` di `app/services/purchase_status_service.ts`) tidak menambah kolom status baru:
 
-| Kondisi                                                                   | Status turunan       |
-| ------------------------------------------------------------------------- | -------------------- |
-| Supplier purchase `cancelled`                                             | `cancelled`          |
-| Supplier purchase `draft`                                                 | `draft`              |
-| Tidak punya destination, tidak punya marking code, atau `orderedQty <= 0` | `draft`              |
-| `receivedQty <= 0`                                                        | `ready_for_inbound`  |
-| `receivedQty > orderedQty`                                                | `over_received`      |
-| `receivedQty == orderedQty`                                               | `received`           |
-| `0 < receivedQty < orderedQty`                                            | `partially_received` |
+| Kondisi                                                                     | Status turunan        |
+| --------------------------------------------------------------------------- | --------------------- |
+| Supplier purchase `cancelled`                                               | `cancelled`           |
+| Supplier purchase `draft`                                                   | `draft`               |
+| Tidak punya destination, tidak punya marking code, atau `orderedQty <= 0`   | `draft`               |
+| `receivedQty <= 0` dan `measurementStatus` bukan `completed`/`not_required` | `pending_measurement` |
+| `receivedQty <= 0` dan pengukuran `completed`/`not_required`                | `ready_for_inbound`   |
+| `receivedQty > orderedQty`                                                  | `over_received`       |
+| `receivedQty == orderedQty`                                                 | `received`            |
+| `0 < receivedQty < orderedQty`                                              | `partially_received`  |
 
-`WarehouseReadRepository` hanya membaca tabel milik Gudang (`inbound_items`, `stock_units`, `inbound_component_receipts`, `component_stock_lots`) dan tidak pernah menulis. `componentStorageSummary` memakai dua CTE terpisah agar beberapa penerimaan dan beberapa lot tidak saling mengalikan.
+`WarehouseReadRepository` hanya membaca tabel milik Gudang (`inbound_items`, `stock_units`, `inbound_component_receipts`, `component_stock_lots`) dan tidak pernah menulis. `componentStorageSummary` memakai dua CTE terpisah agar beberapa penerimaan dan beberapa lot tidak saling mengalikan. Detail dengan penerimaan > 0 tetap memakai status penerimaan (`partially_received`/`received`/`over_received`) meskipun data ukur lama masih `pending`.
 
 ### 4.5 Batas data legacy
 
 - Detail legacy tanpa `supplier_purchase_id` tetap bisa dibaca di detail purchase (supplier status default `finalized`), tetapi tidak bisa dipilih untuk membuat marking code (lihat §6).
 - `docs/schema-baseline.md` mencatat 38 detail legacy tanpa `supplier_purchase_id` pada clone awal; backfill belum dilakukan.
+
+### 4.6 Pengukuran lewat foto di web sebelum inbound & approval ke Master Data
+
+Sumber: `shared/measure/photo_analysis.ts`, `inertia/components/photo_measure_analyzer.tsx`, `inertia/pages/purchase-batches/show.tsx`, `app/services/purchase_detail_service.ts`, `app/services/master_data_request_service.ts`, `app/controllers/master_data_requests_controller.ts`.
+
+- **Pengukuran wajib sebelum siap inbound:** `derivePurchaseStatus` menerima `measurementStatus`; detail finalized dengan destination, marking code, qty > 0, dan belum diterima berstatus `pending_measurement` ("Menunggu pengukuran") sampai pengukuran `completed`/`not_required`. Aplikasi ini tidak menulis tabel inbound legacy; gerbang inbound di aplikasi ini berupa status/kesiapan yang ditampilkan dan `purchase_details.measurement_status`.
+- **Analisa foto di web (`PhotoMeasureAnalyzer`):** dapat dipakai di modal **Pengukuran sebelum inbound** pada detail batch/pembelian dan di modal **Buat produk dari pengajuan** Data Master. Sumber foto: foto capture lapangan yang tertaut ke detail/pengajuan atau unggah/ambil foto baru dari browser (`accept="image/*" capture="environment"`). Foto unggahan hanya diproses lokal di browser dan tidak disimpan sebagai file baru. Kartu acuan: KTP/ATM (85,6 × 53,98 mm), A4 (297 × 210 mm), atau kustom (cm).
+- **Alur analisa:** kualitas foto dinilai `assessImageQuality` (foto gelap/buram ditolak untuk deteksi otomatis dan diarahkan ke penandaan manual); kartu dideteksi otomatis `detectCardQuad` (gambar diskalakan maks. 1000 px). Bila kartu tidak terdeteksi/meragukan, pengguna menandai 4 sudut kartu manual (klik kiri-atas searah jarum jam). Pengguna memilih bentuk dan dimensi aktif, lalu menarik garis ujung-ke-ujung barang pada foto; `measurePhotoLine` memetakan garis lewat homografi kartu (`referenceCornersForQuad`, `computeHomography`, `distanceMm`), menolak garis pendek atau ukuran > 5000 mm. Nilai dapat dikoreksi manual; CBM dihitung otomatis (`cbmFromDimensionsMm`, π untuk tabung/bola). Tombol **Pakai hasil ukur** mengisi form pengukuran/dimensi produk.
+- **Foto lapangan untuk pengukuran:** `GET /api/purchases/:id/field-photos/:photoId` (policy `viewPurchaseDetail`) menyajikan foto capture hanya jika foto milik item capture yang tertaut ke detail pada purchase tersebut; role gudang yang boleh melihat detail (termasuk main/branch warehouse staff) dapat memuat foto untuk dianalisa. `GET /api/master-data-requests` dan `:id` menyertakan `photos: [{ id, side }]` untuk pengajuan `offline_capture`.
+- **Simpan pengukuran:** `PUT /api/purchases/:id/measurement` menerima input dimensi + opsional `source: 'warehouse' | 'web_photo'`; `method` tersimpan `photo_analysis` untuk `web_photo` (selain itu `warehouse`). Respons menambahkan `masterDataRequest: { id, status } | null`, `source`, `method`; detail pembelian menampilkan status pengajuan ukur terbaru (`measurementRequest`).
+- **Sinkron pengajuan Master Data (satu transaksi):**
+  1. bila ada pengajuan produk baru `offline_capture` berstatus `submitted`/`approved` yang item capture-nya tertaut ke detail, payload pengajuan diperbarui dengan bentuk & dimensi hasil ukur terbaru;
+  2. selain itu, bila bentuk/dimensi/CBM berbeda dari master produk (shape atau cm dibandingkan setelah pembulatan 2 desimal, CBM 6 desimal), dibuat/diperbarui satu pengajuan `request_type='product'`, `source='warehouse_measurement'`, `source_entity_id=<purchaseDetailId>`, status `submitted`, payload `{ kind: 'dimension_update', productId, productName, purchaseId, purchaseDetailId, shape, lengthMm, widthMm, heightMm, diameterMm, cbmPerUnit, measuredAt, measuredBy }`; pengukuran berulang memperbarui pengajuan terbuka yang sama (tidak duplikat);
+  3. bila nilai sudah sama dengan master, tidak membuat pengajuan (`masterDataRequest` null).
+- **Approval:** `POST /api/master-data-requests/:id/approve-measurement` (policy review: superadmin/main_warehouse_supervisor) hanya untuk `source='warehouse_measurement'` status `submitted`; memperbarui `products.shape`, `length_cm`, `width_cm`, `height_cm`, `diameter_cm`, `cbm_per_unit`, mengubah request menjadi `fulfilled` dengan `resolved_master_id=productId`, mencatat audit `master_data_request.measurement_approved`. Produk hilang → 404; status lain → 409; source lain → 422. UI Pengajuan menampilkan ringkasan ukuran dan aksi utama **Setujui ukuran**; tolak tetap tersedia.
+- **Produk baru dari lapangan:** modal **Buat produk** menampilkan `PhotoMeasureAnalyzer` dengan foto capture permintaan + unggahan baru; **Pakai hasil ukur** mengisi field bentuk/dimensi cm dan CBM di form; `createProductFromRequest` tetap membuat produk dan memenuhi pengajuan (hanya superadmin, tanpa perubahan aturan).
+- **Tanpa migrasi/schema baru:** memakai kolom/table yang sudah ada (`purchase_details.measurement_status`, `purchase_detail_measurements.method/source`, `purchase_master_data_requests.source/payload`, `products.*`).
 
 ---
 
@@ -841,12 +859,14 @@ Sumber: `shared/backup_format.ts`, `inertia/offline/backup.ts`, `backup_file.ts`
   - `/api/purchase-batches` (CRUD)
   - `/api/supplier-purchases` (CRUD header, items, finalize, cancel)
   - `/api/purchases/:id` (detail + monitoring)
+  - `/api/purchases/:id/field-photos/:photoId` (foto capture terautentikasi untuk analisa pengukuran web)
+  - `/api/purchases/:id/measurement` (simpan pengukuran; membuat/memperbarui pengajuan ukur)
   - `/api/marking-codes` (list, purchase-options, details, create, download, delete)
   - `/api/purchase-tracking` (list, movements CRUD)
   - `/api/images` (list, upload, file, delete)
   - `/api/audit-events` (list, facets)
   - `/api/reconciliation` (runs, run, detail, acknowledge, resolve)
-  - `/api/master-data-requests` (list, create, show, approve, reject, fulfill, create-product)
+  - `/api/master-data-requests` (list + `photos` untuk offline_capture, create, show, approve, reject, fulfill, create-product, approve-measurement)
   - `/api/master/*` (read-only shared master + CRUD warehouse/division/type/unit)
   - `/api/purchasing/capture/*` (bootstrap, visit/item/measurement/photo upsert, submit, photo viewer)
 - API mobile di bawah `/api/mobile` dengan guard `api` (bearer token), kecuali `/api/mobile/login` publik: `/me`, `/logout`, `/capture/*` (mirror endpoint capture).
@@ -914,7 +934,7 @@ Catatan `docs/progress.md` menunjukkan beberapa keputusan yang berubah selama im
 | Offline store/sync         | `inertia/offline/store.ts`, `sync.ts`, `sync_queue.ts`, `api.ts`, `shared/sync_retry.ts`                                                                             | `docs/progress.md`, `docs/handoff-2026-12-14-offline-purchasing.md`                                                                   |
 | Validasi/duplikat/search   | `shared/purchase_validation.ts`, `purchase_duplicate.ts`, `visit_search.ts`, `item_variant.ts`                                                                       | `docs/progress.md`                                                                                                                    |
 | Foto & kamera              | `inertia/offline/photo_grid.tsx`, `camera_capture.tsx`, `photos.ts`, `photo_backup.ts`, `shared/photo_backup.ts`                                                     | `docs/progress.md`, `docs/manual-pembelian-offline-mobile.md`                                                                         |
-| Pengukuran foto            | `shared/measure/*`, `inertia/offline/measure_screen.tsx`, `measure_sets.ts`, `measure_guide.tsx`                                                                     | `docs/photo-measurement-validation.md`, `docs/progress.md` (14–20 Des 2026)                                                           |
+| Pengukuran foto (web)      | `shared/measure/photo_analysis.ts`, `inertia/components/photo_measure_analyzer.tsx`, `purchase_detail_service.ts`, `master_data_request_service.ts`                  | `docs/progress.md` (28 Des 2026), `docs/superpowers/specs/2026-12-28-web-photo-measurement-inbound-approval.md`                       |
 | Backup/restore             | `shared/backup_format.ts`, `inertia/offline/backup.ts`, `backup_file.ts`                                                                                             | `docs/progress.md` (19 Des 2026)                                                                                                      |
 | Mobile auth/APK            | `app/controllers/mobile_auth_controller.ts`, `app/models/user.ts`, `config/auth.ts`, `docs/mobile-apk.md`                                                            | `docs/mobile-apk.md`, `docs/handoff-2026-12-14-offline-purchasing.md`                                                                 |
 | UI/UX & tema               | `inertia/css/app.css`, `inertia/lib/design_tokens.ts`, `inertia/lib/theme.ts`, `DESIGN.md`, `inertia/offline/theme.ts`, `confirm_dialog.tsx`, `dialog_focus.ts`      | `docs/ui-audit.md`, `docs/progress.md` (20 Des 2026)                                                                                  |
@@ -948,3 +968,13 @@ Catatan `docs/progress.md` menunjukkan beberapa keputusan yang berubah selama im
 - **Penyimpanan utama di server:** setiap simpan pembelian, barang, tambah varian, dan foto saat online memanggil sinkronisasi langsung untuk pembelian tersebut (`syncVisitNow`) tanpa menunggu tombol kirim manual. File lokal tetap ditulis lebih dulu sebagai cadangan tahan putus koneksi.
 - **Offline sebagai cadangan:** saat `navigator.onLine` false atau request gagal, perubahan tetap di IndexedDB dengan status antrean; pengiriman diulang saat online kembali/dijadwalkan backoff. UI memakai istilah mode online utama dan cadangan lokal (bukan local-first).
 - **Alur online:** `POST /api/mobile/products/image-search` tetap membutuhkan internet; pencarian nama/kode/SKU dan tambah varian/produk/supplier berjalan lokal dengan master tersinkron.
+
+---
+
+## 18. Pembaruan 28 Desember 2026: pengukuran foto di web sebelum inbound & approval ukuran ke Master Data
+
+- **Analisa foto pindah ke web:** `PhotoMeasureAnalyzer` menggantikan alur ukur APK; tersedia di modal pengukuran detail batch/pembelian (sumber foto lapangan atau upload/kamera web) dan di modal **Buat produk** pengajuan. Deteksi kartu otomatis KTP/A4/kustom + fallback manual 4 sudut; gambar garis barang untuk tiap dimensi; koreksi angka; CBM otomatis; tidak mengklaim ukuran bila kartu/kualitas gagal.
+- **Wajib sebelum inbound:** status turunan baru `pending_measurement` (label `Menunggu pengukuran`) menggantikan `ready_for_inbound` selama `measurement_status` belum `completed`/`not_required` (khusus detail yang belum diterima); detail yang sudah diterima tidak berubah statusnya.
+- **Approval ukuran:** simpan pengukuran otomatis membuat/memperbarui pengajuan `warehouse_measurement` untuk produk existing (atau melengkapi payload pengajuan produk baru `offline_capture`); reviewer menyetujui lewat `approve-measurement` untuk memperbarui dimensi/CBM/shape produk; pengajuan produk baru dapat memakai analisa foto di modal Buat produk. Pengajuan offline_capture menyertakan daftar foto capture.
+- **Verifikasi:** `npm run typecheck` lulus; `npm run lint` 0 error (6 warning generated Android); `npm test` **287 test lulus** (termasuk `photo_analysis.spec.ts`, `purchase_measurement_approval.spec.ts`); `field_flow.cjs` **138/138**; `online_mode.cjs` **11/11**; `build`, `build:native:offline`, `build:native:online` lulus; Playwright browser: kartu terdeteksi otomatis 99% pada fixture, garis barang menghasilkan 37,9 mm, simpan pengukuran `web_photo/photo_analysis` membuat pengajuan, supervisor menyetujui dan produk master berubah (3,79 × 10 × 5 cm, CBM 0,000190), modal Buat produk mengisi cm/CBM, modal responsif 320–1440 px tanpa overflow. Screenshot: `docs/ui-audit-v2-screenshots/after/measure-*.jpg`.
+- **Tanpa perubahan schema/migrasi, tanpa perubahan APK, tanpa dependency baru.**
