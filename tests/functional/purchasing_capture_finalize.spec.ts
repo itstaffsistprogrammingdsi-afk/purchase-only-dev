@@ -234,9 +234,9 @@ test.group('Field capture finalization', (group) => {
     assert.equal(submitted.body().purchaseBatchId, batch.id)
 
     const supplierPurchaseId = submitted.body().supplierPurchaseId
-    const supplierId = submitted.body().supplierId
+    const createdSupplierId = submitted.body().supplierId
     purchaseIds.push(supplierPurchaseId)
-    supplierIds.push(supplierId)
+    supplierIds.push(createdSupplierId)
     const supplierPurchase = await db
       .from('supplier_purchases')
       .where('id', supplierPurchaseId)
@@ -298,9 +298,9 @@ test.group('Field capture finalization', (group) => {
     assert.isNull(submitted.body().purchaseBatchId)
 
     const supplierPurchaseId = submitted.body().supplierPurchaseId
-    const supplierId = submitted.body().supplierId
+    const createdSupplierId = submitted.body().supplierId
     purchaseIds.push(supplierPurchaseId)
-    supplierIds.push(supplierId)
+    supplierIds.push(createdSupplierId)
     const supplierPurchase = await db
       .from('supplier_purchases')
       .where('id', supplierPurchaseId)
