@@ -1,4 +1,5 @@
 import { test } from '@japa/runner'
+import { visitBatchFields } from '../../shared/purchase_batch_selection.js'
 import {
   firstValidationMessage,
   parseCountryCodes,
@@ -104,6 +105,24 @@ test.group('Purchase validation', () => {
       baseVisitOptions
     )
     assert.deepEqual(missingNewBatch, [{ field: 'batchNumber', message: 'Isi nomor batch baru.' }])
+  })
+
+  test('serializes the selected batch mode for a local visit', ({ assert }) => {
+    assert.deepEqual(visitBatchFields({ mode: 'none', batchId: '', batchNumber: '' }), {
+      purchaseBatchId: null,
+      batchNumber: null,
+    })
+    assert.deepEqual(
+      visitBatchFields({ mode: 'existing', batchId: 'batch-1', batchNumber: 'B-1' }),
+      {
+        purchaseBatchId: 'batch-1',
+        batchNumber: null,
+      }
+    )
+    assert.deepEqual(visitBatchFields({ mode: 'new', batchId: '', batchNumber: 'B-NEW' }), {
+      purchaseBatchId: null,
+      batchNumber: 'B-NEW',
+    })
   })
 
   test('reports specific fields for missing and invalid visit values', ({ assert }) => {

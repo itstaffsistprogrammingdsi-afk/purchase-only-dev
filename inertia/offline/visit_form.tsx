@@ -7,6 +7,7 @@ import {
   validateVisitForm,
   type ValidationIssue,
 } from '@shared/purchase_validation'
+import { visitBatchFields } from '@shared/purchase_batch_selection'
 import { pickDefaultDivision, pickDefaultWarehouse } from '@shared/purchase_destination'
 import {
   currentActor,
@@ -172,6 +173,11 @@ function formatRateDisplay(rate: number) {
 function initialForm(visit: LocalVisit, options: MasterOptions): FormState {
   const supplierMode =
     visit.supplierId || (!visit.supplierName && options.supplier.length > 0) ? 'existing' : 'new'
+  const batchMode: BatchMode = visit.purchaseBatchId
+    ? 'existing'
+    : visit.batchNumber
+      ? 'new'
+      : 'none'
   const defaultWarehouse = pickDefaultWarehouse(
     options.warehouse.map((row) => ({
       refId: row.refId,
@@ -186,9 +192,9 @@ function initialForm(visit: LocalVisit, options: MasterOptions): FormState {
 
   return {
     name: visit.name,
-    batchMode: 'none',
-    batchId: '',
-    batchNumber: '',
+    batchMode,
+    batchId: visit.purchaseBatchId ?? '',
+    batchNumber: visit.batchNumber ?? '',
     purchaseType: visit.purchaseType,
     countries: visit.countries.join(', '),
     departureDate: visit.departureDate?.slice(0, 10) ?? '',
@@ -271,6 +277,30 @@ export default function VisitForm({
       })),
     [options.supplier]
   )
+  const batchOptions = useMemo(
+    () =>
+      options.batch.map((row) => {
+        const purchaseType = text(row.data.purchaseType) === 'import' ? 'Impor' : 'Lokal'
+        return {
+          value: row.refId,
+          label: `${row.name} · ${purchaseType}`,
+          description: row.data.departureDate
+            ? `Keberangkatan ${String(row.data.departureDate).slice(0, 10)}`
+            : undefined,
+          keywords: `${row.name} ${row.code ?? ''} ${purchaseType}`,
+        }
+      }),
+    [options.batch]
+  )
+  const selectedBatch = useMemo(
+    () => options.batch.find((row) => row.refId === form.batchId),
+    [options.batch, form.batchId]
+  )
+  const duplicateNewBatch = useMemo(() => {
+    const number = form.batchNumber.trim().toLocaleLowerCase('id')
+    if (form.batchMode !== 'new' || !number) return null
+    return options.batch.find((row) => row.name.trim().toLocaleLowerCase('id') === number) ?? null
+  }, [form.batchMode, form.batchNumber, options.batch])
   const countryOptionsFiltered = useMemo(() => {
     const selected = new Set(parseCountries(form.countries))
     return countrySelectOptions
@@ -452,7 +482,59 @@ export default function VisitForm({
     setForm((current) => ({ ...current, [key]: value }))
   }
 
+  function chooseBatchMode(mode: BatchMode) {
+    setTouched(true)
+    setFormError(null)
+    setFieldErrors((current) => {
+      const next = { ...current }
+      delete next.batchId
+      delete next.batchNumber
+      return next
+    })
+    setForm((current) => ({
+      ...current,
+      batchMode: mode,
+      batchId: '',
+      batchNumber: mode === 'new' ? current.batchNumber : '',
+    }))
+  }
+
+  function chooseBatch(batchId: string) {
+    const batch = options.batch.find((row) => row.refId === batchId)
+    if (!batch) return
+    const purchaseType = text(batch.data.purchaseType) === 'import' ? 'import' : 'local'
+    const countries = Array.isArray(batch.data.countries)
+      ? batch.data.countries.map(String).join(', ')
+      : text(batch.data.country)
+    const exchangeRate =
+      typeof batch.data.exchangeRate === 'number' && Number.isFinite(batch.data.exchangeRate)
+        ? String(batch.data.exchangeRate)
+        : ''
+
+    setTouched(true)
+    setFormError(null)
+    setFieldErrors((current) => {
+      const next = { ...current }
+      delete next.batchId
+      delete next.batchNumber
+      delete next.countries
+      delete next.exchangeRate
+      return next
+    })
+    setForm((current) => ({
+      ...current,
+      batchMode: 'existing',
+      batchId,
+      batchNumber: '',
+      purchaseType,
+      countries: purchaseType === 'import' ? countries : '',
+      currency: purchaseType === 'local' ? 'IDR' : current.currency,
+      exchangeRate: purchaseType === 'local' ? '1' : exchangeRate || current.exchangeRate,
+    }))
+  }
+
   function choosePurchaseType(type: 'import' | 'local') {
+    if (form.batchMode === 'existing') return
     setTouched(true)
     setFormError(null)
     setFieldErrors((current) => {
@@ -574,6 +656,11 @@ export default function VisitForm({
       }))
     )
     const candidateSupplier = options.supplier.find((row) => row.refId === current.supplierId)
+    const batchFields = visitBatchFields({
+      mode: current.batchMode,
+      batchId: current.batchId,
+      batchNumber: current.batchNumber,
+    })
     const candidate = {
       supplierId: current.supplierMode === 'existing' ? current.supplierId || null : null,
       supplierName:
@@ -582,8 +669,8 @@ export default function VisitForm({
           : trimOrNull(current.supplierName),
       supplierInvoiceNumber: trimOrNull(current.supplierInvoiceNumber),
       invoiceDate: trimOrNull(current.invoiceDate),
-      purchaseBatchId: null,
-      batchNumber: null,
+      purchaseBatchId: batchFields.purchaseBatchId,
+      batchNumber: batchFields.batchNumber,
       items: [],
     }
     return findDuplicateVisits(candidate, withItems, {
@@ -593,18 +680,10 @@ export default function VisitForm({
   }
 
   async function submit() {
-    const issues = validateVisitForm(
-      {
-        ...form,
-        batchMode: 'none',
-        batchId: '',
-        batchNumber: '',
-      },
-      {
-        hasWarehouseOptions: options.warehouse.length > 0,
-        hasDivisionOptions: options.division.length > 0,
-      }
-    )
+    const issues = validateVisitForm(form, {
+      hasWarehouseOptions: options.warehouse.length > 0,
+      hasDivisionOptions: options.division.length > 0,
+    })
     if (issues.length > 0) {
       applyFieldErrors(issues)
       setFormError([...new Set(issues.map((issue) => issue.message))].join('\n'))
@@ -636,6 +715,11 @@ export default function VisitForm({
       const actor = await currentActor()
       const now = Date.now()
       const visitId = isNew ? (draftVisitIdRef.current ?? visit.id) : visit.id
+      const batchFields = visitBatchFields({
+        mode: form.batchMode,
+        batchId: form.batchId,
+        batchNumber: form.batchNumber,
+      })
 
       const next: LocalVisit = {
         ...visit,
@@ -649,8 +733,8 @@ export default function VisitForm({
             : trimOrNull(form.supplierCity),
         supplierAddress: trimOrNull(form.supplierAddress),
         supplierPhone: trimOrNull(form.supplierPhone),
-        purchaseBatchId: null,
-        batchNumber: null,
+        purchaseBatchId: batchFields.purchaseBatchId,
+        batchNumber: batchFields.batchNumber,
         purchaseType: form.purchaseType,
         countries: parseCountries(form.countries),
         departureDate: trimOrNull(form.departureDate),
@@ -795,7 +879,11 @@ export default function VisitForm({
             placeholder="Contoh: Beli lampu di Toko A"
           />
         </Field>
-        <Field label="Tipe pembelian" required>
+        <Field
+          label="Tipe pembelian"
+          required
+          hint={form.batchMode === 'existing' ? 'Mengikuti tipe batch yang dipilih.' : undefined}
+        >
           <SearchSelect
             value={form.purchaseType}
             onChange={(value) => choosePurchaseType(value as 'import' | 'local')}
@@ -804,9 +892,89 @@ export default function VisitForm({
               { value: 'import', label: 'Impor' },
             ]}
             ariaLabel="Tipe pembelian"
+            disabled={form.batchMode === 'existing'}
           />
         </Field>
-        {form.purchaseType === 'import' && (
+      </Section>
+      <Section
+        title="Batch pengiriman"
+        hint="Opsional. Pilih jika pembelian ini masuk ke pengiriman tertentu."
+      >
+        <Field label="Pilihan batch" wide as="div">
+          <div className="field-choice-row">
+            <button
+              type="button"
+              className={`field-choice${form.batchMode === 'none' ? ' is-active' : ''}`}
+              onClick={() => chooseBatchMode('none')}
+            >
+              Tanpa batch
+            </button>
+            <button
+              type="button"
+              className={`field-choice${form.batchMode === 'existing' ? ' is-active' : ''}`}
+              onClick={() => chooseBatchMode('existing')}
+            >
+              Pilih batch
+            </button>
+            <button
+              type="button"
+              className={`field-choice${form.batchMode === 'new' ? ' is-active' : ''}`}
+              onClick={() => chooseBatchMode('new')}
+            >
+              Buat batch baru
+            </button>
+          </div>
+        </Field>
+        {form.batchMode === 'existing' && (
+          <Field label="Batch pengiriman" required wide error={fieldErrors.batchId}>
+            <SearchSelect
+              value={form.batchId}
+              options={batchOptions}
+              onChange={chooseBatch}
+              placeholder="Cari atau pilih batch…"
+              searchPlaceholder="Cari nomor batch…"
+              ariaLabel="Batch pengiriman"
+              emptyText="Batch tidak ditemukan di data tersinkron"
+            />
+          </Field>
+        )}
+        {form.batchMode === 'new' && (
+          <Field
+            label="Nomor batch baru"
+            required
+            wide
+            error={fieldErrors.batchNumber}
+            hint="Batch baru dibuat saat pembelian diselesaikan dan berhasil disinkronkan."
+          >
+            <input
+              className="field-input"
+              value={form.batchNumber}
+              onChange={(event) => update('batchNumber', event.target.value)}
+              placeholder="Contoh: IMP-CHN-2026-12"
+            />
+            {duplicateNewBatch && (
+              <InlineNotice tone="warning">
+                Nomor batch ini sudah ada di data tersinkron. Sebaiknya pilih batch existing agar
+                pembelian terhubung ke batch yang benar.{' '}
+                <button
+                  type="button"
+                  className="field-link-button"
+                  onClick={() => chooseBatch(duplicateNewBatch.refId)}
+                >
+                  Pilih batch ini
+                </button>
+              </InlineNotice>
+            )}
+          </Field>
+        )}
+        {form.batchMode === 'existing' && selectedBatch && (
+          <InlineNotice tone="info">
+            Pembelian akan memakai batch <strong>{selectedBatch.name}</strong> yang sudah ada.
+          </InlineNotice>
+        )}
+      </Section>
+      {form.purchaseType === 'import' && (
+        <Section title="Negara yang dikunjungi">
           <Field
             label="Negara yang dikunjungi"
             hint="Ketik nama/kode negara untuk melihat rekomendasi, lalu pilih. Wajib untuk impor; bisa lebih dari satu negara yang dikunjungi."
@@ -843,8 +1011,8 @@ export default function VisitForm({
               )}
             </div>
           </Field>
-        )}
-      </Section>
+        </Section>
+      )}
 
       <Section
         title="Supplier / toko"
