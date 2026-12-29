@@ -28,7 +28,7 @@ Tekan **Buat pembelian baru**, lalu isi:
 | Bagian | Yang perlu dilakukan |
 |---|---|
 | **Judul pembelian** | Isi nama yang mudah dikenali, misalnya `Beli lampu di Toko A`. |
-| **Batch** | Pilih batch yang sudah ada, atau tekan **Batch baru** untuk membuat nomor batch baru. Untuk tipe **Impor**, pilih **Negara yang dikunjungi** lewat daftar nama negara (bisa lebih dari satu); kode ISO disimpan otomatis. |
+| **Batch pengiriman (opsional)** | Default-nya **Tanpa batch** untuk pembelian langsung. Pilih **Pilih batch** untuk memakai batch yang sudah tersinkron, atau **Buat batch baru** untuk menyimpan nomor batch di perangkat. Batch baru dibuat saat pembelian diselesaikan dan berhasil dikirim ke server. |
 | **Supplier** | Pilih supplier yang sudah ada, atau tekan **Supplier baru** untuk mengetik nama toko/supplier baru. |
 | **Nomor invoice supplier** | Wajib diisi. Contoh: `INV-2026-001`. |
 | **Tujuan barang** | Biasanya sudah terisi otomatis (gudang & divisi). Ubah jika perlu. |
@@ -36,9 +36,11 @@ Tekan **Buat pembelian baru**, lalu isi:
 
 Setelah selesai, tekan **Simpan & lanjut ke barang**. Aplikasi langsung membuat barang pertama dan membuka formulir **Barang baru**.
 
-> **Target waktu persiapan ±1 menit:** cukup isi data utama (nama, batch, supplier, invoice); tujuan sudah terisi otomatis bila master tunggal dan bagian **Opsional** bisa dilewati.
+> **Target waktu persiapan ±1 menit:** cukup isi data utama (nama, batch bila ada, supplier, invoice); tujuan sudah terisi otomatis bila master tunggal dan bagian **Opsional** bisa dilewati.
 
 > **Penting:** jangan lupa **Nomor invoice supplier** — tanpa itu pembelian belum bisa diselesaikan.
+>
+> **Catatan batch:** pengelolaan lengkap batch (ubah atau hapus) tetap dilakukan melalui web. Jika pembelian tidak termasuk pengiriman tertentu, biarkan **Tanpa batch**.
 
 ---
 
