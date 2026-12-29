@@ -321,13 +321,16 @@ test.group('Keycloak mobile authentication', (group) => {
       .get(`/auth/keycloak/callback?code=good-code&state=${encodeURIComponent(oidcState)}`)
       .withSession({ keycloak_oauth: start.session('keycloak_oauth') })
       .redirects(0)
-    callback.assertStatus(302)
-    const back = new URL(callback.header('location') ?? '')
+    callback.assertStatus(200)
+    const match = callback.text().match(/window\.location\.replace\(("(?:[^"\\]|\\.)*")\)/)
+    assert.exists(match)
+    const back = new URL(JSON.parse(match![1]) as string)
     assert.equal(`${back.origin}${back.pathname}`, 'https://localhost/')
     assert.equal(back.searchParams.get('auth_state'), appState)
     assert.isNull(back.searchParams.get('auth_error'))
     const handoffCode = back.searchParams.get('auth_code') ?? ''
     assert.isAbove(handoffCode.length, 20)
+    assert.notInclude(callback.header('location') ?? '', 'localhost')
 
     const exchange = await client.post('/api/mobile/keycloak/exchange').json({
       code: handoffCode,
@@ -337,5 +340,22 @@ test.group('Keycloak mobile authentication', (group) => {
     exchange.assertStatus(200)
     assert.match(exchange.body().token, /^pot_/)
     assert.equal(exchange.body().user.username, procurementUser.username)
+  })
+
+  test('returns mobile auth errors as an HTML return page without localhost redirect', async ({
+    client,
+    assert,
+  }) => {
+    const response = await client
+      .get('/auth/mobile/keycloak?state=bad&code_challenge=short')
+      .redirects(0)
+    response.assertStatus(200)
+    const match = response.text().match(/window\.location\.replace\(("(?:[^"\\]|\\.)*")\)/)
+    assert.exists(match)
+    const back = new URL(JSON.parse(match![1]) as string)
+    assert.equal(`${back.origin}${back.pathname}`, 'https://localhost/')
+    assert.equal(back.searchParams.get('auth_state'), 'bad')
+    assert.isNotNull(back.searchParams.get('auth_error'))
+    assert.isUndefined(response.header('location'))
   })
 })

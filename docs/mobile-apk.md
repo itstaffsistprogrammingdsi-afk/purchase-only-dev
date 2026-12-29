@@ -42,8 +42,13 @@ Token disimpan sebagai hash SHA-256 di tabel `auth_access_tokens`.
 Saat server mengaktifkan Keycloak (`KEYCLOAK_ENABLED=true`), APK menampilkan
 tombol **Masuk dengan Satu DSI** di layar login. Tombol membuka halaman login Satu
 DSI di WebView memakai Authorization Code + PKCE (client web `KEYCLOAK_CLIENT_ID`
-dengan redirect URI server yang sama), lalu server mengembalikan handoff sekali
-pakai ke origin lokal APK. APK menukar handoff tersebut lewat
+dengan redirect URI server yang sama), lalu server mengembalikan halaman HTML
+perantara yang menavigasi ke origin lokal APK (`https://localhost/?auth_code=...`)
+dengan handoff sekali pakai. Halaman perantara dipakai karena redirect HTTP 302
+dari server eksternal ke `https://localhost` tidak melewati intercept aset
+Capacitor di WebView Android dan berakhir `ERR_CONNECTION_REFUSED`; navigasi
+baru dari halaman perantara tetap tertangkap sehingga APK lama maupun baru
+bekerja tanpa rebuild. APK menukar handoff tersebut lewat
 `POST /api/mobile/keycloak/exchange` menjadi token `pot_...` 90 hari; role tetap
 diambil dari database lokal tanpa auto-provision. Token yang sudah tersimpan
 tetap dipakai untuk mode offline dan sinkronisasi. Mode lokal

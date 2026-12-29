@@ -29,10 +29,56 @@ function sameValue(left: string, right: string) {
   return a.length === b.length && timingSafeEqual(a, b)
 }
 
+function escapeHtml(value: string) {
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;')
+}
+
+function escapeScriptJson(value: string) {
+  return JSON.stringify(value)
+    .replaceAll('<', '\\u003c')
+    .replaceAll('>', '\\u003e')
+    .replaceAll('&', '\\u0026')
+    .replaceAll('\u2028', '\\u2028')
+    .replaceAll('\u2029', '\\u2029')
+}
+
+/**
+ * Android WebView mengikuti redirect 302 dari server ke https://localhost
+ * di luar shouldInterceptRequest Capacitor, sehingga mencoba koneksi TCP
+ * nyata dan gagal ERR_CONNECTION_REFUSED. Kembalikan halaman HTML yang
+ * melakukan navigasi baru ke origin lokal aplikasi agar aset tertangkap
+ * oleh WebViewLocalServer (berlaku juga untuk APK lama).
+ */
 function mobileRedirect(response: HttpContext['response'], params: Record<string, string>) {
   const url = new URL(MOBILE_RETURN_URL)
   for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value)
-  return response.redirect(url.toString(), false)
+  const target = url.toString()
+  const href = escapeHtml(target)
+  const scriptTarget = escapeScriptJson(target)
+  response.header('Cache-Control', 'no-store')
+  response.header('Referrer-Policy', 'no-referrer')
+  response.header(
+    'Content-Security-Policy',
+    "default-src 'none'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+  )
+  response.status(200).header('Content-Type', 'text/html; charset=utf-8').send(`<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Kembali ke DSI Purchase</title>
+  </head>
+  <body>
+    <p>Mengembalikan ke aplikasi…</p>
+    <p><a href="${href}" id="lanjutkan">Lanjutkan ke DSI Purchase</a></p>
+    <script>window.location.replace(${scriptTarget})</script>
+  </body>
+</html>`)
 }
 
 export default class KeycloakAuthController {
