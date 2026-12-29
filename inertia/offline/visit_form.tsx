@@ -7,7 +7,11 @@ import {
   validateVisitForm,
   type ValidationIssue,
 } from '@shared/purchase_validation'
-import { visitBatchFields } from '@shared/purchase_batch_selection'
+import {
+  batchDisplayDetails,
+  switchBatchMode,
+  visitBatchFields,
+} from '@shared/purchase_batch_selection'
 import { pickDefaultDivision, pickDefaultWarehouse } from '@shared/purchase_destination'
 import {
   currentActor,
@@ -280,14 +284,12 @@ export default function VisitForm({
   const batchOptions = useMemo(
     () =>
       options.batch.map((row) => {
-        const purchaseType = text(row.data.purchaseType) === 'import' ? 'Impor' : 'Lokal'
+        const details = batchDisplayDetails(row.data)
         return {
           value: row.refId,
-          label: `${row.name} · ${purchaseType}`,
-          description: row.data.departureDate
-            ? `Keberangkatan ${String(row.data.departureDate).slice(0, 10)}`
-            : undefined,
-          keywords: `${row.name} ${row.code ?? ''} ${purchaseType}`,
+          label: `${row.name} · ${details.purchaseType}`,
+          description: details.departureDate ? `Keberangkatan ${details.departureDate}` : undefined,
+          keywords: `${row.name} ${row.code ?? ''} ${details.purchaseType}`,
         }
       }),
     [options.batch]
@@ -295,6 +297,10 @@ export default function VisitForm({
   const selectedBatch = useMemo(
     () => options.batch.find((row) => row.refId === form.batchId),
     [options.batch, form.batchId]
+  )
+  const selectedBatchDetails = useMemo(
+    () => (selectedBatch ? batchDisplayDetails(selectedBatch.data) : null),
+    [selectedBatch]
   )
   const duplicateNewBatch = useMemo(() => {
     const number = form.batchNumber.trim().toLocaleLowerCase('id')
@@ -491,21 +497,29 @@ export default function VisitForm({
       delete next.batchNumber
       return next
     })
-    setForm((current) => ({
-      ...current,
-      batchMode: mode,
-      batchId: '',
-      batchNumber: mode === 'new' ? current.batchNumber : '',
-    }))
+    setForm((current) => {
+      const nextSelection = switchBatchMode(
+        {
+          mode: current.batchMode,
+          batchId: current.batchId,
+          batchNumber: current.batchNumber,
+        },
+        mode
+      )
+      return {
+        ...current,
+        batchMode: nextSelection.mode,
+        batchId: nextSelection.batchId,
+        batchNumber: nextSelection.batchNumber,
+      }
+    })
   }
 
   function chooseBatch(batchId: string) {
     const batch = options.batch.find((row) => row.refId === batchId)
     if (!batch) return
-    const purchaseType = text(batch.data.purchaseType) === 'import' ? 'import' : 'local'
-    const countries = Array.isArray(batch.data.countries)
-      ? batch.data.countries.map(String).join(', ')
-      : text(batch.data.country)
+    const details = batchDisplayDetails(batch.data)
+    const purchaseType = details.purchaseType === 'Impor' ? 'import' : 'local'
     const exchangeRate =
       typeof batch.data.exchangeRate === 'number' && Number.isFinite(batch.data.exchangeRate)
         ? String(batch.data.exchangeRate)
@@ -525,9 +539,9 @@ export default function VisitForm({
       ...current,
       batchMode: 'existing',
       batchId,
-      batchNumber: '',
       purchaseType,
-      countries: purchaseType === 'import' ? countries : '',
+      countries: purchaseType === 'import' ? details.countries : '',
+      departureDate: details.departureDate || current.departureDate,
       currency: purchaseType === 'local' ? 'IDR' : current.currency,
       exchangeRate: purchaseType === 'local' ? '1' : exchangeRate || current.exchangeRate,
     }))
@@ -969,7 +983,18 @@ export default function VisitForm({
         )}
         {form.batchMode === 'existing' && selectedBatch && (
           <InlineNotice tone="info">
-            Pembelian akan memakai batch <strong>{selectedBatch.name}</strong> yang sudah ada.
+            <div>
+              Pembelian akan memakai batch <strong>{selectedBatch.name}</strong> yang sudah ada.
+            </div>
+            <div>
+              Tipe: {selectedBatchDetails?.purchaseType ?? '-'}
+              {selectedBatchDetails?.countries
+                ? ` · Negara: ${selectedBatchDetails.countries}`
+                : ''}
+              {selectedBatchDetails?.departureDate
+                ? ` · Keberangkatan: ${selectedBatchDetails.departureDate}`
+                : ''}
+            </div>
           </InlineNotice>
         )}
       </Section>

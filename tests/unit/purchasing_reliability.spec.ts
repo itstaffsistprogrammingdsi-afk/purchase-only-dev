@@ -1,5 +1,9 @@
 import { test } from '@japa/runner'
-import { visitBatchFields } from '../../shared/purchase_batch_selection.js'
+import {
+  batchDisplayDetails,
+  switchBatchMode,
+  visitBatchFields,
+} from '../../shared/purchase_batch_selection.js'
 import {
   firstValidationMessage,
   parseCountryCodes,
@@ -123,6 +127,37 @@ test.group('Purchase validation', () => {
       purchaseBatchId: null,
       batchNumber: 'B-NEW',
     })
+  })
+
+  test('preserves a new batch number while switching batch modes', ({ assert }) => {
+    const existing = switchBatchMode({ mode: 'new', batchId: '', batchNumber: 'B-NEW' }, 'existing')
+    assert.deepEqual(existing, { mode: 'existing', batchId: '', batchNumber: 'B-NEW' })
+
+    assert.deepEqual(switchBatchMode(existing, 'new'), {
+      mode: 'new',
+      batchId: '',
+      batchNumber: 'B-NEW',
+    })
+    assert.deepEqual(switchBatchMode(existing, 'none'), {
+      mode: 'none',
+      batchId: '',
+      batchNumber: '',
+    })
+  })
+
+  test('normalizes batch metadata for the form summary and header', ({ assert }) => {
+    assert.deepEqual(
+      batchDisplayDetails({
+        purchaseType: 'import',
+        countries: ['CHN', 'VNM'],
+        departureDate: '2026-12-18T00:00:00.000Z',
+      }),
+      {
+        purchaseType: 'Impor',
+        countries: 'CHN, VNM',
+        departureDate: '2026-12-18',
+      }
+    )
   })
 
   test('reports specific fields for missing and invalid visit values', ({ assert }) => {
