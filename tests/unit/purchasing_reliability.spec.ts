@@ -84,6 +84,28 @@ test.group('Purchase validation', () => {
     assert.deepEqual(validateVisitForm(baseVisit, baseVisitOptions), [])
   })
 
+  test('supports no batch, existing batch, and new batch modes', ({ assert }) => {
+    assert.deepEqual(
+      validateVisitForm(
+        { ...baseVisit, batchMode: 'none', batchId: '', batchNumber: '' },
+        baseVisitOptions
+      ),
+      []
+    )
+
+    const missingExistingBatch = validateVisitForm(
+      { ...baseVisit, batchMode: 'existing', batchId: '', batchNumber: '' },
+      baseVisitOptions
+    )
+    assert.deepEqual(missingExistingBatch, [{ field: 'batchId', message: 'Pilih batch.' }])
+
+    const missingNewBatch = validateVisitForm(
+      { ...baseVisit, batchMode: 'new', batchId: '', batchNumber: '' },
+      baseVisitOptions
+    )
+    assert.deepEqual(missingNewBatch, [{ field: 'batchNumber', message: 'Isi nomor batch baru.' }])
+  })
+
   test('reports specific fields for missing and invalid visit values', ({ assert }) => {
     const issues = validateVisitForm(
       {

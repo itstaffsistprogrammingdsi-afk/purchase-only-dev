@@ -58,6 +58,7 @@ test.group('Field capture finalization', (group) => {
       await db.from('purchasing_capture_visits').whereIn('id', visitIds).delete()
     }
     if (purchaseIds.length > 0) {
+      await db.from('purchases').whereIn('id', purchaseIds).delete()
       await db.from('purchase_details').whereIn('supplier_purchase_id', purchaseIds).delete()
       await db.from('supplier_purchase_items').whereIn('supplier_purchase_id', purchaseIds).delete()
       await db.from('supplier_purchases').whereIn('id', purchaseIds).delete()
@@ -163,6 +164,152 @@ test.group('Field capture finalization', (group) => {
 
     const captureItem = await db.from('purchasing_capture_items').where('id', itemId).firstOrFail()
     assert.equal(captureItem.purchase_detail_id, details[0].id)
+  })
+
+  test('finalizes a capture against an existing batch', async ({ client, assert }) => {
+    const batchNumber = `EXISTING-FINAL-${suffix}`
+    const createdBatch = await client
+      .post('/api/purchase-batches')
+      .loginAs(procurement)
+      .withCsrfToken()
+      .json({
+        batchNumber,
+        purchaseType: 'local',
+      })
+    createdBatch.assertStatus(201)
+    const batch = createdBatch.body()
+    batchIds.push(batch.id)
+
+    const existingBatchVisitId = crypto.randomUUID()
+    visitIds.push(existingBatchVisitId)
+    const visit = await client
+      .put(`/api/purchasing/capture/visits/${existingBatchVisitId}`)
+      .loginAs(procurement)
+      .withCsrfToken()
+      .json({
+        name: `Existing Batch Test ${suffix}`,
+        purchaseBatchId: batch.id,
+        purchaseType: 'local',
+        countries: [],
+        supplierName: `Toko Existing ${suffix}`,
+        supplierInvoiceNumber: `INV-EXISTING-${suffix}`,
+        currency: 'IDR',
+        exchangeRate: 1,
+        warehouseId,
+        divisionId,
+        version: 1,
+      })
+    visit.assertStatus(200)
+
+    const itemId = crypto.randomUUID()
+    const item = await client
+      .put(`/api/purchasing/capture/items/${itemId}`)
+      .loginAs(procurement)
+      .withCsrfToken()
+      .json({
+        visitId: existingBatchVisitId,
+        productId,
+        name: 'Item existing batch',
+        qty: 1,
+        pricePerUnit: 2000,
+        targetWarehouseId: warehouseId,
+        targetDivisionId: divisionId,
+        diameterMm: 12,
+        version: 1,
+      })
+    item.assertStatus(200)
+
+    const submitted = await client
+      .post(`/api/purchasing/capture/visits/${existingBatchVisitId}/submit`)
+      .loginAs(procurement)
+      .withCsrfToken()
+      .json({
+        clientMutationId: crypto.randomUUID(),
+        fieldFinalizedAt: '2026-12-14T10:00:00+07:00',
+        version: 1,
+      })
+
+    submitted.assertStatus(200)
+    assert.equal(submitted.body().status, 'finalized')
+    assert.equal(submitted.body().purchaseBatchId, batch.id)
+
+    const supplierPurchaseId = submitted.body().supplierPurchaseId
+    const supplierId = submitted.body().supplierId
+    purchaseIds.push(supplierPurchaseId)
+    supplierIds.push(supplierId)
+    const supplierPurchase = await db
+      .from('supplier_purchases')
+      .where('id', supplierPurchaseId)
+      .firstOrFail()
+    assert.equal(supplierPurchase.purchase_batch_id, batch.id)
+  })
+
+  test('finalizes a capture without a batch as a direct purchase', async ({ client, assert }) => {
+    const directVisitId = crypto.randomUUID()
+    visitIds.push(directVisitId)
+    const visit = await client
+      .put(`/api/purchasing/capture/visits/${directVisitId}`)
+      .loginAs(procurement)
+      .withCsrfToken()
+      .json({
+        name: `Direct Purchase Test ${suffix}`,
+        purchaseType: 'local',
+        countries: [],
+        supplierName: `Toko Direct ${suffix}`,
+        supplierInvoiceNumber: `INV-DIRECT-${suffix}`,
+        currency: 'IDR',
+        exchangeRate: 1,
+        warehouseId,
+        divisionId,
+        version: 1,
+      })
+    visit.assertStatus(200)
+
+    const itemId = crypto.randomUUID()
+    const item = await client
+      .put(`/api/purchasing/capture/items/${itemId}`)
+      .loginAs(procurement)
+      .withCsrfToken()
+      .json({
+        visitId: directVisitId,
+        productId,
+        name: 'Item direct purchase',
+        qty: 1,
+        pricePerUnit: 3000,
+        targetWarehouseId: warehouseId,
+        targetDivisionId: divisionId,
+        diameterMm: 14,
+        version: 1,
+      })
+    item.assertStatus(200)
+
+    const submitted = await client
+      .post(`/api/purchasing/capture/visits/${directVisitId}/submit`)
+      .loginAs(procurement)
+      .withCsrfToken()
+      .json({
+        clientMutationId: crypto.randomUUID(),
+        fieldFinalizedAt: '2026-12-14T10:00:00+07:00',
+        version: 1,
+      })
+
+    submitted.assertStatus(200)
+    assert.equal(submitted.body().status, 'finalized')
+    assert.isNull(submitted.body().purchaseBatchId)
+
+    const supplierPurchaseId = submitted.body().supplierPurchaseId
+    const supplierId = submitted.body().supplierId
+    purchaseIds.push(supplierPurchaseId)
+    supplierIds.push(supplierId)
+    const supplierPurchase = await db
+      .from('supplier_purchases')
+      .where('id', supplierPurchaseId)
+      .firstOrFail()
+    assert.isNull(supplierPurchase.purchase_batch_id)
+
+    const compatibility = await db.from('purchases').where('id', supplierPurchaseId).firstOrFail()
+    assert.isNull(compatibility.batch_number)
+    assert.isTrue(String(compatibility.purchase_number).startsWith('DIRECT/'))
   })
 
   test('holds a new product for review and finalizes after the product is created', async ({
