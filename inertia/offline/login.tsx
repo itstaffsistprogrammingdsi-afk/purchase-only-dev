@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { KeyRound, LogIn, Moon, Sun } from 'lucide-react'
 import logoMark from '~/assets/brand/logo-mark.png?inline'
 import { BootstrapError, mobileLogin } from './api'
@@ -35,21 +35,21 @@ export default function LoginScreen({
   const [authConfig, setAuthConfig] = useState<MobileAuthConfig | null>(null)
   const [configError, setConfigError] = useState<string | null>(null)
   const [configAttempt, setConfigAttempt] = useState(0)
+  const callbackHandledRef = useRef(false)
   const online = navigator.onLine
 
   useEffect(() => {
-    if (!NATIVE_APP) return
+    if (!NATIVE_APP || callbackHandledRef.current) return
     const url = new URL(window.location.href)
     const authCode = url.searchParams.get('auth_code')
     const authError = url.searchParams.get('auth_error')
     const authState = url.searchParams.get('auth_state')
     if (!authCode && !authError && !authState) return
 
+    callbackHandledRef.current = true
     const clean = `${url.pathname}${url.hash}`
     window.history.replaceState({}, document.title, clean)
-    let active = true
     void Promise.resolve().then(async () => {
-      if (!active) return
       if (authError) {
         setError(authError)
         return
@@ -66,28 +66,21 @@ export default function LoginScreen({
       setStatus('Menyelesaikan login Satu DSI…')
       try {
         const payload = await exchangeSatuDsiCode(authCode, pending.verifier, deviceName)
-        if (!active) return
         writeToken(payload.token)
         writeDeviceName(deviceName)
         setPassword('')
         onLoggedIn(payload.user)
       } catch (caught) {
-        if (!active) return
         setError(
           caught instanceof BootstrapError
             ? caught.message
             : 'Login Satu DSI gagal. Silakan coba lagi.'
         )
       } finally {
-        if (active) {
-          setBusy(false)
-          setStatus(null)
-        }
+        setBusy(false)
+        setStatus(null)
       }
     })
-    return () => {
-      active = false
-    }
   }, [onLoggedIn])
 
   useEffect(() => {
