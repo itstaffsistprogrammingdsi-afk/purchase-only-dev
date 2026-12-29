@@ -178,6 +178,15 @@ export default function LoginScreen({
                   : 'Pembelian tersimpan aman di perangkat ini dan dikirim otomatis ke server saat online. Login pertama membutuhkan internet.'}
           </p>
 
+          {error && (
+            <AlertModal
+              title="Gagal masuk"
+              tone="error"
+              message={error}
+              onClose={() => setError(null)}
+            />
+          )}
+
           {checkingConfig ? (
             <p className="field-note">Memeriksa metode masuk…</p>
           ) : configError ? (
@@ -235,15 +244,6 @@ export default function LoginScreen({
                   autoComplete="current-password"
                 />
               </Field>
-
-              {error && (
-                <AlertModal
-                  title="Gagal masuk"
-                  tone="error"
-                  message={error}
-                  onClose={() => setError(null)}
-                />
-              )}
 
               <button
                 type="submit"
