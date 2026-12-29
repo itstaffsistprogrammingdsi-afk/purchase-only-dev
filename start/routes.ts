@@ -40,6 +40,7 @@ router.get('/api/exchange-rate', [ExchangeRates, 'show']).as('exchangeRate')
 router.on('/').redirectToPath('/login')
 
 router.get('/auth/keycloak/logout', [KeycloakAuth, 'logout']).as('keycloak.logout')
+router.get('/auth/mobile/keycloak', [KeycloakAuth, 'mobileStart']).as('keycloak.mobileStart')
 
 router
   .group(() => {
@@ -268,7 +269,11 @@ router
 | origin and have no session cookie.
 */
 
+router.get('/api/mobile/auth-config', [MobileAuth, 'authConfig']).as('mobile.authConfig')
 router.post('/api/mobile/login', [MobileAuth, 'login']).as('mobile.login')
+router
+  .post('/api/mobile/keycloak/exchange', [MobileAuth, 'keycloakExchange'])
+  .as('mobile.keycloakExchange')
 
 router
   .group(() => {

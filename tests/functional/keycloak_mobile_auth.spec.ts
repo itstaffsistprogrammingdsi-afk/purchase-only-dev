@@ -1,8 +1,9 @@
 import { test } from '@japa/runner'
-import { generateKeyPairSync, sign } from 'node:crypto'
+import { createHash, generateKeyPairSync, randomBytes, sign } from 'node:crypto'
 import db from '@adonisjs/lucid/services/db'
 import User from '#models/user'
 import { resetKeycloakCache } from '#services/keycloak_service'
+import { createMobileHandoff, resetMobileHandoffs } from '#services/mobile_sso_service'
 import { UserRole } from '#types/enums'
 
 const ISSUER = 'https://keycloak-mobile.example.test/realms/purchase'
@@ -48,6 +49,8 @@ test.group('Keycloak mobile authentication', (group) => {
   }
 
   let claimUsername = ''
+  let claimNonce: string | undefined
+  let claimAudience = 'purchase-mobile'
   let invalidCredentials = false
   let failFetch = false
   let lastTokenParams: URLSearchParams | null = null
@@ -63,9 +66,10 @@ test.group('Keycloak mobile authentication', (group) => {
     const now = Math.floor(Date.now() / 1000)
     return {
       iss: ISSUER,
-      aud: 'purchase-mobile',
+      aud: claimAudience,
       sub: `sub-${username}`,
       preferred_username: username,
+      ...(claimNonce ? { nonce: claimNonce } : {}),
       exp: now + 300,
       iat: now,
     }
@@ -145,9 +149,13 @@ test.group('Keycloak mobile authentication', (group) => {
   })
 
   group.each.teardown(() => {
+    claimUsername = ''
+    claimNonce = undefined
+    claimAudience = 'purchase-mobile'
     invalidCredentials = false
     failFetch = false
     lastTokenParams = null
+    resetMobileHandoffs()
   })
 
   test('valid Keycloak credentials issue a pot_ token and preserve local role', async ({
@@ -243,5 +251,91 @@ test.group('Keycloak mobile authentication', (group) => {
     response.assertStatus(503)
     failFetch = false
     resetKeycloakCache()
+  })
+
+  test('exposes mobile auth config when Satu DSI is enabled', async ({ client, assert }) => {
+    const response = await client.get('/api/mobile/auth-config')
+    response.assertStatus(200)
+    assert.deepEqual(response.body(), { keycloakEnabled: true })
+  })
+
+  test('exchanges a one-time PKCE handoff for a pot_ mobile token', async ({ client, assert }) => {
+    const verifier = randomBytes(48).toString('base64url')
+    const challenge = createHash('sha256').update(verifier).digest('base64url')
+    const code = createMobileHandoff(procurementUser.id, challenge)
+
+    const response = await client.post('/api/mobile/keycloak/exchange').json({
+      code,
+      codeVerifier: verifier,
+      deviceName: 'Satu DSI SSO device',
+    })
+    response.assertStatus(200)
+    assert.match(response.body().token, /^pot_/)
+    assert.equal(response.body().user.username, procurementUser.username)
+
+    const replay = await client.post('/api/mobile/keycloak/exchange').json({
+      code,
+      codeVerifier: verifier,
+    })
+    replay.assertStatus(401)
+  })
+
+  test('rejects a PKCE handoff with the wrong verifier', async ({ client }) => {
+    const verifier = randomBytes(48).toString('base64url')
+    const challenge = createHash('sha256').update(verifier).digest('base64url')
+    const code = createMobileHandoff(procurementUser.id, challenge)
+
+    const response = await client.post('/api/mobile/keycloak/exchange').json({
+      code,
+      codeVerifier: randomBytes(48).toString('base64url'),
+    })
+    response.assertStatus(401)
+  })
+
+  test('completes mobile Satu DSI authorization code flow through localhost return', async ({
+    client,
+    assert,
+  }) => {
+    const appState = randomBytes(24).toString('base64url')
+    const verifier = randomBytes(48).toString('base64url')
+    const challenge = createHash('sha256').update(verifier).digest('base64url')
+
+    const start = await client
+      .get(
+        `/auth/mobile/keycloak?state=${encodeURIComponent(appState)}&code_challenge=${encodeURIComponent(challenge)}`
+      )
+      .redirects(0)
+    start.assertStatus(302)
+    const authUrl = new URL(start.header('location') ?? '')
+    assert.equal(authUrl.origin + authUrl.pathname, `${ISSUER}/protocol/openid-connect/auth`)
+    const oidcState = authUrl.searchParams.get('state') ?? ''
+    const nonce = authUrl.searchParams.get('nonce') ?? ''
+    assert.notEqual(oidcState, appState)
+    assert.equal(authUrl.searchParams.get('code_challenge_method'), 'S256')
+    assert.equal(authUrl.searchParams.get('client_id'), 'purchase-web')
+
+    claimAudience = 'purchase-web'
+    claimUsername = procurementUser.username
+    claimNonce = nonce
+    const callback = await client
+      .get(`/auth/keycloak/callback?code=good-code&state=${encodeURIComponent(oidcState)}`)
+      .withSession({ keycloak_oauth: start.session('keycloak_oauth') })
+      .redirects(0)
+    callback.assertStatus(302)
+    const back = new URL(callback.header('location') ?? '')
+    assert.equal(`${back.origin}${back.pathname}`, 'https://localhost/')
+    assert.equal(back.searchParams.get('auth_state'), appState)
+    assert.isNull(back.searchParams.get('auth_error'))
+    const handoffCode = back.searchParams.get('auth_code') ?? ''
+    assert.isAbove(handoffCode.length, 20)
+
+    const exchange = await client.post('/api/mobile/keycloak/exchange').json({
+      code: handoffCode,
+      codeVerifier: verifier,
+      deviceName: 'Satu DSI WebView',
+    })
+    exchange.assertStatus(200)
+    assert.match(exchange.body().token, /^pot_/)
+    assert.equal(exchange.body().user.username, procurementUser.username)
   })
 })

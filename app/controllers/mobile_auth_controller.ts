@@ -3,6 +3,7 @@ import User from '#models/user'
 import { loginValidator } from '#validators/user'
 import { UserRole } from '#types/enums'
 import KeycloakService, { KeycloakError } from '#services/keycloak_service'
+import { consumeMobileHandoff } from '#services/mobile_sso_service'
 
 /**
  * Login untuk aplikasi lapangan (APK). Web tetap memakai sesi cookie lewat
@@ -120,6 +121,42 @@ export default class MobileAuthController {
       recordFailure(key)
       return response.unauthorized({ error: 'Username atau password salah.' })
     }
+  }
+
+  async authConfig({ response }: HttpContext) {
+    return response.ok({ keycloakEnabled: KeycloakService.isEnabled() })
+  }
+
+  async keycloakExchange({ request, response }: HttpContext) {
+    const code = String(request.input('code') ?? '').trim()
+    const codeVerifier = String(request.input('codeVerifier') ?? '').trim()
+    const deviceName = String(request.input('deviceName') ?? '')
+      .trim()
+      .slice(0, 100)
+    if (!code || !codeVerifier) {
+      return response.badRequest({ error: 'Permintaan login Satu DSI tidak lengkap.' })
+    }
+    const userId = consumeMobileHandoff(code, codeVerifier)
+    if (!userId) {
+      return response.unauthorized({
+        error: 'Sesi login Satu DSI tidak valid atau sudah kedaluwarsa. Silakan coba lagi.',
+      })
+    }
+    const user = await User.find(userId)
+    if (!user || !allowedRoles.includes(user.role)) {
+      return response.forbidden({
+        error: 'Akun ini tidak punya akses ke aplikasi pembelian lapangan.',
+      })
+    }
+    const token = await User.accessTokens.create(user, ['*'], {
+      name: deviceName || 'android',
+      expiresIn: '90 days',
+    })
+    return response.ok({
+      token: token.value!.release(),
+      expiresAt: token.expiresAt?.toISOString() ?? null,
+      user: serializeUser(user),
+    })
   }
 
   async me({ auth, response }: HttpContext) {
