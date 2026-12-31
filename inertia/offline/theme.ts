@@ -29,7 +29,7 @@ export function applyTheme(theme: AppTheme) {
   document.documentElement.dataset.theme = theme
   document.documentElement.style.colorScheme = theme
   const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
-  if (meta) meta.content = theme === 'dark' ? '#14110f' : '#141c27'
+  if (meta) meta.content = theme === 'dark' ? '#0B1513' : '#E7ECE9'
 }
 
 export function storeTheme(theme: AppTheme) {

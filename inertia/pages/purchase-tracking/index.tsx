@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Button, Input, Select, Space, Steps, Tag } from 'antd'
+import { Button, Input, Select, Space, Steps } from 'antd'
 import type { ColumnsType } from 'antd/es/table'
 import { Boxes, MapPin, MapPinPlus, Package, Wallet } from 'lucide-react'
 import Page from '~/components/page'
@@ -103,7 +103,7 @@ export default function PurchaseTrackingPage() {
         ),
       },
       {
-        title: 'Qty',
+        title: 'Jumlah',
         dataIndex: 'qty',
         align: 'right',
         width: 60,
@@ -113,14 +113,16 @@ export default function PurchaseTrackingPage() {
         title: 'Lokasi Terakhir',
         width: 160,
         render: (_, row) => {
-          if (!row.latestLocation) return <Tag>Belum ada lokasi</Tag>
+          if (!row.latestLocation)
+            return <span className="status-tag status-tag--neutral">Belum ada lokasi</span>
           const latest = row.movements[row.movements.length - 1]
           return (
             <Space orientation="vertical" size={2}>
-              <Tag color="blue" icon={<MapPin size={13} />}>
+              <span className="status-tag status-tag--neutral">
+                <MapPin size={13} aria-hidden="true" />
                 {row.latestLocation.name}
-              </Tag>
-              <span className="muted tabular" style={{ fontSize: 12 }}>
+              </span>
+              <span className="meta-text tabular">
                 {latest?.date ? formatDate(latest.date) : '-'}
               </span>
             </Space>
@@ -179,10 +181,7 @@ export default function PurchaseTrackingPage() {
   )
 
   return (
-    <Page
-      title="Pelacakan Barang"
-      description="Lihat lokasi terakhir dan riwayat perpindahan barang dari setiap pembelian."
-    >
+    <Page title="Pelacakan Barang">
       <div className="stats-grid" aria-busy={tracking.isLoading}>
         <StatCard
           label="Lokasi Terisi"
@@ -203,11 +202,10 @@ export default function PurchaseTrackingPage() {
           icon={<Package size={18} />}
         />
         <StatCard
-          label="Total Nominal"
+          label="Total Nilai"
           value={formatCurrency(summary.totalNominal)}
           hint="Estimasi nilai dalam IDR"
           icon={<Wallet size={18} />}
-          tone="accent"
         />
       </div>
 
@@ -228,7 +226,7 @@ export default function PurchaseTrackingPage() {
               onChange={(event) => setBatch(event.target.value)}
               placeholder="Filter batch"
               aria-label="Filter batch"
-              style={{ width: 160 }}
+              className="filter-field filter-field--sm"
             />
             <Select
               allowClear
@@ -242,15 +240,11 @@ export default function PurchaseTrackingPage() {
                 value: location.id,
                 label: location.name,
               }))}
-              style={{ width: 220 }}
+              className="filter-field filter-field--md"
             />
           </Space>
         }
-        actions={
-          <span className="muted" style={{ fontSize: 13 }}>
-            {rows.length} barang
-          </span>
-        }
+        actions={<span className="meta-text">{rows.length} barang</span>}
       />
 
       <DataTable

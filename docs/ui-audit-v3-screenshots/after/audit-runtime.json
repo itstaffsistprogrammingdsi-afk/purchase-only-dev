@@ -1,0 +1,784 @@
+{
+  "generatedAt": "2026-12-31T00:45:52.235Z",
+  "base": "http://127.0.0.1:3335",
+  "pages": [
+    {
+      "page": "/dashboard",
+      "viewport": "360",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/purchase-requests",
+      "viewport": "360",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": [
+        "Warning: Instance created by `useForm` is not connected to any Form element. Forget to pass `form` prop?"
+      ]
+    },
+    {
+      "page": "/purchase-batches",
+      "viewport": "360",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/supplier-purchases",
+      "viewport": "360",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/purchase-tracking",
+      "viewport": "360",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/marking-codes",
+      "viewport": "360",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/master-data",
+      "viewport": "360",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/reconciliation",
+      "viewport": "360",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/audit-events",
+      "viewport": "360",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/dashboard",
+      "viewport": "390",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/purchase-requests",
+      "viewport": "390",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": [
+        "Warning: Instance created by `useForm` is not connected to any Form element. Forget to pass `form` prop?"
+      ]
+    },
+    {
+      "page": "/purchase-batches",
+      "viewport": "390",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/supplier-purchases",
+      "viewport": "390",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/purchase-tracking",
+      "viewport": "390",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/marking-codes",
+      "viewport": "390",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/master-data",
+      "viewport": "390",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/reconciliation",
+      "viewport": "390",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/audit-events",
+      "viewport": "390",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/dashboard",
+      "viewport": "768",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/purchase-requests",
+      "viewport": "768",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": [
+        "Warning: Instance created by `useForm` is not connected to any Form element. Forget to pass `form` prop?"
+      ]
+    },
+    {
+      "page": "/purchase-batches",
+      "viewport": "768",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/supplier-purchases",
+      "viewport": "768",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/purchase-tracking",
+      "viewport": "768",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/marking-codes",
+      "viewport": "768",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/master-data",
+      "viewport": "768",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/reconciliation",
+      "viewport": "768",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/audit-events",
+      "viewport": "768",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/dashboard",
+      "viewport": "1440",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/purchase-requests",
+      "viewport": "1440",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": [
+        "Warning: Instance created by `useForm` is not connected to any Form element. Forget to pass `form` prop?"
+      ]
+    },
+    {
+      "page": "/purchase-batches",
+      "viewport": "1440",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/supplier-purchases",
+      "viewport": "1440",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/purchase-tracking",
+      "viewport": "1440",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/marking-codes",
+      "viewport": "1440",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/master-data",
+      "viewport": "1440",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/reconciliation",
+      "viewport": "1440",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/audit-events",
+      "viewport": "1440",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/purchasing/offline",
+      "viewport": "390",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/purchasing/offline",
+      "viewport": "1440",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/dashboard",
+      "viewport": "360",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/purchase-requests",
+      "viewport": "360",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": [
+        "Warning: Instance created by `useForm` is not connected to any Form element. Forget to pass `form` prop?"
+      ]
+    },
+    {
+      "page": "/purchase-batches",
+      "viewport": "360",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/supplier-purchases",
+      "viewport": "360",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/purchase-tracking",
+      "viewport": "360",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/marking-codes",
+      "viewport": "360",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/master-data",
+      "viewport": "360",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/reconciliation",
+      "viewport": "360",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/audit-events",
+      "viewport": "360",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/dashboard",
+      "viewport": "390",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/purchase-requests",
+      "viewport": "390",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": [
+        "Warning: Instance created by `useForm` is not connected to any Form element. Forget to pass `form` prop?"
+      ]
+    },
+    {
+      "page": "/purchase-batches",
+      "viewport": "390",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/supplier-purchases",
+      "viewport": "390",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/purchase-tracking",
+      "viewport": "390",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/marking-codes",
+      "viewport": "390",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/master-data",
+      "viewport": "390",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/reconciliation",
+      "viewport": "390",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/audit-events",
+      "viewport": "390",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/dashboard",
+      "viewport": "768",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/purchase-requests",
+      "viewport": "768",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": [
+        "Warning: Instance created by `useForm` is not connected to any Form element. Forget to pass `form` prop?"
+      ]
+    },
+    {
+      "page": "/purchase-batches",
+      "viewport": "768",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/supplier-purchases",
+      "viewport": "768",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/purchase-tracking",
+      "viewport": "768",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/marking-codes",
+      "viewport": "768",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/master-data",
+      "viewport": "768",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/reconciliation",
+      "viewport": "768",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/audit-events",
+      "viewport": "768",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/dashboard",
+      "viewport": "1440",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/purchase-requests",
+      "viewport": "1440",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": [
+        "Warning: Instance created by `useForm` is not connected to any Form element. Forget to pass `form` prop?"
+      ]
+    },
+    {
+      "page": "/purchase-batches",
+      "viewport": "1440",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/supplier-purchases",
+      "viewport": "1440",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/purchase-tracking",
+      "viewport": "1440",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/marking-codes",
+      "viewport": "1440",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/master-data",
+      "viewport": "1440",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/reconciliation",
+      "viewport": "1440",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/audit-events",
+      "viewport": "1440",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/purchasing/offline",
+      "viewport": "390",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/purchasing/offline",
+      "viewport": "1440",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    }
+  ],
+  "overflow": [],
+  "offenders": []
+}

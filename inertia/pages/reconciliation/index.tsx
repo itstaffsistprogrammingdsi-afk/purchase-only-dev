@@ -206,7 +206,6 @@ export default function ReconciliationPage() {
   return (
     <Page
       title="Rekonsiliasi"
-      description="Bandingkan jumlah yang dipesan, diterima, dan tersimpan. Temuan yang belum selesai akan diperiksa lagi sampai diperbaiki."
       actions={
         canRun ? (
           <ConfirmAction
@@ -268,7 +267,7 @@ export default function ReconciliationPage() {
               { value: 'running', label: 'Berjalan' },
               { value: 'failed', label: 'Gagal' },
             ]}
-            style={{ width: 170 }}
+            className="filter-field"
             aria-label="Filter status rekonsiliasi"
           />
         }

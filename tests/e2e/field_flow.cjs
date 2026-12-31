@@ -2197,7 +2197,7 @@ async function main() {
         height: Math.round(rect.height),
       },
       viewportHeight: window.innerHeight,
-      tabs: [...nav.querySelectorAll('a')].map((link) => ({
+      tabs: [...nav.querySelectorAll('.field-bottom-nav__tab')].map((link) => ({
         label: link.innerText.trim().replace(/\n+/g, ' '),
         ariaLabel: link.getAttribute('aria-label') ?? '',
         active: link.getAttribute('aria-current') === 'page',
@@ -2223,17 +2223,20 @@ async function main() {
     })
   )
   check(
-    'Bottom nav 3 tab tampil di layar utama dengan Beranda aktif',
+    'Bottom nav 4 tab tampil di layar utama dengan Beranda aktif dan Buat sebagai aksi utama',
     Boolean(
       bottomNavHome &&
       bottomNavHome.position === 'fixed' &&
-      bottomNavHome.rect.bottom === bottomNavHome.viewportHeight &&
+      bottomNavHome.viewportHeight - bottomNavHome.rect.bottom <= 24 &&
+      bottomNavHome.viewportHeight - bottomNavHome.rect.bottom >= 4 &&
       bottomNavHome.rect.height >= 56 &&
-      bottomNavHome.tabs.length === 3 &&
+      bottomNavHome.tabs.length === 4 &&
       bottomNavHome.tabs[0].label.includes('Beranda') &&
-      bottomNavHome.tabs[1].label.includes('Sinkron') &&
-      bottomNavHome.tabs[1].ariaLabel.includes('transaksi belum dikirim') &&
-      bottomNavHome.tabs[2].label.includes('Perangkat') &&
+      bottomNavHome.tabs[1].label.includes('Buat') &&
+      bottomNavHome.tabs[1].ariaLabel.includes('Buat pembelian baru') &&
+      bottomNavHome.tabs[2].label.includes('Sinkron') &&
+      bottomNavHome.tabs[2].ariaLabel.includes('transaksi belum dikirim') &&
+      bottomNavHome.tabs[3].label.includes('Perangkat') &&
       bottomNavHome.tabs.every((tab) => tab.minHeight >= 44) &&
       bottomNavHome.tabs[0].active &&
       bottomNavHome.howtoOpen === false &&

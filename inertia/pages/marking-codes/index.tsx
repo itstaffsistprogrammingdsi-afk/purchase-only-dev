@@ -115,11 +115,7 @@ export default function MarkingCodesPage() {
       dataIndex: 'code',
       key: 'code',
       width: 380,
-      render: (value: string) => (
-        <span className="mono" style={{ fontSize: 12 }}>
-          {value}
-        </span>
-      ),
+      render: (value: string) => <span className="code-text">{value}</span>,
     },
     {
       title: 'Batch pengiriman',
@@ -192,7 +188,6 @@ export default function MarkingCodesPage() {
   return (
     <Page
       title="Kode Label Karton"
-      description="Buat kode label karton dari pembelian, unduh PDF ber-QR, dan kelola riwayatnya."
       actions={
         <Button type="primary" icon={<Plus size={16} />} onClick={() => setCreateOpen(true)}>
           Buat kode label
@@ -205,11 +200,7 @@ export default function MarkingCodesPage() {
         searchPlaceholder="Cari kode, batch, atau supplier"
         activeCount={search ? 1 : 0}
         onReset={() => setSearch('')}
-        actions={
-          <span className="muted" style={{ fontSize: 13 }}>
-            {filtered.length} kode
-          </span>
-        }
+        actions={<span className="meta-text">{filtered.length} kode</span>}
       />
 
       <DataTable
@@ -232,9 +223,7 @@ export default function MarkingCodesPage() {
             <div className="data-card__head">
               <div className="data-card__identity">
                 <span className="data-card__eyebrow">Kode label karton</span>
-                <span className="data-card__title mono" style={{ fontSize: 13 }}>
-                  {row.code}
-                </span>
+                <span className="data-card__title code-text">{row.code}</span>
               </div>
             </div>
             <div className="data-card__body">

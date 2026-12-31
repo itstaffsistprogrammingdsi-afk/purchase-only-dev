@@ -419,7 +419,6 @@ export default function PurchaseRequestsPage() {
   return (
     <Page
       title="Permintaan Pembelian"
-      description="Buat, tinjau, dan setujui permintaan pembelian dari gudang cabang."
       wide
       actions={
         canManage ? (
@@ -441,9 +440,7 @@ export default function PurchaseRequestsPage() {
                   {selected ? (
                     <StatusTag status={selected.status} />
                   ) : (
-                    <span className="muted" style={{ fontSize: 12 }}>
-                      Formulir baru
-                    </span>
+                    <span className="meta-text">Formulir baru</span>
                   )}
                   <Button size="small" onClick={closeEditor}>
                     Tutup
@@ -778,9 +775,7 @@ export default function PurchaseRequestsPage() {
           <section className="panel-card">
             <div className="section-heading">
               <h2>Daftar Permintaan</h2>
-              <span className="muted" style={{ fontSize: 12 }}>
-                {filtered.length} permintaan
-              </span>
+              <span className="meta-text">{filtered.length} permintaan</span>
             </div>
 
             <Space wrap style={{ marginBottom: 12 }}>
@@ -790,7 +785,7 @@ export default function PurchaseRequestsPage() {
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder="Cari nomor atau pemohon"
                 aria-label="Cari permintaan pembelian"
-                style={{ width: 200 }}
+                className="filter-field"
               />
               <Select
                 allowClear
@@ -799,7 +794,7 @@ export default function PurchaseRequestsPage() {
                 placeholder="Semua status"
                 options={statusOptions}
                 aria-label="Filter status permintaan"
-                style={{ width: 150 }}
+                className="filter-field"
               />
             </Space>
 

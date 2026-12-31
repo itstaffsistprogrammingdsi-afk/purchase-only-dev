@@ -6,7 +6,10 @@ import { resolvePageComponent } from '@adonisjs/inertia/helpers'
 import { createInertiaApp, type ResolvedComponent } from '@inertiajs/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ThemeProvider } from './theme_provider'
-import { designTokens } from './lib/design_tokens'
+import { applyDesignTokens, designTokens } from './lib/design_tokens'
+
+const initialTheme = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'
+applyDesignTokens(initialTheme)
 
 const appName = import.meta.env.VITE_APP_NAME || 'Purchase App'
 const queryClient = new QueryClient({

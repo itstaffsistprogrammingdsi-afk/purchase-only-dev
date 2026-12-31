@@ -354,9 +354,7 @@ export default function MarkingCodeCreateDrawer({ open, onClose, onCreated }: Pr
           </div>
 
           <div className="form-span-2">
-            <span className="muted" style={{ fontSize: 12 }}>
-              Pratinjau kode
-            </span>
+            <span className="meta-text">Pratinjau kode</span>
             <Typography.Text
               copyable
               strong

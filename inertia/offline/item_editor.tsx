@@ -1159,9 +1159,7 @@ export default function ItemEditor({
         className={`field-autosave-note${autosaveState === 'saving' ? ' is-saving' : ''}`}
         role="status"
       >
-        {autosaveState === 'saving'
-          ? 'Menyimpan perubahan…'
-          : 'Tersimpan otomatis. Tekan Selesai jika sudah selesai.'}
+        {autosaveState === 'saving' ? 'Menyimpan perubahan…' : 'Tersimpan otomatis.'}
       </p>
 
       <div className="field-sticky-actions field-sticky-actions--item">

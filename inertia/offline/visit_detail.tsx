@@ -683,7 +683,7 @@ export default function VisitDetail({
             <strong>Selesaikan pembelian?</strong>
             <span>
               {ready
-                ? 'Semua data sudah lengkap. Tekan tombol untuk mengirim dan menyelesaikan pembelian.'
+                ? 'Semua data lengkap.'
                 : assessment
                   ? `Masih perlu dilengkapi: ${issueSummary(assessment.issues)}`
                   : 'Memeriksa kelengkapan…'}

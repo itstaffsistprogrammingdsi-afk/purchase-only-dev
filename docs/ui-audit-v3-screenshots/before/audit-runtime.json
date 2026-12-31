@@ -1,0 +1,4381 @@
+{
+  "generatedAt": "2026-12-30T22:30:59.146Z",
+  "base": "http://127.0.0.1:3336",
+  "pages": [
+    {
+      "page": "/dashboard",
+      "viewport": "360",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": 8,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/purchase-requests",
+      "viewport": "360",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": 1,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": [
+        "Warning: Instance created by `useForm` is not connected to any Form element. Forget to pass `form` prop?"
+      ]
+    },
+    {
+      "page": "/purchase-batches",
+      "viewport": "360",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": 2,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/supplier-purchases",
+      "viewport": "360",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/purchase-tracking",
+      "viewport": "360",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": 8,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/marking-codes",
+      "viewport": "360",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/master-data",
+      "viewport": "360",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": 2,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/reconciliation",
+      "viewport": "360",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": 8,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/audit-events",
+      "viewport": "360",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": 3,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/dashboard",
+      "viewport": "390",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": 8,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/purchase-requests",
+      "viewport": "390",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": 1,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": [
+        "Warning: Instance created by `useForm` is not connected to any Form element. Forget to pass `form` prop?"
+      ]
+    },
+    {
+      "page": "/purchase-batches",
+      "viewport": "390",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": 2,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/supplier-purchases",
+      "viewport": "390",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/purchase-tracking",
+      "viewport": "390",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": 8,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/marking-codes",
+      "viewport": "390",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/master-data",
+      "viewport": "390",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": 2,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/reconciliation",
+      "viewport": "390",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": 8,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/audit-events",
+      "viewport": "390",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": 4,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/dashboard",
+      "viewport": "768",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": 8,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/purchase-requests",
+      "viewport": "768",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": 1,
+      "smallTargets": 2,
+      "unnamedControls": 0,
+      "consoleErrors": [
+        "Warning: Instance created by `useForm` is not connected to any Form element. Forget to pass `form` prop?"
+      ]
+    },
+    {
+      "page": "/purchase-batches",
+      "viewport": "768",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": 2,
+      "smallTargets": 2,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/supplier-purchases",
+      "viewport": "768",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 2,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/purchase-tracking",
+      "viewport": "768",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": 8,
+      "smallTargets": 3,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/marking-codes",
+      "viewport": "768",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 1,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/master-data",
+      "viewport": "768",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": 2,
+      "smallTargets": 2,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/reconciliation",
+      "viewport": "768",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": 8,
+      "smallTargets": 2,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/audit-events",
+      "viewport": "768",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": 8,
+      "smallTargets": 3,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/dashboard",
+      "viewport": "1440",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": 8,
+      "smallTargets": 5,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/purchase-requests",
+      "viewport": "1440",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": 7,
+      "smallTargets": 5,
+      "unnamedControls": 0,
+      "consoleErrors": [
+        "Warning: Instance created by `useForm` is not connected to any Form element. Forget to pass `form` prop?"
+      ]
+    },
+    {
+      "page": "/purchase-batches",
+      "viewport": "1440",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": 8,
+      "smallTargets": 9,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/supplier-purchases",
+      "viewport": "1440",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": 6,
+      "smallTargets": 5,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/purchase-tracking",
+      "viewport": "1440",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": 8,
+      "smallTargets": 4,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/marking-codes",
+      "viewport": "1440",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": 6,
+      "smallTargets": 4,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/master-data",
+      "viewport": "1440",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": 8,
+      "smallTargets": 8,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/reconciliation",
+      "viewport": "1440",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": 8,
+      "smallTargets": 5,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/audit-events",
+      "viewport": "1440",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": 8,
+      "smallTargets": 12,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/purchasing/offline",
+      "viewport": "390",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": 8,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/purchasing/offline",
+      "viewport": "1440",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": 8,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/dashboard",
+      "viewport": "360",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": 8,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/purchase-requests",
+      "viewport": "360",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": 1,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": [
+        "Warning: Instance created by `useForm` is not connected to any Form element. Forget to pass `form` prop?"
+      ]
+    },
+    {
+      "page": "/purchase-batches",
+      "viewport": "360",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": 2,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/supplier-purchases",
+      "viewport": "360",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/purchase-tracking",
+      "viewport": "360",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": 8,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/marking-codes",
+      "viewport": "360",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/master-data",
+      "viewport": "360",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": 2,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/reconciliation",
+      "viewport": "360",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": 8,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/audit-events",
+      "viewport": "360",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": 3,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/dashboard",
+      "viewport": "390",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": 8,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/purchase-requests",
+      "viewport": "390",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": 1,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": [
+        "Warning: Instance created by `useForm` is not connected to any Form element. Forget to pass `form` prop?"
+      ]
+    },
+    {
+      "page": "/purchase-batches",
+      "viewport": "390",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": 2,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/supplier-purchases",
+      "viewport": "390",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/purchase-tracking",
+      "viewport": "390",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": 8,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/marking-codes",
+      "viewport": "390",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/master-data",
+      "viewport": "390",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": 2,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/reconciliation",
+      "viewport": "390",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": 8,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/audit-events",
+      "viewport": "390",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": 4,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/dashboard",
+      "viewport": "768",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": 8,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/purchase-requests",
+      "viewport": "768",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": 1,
+      "smallTargets": 2,
+      "unnamedControls": 0,
+      "consoleErrors": [
+        "Warning: Instance created by `useForm` is not connected to any Form element. Forget to pass `form` prop?"
+      ]
+    },
+    {
+      "page": "/purchase-batches",
+      "viewport": "768",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": 2,
+      "smallTargets": 2,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/supplier-purchases",
+      "viewport": "768",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 2,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/purchase-tracking",
+      "viewport": "768",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": 8,
+      "smallTargets": 3,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/marking-codes",
+      "viewport": "768",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": 0,
+      "smallTargets": 1,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/master-data",
+      "viewport": "768",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": 2,
+      "smallTargets": 2,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/reconciliation",
+      "viewport": "768",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": 8,
+      "smallTargets": 2,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/audit-events",
+      "viewport": "768",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": 8,
+      "smallTargets": 3,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/dashboard",
+      "viewport": "1440",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": 8,
+      "smallTargets": 5,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/purchase-requests",
+      "viewport": "1440",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": 7,
+      "smallTargets": 5,
+      "unnamedControls": 0,
+      "consoleErrors": [
+        "Warning: Instance created by `useForm` is not connected to any Form element. Forget to pass `form` prop?"
+      ]
+    },
+    {
+      "page": "/purchase-batches",
+      "viewport": "1440",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": 8,
+      "smallTargets": 9,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/supplier-purchases",
+      "viewport": "1440",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": 6,
+      "smallTargets": 5,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/purchase-tracking",
+      "viewport": "1440",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": 8,
+      "smallTargets": 4,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/marking-codes",
+      "viewport": "1440",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": 6,
+      "smallTargets": 4,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/master-data",
+      "viewport": "1440",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": 8,
+      "smallTargets": 8,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/reconciliation",
+      "viewport": "1440",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": 8,
+      "smallTargets": 5,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/audit-events",
+      "viewport": "1440",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": 8,
+      "smallTargets": 12,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/purchasing/offline",
+      "viewport": "390",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": 8,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    },
+    {
+      "page": "/purchasing/offline",
+      "viewport": "1440",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": 8,
+      "smallTargets": 0,
+      "unnamedControls": 0,
+      "consoleErrors": []
+    }
+  ],
+  "overflow": [],
+  "offenders": [
+    {
+      "page": "/dashboard",
+      "viewport": "360",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": [
+        {
+          "text": "Permintaan pembelian",
+          "size": 11.5,
+          "cls": "stat-card__label"
+        },
+        {
+          "text": "0 menunggu persetujuan",
+          "size": 11,
+          "cls": "stat-card__hint"
+        },
+        {
+          "text": "Buka",
+          "size": 12,
+          "cls": "stat-card__link"
+        },
+        {
+          "text": "Batch pengiriman",
+          "size": 11.5,
+          "cls": "stat-card__label"
+        },
+        {
+          "text": "0 impor · 1 lokal · opsional",
+          "size": 11,
+          "cls": "stat-card__hint"
+        },
+        {
+          "text": "Buka",
+          "size": 12,
+          "cls": "stat-card__link"
+        },
+        {
+          "text": "Pembelian",
+          "size": 11.5,
+          "cls": "stat-card__label"
+        },
+        {
+          "text": "0 belum selesai · 0 selesai · 0 langsung",
+          "size": 11,
+          "cls": "stat-card__hint"
+        }
+      ],
+      "smallTargets": [],
+      "unnamedControls": []
+    },
+    {
+      "page": "/purchase-requests",
+      "viewport": "360",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": [
+        {
+          "text": "0 permintaan",
+          "size": 12,
+          "cls": "muted"
+        }
+      ],
+      "smallTargets": [],
+      "unnamedControls": []
+    },
+    {
+      "page": "/purchase-batches",
+      "viewport": "360",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": [
+        {
+          "text": "Batch pengiriman",
+          "size": 12,
+          "cls": "data-card__eyebrow"
+        },
+        {
+          "text": "Lokal",
+          "size": 12,
+          "cls": "status-tag status-tag--accent"
+        }
+      ],
+      "smallTargets": [],
+      "unnamedControls": []
+    },
+    {
+      "page": "/purchase-tracking",
+      "viewport": "360",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": [
+        {
+          "text": "Lokasi Terisi",
+          "size": 11.5,
+          "cls": "stat-card__label"
+        },
+        {
+          "text": "Lokasi terakhir yang berbeda",
+          "size": 11,
+          "cls": "stat-card__hint"
+        },
+        {
+          "text": "Jenis Barang",
+          "size": 11.5,
+          "cls": "stat-card__label"
+        },
+        {
+          "text": "Produk pada hasil filter",
+          "size": 11,
+          "cls": "stat-card__hint"
+        },
+        {
+          "text": "Total Barang",
+          "size": 11.5,
+          "cls": "stat-card__label"
+        },
+        {
+          "text": "Jumlah qty pada hasil filter",
+          "size": 11,
+          "cls": "stat-card__hint"
+        },
+        {
+          "text": "Total Nominal",
+          "size": 11.5,
+          "cls": "stat-card__label"
+        },
+        {
+          "text": "Estimasi nilai dalam IDR",
+          "size": 11,
+          "cls": "stat-card__hint"
+        }
+      ],
+      "smallTargets": [],
+      "unnamedControls": []
+    },
+    {
+      "page": "/master-data",
+      "viewport": "360",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": [
+        {
+          "text": "Produk",
+          "size": 12,
+          "cls": "data-card__eyebrow"
+        },
+        {
+          "text": "Foto belum lengkap",
+          "size": 12,
+          "cls": "photo-status"
+        }
+      ],
+      "smallTargets": [],
+      "unnamedControls": []
+    },
+    {
+      "page": "/reconciliation",
+      "viewport": "360",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": [
+        {
+          "text": "Total pemeriksaan",
+          "size": 11.5,
+          "cls": "stat-card__label"
+        },
+        {
+          "text": "Riwayat pemeriksaan",
+          "size": 11,
+          "cls": "stat-card__hint"
+        },
+        {
+          "text": "Temuan terbuka",
+          "size": 11.5,
+          "cls": "stat-card__label"
+        },
+        {
+          "text": "Perlu ditindaklanjuti",
+          "size": 11,
+          "cls": "stat-card__hint"
+        },
+        {
+          "text": "Pemeriksaan selesai",
+          "size": 11.5,
+          "cls": "stat-card__label"
+        },
+        {
+          "text": "Berhasil dieksekusi",
+          "size": 11,
+          "cls": "stat-card__hint"
+        },
+        {
+          "text": "Terakhir",
+          "size": 11.5,
+          "cls": "stat-card__label"
+        },
+        {
+          "text": "Waktu pemeriksaan terakhir",
+          "size": 11,
+          "cls": "stat-card__hint"
+        }
+      ],
+      "smallTargets": [],
+      "unnamedControls": []
+    },
+    {
+      "page": "/audit-events",
+      "viewport": "360",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": [
+        {
+          "text": "Riwayat aktivitas",
+          "size": 12,
+          "cls": "data-card__eyebrow"
+        },
+        {
+          "text": "Riwayat aktivitas",
+          "size": 12,
+          "cls": "data-card__eyebrow"
+        },
+        {
+          "text": "Riwayat aktivitas",
+          "size": 12,
+          "cls": "data-card__eyebrow"
+        }
+      ],
+      "smallTargets": [],
+      "unnamedControls": []
+    },
+    {
+      "page": "/dashboard",
+      "viewport": "390",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": [
+        {
+          "text": "Permintaan pembelian",
+          "size": 11.5,
+          "cls": "stat-card__label"
+        },
+        {
+          "text": "0 menunggu persetujuan",
+          "size": 11,
+          "cls": "stat-card__hint"
+        },
+        {
+          "text": "Buka",
+          "size": 12,
+          "cls": "stat-card__link"
+        },
+        {
+          "text": "Batch pengiriman",
+          "size": 11.5,
+          "cls": "stat-card__label"
+        },
+        {
+          "text": "0 impor · 1 lokal · opsional",
+          "size": 11,
+          "cls": "stat-card__hint"
+        },
+        {
+          "text": "Buka",
+          "size": 12,
+          "cls": "stat-card__link"
+        },
+        {
+          "text": "Pembelian",
+          "size": 11.5,
+          "cls": "stat-card__label"
+        },
+        {
+          "text": "0 belum selesai · 0 selesai · 0 langsung",
+          "size": 11,
+          "cls": "stat-card__hint"
+        }
+      ],
+      "smallTargets": [],
+      "unnamedControls": []
+    },
+    {
+      "page": "/purchase-requests",
+      "viewport": "390",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": [
+        {
+          "text": "0 permintaan",
+          "size": 12,
+          "cls": "muted"
+        }
+      ],
+      "smallTargets": [],
+      "unnamedControls": []
+    },
+    {
+      "page": "/purchase-batches",
+      "viewport": "390",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": [
+        {
+          "text": "Batch pengiriman",
+          "size": 12,
+          "cls": "data-card__eyebrow"
+        },
+        {
+          "text": "Lokal",
+          "size": 12,
+          "cls": "status-tag status-tag--accent"
+        }
+      ],
+      "smallTargets": [],
+      "unnamedControls": []
+    },
+    {
+      "page": "/purchase-tracking",
+      "viewport": "390",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": [
+        {
+          "text": "Lokasi Terisi",
+          "size": 11.5,
+          "cls": "stat-card__label"
+        },
+        {
+          "text": "Lokasi terakhir yang berbeda",
+          "size": 11,
+          "cls": "stat-card__hint"
+        },
+        {
+          "text": "Jenis Barang",
+          "size": 11.5,
+          "cls": "stat-card__label"
+        },
+        {
+          "text": "Produk pada hasil filter",
+          "size": 11,
+          "cls": "stat-card__hint"
+        },
+        {
+          "text": "Total Barang",
+          "size": 11.5,
+          "cls": "stat-card__label"
+        },
+        {
+          "text": "Jumlah qty pada hasil filter",
+          "size": 11,
+          "cls": "stat-card__hint"
+        },
+        {
+          "text": "Total Nominal",
+          "size": 11.5,
+          "cls": "stat-card__label"
+        },
+        {
+          "text": "Estimasi nilai dalam IDR",
+          "size": 11,
+          "cls": "stat-card__hint"
+        }
+      ],
+      "smallTargets": [],
+      "unnamedControls": []
+    },
+    {
+      "page": "/master-data",
+      "viewport": "390",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": [
+        {
+          "text": "Produk",
+          "size": 12,
+          "cls": "data-card__eyebrow"
+        },
+        {
+          "text": "Foto belum lengkap",
+          "size": 12,
+          "cls": "photo-status"
+        }
+      ],
+      "smallTargets": [],
+      "unnamedControls": []
+    },
+    {
+      "page": "/reconciliation",
+      "viewport": "390",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": [
+        {
+          "text": "Total pemeriksaan",
+          "size": 11.5,
+          "cls": "stat-card__label"
+        },
+        {
+          "text": "Riwayat pemeriksaan",
+          "size": 11,
+          "cls": "stat-card__hint"
+        },
+        {
+          "text": "Temuan terbuka",
+          "size": 11.5,
+          "cls": "stat-card__label"
+        },
+        {
+          "text": "Perlu ditindaklanjuti",
+          "size": 11,
+          "cls": "stat-card__hint"
+        },
+        {
+          "text": "Pemeriksaan selesai",
+          "size": 11.5,
+          "cls": "stat-card__label"
+        },
+        {
+          "text": "Berhasil dieksekusi",
+          "size": 11,
+          "cls": "stat-card__hint"
+        },
+        {
+          "text": "Terakhir",
+          "size": 11.5,
+          "cls": "stat-card__label"
+        },
+        {
+          "text": "Waktu pemeriksaan terakhir",
+          "size": 11,
+          "cls": "stat-card__hint"
+        }
+      ],
+      "smallTargets": [],
+      "unnamedControls": []
+    },
+    {
+      "page": "/audit-events",
+      "viewport": "390",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": [
+        {
+          "text": "Riwayat aktivitas",
+          "size": 12,
+          "cls": "data-card__eyebrow"
+        },
+        {
+          "text": "Riwayat aktivitas",
+          "size": 12,
+          "cls": "data-card__eyebrow"
+        },
+        {
+          "text": "Riwayat aktivitas",
+          "size": 12,
+          "cls": "data-card__eyebrow"
+        },
+        {
+          "text": "Riwayat aktivitas",
+          "size": 12,
+          "cls": "data-card__eyebrow"
+        }
+      ],
+      "smallTargets": [],
+      "unnamedControls": []
+    },
+    {
+      "page": "/dashboard",
+      "viewport": "768",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": [
+        {
+          "text": "Permintaan pembelian",
+          "size": 12.5,
+          "cls": "stat-card__label"
+        },
+        {
+          "text": "0 menunggu persetujuan",
+          "size": 12,
+          "cls": "stat-card__hint"
+        },
+        {
+          "text": "Buka",
+          "size": 12,
+          "cls": "stat-card__link"
+        },
+        {
+          "text": "Batch pengiriman",
+          "size": 12.5,
+          "cls": "stat-card__label"
+        },
+        {
+          "text": "0 impor · 1 lokal · opsional",
+          "size": 12,
+          "cls": "stat-card__hint"
+        },
+        {
+          "text": "Buka",
+          "size": 12,
+          "cls": "stat-card__link"
+        },
+        {
+          "text": "Pembelian",
+          "size": 12.5,
+          "cls": "stat-card__label"
+        },
+        {
+          "text": "0 belum selesai · 0 selesai · 0 langsung",
+          "size": 12,
+          "cls": "stat-card__hint"
+        }
+      ],
+      "smallTargets": [],
+      "unnamedControls": []
+    },
+    {
+      "page": "/purchase-requests",
+      "viewport": "768",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": [
+        {
+          "text": "0 permintaan",
+          "size": 12,
+          "cls": "muted"
+        }
+      ],
+      "smallTargets": [
+        {
+          "tag": "input",
+          "text": "Cari permintaan pembelian",
+          "w": 200,
+          "h": 40,
+          "cls": "ant-input css-dev-only-do-not-override-1rwa7y7"
+        },
+        {
+          "tag": "input",
+          "text": "Filter status permintaan",
+          "w": 150,
+          "h": 40,
+          "cls": "ant-select-input"
+        }
+      ],
+      "unnamedControls": []
+    },
+    {
+      "page": "/purchase-batches",
+      "viewport": "768",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": [
+        {
+          "text": "Batch pengiriman",
+          "size": 11.5,
+          "cls": "data-card__eyebrow"
+        },
+        {
+          "text": "Lokal",
+          "size": 12,
+          "cls": "status-tag status-tag--accent"
+        }
+      ],
+      "smallTargets": [
+        {
+          "tag": "input",
+          "text": "Cari nomor batch atau negara",
+          "w": 340,
+          "h": 40,
+          "cls": "ant-input css-dev-only-do-not-override-1rwa7y7"
+        },
+        {
+          "tag": "input",
+          "text": "Filter tipe batch",
+          "w": 160,
+          "h": 40,
+          "cls": "ant-select-input"
+        }
+      ],
+      "unnamedControls": []
+    },
+    {
+      "page": "/supplier-purchases",
+      "viewport": "768",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": [],
+      "smallTargets": [
+        {
+          "tag": "input",
+          "text": "Cari nomor, supplier, atau invoice",
+          "w": 340,
+          "h": 40,
+          "cls": "ant-input css-dev-only-do-not-override-1rwa7y7"
+        },
+        {
+          "tag": "input",
+          "text": "Filter status pembelian",
+          "w": 170,
+          "h": 40,
+          "cls": "ant-select-input"
+        }
+      ],
+      "unnamedControls": []
+    },
+    {
+      "page": "/purchase-tracking",
+      "viewport": "768",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": [
+        {
+          "text": "Lokasi Terisi",
+          "size": 12.5,
+          "cls": "stat-card__label"
+        },
+        {
+          "text": "Lokasi terakhir yang berbeda",
+          "size": 12,
+          "cls": "stat-card__hint"
+        },
+        {
+          "text": "Jenis Barang",
+          "size": 12.5,
+          "cls": "stat-card__label"
+        },
+        {
+          "text": "Produk pada hasil filter",
+          "size": 12,
+          "cls": "stat-card__hint"
+        },
+        {
+          "text": "Total Barang",
+          "size": 12.5,
+          "cls": "stat-card__label"
+        },
+        {
+          "text": "Jumlah qty pada hasil filter",
+          "size": 12,
+          "cls": "stat-card__hint"
+        },
+        {
+          "text": "Total Nominal",
+          "size": 12.5,
+          "cls": "stat-card__label"
+        },
+        {
+          "text": "Estimasi nilai dalam IDR",
+          "size": 12,
+          "cls": "stat-card__hint"
+        }
+      ],
+      "smallTargets": [
+        {
+          "tag": "input",
+          "text": "Cari nama produk",
+          "w": 340,
+          "h": 40,
+          "cls": "ant-input css-dev-only-do-not-override-1rwa7y7"
+        },
+        {
+          "tag": "input",
+          "text": "Filter batch",
+          "w": 160,
+          "h": 40,
+          "cls": "ant-input css-dev-only-do-not-override-1rwa7y7"
+        },
+        {
+          "tag": "input",
+          "text": "Filter lokasi terakhir",
+          "w": 220,
+          "h": 40,
+          "cls": "ant-select-input"
+        }
+      ],
+      "unnamedControls": []
+    },
+    {
+      "page": "/marking-codes",
+      "viewport": "768",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": [],
+      "smallTargets": [
+        {
+          "tag": "input",
+          "text": "Cari kode, batch, atau supplier",
+          "w": 340,
+          "h": 40,
+          "cls": "ant-input css-dev-only-do-not-override-1rwa7y7"
+        }
+      ],
+      "unnamedControls": []
+    },
+    {
+      "page": "/master-data",
+      "viewport": "768",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": [
+        {
+          "text": "Produk",
+          "size": 11.5,
+          "cls": "data-card__eyebrow"
+        },
+        {
+          "text": "Foto belum lengkap",
+          "size": 12,
+          "cls": "photo-status"
+        }
+      ],
+      "smallTargets": [
+        {
+          "tag": "input",
+          "text": "Cari di tab aktif",
+          "w": 340,
+          "h": 40,
+          "cls": "ant-input css-dev-only-do-not-override-1rwa7y7"
+        },
+        {
+          "tag": "input",
+          "text": "Pilih kategori data master",
+          "w": 360,
+          "h": 40,
+          "cls": "ant-select-input"
+        }
+      ],
+      "unnamedControls": []
+    },
+    {
+      "page": "/reconciliation",
+      "viewport": "768",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": [
+        {
+          "text": "Total pemeriksaan",
+          "size": 12.5,
+          "cls": "stat-card__label"
+        },
+        {
+          "text": "Riwayat pemeriksaan",
+          "size": 12,
+          "cls": "stat-card__hint"
+        },
+        {
+          "text": "Temuan terbuka",
+          "size": 12.5,
+          "cls": "stat-card__label"
+        },
+        {
+          "text": "Perlu ditindaklanjuti",
+          "size": 12,
+          "cls": "stat-card__hint"
+        },
+        {
+          "text": "Pemeriksaan selesai",
+          "size": 12.5,
+          "cls": "stat-card__label"
+        },
+        {
+          "text": "Berhasil dieksekusi",
+          "size": 12,
+          "cls": "stat-card__hint"
+        },
+        {
+          "text": "Terakhir",
+          "size": 12.5,
+          "cls": "stat-card__label"
+        },
+        {
+          "text": "Waktu pemeriksaan terakhir",
+          "size": 12,
+          "cls": "stat-card__hint"
+        }
+      ],
+      "smallTargets": [
+        {
+          "tag": "input",
+          "text": "Cari tanggal, status, atau pelaksana",
+          "w": 340,
+          "h": 40,
+          "cls": "ant-input css-dev-only-do-not-override-1rwa7y7"
+        },
+        {
+          "tag": "input",
+          "text": "Filter status rekonsiliasi",
+          "w": 170,
+          "h": 40,
+          "cls": "ant-select-input"
+        }
+      ],
+      "unnamedControls": []
+    },
+    {
+      "page": "/audit-events",
+      "viewport": "768",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": [
+        {
+          "text": "Riwayat aktivitas",
+          "size": 11.5,
+          "cls": "data-card__eyebrow"
+        },
+        {
+          "text": "Riwayat aktivitas",
+          "size": 11.5,
+          "cls": "data-card__eyebrow"
+        },
+        {
+          "text": "Riwayat aktivitas",
+          "size": 11.5,
+          "cls": "data-card__eyebrow"
+        },
+        {
+          "text": "Riwayat aktivitas",
+          "size": 11.5,
+          "cls": "data-card__eyebrow"
+        },
+        {
+          "text": "Riwayat aktivitas",
+          "size": 11.5,
+          "cls": "data-card__eyebrow"
+        },
+        {
+          "text": "Riwayat aktivitas",
+          "size": 11.5,
+          "cls": "data-card__eyebrow"
+        },
+        {
+          "text": "Riwayat aktivitas",
+          "size": 11.5,
+          "cls": "data-card__eyebrow"
+        },
+        {
+          "text": "Riwayat aktivitas",
+          "size": 11.5,
+          "cls": "data-card__eyebrow"
+        }
+      ],
+      "smallTargets": [
+        {
+          "tag": "input",
+          "text": "Cari aktivitas, jenis data, atau pelaku",
+          "w": 340,
+          "h": 40,
+          "cls": "ant-input css-dev-only-do-not-override-1rwa7y7"
+        },
+        {
+          "tag": "input",
+          "text": "Filter aktivitas",
+          "w": 220,
+          "h": 40,
+          "cls": "ant-select-input"
+        },
+        {
+          "tag": "input",
+          "text": "Filter jenis data",
+          "w": 190,
+          "h": 40,
+          "cls": "ant-select-input"
+        }
+      ],
+      "unnamedControls": []
+    },
+    {
+      "page": "/dashboard",
+      "viewport": "1440",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": [
+        {
+          "text": "Ruang kerja pembelian",
+          "size": 12,
+          "cls": ""
+        },
+        {
+          "text": "Operasional",
+          "size": 12,
+          "cls": "ant-menu-item-group-title"
+        },
+        {
+          "text": "Data",
+          "size": 12,
+          "cls": "ant-menu-item-group-title"
+        },
+        {
+          "text": "Kontrol",
+          "size": 12,
+          "cls": "ant-menu-item-group-title"
+        },
+        {
+          "text": "CS",
+          "size": 12,
+          "cls": "ant-avatar-string"
+        },
+        {
+          "text": "Superadmin",
+          "size": 12,
+          "cls": ""
+        },
+        {
+          "text": "Permintaan pembelian",
+          "size": 12.5,
+          "cls": "stat-card__label"
+        },
+        {
+          "text": "0 menunggu persetujuan",
+          "size": 12,
+          "cls": "stat-card__hint"
+        }
+      ],
+      "smallTargets": [
+        {
+          "tag": "a",
+          "text": "Beranda",
+          "w": 57,
+          "h": 22,
+          "cls": "app-breadcrumb__home"
+        },
+        {
+          "tag": "button",
+          "text": "Pembelian",
+          "w": 122,
+          "h": 40,
+          "cls": "ant-btn css-dev-only-do-not-override-1rwa7y7 css-var-_r_0_ a"
+        },
+        {
+          "tag": "button",
+          "text": "Permintaan pembelian",
+          "w": 196,
+          "h": 40,
+          "cls": "ant-btn css-dev-only-do-not-override-1rwa7y7 css-var-_r_0_ a"
+        },
+        {
+          "tag": "button",
+          "text": "Batch pengiriman",
+          "w": 165,
+          "h": 40,
+          "cls": "ant-btn css-dev-only-do-not-override-1rwa7y7 css-var-_r_0_ a"
+        },
+        {
+          "tag": "a",
+          "text": "Lihat semua",
+          "w": 68,
+          "h": 28,
+          "cls": ""
+        }
+      ],
+      "unnamedControls": []
+    },
+    {
+      "page": "/purchase-requests",
+      "viewport": "1440",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": [
+        {
+          "text": "Ruang kerja pembelian",
+          "size": 12,
+          "cls": ""
+        },
+        {
+          "text": "Operasional",
+          "size": 12,
+          "cls": "ant-menu-item-group-title"
+        },
+        {
+          "text": "Data",
+          "size": 12,
+          "cls": "ant-menu-item-group-title"
+        },
+        {
+          "text": "Kontrol",
+          "size": 12,
+          "cls": "ant-menu-item-group-title"
+        },
+        {
+          "text": "CS",
+          "size": 12,
+          "cls": "ant-avatar-string"
+        },
+        {
+          "text": "Superadmin",
+          "size": 12,
+          "cls": ""
+        },
+        {
+          "text": "0 permintaan",
+          "size": 12,
+          "cls": "muted"
+        }
+      ],
+      "smallTargets": [
+        {
+          "tag": "a",
+          "text": "Beranda",
+          "w": 57,
+          "h": 22,
+          "cls": "app-breadcrumb__home"
+        },
+        {
+          "tag": "button",
+          "text": "Buat permintaan",
+          "w": 159,
+          "h": 40,
+          "cls": "ant-btn css-dev-only-do-not-override-1rwa7y7 css-var-_r_0_ a"
+        },
+        {
+          "tag": "input",
+          "text": "Cari permintaan pembelian",
+          "w": 200,
+          "h": 40,
+          "cls": "ant-input css-dev-only-do-not-override-1rwa7y7"
+        },
+        {
+          "tag": "input",
+          "text": "Filter status permintaan",
+          "w": 150,
+          "h": 40,
+          "cls": "ant-select-input"
+        },
+        {
+          "tag": "button",
+          "text": "Buat permintaan pertama",
+          "w": 214,
+          "h": 40,
+          "cls": "ant-btn css-dev-only-do-not-override-1rwa7y7 css-var-_r_0_ a"
+        }
+      ],
+      "unnamedControls": []
+    },
+    {
+      "page": "/purchase-batches",
+      "viewport": "1440",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": [
+        {
+          "text": "Ruang kerja pembelian",
+          "size": 12,
+          "cls": ""
+        },
+        {
+          "text": "Operasional",
+          "size": 12,
+          "cls": "ant-menu-item-group-title"
+        },
+        {
+          "text": "Data",
+          "size": 12,
+          "cls": "ant-menu-item-group-title"
+        },
+        {
+          "text": "Kontrol",
+          "size": 12,
+          "cls": "ant-menu-item-group-title"
+        },
+        {
+          "text": "CS",
+          "size": 12,
+          "cls": "ant-avatar-string"
+        },
+        {
+          "text": "Superadmin",
+          "size": 12,
+          "cls": ""
+        },
+        {
+          "text": "Batch",
+          "size": 12,
+          "cls": "ant-table-cell"
+        },
+        {
+          "text": "Tipe",
+          "size": 12,
+          "cls": "ant-table-cell"
+        }
+      ],
+      "smallTargets": [
+        {
+          "tag": "a",
+          "text": "Beranda",
+          "w": 57,
+          "h": 22,
+          "cls": "app-breadcrumb__home"
+        },
+        {
+          "tag": "button",
+          "text": "Tambah batch",
+          "w": 144,
+          "h": 40,
+          "cls": "ant-btn css-dev-only-do-not-override-1rwa7y7 css-var-_r_0_ a"
+        },
+        {
+          "tag": "input",
+          "text": "Cari nomor batch atau negara",
+          "w": 340,
+          "h": 40,
+          "cls": "ant-input css-dev-only-do-not-override-1rwa7y7"
+        },
+        {
+          "tag": "input",
+          "text": "Filter tipe batch",
+          "w": 160,
+          "h": 40,
+          "cls": "ant-select-input"
+        },
+        {
+          "tag": "button",
+          "text": "Aksi batch CI-BATCH",
+          "w": 40,
+          "h": 40,
+          "cls": "ant-btn css-dev-only-do-not-override-1rwa7y7 css-var-_r_0_ a"
+        },
+        {
+          "tag": "button",
+          "text": "Halaman Sebelumnya",
+          "w": 32,
+          "h": 32,
+          "cls": "ant-pagination-item-link"
+        },
+        {
+          "tag": "a",
+          "text": "Halaman 1",
+          "w": 30,
+          "h": 38,
+          "cls": ""
+        },
+        {
+          "tag": "button",
+          "text": "Halaman Berikutnya",
+          "w": 32,
+          "h": 32,
+          "cls": "ant-pagination-item-link"
+        },
+        {
+          "tag": "input",
+          "text": "ukuran halaman",
+          "w": 123,
+          "h": 40,
+          "cls": "ant-select-input"
+        }
+      ],
+      "unnamedControls": []
+    },
+    {
+      "page": "/supplier-purchases",
+      "viewport": "1440",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": [
+        {
+          "text": "Ruang kerja pembelian",
+          "size": 12,
+          "cls": ""
+        },
+        {
+          "text": "Operasional",
+          "size": 12,
+          "cls": "ant-menu-item-group-title"
+        },
+        {
+          "text": "Data",
+          "size": 12,
+          "cls": "ant-menu-item-group-title"
+        },
+        {
+          "text": "Kontrol",
+          "size": 12,
+          "cls": "ant-menu-item-group-title"
+        },
+        {
+          "text": "CS",
+          "size": 12,
+          "cls": "ant-avatar-string"
+        },
+        {
+          "text": "Superadmin",
+          "size": 12,
+          "cls": ""
+        }
+      ],
+      "smallTargets": [
+        {
+          "tag": "a",
+          "text": "Beranda",
+          "w": 57,
+          "h": 22,
+          "cls": "app-breadcrumb__home"
+        },
+        {
+          "tag": "button",
+          "text": "Buat pembelian",
+          "w": 153,
+          "h": 40,
+          "cls": "ant-btn css-dev-only-do-not-override-1rwa7y7 css-var-_r_0_ a"
+        },
+        {
+          "tag": "input",
+          "text": "Cari nomor, supplier, atau invoice",
+          "w": 340,
+          "h": 40,
+          "cls": "ant-input css-dev-only-do-not-override-1rwa7y7"
+        },
+        {
+          "tag": "input",
+          "text": "Filter status pembelian",
+          "w": 170,
+          "h": 40,
+          "cls": "ant-select-input"
+        },
+        {
+          "tag": "button",
+          "text": "Buat pembelian pertama",
+          "w": 209,
+          "h": 40,
+          "cls": "ant-btn css-dev-only-do-not-override-1rwa7y7 css-var-_r_0_ a"
+        }
+      ],
+      "unnamedControls": []
+    },
+    {
+      "page": "/purchase-tracking",
+      "viewport": "1440",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": [
+        {
+          "text": "Ruang kerja pembelian",
+          "size": 12,
+          "cls": ""
+        },
+        {
+          "text": "Operasional",
+          "size": 12,
+          "cls": "ant-menu-item-group-title"
+        },
+        {
+          "text": "Data",
+          "size": 12,
+          "cls": "ant-menu-item-group-title"
+        },
+        {
+          "text": "Kontrol",
+          "size": 12,
+          "cls": "ant-menu-item-group-title"
+        },
+        {
+          "text": "CS",
+          "size": 12,
+          "cls": "ant-avatar-string"
+        },
+        {
+          "text": "Superadmin",
+          "size": 12,
+          "cls": ""
+        },
+        {
+          "text": "Lokasi Terisi",
+          "size": 12.5,
+          "cls": "stat-card__label"
+        },
+        {
+          "text": "Lokasi terakhir yang berbeda",
+          "size": 12,
+          "cls": "stat-card__hint"
+        }
+      ],
+      "smallTargets": [
+        {
+          "tag": "a",
+          "text": "Beranda",
+          "w": 57,
+          "h": 22,
+          "cls": "app-breadcrumb__home"
+        },
+        {
+          "tag": "input",
+          "text": "Cari nama produk",
+          "w": 340,
+          "h": 40,
+          "cls": "ant-input css-dev-only-do-not-override-1rwa7y7"
+        },
+        {
+          "tag": "input",
+          "text": "Filter batch",
+          "w": 160,
+          "h": 40,
+          "cls": "ant-input css-dev-only-do-not-override-1rwa7y7"
+        },
+        {
+          "tag": "input",
+          "text": "Filter lokasi terakhir",
+          "w": 220,
+          "h": 40,
+          "cls": "ant-select-input"
+        }
+      ],
+      "unnamedControls": []
+    },
+    {
+      "page": "/marking-codes",
+      "viewport": "1440",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": [
+        {
+          "text": "Ruang kerja pembelian",
+          "size": 12,
+          "cls": ""
+        },
+        {
+          "text": "Operasional",
+          "size": 12,
+          "cls": "ant-menu-item-group-title"
+        },
+        {
+          "text": "Data",
+          "size": 12,
+          "cls": "ant-menu-item-group-title"
+        },
+        {
+          "text": "Kontrol",
+          "size": 12,
+          "cls": "ant-menu-item-group-title"
+        },
+        {
+          "text": "CS",
+          "size": 12,
+          "cls": "ant-avatar-string"
+        },
+        {
+          "text": "Superadmin",
+          "size": 12,
+          "cls": ""
+        }
+      ],
+      "smallTargets": [
+        {
+          "tag": "a",
+          "text": "Beranda",
+          "w": 57,
+          "h": 22,
+          "cls": "app-breadcrumb__home"
+        },
+        {
+          "tag": "button",
+          "text": "Buat kode label",
+          "w": 153,
+          "h": 40,
+          "cls": "ant-btn css-dev-only-do-not-override-1rwa7y7 css-var-_r_0_ a"
+        },
+        {
+          "tag": "input",
+          "text": "Cari kode, batch, atau supplier",
+          "w": 340,
+          "h": 40,
+          "cls": "ant-input css-dev-only-do-not-override-1rwa7y7"
+        },
+        {
+          "tag": "button",
+          "text": "Buat kode label pertama",
+          "w": 208,
+          "h": 40,
+          "cls": "ant-btn css-dev-only-do-not-override-1rwa7y7 css-var-_r_0_ a"
+        }
+      ],
+      "unnamedControls": []
+    },
+    {
+      "page": "/master-data",
+      "viewport": "1440",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": [
+        {
+          "text": "Ruang kerja pembelian",
+          "size": 12,
+          "cls": ""
+        },
+        {
+          "text": "Operasional",
+          "size": 12,
+          "cls": "ant-menu-item-group-title"
+        },
+        {
+          "text": "Data",
+          "size": 12,
+          "cls": "ant-menu-item-group-title"
+        },
+        {
+          "text": "Kontrol",
+          "size": 12,
+          "cls": "ant-menu-item-group-title"
+        },
+        {
+          "text": "CS",
+          "size": 12,
+          "cls": "ant-avatar-string"
+        },
+        {
+          "text": "Superadmin",
+          "size": 12,
+          "cls": ""
+        },
+        {
+          "text": "Produk",
+          "size": 12,
+          "cls": "ant-table-cell"
+        },
+        {
+          "text": "Kategori",
+          "size": 12,
+          "cls": "ant-table-cell"
+        }
+      ],
+      "smallTargets": [
+        {
+          "tag": "a",
+          "text": "Beranda",
+          "w": 57,
+          "h": 22,
+          "cls": "app-breadcrumb__home"
+        },
+        {
+          "tag": "input",
+          "text": "Cari di tab aktif",
+          "w": 340,
+          "h": 40,
+          "cls": "ant-input css-dev-only-do-not-override-1rwa7y7"
+        },
+        {
+          "tag": "input",
+          "text": "Pilih kategori data master",
+          "w": 360,
+          "h": 40,
+          "cls": "ant-select-input"
+        },
+        {
+          "tag": "button",
+          "text": "Tambah",
+          "w": 88,
+          "h": 32,
+          "cls": "ant-btn css-dev-only-do-not-override-1rwa7y7 css-var-_r_0_ a"
+        },
+        {
+          "tag": "button",
+          "text": "Halaman Sebelumnya",
+          "w": 32,
+          "h": 32,
+          "cls": "ant-pagination-item-link"
+        },
+        {
+          "tag": "a",
+          "text": "Halaman 1",
+          "w": 30,
+          "h": 38,
+          "cls": ""
+        },
+        {
+          "tag": "button",
+          "text": "Halaman Berikutnya",
+          "w": 32,
+          "h": 32,
+          "cls": "ant-pagination-item-link"
+        },
+        {
+          "tag": "input",
+          "text": "ukuran halaman",
+          "w": 123,
+          "h": 40,
+          "cls": "ant-select-input"
+        }
+      ],
+      "unnamedControls": []
+    },
+    {
+      "page": "/reconciliation",
+      "viewport": "1440",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": [
+        {
+          "text": "Ruang kerja pembelian",
+          "size": 12,
+          "cls": ""
+        },
+        {
+          "text": "Operasional",
+          "size": 12,
+          "cls": "ant-menu-item-group-title"
+        },
+        {
+          "text": "Data",
+          "size": 12,
+          "cls": "ant-menu-item-group-title"
+        },
+        {
+          "text": "Kontrol",
+          "size": 12,
+          "cls": "ant-menu-item-group-title"
+        },
+        {
+          "text": "CS",
+          "size": 12,
+          "cls": "ant-avatar-string"
+        },
+        {
+          "text": "Superadmin",
+          "size": 12,
+          "cls": ""
+        },
+        {
+          "text": "Total pemeriksaan",
+          "size": 12.5,
+          "cls": "stat-card__label"
+        },
+        {
+          "text": "Riwayat pemeriksaan",
+          "size": 12,
+          "cls": "stat-card__hint"
+        }
+      ],
+      "smallTargets": [
+        {
+          "tag": "a",
+          "text": "Beranda",
+          "w": 57,
+          "h": 22,
+          "cls": "app-breadcrumb__home"
+        },
+        {
+          "tag": "button",
+          "text": "Jalankan pemeriksaan",
+          "w": 196,
+          "h": 40,
+          "cls": "ant-btn css-dev-only-do-not-override-1rwa7y7 css-var-_r_0_ a"
+        },
+        {
+          "tag": "input",
+          "text": "Cari tanggal, status, atau pelaksana",
+          "w": 340,
+          "h": 40,
+          "cls": "ant-input css-dev-only-do-not-override-1rwa7y7"
+        },
+        {
+          "tag": "input",
+          "text": "Filter status rekonsiliasi",
+          "w": 170,
+          "h": 40,
+          "cls": "ant-select-input"
+        },
+        {
+          "tag": "button",
+          "text": "Jalankan pemeriksaan",
+          "w": 196,
+          "h": 40,
+          "cls": "ant-btn css-dev-only-do-not-override-1rwa7y7 css-var-_r_0_ a"
+        }
+      ],
+      "unnamedControls": []
+    },
+    {
+      "page": "/audit-events",
+      "viewport": "1440",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": [
+        {
+          "text": "Ruang kerja pembelian",
+          "size": 12,
+          "cls": ""
+        },
+        {
+          "text": "Operasional",
+          "size": 12,
+          "cls": "ant-menu-item-group-title"
+        },
+        {
+          "text": "Data",
+          "size": 12,
+          "cls": "ant-menu-item-group-title"
+        },
+        {
+          "text": "Kontrol",
+          "size": 12,
+          "cls": "ant-menu-item-group-title"
+        },
+        {
+          "text": "CS",
+          "size": 12,
+          "cls": "ant-avatar-string"
+        },
+        {
+          "text": "Superadmin",
+          "size": 12,
+          "cls": ""
+        },
+        {
+          "text": "Waktu",
+          "size": 12,
+          "cls": "ant-table-cell"
+        },
+        {
+          "text": "Aktivitas",
+          "size": 12,
+          "cls": "ant-table-cell"
+        }
+      ],
+      "smallTargets": [
+        {
+          "tag": "a",
+          "text": "Beranda",
+          "w": 57,
+          "h": 22,
+          "cls": "app-breadcrumb__home"
+        },
+        {
+          "tag": "input",
+          "text": "Cari aktivitas, jenis data, atau pelaku",
+          "w": 340,
+          "h": 40,
+          "cls": "ant-input css-dev-only-do-not-override-1rwa7y7"
+        },
+        {
+          "tag": "input",
+          "text": "Filter aktivitas",
+          "w": 220,
+          "h": 40,
+          "cls": "ant-select-input"
+        },
+        {
+          "tag": "input",
+          "text": "Filter jenis data",
+          "w": 190,
+          "h": 40,
+          "cls": "ant-select-input"
+        },
+        {
+          "tag": "button",
+          "text": "Detail",
+          "w": 52,
+          "h": 32,
+          "cls": "ant-btn css-dev-only-do-not-override-1rwa7y7 css-var-_r_0_ a"
+        },
+        {
+          "tag": "button",
+          "text": "Detail",
+          "w": 52,
+          "h": 32,
+          "cls": "ant-btn css-dev-only-do-not-override-1rwa7y7 css-var-_r_0_ a"
+        },
+        {
+          "tag": "button",
+          "text": "Detail",
+          "w": 52,
+          "h": 32,
+          "cls": "ant-btn css-dev-only-do-not-override-1rwa7y7 css-var-_r_0_ a"
+        },
+        {
+          "tag": "button",
+          "text": "Detail",
+          "w": 52,
+          "h": 32,
+          "cls": "ant-btn css-dev-only-do-not-override-1rwa7y7 css-var-_r_0_ a"
+        },
+        {
+          "tag": "button",
+          "text": "Detail",
+          "w": 52,
+          "h": 32,
+          "cls": "ant-btn css-dev-only-do-not-override-1rwa7y7 css-var-_r_0_ a"
+        },
+        {
+          "tag": "button",
+          "text": "Detail",
+          "w": 52,
+          "h": 32,
+          "cls": "ant-btn css-dev-only-do-not-override-1rwa7y7 css-var-_r_0_ a"
+        },
+        {
+          "tag": "button",
+          "text": "Detail",
+          "w": 52,
+          "h": 32,
+          "cls": "ant-btn css-dev-only-do-not-override-1rwa7y7 css-var-_r_0_ a"
+        },
+        {
+          "tag": "button",
+          "text": "Detail",
+          "w": 52,
+          "h": 32,
+          "cls": "ant-btn css-dev-only-do-not-override-1rwa7y7 css-var-_r_0_ a"
+        }
+      ],
+      "unnamedControls": []
+    },
+    {
+      "page": "/purchasing/offline",
+      "viewport": "390",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": [
+        {
+          "text": "Data master siap. 1 produk, 1 supplier tersimpan d",
+          "size": 12.5,
+          "cls": ""
+        },
+        {
+          "text": "Mode Lapangan · tersimpan di perangkat",
+          "size": 11,
+          "cls": "field-hero__eyebrow"
+        },
+        {
+          "text": "Panduan singkat",
+          "size": 11,
+          "cls": "field-eyebrow"
+        },
+        {
+          "text": "1",
+          "size": 12,
+          "cls": "field-howto__num"
+        },
+        {
+          "text": "Isi data pembelian",
+          "size": 12.5,
+          "cls": ""
+        },
+        {
+          "text": "Cari, pilih, atau tambah supplier/toko dan pilih l",
+          "size": 12,
+          "cls": ""
+        },
+        {
+          "text": "2",
+          "size": 12,
+          "cls": "field-howto__num"
+        },
+        {
+          "text": "Tambah barang",
+          "size": 12.5,
+          "cls": ""
+        }
+      ],
+      "smallTargets": [],
+      "unnamedControls": []
+    },
+    {
+      "page": "/purchasing/offline",
+      "viewport": "1440",
+      "theme": "light",
+      "overflow": 0,
+      "smallFonts": [
+        {
+          "text": "Mode Lapangan · tersimpan di perangkat",
+          "size": 11,
+          "cls": "field-hero__eyebrow"
+        },
+        {
+          "text": "Panduan singkat",
+          "size": 11,
+          "cls": "field-eyebrow"
+        },
+        {
+          "text": "1",
+          "size": 12,
+          "cls": "field-howto__num"
+        },
+        {
+          "text": "Isi data pembelian",
+          "size": 12.5,
+          "cls": ""
+        },
+        {
+          "text": "Cari, pilih, atau tambah supplier/toko dan pilih l",
+          "size": 12,
+          "cls": ""
+        },
+        {
+          "text": "2",
+          "size": 12,
+          "cls": "field-howto__num"
+        },
+        {
+          "text": "Tambah barang",
+          "size": 12.5,
+          "cls": ""
+        },
+        {
+          "text": "Cari produk atau kode barang, lalu isi varian, jum",
+          "size": 12,
+          "cls": ""
+        }
+      ],
+      "smallTargets": [],
+      "unnamedControls": []
+    },
+    {
+      "page": "/dashboard",
+      "viewport": "360",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": [
+        {
+          "text": "Permintaan pembelian",
+          "size": 11.5,
+          "cls": "stat-card__label"
+        },
+        {
+          "text": "0 menunggu persetujuan",
+          "size": 11,
+          "cls": "stat-card__hint"
+        },
+        {
+          "text": "Buka",
+          "size": 12,
+          "cls": "stat-card__link"
+        },
+        {
+          "text": "Batch pengiriman",
+          "size": 11.5,
+          "cls": "stat-card__label"
+        },
+        {
+          "text": "0 impor · 1 lokal · opsional",
+          "size": 11,
+          "cls": "stat-card__hint"
+        },
+        {
+          "text": "Buka",
+          "size": 12,
+          "cls": "stat-card__link"
+        },
+        {
+          "text": "Pembelian",
+          "size": 11.5,
+          "cls": "stat-card__label"
+        },
+        {
+          "text": "0 belum selesai · 0 selesai · 0 langsung",
+          "size": 11,
+          "cls": "stat-card__hint"
+        }
+      ],
+      "smallTargets": [],
+      "unnamedControls": []
+    },
+    {
+      "page": "/purchase-requests",
+      "viewport": "360",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": [
+        {
+          "text": "0 permintaan",
+          "size": 12,
+          "cls": "muted"
+        }
+      ],
+      "smallTargets": [],
+      "unnamedControls": []
+    },
+    {
+      "page": "/purchase-batches",
+      "viewport": "360",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": [
+        {
+          "text": "Batch pengiriman",
+          "size": 12,
+          "cls": "data-card__eyebrow"
+        },
+        {
+          "text": "Lokal",
+          "size": 12,
+          "cls": "status-tag status-tag--accent"
+        }
+      ],
+      "smallTargets": [],
+      "unnamedControls": []
+    },
+    {
+      "page": "/purchase-tracking",
+      "viewport": "360",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": [
+        {
+          "text": "Lokasi Terisi",
+          "size": 11.5,
+          "cls": "stat-card__label"
+        },
+        {
+          "text": "Lokasi terakhir yang berbeda",
+          "size": 11,
+          "cls": "stat-card__hint"
+        },
+        {
+          "text": "Jenis Barang",
+          "size": 11.5,
+          "cls": "stat-card__label"
+        },
+        {
+          "text": "Produk pada hasil filter",
+          "size": 11,
+          "cls": "stat-card__hint"
+        },
+        {
+          "text": "Total Barang",
+          "size": 11.5,
+          "cls": "stat-card__label"
+        },
+        {
+          "text": "Jumlah qty pada hasil filter",
+          "size": 11,
+          "cls": "stat-card__hint"
+        },
+        {
+          "text": "Total Nominal",
+          "size": 11.5,
+          "cls": "stat-card__label"
+        },
+        {
+          "text": "Estimasi nilai dalam IDR",
+          "size": 11,
+          "cls": "stat-card__hint"
+        }
+      ],
+      "smallTargets": [],
+      "unnamedControls": []
+    },
+    {
+      "page": "/master-data",
+      "viewport": "360",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": [
+        {
+          "text": "Produk",
+          "size": 12,
+          "cls": "data-card__eyebrow"
+        },
+        {
+          "text": "Foto belum lengkap",
+          "size": 12,
+          "cls": "photo-status"
+        }
+      ],
+      "smallTargets": [],
+      "unnamedControls": []
+    },
+    {
+      "page": "/reconciliation",
+      "viewport": "360",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": [
+        {
+          "text": "Total pemeriksaan",
+          "size": 11.5,
+          "cls": "stat-card__label"
+        },
+        {
+          "text": "Riwayat pemeriksaan",
+          "size": 11,
+          "cls": "stat-card__hint"
+        },
+        {
+          "text": "Temuan terbuka",
+          "size": 11.5,
+          "cls": "stat-card__label"
+        },
+        {
+          "text": "Perlu ditindaklanjuti",
+          "size": 11,
+          "cls": "stat-card__hint"
+        },
+        {
+          "text": "Pemeriksaan selesai",
+          "size": 11.5,
+          "cls": "stat-card__label"
+        },
+        {
+          "text": "Berhasil dieksekusi",
+          "size": 11,
+          "cls": "stat-card__hint"
+        },
+        {
+          "text": "Terakhir",
+          "size": 11.5,
+          "cls": "stat-card__label"
+        },
+        {
+          "text": "Waktu pemeriksaan terakhir",
+          "size": 11,
+          "cls": "stat-card__hint"
+        }
+      ],
+      "smallTargets": [],
+      "unnamedControls": []
+    },
+    {
+      "page": "/audit-events",
+      "viewport": "360",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": [
+        {
+          "text": "Riwayat aktivitas",
+          "size": 12,
+          "cls": "data-card__eyebrow"
+        },
+        {
+          "text": "Riwayat aktivitas",
+          "size": 12,
+          "cls": "data-card__eyebrow"
+        },
+        {
+          "text": "Riwayat aktivitas",
+          "size": 12,
+          "cls": "data-card__eyebrow"
+        }
+      ],
+      "smallTargets": [],
+      "unnamedControls": []
+    },
+    {
+      "page": "/dashboard",
+      "viewport": "390",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": [
+        {
+          "text": "Permintaan pembelian",
+          "size": 11.5,
+          "cls": "stat-card__label"
+        },
+        {
+          "text": "0 menunggu persetujuan",
+          "size": 11,
+          "cls": "stat-card__hint"
+        },
+        {
+          "text": "Buka",
+          "size": 12,
+          "cls": "stat-card__link"
+        },
+        {
+          "text": "Batch pengiriman",
+          "size": 11.5,
+          "cls": "stat-card__label"
+        },
+        {
+          "text": "0 impor · 1 lokal · opsional",
+          "size": 11,
+          "cls": "stat-card__hint"
+        },
+        {
+          "text": "Buka",
+          "size": 12,
+          "cls": "stat-card__link"
+        },
+        {
+          "text": "Pembelian",
+          "size": 11.5,
+          "cls": "stat-card__label"
+        },
+        {
+          "text": "0 belum selesai · 0 selesai · 0 langsung",
+          "size": 11,
+          "cls": "stat-card__hint"
+        }
+      ],
+      "smallTargets": [],
+      "unnamedControls": []
+    },
+    {
+      "page": "/purchase-requests",
+      "viewport": "390",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": [
+        {
+          "text": "0 permintaan",
+          "size": 12,
+          "cls": "muted"
+        }
+      ],
+      "smallTargets": [],
+      "unnamedControls": []
+    },
+    {
+      "page": "/purchase-batches",
+      "viewport": "390",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": [
+        {
+          "text": "Batch pengiriman",
+          "size": 12,
+          "cls": "data-card__eyebrow"
+        },
+        {
+          "text": "Lokal",
+          "size": 12,
+          "cls": "status-tag status-tag--accent"
+        }
+      ],
+      "smallTargets": [],
+      "unnamedControls": []
+    },
+    {
+      "page": "/purchase-tracking",
+      "viewport": "390",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": [
+        {
+          "text": "Lokasi Terisi",
+          "size": 11.5,
+          "cls": "stat-card__label"
+        },
+        {
+          "text": "Lokasi terakhir yang berbeda",
+          "size": 11,
+          "cls": "stat-card__hint"
+        },
+        {
+          "text": "Jenis Barang",
+          "size": 11.5,
+          "cls": "stat-card__label"
+        },
+        {
+          "text": "Produk pada hasil filter",
+          "size": 11,
+          "cls": "stat-card__hint"
+        },
+        {
+          "text": "Total Barang",
+          "size": 11.5,
+          "cls": "stat-card__label"
+        },
+        {
+          "text": "Jumlah qty pada hasil filter",
+          "size": 11,
+          "cls": "stat-card__hint"
+        },
+        {
+          "text": "Total Nominal",
+          "size": 11.5,
+          "cls": "stat-card__label"
+        },
+        {
+          "text": "Estimasi nilai dalam IDR",
+          "size": 11,
+          "cls": "stat-card__hint"
+        }
+      ],
+      "smallTargets": [],
+      "unnamedControls": []
+    },
+    {
+      "page": "/master-data",
+      "viewport": "390",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": [
+        {
+          "text": "Produk",
+          "size": 12,
+          "cls": "data-card__eyebrow"
+        },
+        {
+          "text": "Foto belum lengkap",
+          "size": 12,
+          "cls": "photo-status"
+        }
+      ],
+      "smallTargets": [],
+      "unnamedControls": []
+    },
+    {
+      "page": "/reconciliation",
+      "viewport": "390",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": [
+        {
+          "text": "Total pemeriksaan",
+          "size": 11.5,
+          "cls": "stat-card__label"
+        },
+        {
+          "text": "Riwayat pemeriksaan",
+          "size": 11,
+          "cls": "stat-card__hint"
+        },
+        {
+          "text": "Temuan terbuka",
+          "size": 11.5,
+          "cls": "stat-card__label"
+        },
+        {
+          "text": "Perlu ditindaklanjuti",
+          "size": 11,
+          "cls": "stat-card__hint"
+        },
+        {
+          "text": "Pemeriksaan selesai",
+          "size": 11.5,
+          "cls": "stat-card__label"
+        },
+        {
+          "text": "Berhasil dieksekusi",
+          "size": 11,
+          "cls": "stat-card__hint"
+        },
+        {
+          "text": "Terakhir",
+          "size": 11.5,
+          "cls": "stat-card__label"
+        },
+        {
+          "text": "Waktu pemeriksaan terakhir",
+          "size": 11,
+          "cls": "stat-card__hint"
+        }
+      ],
+      "smallTargets": [],
+      "unnamedControls": []
+    },
+    {
+      "page": "/audit-events",
+      "viewport": "390",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": [
+        {
+          "text": "Riwayat aktivitas",
+          "size": 12,
+          "cls": "data-card__eyebrow"
+        },
+        {
+          "text": "Riwayat aktivitas",
+          "size": 12,
+          "cls": "data-card__eyebrow"
+        },
+        {
+          "text": "Riwayat aktivitas",
+          "size": 12,
+          "cls": "data-card__eyebrow"
+        },
+        {
+          "text": "Riwayat aktivitas",
+          "size": 12,
+          "cls": "data-card__eyebrow"
+        }
+      ],
+      "smallTargets": [],
+      "unnamedControls": []
+    },
+    {
+      "page": "/dashboard",
+      "viewport": "768",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": [
+        {
+          "text": "Permintaan pembelian",
+          "size": 12.5,
+          "cls": "stat-card__label"
+        },
+        {
+          "text": "0 menunggu persetujuan",
+          "size": 12,
+          "cls": "stat-card__hint"
+        },
+        {
+          "text": "Buka",
+          "size": 12,
+          "cls": "stat-card__link"
+        },
+        {
+          "text": "Batch pengiriman",
+          "size": 12.5,
+          "cls": "stat-card__label"
+        },
+        {
+          "text": "0 impor · 1 lokal · opsional",
+          "size": 12,
+          "cls": "stat-card__hint"
+        },
+        {
+          "text": "Buka",
+          "size": 12,
+          "cls": "stat-card__link"
+        },
+        {
+          "text": "Pembelian",
+          "size": 12.5,
+          "cls": "stat-card__label"
+        },
+        {
+          "text": "0 belum selesai · 0 selesai · 0 langsung",
+          "size": 12,
+          "cls": "stat-card__hint"
+        }
+      ],
+      "smallTargets": [],
+      "unnamedControls": []
+    },
+    {
+      "page": "/purchase-requests",
+      "viewport": "768",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": [
+        {
+          "text": "0 permintaan",
+          "size": 12,
+          "cls": "muted"
+        }
+      ],
+      "smallTargets": [
+        {
+          "tag": "input",
+          "text": "Cari permintaan pembelian",
+          "w": 200,
+          "h": 40,
+          "cls": "ant-input css-dev-only-do-not-override-1rwa7y7"
+        },
+        {
+          "tag": "input",
+          "text": "Filter status permintaan",
+          "w": 150,
+          "h": 40,
+          "cls": "ant-select-input"
+        }
+      ],
+      "unnamedControls": []
+    },
+    {
+      "page": "/purchase-batches",
+      "viewport": "768",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": [
+        {
+          "text": "Batch pengiriman",
+          "size": 11.5,
+          "cls": "data-card__eyebrow"
+        },
+        {
+          "text": "Lokal",
+          "size": 12,
+          "cls": "status-tag status-tag--accent"
+        }
+      ],
+      "smallTargets": [
+        {
+          "tag": "input",
+          "text": "Cari nomor batch atau negara",
+          "w": 340,
+          "h": 40,
+          "cls": "ant-input css-dev-only-do-not-override-1rwa7y7"
+        },
+        {
+          "tag": "input",
+          "text": "Filter tipe batch",
+          "w": 160,
+          "h": 40,
+          "cls": "ant-select-input"
+        }
+      ],
+      "unnamedControls": []
+    },
+    {
+      "page": "/supplier-purchases",
+      "viewport": "768",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": [],
+      "smallTargets": [
+        {
+          "tag": "input",
+          "text": "Cari nomor, supplier, atau invoice",
+          "w": 340,
+          "h": 40,
+          "cls": "ant-input css-dev-only-do-not-override-1rwa7y7"
+        },
+        {
+          "tag": "input",
+          "text": "Filter status pembelian",
+          "w": 170,
+          "h": 40,
+          "cls": "ant-select-input"
+        }
+      ],
+      "unnamedControls": []
+    },
+    {
+      "page": "/purchase-tracking",
+      "viewport": "768",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": [
+        {
+          "text": "Lokasi Terisi",
+          "size": 12.5,
+          "cls": "stat-card__label"
+        },
+        {
+          "text": "Lokasi terakhir yang berbeda",
+          "size": 12,
+          "cls": "stat-card__hint"
+        },
+        {
+          "text": "Jenis Barang",
+          "size": 12.5,
+          "cls": "stat-card__label"
+        },
+        {
+          "text": "Produk pada hasil filter",
+          "size": 12,
+          "cls": "stat-card__hint"
+        },
+        {
+          "text": "Total Barang",
+          "size": 12.5,
+          "cls": "stat-card__label"
+        },
+        {
+          "text": "Jumlah qty pada hasil filter",
+          "size": 12,
+          "cls": "stat-card__hint"
+        },
+        {
+          "text": "Total Nominal",
+          "size": 12.5,
+          "cls": "stat-card__label"
+        },
+        {
+          "text": "Estimasi nilai dalam IDR",
+          "size": 12,
+          "cls": "stat-card__hint"
+        }
+      ],
+      "smallTargets": [
+        {
+          "tag": "input",
+          "text": "Cari nama produk",
+          "w": 340,
+          "h": 40,
+          "cls": "ant-input css-dev-only-do-not-override-1rwa7y7"
+        },
+        {
+          "tag": "input",
+          "text": "Filter batch",
+          "w": 160,
+          "h": 40,
+          "cls": "ant-input css-dev-only-do-not-override-1rwa7y7"
+        },
+        {
+          "tag": "input",
+          "text": "Filter lokasi terakhir",
+          "w": 220,
+          "h": 40,
+          "cls": "ant-select-input"
+        }
+      ],
+      "unnamedControls": []
+    },
+    {
+      "page": "/marking-codes",
+      "viewport": "768",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": [],
+      "smallTargets": [
+        {
+          "tag": "input",
+          "text": "Cari kode, batch, atau supplier",
+          "w": 340,
+          "h": 40,
+          "cls": "ant-input css-dev-only-do-not-override-1rwa7y7"
+        }
+      ],
+      "unnamedControls": []
+    },
+    {
+      "page": "/master-data",
+      "viewport": "768",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": [
+        {
+          "text": "Produk",
+          "size": 11.5,
+          "cls": "data-card__eyebrow"
+        },
+        {
+          "text": "Foto belum lengkap",
+          "size": 12,
+          "cls": "photo-status"
+        }
+      ],
+      "smallTargets": [
+        {
+          "tag": "input",
+          "text": "Cari di tab aktif",
+          "w": 340,
+          "h": 40,
+          "cls": "ant-input css-dev-only-do-not-override-1rwa7y7"
+        },
+        {
+          "tag": "input",
+          "text": "Pilih kategori data master",
+          "w": 360,
+          "h": 40,
+          "cls": "ant-select-input"
+        }
+      ],
+      "unnamedControls": []
+    },
+    {
+      "page": "/reconciliation",
+      "viewport": "768",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": [
+        {
+          "text": "Total pemeriksaan",
+          "size": 12.5,
+          "cls": "stat-card__label"
+        },
+        {
+          "text": "Riwayat pemeriksaan",
+          "size": 12,
+          "cls": "stat-card__hint"
+        },
+        {
+          "text": "Temuan terbuka",
+          "size": 12.5,
+          "cls": "stat-card__label"
+        },
+        {
+          "text": "Perlu ditindaklanjuti",
+          "size": 12,
+          "cls": "stat-card__hint"
+        },
+        {
+          "text": "Pemeriksaan selesai",
+          "size": 12.5,
+          "cls": "stat-card__label"
+        },
+        {
+          "text": "Berhasil dieksekusi",
+          "size": 12,
+          "cls": "stat-card__hint"
+        },
+        {
+          "text": "Terakhir",
+          "size": 12.5,
+          "cls": "stat-card__label"
+        },
+        {
+          "text": "Waktu pemeriksaan terakhir",
+          "size": 12,
+          "cls": "stat-card__hint"
+        }
+      ],
+      "smallTargets": [
+        {
+          "tag": "input",
+          "text": "Cari tanggal, status, atau pelaksana",
+          "w": 340,
+          "h": 40,
+          "cls": "ant-input css-dev-only-do-not-override-1rwa7y7"
+        },
+        {
+          "tag": "input",
+          "text": "Filter status rekonsiliasi",
+          "w": 170,
+          "h": 40,
+          "cls": "ant-select-input"
+        }
+      ],
+      "unnamedControls": []
+    },
+    {
+      "page": "/audit-events",
+      "viewport": "768",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": [
+        {
+          "text": "Riwayat aktivitas",
+          "size": 11.5,
+          "cls": "data-card__eyebrow"
+        },
+        {
+          "text": "Riwayat aktivitas",
+          "size": 11.5,
+          "cls": "data-card__eyebrow"
+        },
+        {
+          "text": "Riwayat aktivitas",
+          "size": 11.5,
+          "cls": "data-card__eyebrow"
+        },
+        {
+          "text": "Riwayat aktivitas",
+          "size": 11.5,
+          "cls": "data-card__eyebrow"
+        },
+        {
+          "text": "Riwayat aktivitas",
+          "size": 11.5,
+          "cls": "data-card__eyebrow"
+        },
+        {
+          "text": "Riwayat aktivitas",
+          "size": 11.5,
+          "cls": "data-card__eyebrow"
+        },
+        {
+          "text": "Riwayat aktivitas",
+          "size": 11.5,
+          "cls": "data-card__eyebrow"
+        },
+        {
+          "text": "Riwayat aktivitas",
+          "size": 11.5,
+          "cls": "data-card__eyebrow"
+        }
+      ],
+      "smallTargets": [
+        {
+          "tag": "input",
+          "text": "Cari aktivitas, jenis data, atau pelaku",
+          "w": 340,
+          "h": 40,
+          "cls": "ant-input css-dev-only-do-not-override-1rwa7y7"
+        },
+        {
+          "tag": "input",
+          "text": "Filter aktivitas",
+          "w": 220,
+          "h": 40,
+          "cls": "ant-select-input"
+        },
+        {
+          "tag": "input",
+          "text": "Filter jenis data",
+          "w": 190,
+          "h": 40,
+          "cls": "ant-select-input"
+        }
+      ],
+      "unnamedControls": []
+    },
+    {
+      "page": "/dashboard",
+      "viewport": "1440",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": [
+        {
+          "text": "Ruang kerja pembelian",
+          "size": 12,
+          "cls": ""
+        },
+        {
+          "text": "Operasional",
+          "size": 12,
+          "cls": "ant-menu-item-group-title"
+        },
+        {
+          "text": "Data",
+          "size": 12,
+          "cls": "ant-menu-item-group-title"
+        },
+        {
+          "text": "Kontrol",
+          "size": 12,
+          "cls": "ant-menu-item-group-title"
+        },
+        {
+          "text": "CS",
+          "size": 12,
+          "cls": "ant-avatar-string"
+        },
+        {
+          "text": "Superadmin",
+          "size": 12,
+          "cls": ""
+        },
+        {
+          "text": "Permintaan pembelian",
+          "size": 12.5,
+          "cls": "stat-card__label"
+        },
+        {
+          "text": "0 menunggu persetujuan",
+          "size": 12,
+          "cls": "stat-card__hint"
+        }
+      ],
+      "smallTargets": [
+        {
+          "tag": "a",
+          "text": "Beranda",
+          "w": 57,
+          "h": 22,
+          "cls": "app-breadcrumb__home"
+        },
+        {
+          "tag": "button",
+          "text": "Pembelian",
+          "w": 122,
+          "h": 40,
+          "cls": "ant-btn css-dev-only-do-not-override-1rwa7y7 css-var-_r_0_ a"
+        },
+        {
+          "tag": "button",
+          "text": "Permintaan pembelian",
+          "w": 196,
+          "h": 40,
+          "cls": "ant-btn css-dev-only-do-not-override-1rwa7y7 css-var-_r_0_ a"
+        },
+        {
+          "tag": "button",
+          "text": "Batch pengiriman",
+          "w": 165,
+          "h": 40,
+          "cls": "ant-btn css-dev-only-do-not-override-1rwa7y7 css-var-_r_0_ a"
+        },
+        {
+          "tag": "a",
+          "text": "Lihat semua",
+          "w": 68,
+          "h": 28,
+          "cls": ""
+        }
+      ],
+      "unnamedControls": []
+    },
+    {
+      "page": "/purchase-requests",
+      "viewport": "1440",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": [
+        {
+          "text": "Ruang kerja pembelian",
+          "size": 12,
+          "cls": ""
+        },
+        {
+          "text": "Operasional",
+          "size": 12,
+          "cls": "ant-menu-item-group-title"
+        },
+        {
+          "text": "Data",
+          "size": 12,
+          "cls": "ant-menu-item-group-title"
+        },
+        {
+          "text": "Kontrol",
+          "size": 12,
+          "cls": "ant-menu-item-group-title"
+        },
+        {
+          "text": "CS",
+          "size": 12,
+          "cls": "ant-avatar-string"
+        },
+        {
+          "text": "Superadmin",
+          "size": 12,
+          "cls": ""
+        },
+        {
+          "text": "0 permintaan",
+          "size": 12,
+          "cls": "muted"
+        }
+      ],
+      "smallTargets": [
+        {
+          "tag": "a",
+          "text": "Beranda",
+          "w": 57,
+          "h": 22,
+          "cls": "app-breadcrumb__home"
+        },
+        {
+          "tag": "button",
+          "text": "Buat permintaan",
+          "w": 159,
+          "h": 40,
+          "cls": "ant-btn css-dev-only-do-not-override-1rwa7y7 css-var-_r_0_ a"
+        },
+        {
+          "tag": "input",
+          "text": "Cari permintaan pembelian",
+          "w": 200,
+          "h": 40,
+          "cls": "ant-input css-dev-only-do-not-override-1rwa7y7"
+        },
+        {
+          "tag": "input",
+          "text": "Filter status permintaan",
+          "w": 150,
+          "h": 40,
+          "cls": "ant-select-input"
+        },
+        {
+          "tag": "button",
+          "text": "Buat permintaan pertama",
+          "w": 214,
+          "h": 40,
+          "cls": "ant-btn css-dev-only-do-not-override-1rwa7y7 css-var-_r_0_ a"
+        }
+      ],
+      "unnamedControls": []
+    },
+    {
+      "page": "/purchase-batches",
+      "viewport": "1440",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": [
+        {
+          "text": "Ruang kerja pembelian",
+          "size": 12,
+          "cls": ""
+        },
+        {
+          "text": "Operasional",
+          "size": 12,
+          "cls": "ant-menu-item-group-title"
+        },
+        {
+          "text": "Data",
+          "size": 12,
+          "cls": "ant-menu-item-group-title"
+        },
+        {
+          "text": "Kontrol",
+          "size": 12,
+          "cls": "ant-menu-item-group-title"
+        },
+        {
+          "text": "CS",
+          "size": 12,
+          "cls": "ant-avatar-string"
+        },
+        {
+          "text": "Superadmin",
+          "size": 12,
+          "cls": ""
+        },
+        {
+          "text": "Batch",
+          "size": 12,
+          "cls": "ant-table-cell"
+        },
+        {
+          "text": "Tipe",
+          "size": 12,
+          "cls": "ant-table-cell"
+        }
+      ],
+      "smallTargets": [
+        {
+          "tag": "a",
+          "text": "Beranda",
+          "w": 57,
+          "h": 22,
+          "cls": "app-breadcrumb__home"
+        },
+        {
+          "tag": "button",
+          "text": "Tambah batch",
+          "w": 144,
+          "h": 40,
+          "cls": "ant-btn css-dev-only-do-not-override-1rwa7y7 css-var-_r_0_ a"
+        },
+        {
+          "tag": "input",
+          "text": "Cari nomor batch atau negara",
+          "w": 340,
+          "h": 40,
+          "cls": "ant-input css-dev-only-do-not-override-1rwa7y7"
+        },
+        {
+          "tag": "input",
+          "text": "Filter tipe batch",
+          "w": 160,
+          "h": 40,
+          "cls": "ant-select-input"
+        },
+        {
+          "tag": "button",
+          "text": "Aksi batch CI-BATCH",
+          "w": 40,
+          "h": 40,
+          "cls": "ant-btn css-dev-only-do-not-override-1rwa7y7 css-var-_r_0_ a"
+        },
+        {
+          "tag": "button",
+          "text": "Halaman Sebelumnya",
+          "w": 32,
+          "h": 32,
+          "cls": "ant-pagination-item-link"
+        },
+        {
+          "tag": "a",
+          "text": "Halaman 1",
+          "w": 30,
+          "h": 38,
+          "cls": ""
+        },
+        {
+          "tag": "button",
+          "text": "Halaman Berikutnya",
+          "w": 32,
+          "h": 32,
+          "cls": "ant-pagination-item-link"
+        },
+        {
+          "tag": "input",
+          "text": "ukuran halaman",
+          "w": 123,
+          "h": 40,
+          "cls": "ant-select-input"
+        }
+      ],
+      "unnamedControls": []
+    },
+    {
+      "page": "/supplier-purchases",
+      "viewport": "1440",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": [
+        {
+          "text": "Ruang kerja pembelian",
+          "size": 12,
+          "cls": ""
+        },
+        {
+          "text": "Operasional",
+          "size": 12,
+          "cls": "ant-menu-item-group-title"
+        },
+        {
+          "text": "Data",
+          "size": 12,
+          "cls": "ant-menu-item-group-title"
+        },
+        {
+          "text": "Kontrol",
+          "size": 12,
+          "cls": "ant-menu-item-group-title"
+        },
+        {
+          "text": "CS",
+          "size": 12,
+          "cls": "ant-avatar-string"
+        },
+        {
+          "text": "Superadmin",
+          "size": 12,
+          "cls": ""
+        }
+      ],
+      "smallTargets": [
+        {
+          "tag": "a",
+          "text": "Beranda",
+          "w": 57,
+          "h": 22,
+          "cls": "app-breadcrumb__home"
+        },
+        {
+          "tag": "button",
+          "text": "Buat pembelian",
+          "w": 153,
+          "h": 40,
+          "cls": "ant-btn css-dev-only-do-not-override-1rwa7y7 css-var-_r_0_ a"
+        },
+        {
+          "tag": "input",
+          "text": "Cari nomor, supplier, atau invoice",
+          "w": 340,
+          "h": 40,
+          "cls": "ant-input css-dev-only-do-not-override-1rwa7y7"
+        },
+        {
+          "tag": "input",
+          "text": "Filter status pembelian",
+          "w": 170,
+          "h": 40,
+          "cls": "ant-select-input"
+        },
+        {
+          "tag": "button",
+          "text": "Buat pembelian pertama",
+          "w": 209,
+          "h": 40,
+          "cls": "ant-btn css-dev-only-do-not-override-1rwa7y7 css-var-_r_0_ a"
+        }
+      ],
+      "unnamedControls": []
+    },
+    {
+      "page": "/purchase-tracking",
+      "viewport": "1440",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": [
+        {
+          "text": "Ruang kerja pembelian",
+          "size": 12,
+          "cls": ""
+        },
+        {
+          "text": "Operasional",
+          "size": 12,
+          "cls": "ant-menu-item-group-title"
+        },
+        {
+          "text": "Data",
+          "size": 12,
+          "cls": "ant-menu-item-group-title"
+        },
+        {
+          "text": "Kontrol",
+          "size": 12,
+          "cls": "ant-menu-item-group-title"
+        },
+        {
+          "text": "CS",
+          "size": 12,
+          "cls": "ant-avatar-string"
+        },
+        {
+          "text": "Superadmin",
+          "size": 12,
+          "cls": ""
+        },
+        {
+          "text": "Lokasi Terisi",
+          "size": 12.5,
+          "cls": "stat-card__label"
+        },
+        {
+          "text": "Lokasi terakhir yang berbeda",
+          "size": 12,
+          "cls": "stat-card__hint"
+        }
+      ],
+      "smallTargets": [
+        {
+          "tag": "a",
+          "text": "Beranda",
+          "w": 57,
+          "h": 22,
+          "cls": "app-breadcrumb__home"
+        },
+        {
+          "tag": "input",
+          "text": "Cari nama produk",
+          "w": 340,
+          "h": 40,
+          "cls": "ant-input css-dev-only-do-not-override-1rwa7y7"
+        },
+        {
+          "tag": "input",
+          "text": "Filter batch",
+          "w": 160,
+          "h": 40,
+          "cls": "ant-input css-dev-only-do-not-override-1rwa7y7"
+        },
+        {
+          "tag": "input",
+          "text": "Filter lokasi terakhir",
+          "w": 220,
+          "h": 40,
+          "cls": "ant-select-input"
+        }
+      ],
+      "unnamedControls": []
+    },
+    {
+      "page": "/marking-codes",
+      "viewport": "1440",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": [
+        {
+          "text": "Ruang kerja pembelian",
+          "size": 12,
+          "cls": ""
+        },
+        {
+          "text": "Operasional",
+          "size": 12,
+          "cls": "ant-menu-item-group-title"
+        },
+        {
+          "text": "Data",
+          "size": 12,
+          "cls": "ant-menu-item-group-title"
+        },
+        {
+          "text": "Kontrol",
+          "size": 12,
+          "cls": "ant-menu-item-group-title"
+        },
+        {
+          "text": "CS",
+          "size": 12,
+          "cls": "ant-avatar-string"
+        },
+        {
+          "text": "Superadmin",
+          "size": 12,
+          "cls": ""
+        }
+      ],
+      "smallTargets": [
+        {
+          "tag": "a",
+          "text": "Beranda",
+          "w": 57,
+          "h": 22,
+          "cls": "app-breadcrumb__home"
+        },
+        {
+          "tag": "button",
+          "text": "Buat kode label",
+          "w": 153,
+          "h": 40,
+          "cls": "ant-btn css-dev-only-do-not-override-1rwa7y7 css-var-_r_0_ a"
+        },
+        {
+          "tag": "input",
+          "text": "Cari kode, batch, atau supplier",
+          "w": 340,
+          "h": 40,
+          "cls": "ant-input css-dev-only-do-not-override-1rwa7y7"
+        },
+        {
+          "tag": "button",
+          "text": "Buat kode label pertama",
+          "w": 208,
+          "h": 40,
+          "cls": "ant-btn css-dev-only-do-not-override-1rwa7y7 css-var-_r_0_ a"
+        }
+      ],
+      "unnamedControls": []
+    },
+    {
+      "page": "/master-data",
+      "viewport": "1440",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": [
+        {
+          "text": "Ruang kerja pembelian",
+          "size": 12,
+          "cls": ""
+        },
+        {
+          "text": "Operasional",
+          "size": 12,
+          "cls": "ant-menu-item-group-title"
+        },
+        {
+          "text": "Data",
+          "size": 12,
+          "cls": "ant-menu-item-group-title"
+        },
+        {
+          "text": "Kontrol",
+          "size": 12,
+          "cls": "ant-menu-item-group-title"
+        },
+        {
+          "text": "CS",
+          "size": 12,
+          "cls": "ant-avatar-string"
+        },
+        {
+          "text": "Superadmin",
+          "size": 12,
+          "cls": ""
+        },
+        {
+          "text": "Produk",
+          "size": 12,
+          "cls": "ant-table-cell"
+        },
+        {
+          "text": "Kategori",
+          "size": 12,
+          "cls": "ant-table-cell"
+        }
+      ],
+      "smallTargets": [
+        {
+          "tag": "a",
+          "text": "Beranda",
+          "w": 57,
+          "h": 22,
+          "cls": "app-breadcrumb__home"
+        },
+        {
+          "tag": "input",
+          "text": "Cari di tab aktif",
+          "w": 340,
+          "h": 40,
+          "cls": "ant-input css-dev-only-do-not-override-1rwa7y7"
+        },
+        {
+          "tag": "input",
+          "text": "Pilih kategori data master",
+          "w": 360,
+          "h": 40,
+          "cls": "ant-select-input"
+        },
+        {
+          "tag": "button",
+          "text": "Tambah",
+          "w": 88,
+          "h": 32,
+          "cls": "ant-btn css-dev-only-do-not-override-1rwa7y7 css-var-_r_0_ a"
+        },
+        {
+          "tag": "button",
+          "text": "Halaman Sebelumnya",
+          "w": 32,
+          "h": 32,
+          "cls": "ant-pagination-item-link"
+        },
+        {
+          "tag": "a",
+          "text": "Halaman 1",
+          "w": 30,
+          "h": 38,
+          "cls": ""
+        },
+        {
+          "tag": "button",
+          "text": "Halaman Berikutnya",
+          "w": 32,
+          "h": 32,
+          "cls": "ant-pagination-item-link"
+        },
+        {
+          "tag": "input",
+          "text": "ukuran halaman",
+          "w": 123,
+          "h": 40,
+          "cls": "ant-select-input"
+        }
+      ],
+      "unnamedControls": []
+    },
+    {
+      "page": "/reconciliation",
+      "viewport": "1440",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": [
+        {
+          "text": "Ruang kerja pembelian",
+          "size": 12,
+          "cls": ""
+        },
+        {
+          "text": "Operasional",
+          "size": 12,
+          "cls": "ant-menu-item-group-title"
+        },
+        {
+          "text": "Data",
+          "size": 12,
+          "cls": "ant-menu-item-group-title"
+        },
+        {
+          "text": "Kontrol",
+          "size": 12,
+          "cls": "ant-menu-item-group-title"
+        },
+        {
+          "text": "CS",
+          "size": 12,
+          "cls": "ant-avatar-string"
+        },
+        {
+          "text": "Superadmin",
+          "size": 12,
+          "cls": ""
+        },
+        {
+          "text": "Total pemeriksaan",
+          "size": 12.5,
+          "cls": "stat-card__label"
+        },
+        {
+          "text": "Riwayat pemeriksaan",
+          "size": 12,
+          "cls": "stat-card__hint"
+        }
+      ],
+      "smallTargets": [
+        {
+          "tag": "a",
+          "text": "Beranda",
+          "w": 57,
+          "h": 22,
+          "cls": "app-breadcrumb__home"
+        },
+        {
+          "tag": "button",
+          "text": "Jalankan pemeriksaan",
+          "w": 196,
+          "h": 40,
+          "cls": "ant-btn css-dev-only-do-not-override-1rwa7y7 css-var-_r_0_ a"
+        },
+        {
+          "tag": "input",
+          "text": "Cari tanggal, status, atau pelaksana",
+          "w": 340,
+          "h": 40,
+          "cls": "ant-input css-dev-only-do-not-override-1rwa7y7"
+        },
+        {
+          "tag": "input",
+          "text": "Filter status rekonsiliasi",
+          "w": 170,
+          "h": 40,
+          "cls": "ant-select-input"
+        },
+        {
+          "tag": "button",
+          "text": "Jalankan pemeriksaan",
+          "w": 196,
+          "h": 40,
+          "cls": "ant-btn css-dev-only-do-not-override-1rwa7y7 css-var-_r_0_ a"
+        }
+      ],
+      "unnamedControls": []
+    },
+    {
+      "page": "/audit-events",
+      "viewport": "1440",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": [
+        {
+          "text": "Ruang kerja pembelian",
+          "size": 12,
+          "cls": ""
+        },
+        {
+          "text": "Operasional",
+          "size": 12,
+          "cls": "ant-menu-item-group-title"
+        },
+        {
+          "text": "Data",
+          "size": 12,
+          "cls": "ant-menu-item-group-title"
+        },
+        {
+          "text": "Kontrol",
+          "size": 12,
+          "cls": "ant-menu-item-group-title"
+        },
+        {
+          "text": "CS",
+          "size": 12,
+          "cls": "ant-avatar-string"
+        },
+        {
+          "text": "Superadmin",
+          "size": 12,
+          "cls": ""
+        },
+        {
+          "text": "Waktu",
+          "size": 12,
+          "cls": "ant-table-cell"
+        },
+        {
+          "text": "Aktivitas",
+          "size": 12,
+          "cls": "ant-table-cell"
+        }
+      ],
+      "smallTargets": [
+        {
+          "tag": "a",
+          "text": "Beranda",
+          "w": 57,
+          "h": 22,
+          "cls": "app-breadcrumb__home"
+        },
+        {
+          "tag": "input",
+          "text": "Cari aktivitas, jenis data, atau pelaku",
+          "w": 340,
+          "h": 40,
+          "cls": "ant-input css-dev-only-do-not-override-1rwa7y7"
+        },
+        {
+          "tag": "input",
+          "text": "Filter aktivitas",
+          "w": 220,
+          "h": 40,
+          "cls": "ant-select-input"
+        },
+        {
+          "tag": "input",
+          "text": "Filter jenis data",
+          "w": 190,
+          "h": 40,
+          "cls": "ant-select-input"
+        },
+        {
+          "tag": "button",
+          "text": "Detail",
+          "w": 52,
+          "h": 32,
+          "cls": "ant-btn css-dev-only-do-not-override-1rwa7y7 css-var-_r_0_ a"
+        },
+        {
+          "tag": "button",
+          "text": "Detail",
+          "w": 52,
+          "h": 32,
+          "cls": "ant-btn css-dev-only-do-not-override-1rwa7y7 css-var-_r_0_ a"
+        },
+        {
+          "tag": "button",
+          "text": "Detail",
+          "w": 52,
+          "h": 32,
+          "cls": "ant-btn css-dev-only-do-not-override-1rwa7y7 css-var-_r_0_ a"
+        },
+        {
+          "tag": "button",
+          "text": "Detail",
+          "w": 52,
+          "h": 32,
+          "cls": "ant-btn css-dev-only-do-not-override-1rwa7y7 css-var-_r_0_ a"
+        },
+        {
+          "tag": "button",
+          "text": "Detail",
+          "w": 52,
+          "h": 32,
+          "cls": "ant-btn css-dev-only-do-not-override-1rwa7y7 css-var-_r_0_ a"
+        },
+        {
+          "tag": "button",
+          "text": "Detail",
+          "w": 52,
+          "h": 32,
+          "cls": "ant-btn css-dev-only-do-not-override-1rwa7y7 css-var-_r_0_ a"
+        },
+        {
+          "tag": "button",
+          "text": "Detail",
+          "w": 52,
+          "h": 32,
+          "cls": "ant-btn css-dev-only-do-not-override-1rwa7y7 css-var-_r_0_ a"
+        },
+        {
+          "tag": "button",
+          "text": "Detail",
+          "w": 52,
+          "h": 32,
+          "cls": "ant-btn css-dev-only-do-not-override-1rwa7y7 css-var-_r_0_ a"
+        }
+      ],
+      "unnamedControls": []
+    },
+    {
+      "page": "/purchasing/offline",
+      "viewport": "390",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": [
+        {
+          "text": "Mode Lapangan · tersimpan di perangkat",
+          "size": 11,
+          "cls": "field-hero__eyebrow"
+        },
+        {
+          "text": "Panduan singkat",
+          "size": 11,
+          "cls": "field-eyebrow"
+        },
+        {
+          "text": "1",
+          "size": 12,
+          "cls": "field-howto__num"
+        },
+        {
+          "text": "Isi data pembelian",
+          "size": 12.5,
+          "cls": ""
+        },
+        {
+          "text": "Cari, pilih, atau tambah supplier/toko dan pilih l",
+          "size": 12,
+          "cls": ""
+        },
+        {
+          "text": "2",
+          "size": 12,
+          "cls": "field-howto__num"
+        },
+        {
+          "text": "Tambah barang",
+          "size": 12.5,
+          "cls": ""
+        },
+        {
+          "text": "Cari produk atau kode barang, lalu isi varian, jum",
+          "size": 12,
+          "cls": ""
+        }
+      ],
+      "smallTargets": [],
+      "unnamedControls": []
+    },
+    {
+      "page": "/purchasing/offline",
+      "viewport": "1440",
+      "theme": "dark",
+      "overflow": 0,
+      "smallFonts": [
+        {
+          "text": "Mode Lapangan · tersimpan di perangkat",
+          "size": 11,
+          "cls": "field-hero__eyebrow"
+        },
+        {
+          "text": "Panduan singkat",
+          "size": 11,
+          "cls": "field-eyebrow"
+        },
+        {
+          "text": "1",
+          "size": 12,
+          "cls": "field-howto__num"
+        },
+        {
+          "text": "Isi data pembelian",
+          "size": 12.5,
+          "cls": ""
+        },
+        {
+          "text": "Cari, pilih, atau tambah supplier/toko dan pilih l",
+          "size": 12,
+          "cls": ""
+        },
+        {
+          "text": "2",
+          "size": 12,
+          "cls": "field-howto__num"
+        },
+        {
+          "text": "Tambah barang",
+          "size": 12.5,
+          "cls": ""
+        },
+        {
+          "text": "Cari produk atau kode barang, lalu isi varian, jum",
+          "size": 12,
+          "cls": ""
+        }
+      ],
+      "smallTargets": [],
+      "unnamedControls": []
+    }
+  ]
+}

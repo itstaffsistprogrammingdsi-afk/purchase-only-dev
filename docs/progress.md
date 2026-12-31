@@ -731,3 +731,56 @@ Implementasi enam tahap tanpa approval workflow pembelian. Alur `pending_review`
 - **Akar masalah:** redirect HTTP 302 dari server ke origin lokal `https://localhost` diikuti Chromium WebView tanpa memanggil `shouldInterceptRequest` untuk hop redirect, sehingga tidak dilayani `WebViewLocalServer` Capacitor dan mencoba koneksi TCP sungguhan ke localhost (isu Capacitor Android #5818/#7367).
 - **Perbaikan:** callback mobile Keycloak kini mengembalikan halaman HTML perantara 200 di origin server yang melakukan `window.location.replace()` (plus tautan fallback) ke `https://localhost/?auth_code=...`/`auth_error=...`; navigasi baru ini kembali melewati `WebViewLocalServer` sehingga berlaku untuk APK yang sudah terpasang tanpa rebuild. Konten halaman di-escape, memakai `Cache-Control: no-store`, `Referrer-Policy: no-referrer`, dan CSP ketat. Test fungsional mobile diperbarui + test error-page baru; total suite **313 test**.
 - **Verifikasi:** `npm run typecheck`, `npm run lint`, `npm test` (313 lulus); build dideploy ke debug Sumopod; verifikasi perangkat Redmi 25062RN2DY (APK 5.1/versionCode 36 yang sudah terpasang) melalui endpoint error: halaman perantara server berhasil kembali ke `https://localhost/` dan aplikasi menampilkan modal error Satu DSI tanpa `ERR_CONNECTION_REFUSED`. Login sukses penuh tetap diuji pengguna dengan kredensial Satu DSI asli.
+
+## Rancangan ulang visual & UX lintas web, PWA, APK Online, APK Offline (30 Des 2026)
+
+- **Arah desain:** manifest pengiriman — netral dingin + satu warna aksi teal (`#F5F7F6/#FFFFFF/#1C2523/#0F766E` terang; `#101514/#18201E/#E8EEEC/#2DD4BF` gelap), sans sistem (serif dihapus), mono tabular untuk kode/angka, tanpa gradien/glass/glow/animasi otomatis. Laporan lengkap: `docs/ui-audit-v3.md`; token: `DESIGN.md`.
+- **Satu sumber token:** `shared/design_tokens.ts` (re-export di `inertia/lib/design_tokens.ts`); `applyDesignTokens()` menyetel custom property CSS; AntD (`theme.ts`) membaca token yang sama. Tes `tests/unit/design_tokens.spec.ts` menjaga kontras ≥4,5:1, kelengkapan CSS var, dan larangan hex/serif/glass.
+- **Field app (PWA/APK Online/APK Offline):** toggle tema di header setelah login, chip `Online/Offline`, status `Konflik` terpisah dari `Gagal` (UI-only), step banner 1/2/3 dipertegas, kartu aksi utama detail sticky di zona jempol, teks isi/input 16 px, target sentuh 44 px, glass/gradien/animasi panduan dihapus.
+- **Web:** sidebar/auth/kartu permukaan datar; Pelacakan Barang (pill status, `Jumlah`, `Total Nilai`, filter responsif) dan Kode Label Karton (`.code-text`) dibersihkan dari inline style; label kategori status tidak lagi memakai warna aksi.
+- **Native/PWA:** `ThemeBarPlugin` (Capacitor lokal, tanpa dependency baru) menyelaraskan ikon status bar/navigation bar; placeholder boot di `native/index.html`; `theme-color`/manifest memakai token; service worker `purchase-field-shell-v4`; versi APK **5.2 / versionCode 37**.
+- **Verifikasi:** `npm run typecheck` lulus; `npm run lint` 0 error; `npm test` **317 test lulus**; `npm run build`, `build:native:offline`, `build:native:online` lulus; `field_flow.cjs` **138/138**; `online_mode.cjs` **11/11**; audit Playwright v3 (`tests/e2e/ui_audit_v3.cjs`, screenshot `docs/ui-audit-v3-screenshots/after/`) **0 overflow, 0 offender** pada 76 kombinasi halaman × viewport × tema. APK Online & Offline terbangun terpisah (5,6 MB, md5 `67a128d7…`, `14c50c40…`).
+- **Belum diverifikasi di perangkat fisik:** `adb devices` kosong — install-over APK 5.1 tanpa uninstall, mode pesawat, status bar/safe-area nyata, keyboard/IME, kamera, Back Android fisik, TalkBack, sesi 401.
+
+## Deploy Sumopod + install APK 5.2 di perangkat (31 Des 2026)
+
+- **Deploy debug Sumopod:** working tree dideploy (`rsync` + `npm ci` + `codegen` + `npm run build` + restart `purchase-only.service`). Service `active`, login HTTPS `200`; `inertia_layout.edge` diselaraskan ke `theme-color #E7ECE9` lalu deploy ulang. Tanpa migrasi/schema/data.
+- **Android Redmi 25062RN2DY:** `adb install -r` APK Online/Offline **5.2 / versionCode 37** di atas 5.1/36 tanpa uninstall; IndexedDB & Local Storage APK Offline tetap utuh sesudah update.
+- **Mode pesawat:** kedua APK dibuka offline (`airplane_mode_on=1`) tanpa crash/error console; mode pesawat dimatikan → WiFi+LTE kembali → kedua APK dibuka ulang online tanpa error. Screenshot perangkat: `docs/ui-audit-v3-screenshots/apk-5.2-*.png`.
+- **Belum diverifikasi di perangkat:** keyboard/IME, izin kamera, Back Android fisik, TalkBack, sesi 401, status bar/safe-area visual, sinkron draft/foto end-to-end.
+
+## Iterasi palet & tipografi v3.1 (31 Des 2026)
+
+- **Masukan:** dashboard live masih terasa slop pada palet & teks (putih di atas putih, `system-ui`/mono KPI, sidebar putih, pill teal untuk menu aktif, angka KPI kuning, tautan teal semua, breadcrumb ganda).
+- **Perubahan:** palet kanvas sage `#E7ECE9` + permukaan `#FCFDFB` + tinta `#0E1A17` + aksi teal `#0B6E62` + sidebar/panel login tinta hijau `#10241F` (item aktif `#1C3E36`/mint `#7CEBDD`); gelap `#0B1513`/`#111E1B`/`#EAF3EF`/`#36D6C0`; status tone disesuaikan. Font stack sans eksplisit lintas OS (tanpa `system-ui`), isi 16 px, judul 26–30 px/700, label 14 px/600, KPI sans tabular 32 px. KPI dashboard jadi satu panel strip; border/radius dirapikan; warna nilai KPI selalu tinta; tautan sekunder tinta → hover teal; breadcrumb Beranda tunggal; token `darkItem*` untuk menu sidebar gelap.
+- **Verifikasi:** typecheck/lint 0 error; `npm test` 317 lulus; build web+native lulus; E2E `field_flow` 138/138 & `online_mode` 11/11; audit Playwright v3 0 overflow/0 offender; deploy Sumopod `active` + login 200; APK **5.3/38** Online+Offline terpasang di Redmi 25062RN2DY via `adb install -r` (data Offline utuh, aplikasi terbuka tanpa crash); screenshot `docs/ui-audit-v3-screenshots/apk-5.3-*.png`. Detail: `docs/ui-audit-v3.md` §6, `DESIGN.md`.
+
+## Sidebar desktop mengikuti gaya drawer mobile (31 Des 2026)
+
+- Token sidebar diubah ke permukaan terang `#FCFDFB` dengan pill aktif `#D3ECE5` + teks/ikon teal `#0B6E62` (gelap `#111E1B`/`#12332D`/`#36D6C0`), `Menu` desktop memakai mode light seperti drawer, tanpa garis kiri; panel login ikut terang. Field app/APK tidak terdampak. Verifikasi: computed style light/dark sesuai, audit v3 0 overflow/0 offender, deploy Sumopod `active` + login 200.
+
+## Warna aksi mint pastel (web + APK) & APK 5.4/39 (31 Des 2026)
+
+- Token `action-*` baru (`#B4E1D4`/`#9FD8C8`/`#053B34`/`#86CBB9` terang; `#A8DCCF`/`#BCE6DC`/`#05211C`/`#7EC8B8` gelap) diterapkan ke tombol utama AntD web, `.field-button--primary` APK/PWA, dan badge nav; teks/ikon/tautan tetap memakai `--accent` gelap agar kontras terjaga. Computed style live & lokal terverifikasi mint pastel; tes 317 lulus; E2E 138/138 dan 11/11; deploy Sumopod `active` + login 200; APK **5.4/39** Online/Offline terpasang di Redmi 25062RN2DY, data Offline utuh, tanpa crash; screenshot `apk-5.4-*.png`.
+
+## Pembersihan copy UI & APK 5.5/40 (31 Des 2026)
+
+- Copy web dirapikan: wordmark sidebar tanpa subjudul; panel/login tanpa eyebrow, highlight marketing, helper redirect, footer redundant; seluruh description halaman & FormSection redundan dihapus; tautan `Buka ↗` dan ikon kartu KPI dihilangkan (kartu tetap clickable); hint KPI dipangkas.
+- Field app/APK: hero lebih singkat, panduan 3 langkah hanya judul, kartu draft & banner offline ringkas, login tanpa helper/catatan token, autosave `Tersimpan otomatis.`, submit `Semua data lengkap.`. Label, error, aria, dan logika tetap.
+- Verifikasi: typecheck, lint 0 error, 317 test, E2E 138/138 & 11/11, audit v3 0 overflow/0 offender, deploy Sumopod `active` + login 200, APK 5.5/40 terpasang di Redmi (data Offline utuh, tanpa crash); screenshot `apk-5.5-*.png`.
+
+## Koreksi: field app/APK dipulihkan ke 5.1 & dipisahkan dari web (31 Des 2026)
+
+- **Arahan pengguna:** APK Online/Offline punya optimasi alur kerja lapangan sendiri; jangan disamakan dengan website. APK dikembalikan penuh ke 5.1/36 dan field dipisahkan total dari web.
+- **Rollback:** file `inertia/offline/*` (kecuali `main.tsx` import), `shared/visit_search.ts`, `offline-sw.js` (cache v3), `offline.webmanifest`, `offline.edge`, `native/index.html`, `MainActivity.java`, `build.gradle` (5.1/36) dikembalikan ke `HEAD`; `ThemeBarPlugin.java` dihapus; `docs/mobile-apk.md` kembali ke 5.1. Base CSS 5.1 disalin ke `inertia/offline/field_base.css` dan `offline/main.tsx` tidak lagi memakai `../css/app.css`, sehingga token/CSS web baru tidak menyentuh field app. Audit web v3 dibatasi ke halaman web.
+- **Verifikasi:** typecheck/lint/test, build native offline/online, E2E `field_flow` 138/138 & `online_mode` 11/11 pada kode field 5.1; APK 5.1/36 dibangun ulang dan dipasang `adb install -r -d` tanpa menghapus data; screenshot `apk-5.1-restored-*.png`.
+
+## Field app 5.1.1 — mint pastel + copy cleanup terpisah dari web (31 Des 2026)
+
+- Palet mint pastel (terang `#E7ECE9`/`#FCFDFB`/`#0E1A17`, action `#B4E1D4`/`#9FD8C8`/`#053B34`; gelap `#0B1513`/`#111E1B`/`#EAF3EF`, action `#A8DCCF`/`#BCE6DC`/`#05211C`) diterapkan di CSS field sendiri (`field_base.css`, `glass.css`, `offline.css`, `capture.css`), bukan token web; layout/alur 5.1 tetap. Copy field diringkas tanpa menghapus frasa yang diuji E2E. `theme-color`/manifest `#E7ECE9`, SW `purchase-field-shell-v4`.
+- Verifikasi: typecheck, lint 0 error, 317 test, build native, E2E 138/138 & 11/11, APK **5.1.1/37** terpasang Online+Offline di Redmi (data Offline utuh, tanpa crash), screenshot `apk-5.1.1-*.png`.
+
+## Audit navigasi + smart tab bar APK Online/Offline (31 Des 2026)
+
+- Navigasi bawah diubah ke floating pill smart tab bar (gaya field 5.1.2): Online `Beranda | Buat | Perangkat`, Offline `Beranda | Buat | Sinkron | Perangkat`. `Buat` = aksi utama pill mint pastel menuju `#/new`, disabled + keterangan bila master belum siap; badge Sinkron dipertahankan; hero tidak lagi menampilkan tombol Buat saat siap (CTA siapkan data tetap saat belum siap); empty state mengarah ke `Buat`; nav tetap tersembunyi di form/detail/editor.
+- Verifikasi: typecheck/lint 0 error, 317 test, build native, E2E `field_flow` 138/138 (update 4 tab) & `online_mode` 11/11 (update 3 tab & jalur Buat via nav); APK **5.1.2/38** terpasang di Redmi (data Offline utuh, tanpa crash); screenshot `apk-5.1.2-*.png`; web tidak berubah.

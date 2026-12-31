@@ -875,7 +875,6 @@ export default function SupplierPurchasesPage() {
   return (
     <Page
       title="Pembelian"
-      description="Kelola pembelian online, atau lanjutkan pembelian offline yang tersimpan di perangkat ini."
       actions={
         mode === 'lapangan' ? (
           <Button type="primary" icon={<Plus size={16} />} onClick={() => openField('/new')}>
@@ -914,7 +913,7 @@ export default function SupplierPurchasesPage() {
                 value={statusFilter}
                 onChange={setStatusFilter}
                 options={statusOptions}
-                style={{ width: 170 }}
+                className="filter-field"
                 aria-label="Filter status pembelian"
               />
             }
@@ -995,10 +994,7 @@ export default function SupplierPurchasesPage() {
           onFinish={(values) => create.mutate(values)}
           onFinishFailed={(errorInfo) => focusFirstError(form, errorInfo)}
         >
-          <FormSection
-            title="Data pembelian"
-            description="Isi data wajib dulu; detail lain bisa dibuka di bagian bawah."
-          >
+          <FormSection title="Data pembelian">
             <Form.Item
               name="supplierId"
               label="Supplier / toko"
@@ -1098,10 +1094,7 @@ export default function SupplierPurchasesPage() {
 
           <details className="form-optional-details">
             <summary>Detail lainnya (opsional)</summary>
-            <FormSection
-              title="Detail pembelian"
-              description="Tanggal, catatan, dan invoice bisa diisi sekarang atau nanti."
-            >
+            <FormSection title="Detail pembelian">
               <Form.Item
                 name="purchaseBatchId"
                 label="Batch pengiriman (opsional)"

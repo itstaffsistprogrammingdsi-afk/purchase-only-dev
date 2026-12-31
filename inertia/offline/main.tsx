@@ -1,5 +1,5 @@
 import { createRoot } from 'react-dom/client'
-import '../css/app.css'
+import './field_base.css'
 import './offline.css'
 import './capture.css'
 import './glass.css'

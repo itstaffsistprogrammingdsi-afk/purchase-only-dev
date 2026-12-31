@@ -89,7 +89,6 @@ export default function Dashboard() {
   const pendingRequests = requestRows.filter((row) => row.status === 'submitted')
   const draftPurchases = purchaseRows.filter((row) => row.status === 'draft')
   const finalizedPurchases = purchaseRows.filter((row) => row.status === 'finalized')
-  const directPurchases = purchaseRows.filter((row) => !row.purchaseBatchId && !row.batch)
   const importBatches = batchRows.filter((row) => row.purchaseType === 'import')
 
   const recentRequests = [...requestRows]
@@ -117,20 +116,12 @@ export default function Dashboard() {
     void suppliers.refetch()
   }
 
-  const today = new Intl.DateTimeFormat('id-ID', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  }).format(new Date())
-
   const requestStatuses = ['draft', 'submitted', 'approved', 'rejected']
   const purchaseStatuses = ['draft', 'finalized']
 
   return (
     <Page
       title="Beranda"
-      description={`Ringkasan pekerjaan pembelian hari ini, ${today}.`}
       actions={
         <div className="quick-actions">
           {hasPurchases && (
@@ -197,7 +188,6 @@ export default function Dashboard() {
             }
             icon={<ShoppingCart size={18} />}
             href="/purchase-requests"
-            tone={pendingRequests.length > 0 ? 'warning' : 'neutral'}
           />
         )}
 
@@ -208,7 +198,7 @@ export default function Dashboard() {
             hint={
               batches.isLoading
                 ? 'Memuat data'
-                : `${importBatches.length} impor · ${batchRows.length - importBatches.length} lokal · opsional`
+                : `${importBatches.length} impor · ${batchRows.length - importBatches.length} lokal`
             }
             icon={<Boxes size={18} />}
             href="/purchase-batches"
@@ -224,11 +214,10 @@ export default function Dashboard() {
             hint={
               purchases.isLoading
                 ? 'Memuat data'
-                : `${draftPurchases.length} belum selesai · ${finalizedPurchases.length} selesai · ${directPurchases.length} langsung`
+                : `${draftPurchases.length} belum selesai · ${finalizedPurchases.length} selesai`
             }
             icon={<ShoppingBasket size={18} />}
             href="/supplier-purchases"
-            tone={draftPurchases.length > 0 ? 'warning' : 'neutral'}
           />
         )}
 
@@ -241,7 +230,7 @@ export default function Dashboard() {
               (products.data?.length ?? 0)
             )
           }
-          hint="Produk aktif di data master"
+          hint="Produk aktif"
           icon={<Database size={18} />}
           href="/master-data"
         />
@@ -387,7 +376,11 @@ export default function Dashboard() {
                 ? 'Permintaan pembelian terbaru'
                 : 'Aktivitas terbaru'}
           </h2>
-          {hasPurchases && <Link href="/supplier-purchases">Lihat semua</Link>}
+          {hasPurchases && (
+            <Link href="/supplier-purchases" className="section-heading__link">
+              Lihat semua
+            </Link>
+          )}
         </div>
 
         {hasPurchases ? (

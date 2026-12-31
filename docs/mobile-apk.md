@@ -12,7 +12,7 @@ Web/PWA `/purchasing/offline` tetap tersedia sebagai target tambahan.
 | Ikon                   | tile navy + emblem emas + status hijau              | tile kertas + emblem emas + status amber                 |
 | Sumber data            | langsung ke server, wajib internet                  | cadangan lokal (IndexedDB), sinkron otomatis saat online |
 | Login                  | online saja                                         | online sekali, sesi/token tersimpan untuk mode cadangan  |
-| Tab bawah              | Beranda, Perangkat                                  | Beranda, Sinkron, Perangkat                              |
+| Tab bawah              | Beranda, Buat, Perangkat                            | Beranda, Buat, Sinkron, Perangkat                        |
 | Tema awal              | terang (default)                                    | terang (default)                                         |
 | Draft form lokal       | tidak dipakai                                       | tersimpan di perangkat                                   |
 | Antrean sinkron        | tidak ada                                           | ada, dengan retry/backoff dan status per transaksi       |
@@ -22,7 +22,7 @@ Web/PWA `/purchasing/offline` tetap tersedia sebagai target tambahan.
 
 Keduanya memakai server API mobile yang sama dan data akun yang sama; token
 login disimpan per aplikasi karena application ID berbeda. Versi debug saat
-ini **5.1 / versionCode 36** (kedua flavor).
+ini **5.1.2 / versionCode 38** (kedua flavor; palet mint pastel field + copy bersih + navigasi tab bawah baru, tetap terpisah dari web).
 
 ## Kenapa perlu token
 
@@ -169,3 +169,5 @@ APK debug cukup untuk uji lapangan (ditandatangani debug key). Untuk rilis:
   lokal.
 - Pembersihan data aplikasi di Android akan menghapus data/draft lokal APK
   Offline. Backup/sinkronkan sebelum menghapus data aplikasi.
+
+Navigasi bawah memakai floating **smart tab bar** di warna field sendiri: `Buat` adalah aksi utama (pill mint pastel) yang membuka formulir pembelian baru kapan pun dari tab utama; tombol `Buat pembelian baru` di hero Beranda diganti menjadi CTA siapkan data hanya saat data master belum siap. `Buat` otomatis nonaktif dengan keterangan sampai data master siap. Tab bawah tetap disembunyikan di layar formulir/detail/editor agar tidak bentrok dengan tombol simpan lapangan.

@@ -164,18 +164,15 @@ export default function LoginScreen({
 
       <main className="field-main">
         <section className="field-card">
-          <span className="field-eyebrow">Masuk perangkat</span>
           <h2>{showSatuDsi ? 'Masuk dengan Satu DSI' : 'Masuk ke akun Anda'}</h2>
           <p className="field-note">
             {showSatuDsi
-              ? 'Gunakan akun Satu DSI organisasi Anda. Hubungi superadmin jika akses belum aktif.'
-              : NATIVE_APP
-                ? ONLINE_MODE
-                  ? 'APK Online langsung terhubung ke server. Koneksi internet wajib selama login dan pengisian; tidak ada penyimpanan atau antrean offline.'
-                  : 'APK Offline menyimpan pembelian di perangkat saat tidak ada koneksi, lalu mengirimkannya otomatis ke server saat online. Login pertama membutuhkan internet.'
+              ? 'Gunakan akun Satu DSI Anda.'
+              : NATIVE_APP && ONLINE_MODE
+                ? 'APK Online langsung terhubung ke server.'
                 : ONLINE_MODE
-                  ? 'Mode lapangan langsung terhubung ke server. Koneksi internet diperlukan selama login dan pengisian.'
-                  : 'Pembelian tersimpan aman di perangkat ini dan dikirim otomatis ke server saat online. Login pertama membutuhkan internet.'}
+                  ? 'Mode lapangan langsung terhubung ke server.'
+                  : 'Data pembelian tersimpan di perangkat dan dikirim otomatis saat online.'}
           </p>
 
           {error && (
@@ -219,9 +216,6 @@ export default function LoginScreen({
                     ? 'Masuk dengan Satu DSI'
                     : 'Menunggu koneksi internet'}
               </button>
-              <p className="field-note">
-                Anda akan diarahkan ke halaman login Satu DSI, lalu kembali ke aplikasi.
-              </p>
             </div>
           ) : (
             <form onSubmit={submit}>
@@ -255,11 +249,6 @@ export default function LoginScreen({
               </button>
             </form>
           )}
-
-          <p className="field-note">
-            Token berlaku 90 hari dan hanya bisa dipakai akun ini. Hubungi admin jika perangkat
-            hilang agar token dicabut.
-          </p>
         </section>
       </main>
     </div>

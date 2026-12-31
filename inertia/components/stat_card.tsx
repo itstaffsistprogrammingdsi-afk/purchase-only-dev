@@ -1,6 +1,5 @@
 import { type ReactNode } from 'react'
 import { Link } from '@adonisjs/inertia/react'
-import { ArrowUpRight } from 'lucide-react'
 
 export default function StatCard({
   label,
@@ -25,11 +24,6 @@ export default function StatCard({
       </div>
       <div className="stat-card__value">{value}</div>
       {hint && <div className="stat-card__hint">{hint}</div>}
-      {href && (
-        <span className="stat-card__link">
-          Buka <ArrowUpRight size={14} />
-        </span>
-      )}
     </>
   )
 

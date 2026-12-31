@@ -226,11 +226,6 @@ export default function PurchaseBatchesPage() {
   return (
     <Page
       title="Batch Pengiriman"
-      description={
-        canManage
-          ? 'Kelola kelompok pengiriman impor dan lokal. Batch yang sudah dipakai pembelian tidak bisa dihapus.'
-          : 'Pilih batch untuk melihat rincian pembelian dan melakukan pengukuran gudang.'
-      }
       actions={
         canManage ? (
           <Button type="primary" icon={<Plus size={16} />} onClick={openCreate}>
@@ -255,7 +250,7 @@ export default function PurchaseBatchesPage() {
               { value: 'import', label: 'Impor' },
               { value: 'local', label: 'Lokal' },
             ]}
-            style={{ width: 160 }}
+            className="filter-field"
             aria-label="Filter tipe batch"
           />
         }
@@ -353,10 +348,7 @@ export default function PurchaseBatchesPage() {
           onFinish={(values) => save.mutate(values)}
           onFinishFailed={(errorInfo) => focusFirstError(form, errorInfo)}
         >
-          <FormSection
-            title="Identitas batch"
-            description="Nomor batch menjadi identitas pengelompokan pembelian."
-          >
+          <FormSection title="Identitas batch">
             <Form.Item
               name="batchNumber"
               label="Nomor batch"
@@ -378,10 +370,7 @@ export default function PurchaseBatchesPage() {
             </Form.Item>
           </FormSection>
 
-          <FormSection
-            title="Logistik"
-            description="Tanggal dan kurs membantu tim menghitung nilai pembelian."
-          >
+          <FormSection title="Logistik">
             <Form.Item
               name="countries"
               label="Negara yang dikunjungi"

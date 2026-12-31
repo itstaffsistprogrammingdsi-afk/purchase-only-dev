@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
-import { Alert, Button, InputNumber, Select, Space, Tag } from 'antd'
+import { Alert, Button, InputNumber, Select, Space } from 'antd'
 import { Check, ImagePlus, RotateCcw, ScanLine } from 'lucide-react'
 import { detectCardQuad } from '@shared/measure/card_detection'
 import { type Point } from '@shared/measure/geometry'
@@ -718,9 +718,9 @@ export default function PhotoMeasureAnalyzer({
           <span className="photo-measure__cbm-note">Dimensi: {activeKindsLabel || '-'}</span>
         </div>
         <Space wrap>
-          <Tag color={cardComplete ? 'green' : 'orange'}>
+          <span className={`status-tag status-tag--${cardComplete ? 'success' : 'warning'}`}>
             {cardComplete ? 'Kartu siap' : 'Kartu belum ditandai'}
-          </Tag>
+          </span>
           <Button type="primary" icon={<Check size={16} />} onClick={apply}>
             Pakai hasil ukur
           </Button>

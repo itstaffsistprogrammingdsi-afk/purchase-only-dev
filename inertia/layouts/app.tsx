@@ -125,7 +125,6 @@ export default function AppLayout({ children }: { children: ReactNode }) {
   const navMenu = (
     <Menu
       mode="inline"
-      theme="dark"
       inlineCollapsed={collapsed}
       selectedKeys={[currentPath]}
       items={menuItems}
@@ -147,7 +146,6 @@ export default function AppLayout({ children }: { children: ReactNode }) {
             {!collapsed && (
               <div className="app-sidebar__wordmark">
                 <strong>DSI Purchase</strong>
-                <span>Ruang kerja pembelian</span>
               </div>
             )}
           </div>
@@ -190,16 +188,20 @@ export default function AppLayout({ children }: { children: ReactNode }) {
               />
               <div className="app-breadcrumb">
                 <Breadcrumb
-                  items={[
-                    {
-                      title: (
-                        <Link href="/dashboard" className="app-breadcrumb__home">
-                          Beranda
-                        </Link>
-                      ),
-                    },
-                    { title: current?.label ?? 'Halaman' },
-                  ]}
+                  items={
+                    current?.href === '/dashboard'
+                      ? [{ title: current?.label ?? 'Beranda' }]
+                      : [
+                          {
+                            title: (
+                              <Link href="/dashboard" className="app-breadcrumb__home">
+                                Beranda
+                              </Link>
+                            ),
+                          },
+                          { title: current?.label ?? 'Halaman' },
+                        ]
+                  }
                 />
               </div>
               <span className="app-header__mobile-title">{current?.label ?? 'DSI Purchase'}</span>

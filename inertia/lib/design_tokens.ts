@@ -1,48 +1,15 @@
-export const designTokens = {
-  light: {
-    primary: '#2f4a6d',
-    primaryStrong: '#223a59',
-    primarySoft: '#e6edf5',
-    accent: '#7a4e12',
-    accentDecorative: '#b7791f',
-    accentSoft: '#f7eedf',
-    paper: '#f4f1e9',
-    paperMuted: '#efebe0',
-    surface: '#fffdf9',
-    surfaceMuted: '#f0ece3',
-    ink: '#211b18',
-    inkSecondary: '#463d36',
-    muted: '#6b625a',
-    subtle: '#6f665d',
-    border: '#d7cfc2',
-    borderSecondary: '#e5ded3',
-    success: '#1c6b44',
-    warning: '#8a4b05',
-    danger: '#9b2c22',
-    info: '#245b6e',
-  },
-  dark: {
-    primary: '#a7c0e0',
-    primaryStrong: '#c2d6ef',
-    primarySoft: '#1c2a3a',
-    accent: '#d8a04a',
-    accentDecorative: '#d8a04a',
-    accentSoft: '#2b2113',
-    paper: '#14110f',
-    paperMuted: '#181512',
-    surface: '#1d1916',
-    surfaceMuted: '#25201c',
-    ink: '#ece6df',
-    inkSecondary: '#cfc6bc',
-    muted: '#a89f96',
-    subtle: '#948a81',
-    border: '#3b332d',
-    borderSecondary: '#302a25',
-    success: '#8bd3aa',
-    warning: '#e5b773',
-    danger: '#f0a198',
-    info: '#8fc4dc',
-  },
-} as const
+export * from '@shared/design_tokens'
 
-export type DesignTheme = keyof typeof designTokens
+import { cssVariables, type ThemeMode } from '@shared/design_tokens'
+
+/** Terapkan token ke elemen dokumen; dipanggil web dan field app saat boot/ganti tema. */
+export function applyDesignTokens(
+  mode: ThemeMode,
+  target?: { style: CSSStyleDeclaration } | null
+): void {
+  if (typeof document === 'undefined') return
+  const element = target ?? document.documentElement
+  for (const [name, value] of Object.entries(cssVariables(mode))) {
+    element.style.setProperty(name, value)
+  }
+}

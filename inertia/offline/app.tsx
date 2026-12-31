@@ -195,15 +195,27 @@ function ReadinessRow({
   )
 }
 
-function BottomNav({ active, pendingSync }: { active: PrimaryTab; pendingSync: number }) {
+function BottomNav({
+  active,
+  pendingSync,
+  canCreate,
+  createHint,
+}: {
+  active: PrimaryTab
+  pendingSync: number
+  canCreate: boolean
+  createHint?: string
+}) {
   const tabs: {
-    id: PrimaryTab
+    id: PrimaryTab | 'create'
     href: string
     label: string
     icon: typeof House
     badge?: number
+    create?: boolean
   }[] = [
     { id: 'home', href: '#/', label: 'Beranda', icon: House },
+    { id: 'create', href: '#/new', label: 'Buat', icon: Plus, create: true },
     ...(ONLINE_MODE
       ? []
       : [
@@ -220,25 +232,58 @@ function BottomNav({ active, pendingSync }: { active: PrimaryTab; pendingSync: n
 
   return (
     <nav className="field-bottom-nav" aria-label="Navigasi utama">
-      <ul className={ONLINE_MODE ? 'is-two-tabs' : undefined}>
+      <ul>
         {tabs.map((tab) => {
           const Icon = tab.icon
           const badge = tab.badge && tab.badge > 0 ? tab.badge : null
+          const isActive = active === tab.id
+          const ariaLabel = tab.create
+            ? canCreate
+              ? 'Buat pembelian baru'
+              : `Buat pembelian baru, ${createHint ?? 'data master belum siap'}`
+            : badge
+              ? `${tab.label}, ${badge} transaksi belum dikirim`
+              : tab.label
+          const className = `field-bottom-nav__tab${isActive ? ' is-active' : ''}${
+            tab.create ? ' field-bottom-nav__tab--create' : ''
+          }`
+          const content = (
+            <>
+              <span className="field-bottom-nav__icon" aria-hidden="true">
+                <Icon size={tab.create ? 21 : 19} strokeWidth={2} />
+                {badge && (
+                  <span className="field-bottom-nav__badge">{badge > 99 ? '99+' : badge}</span>
+                )}
+              </span>
+              <span>{tab.label}</span>
+            </>
+          )
+
+          if (tab.create && !canCreate) {
+            return (
+              <li key={tab.id}>
+                <button
+                  type="button"
+                  className={className}
+                  disabled
+                  title={createHint}
+                  aria-label={ariaLabel}
+                >
+                  {content}
+                </button>
+              </li>
+            )
+          }
+
           return (
             <li key={tab.id}>
               <a
                 href={tab.href}
-                className={`field-bottom-nav__tab${active === tab.id ? ' is-active' : ''}`}
-                aria-current={active === tab.id ? 'page' : undefined}
-                aria-label={badge ? `${tab.label}, ${badge} transaksi belum dikirim` : tab.label}
+                className={className}
+                aria-current={isActive ? 'page' : undefined}
+                aria-label={ariaLabel}
               >
-                <span className="field-bottom-nav__icon" aria-hidden="true">
-                  <Icon size={19} strokeWidth={2} />
-                  {badge && (
-                    <span className="field-bottom-nav__badge">{badge > 99 ? '99+' : badge}</span>
-                  )}
-                </span>
-                <span>{tab.label}</span>
+                {content}
               </a>
             </li>
           )
@@ -1245,25 +1290,14 @@ export default function OfflineApp() {
           <h2>{canCapture ? 'Catat pembelian di lokasi' : 'Siapkan akses sebelum ke lokasi'}</h2>
           <p>
             {ONLINE_MODE
-              ? NATIVE_APP
-                ? 'Setiap pembelian, barang, dan foto dikirim langsung ke server saat disimpan. APK Online membutuhkan koneksi internet.'
-                : 'Setiap pembelian, barang, dan foto dikirim langsung ke server saat disimpan. Koneksi internet diperlukan.'
+              ? 'Setiap perubahan dikirim langsung ke server.'
               : online
-                ? 'Terhubung — perubahan dikirim ke server saat online; data tetap tersimpan aman di perangkat ini.'
-                : 'Koneksi terputus — data aman tersimpan di perangkat dan dikirim otomatis ke server saat online kembali.'}
+                ? 'Perubahan dikirim otomatis saat online.'
+                : 'Data aman di perangkat, dikirim otomatis saat online.'}
           </p>
         </div>
-        <div className="field-hero__actions">
-          {canCapture ? (
-            <button
-              type="button"
-              className="field-button field-button--primary"
-              onClick={() => navigate('/new')}
-            >
-              <Plus size={16} />
-              Buat pembelian baru
-            </button>
-          ) : (
+        {!canCapture && (
+          <div className="field-hero__actions">
             <button
               type="button"
               className="field-button field-button--primary"
@@ -1271,10 +1305,10 @@ export default function OfflineApp() {
               disabled={!online || busy}
             >
               <RefreshCw size={16} className={busy ? 'is-spinning' : undefined} />
-              Unduh data untuk dipakai offline
+              {ONLINE_MODE ? 'Muat data master' : 'Unduh data untuk dipakai offline'}
             </button>
-          )}
-        </div>
+          </div>
+        )}
       </section>
 
       {!ONLINE_MODE && canCapture && newDraft && (
@@ -1286,10 +1320,6 @@ export default function OfflineApp() {
             </div>
             <span className="field-state is-ready">Tersimpan lokal</span>
           </div>
-          <p className="field-muted-copy">
-            Terakhir disimpan {formatDateTime(newDraft.updatedAt)}. Lanjutkan isian atau hapus
-            draft.
-          </p>
           <div className="field-draft-actions">
             <button
               type="button"
@@ -1316,8 +1346,7 @@ export default function OfflineApp() {
       >
         <summary className="field-details__summary">
           <span>
-            <span className="field-eyebrow">Panduan singkat</span>
-            <strong id="howto-title">3 langkah mudah</strong>
+            <strong id="howto-title">Panduan singkat</strong>
           </span>
           <ChevronRight size={16} aria-hidden="true" />
         </summary>
@@ -1327,17 +1356,12 @@ export default function OfflineApp() {
               <span className="field-howto__num">1</span>
               <div>
                 <strong>Isi data pembelian</strong>
-                <span>Cari, pilih, atau tambah supplier/toko dan pilih lokal atau impor.</span>
               </div>
             </li>
             <li>
               <span className="field-howto__num">2</span>
               <div>
                 <strong>Tambah barang</strong>
-                <span>
-                  Cari produk atau kode barang, lalu isi varian, jumlah, dan harga. Foto semua sisi
-                  opsional; target cepat 30–60 detik per barang.
-                </span>
               </div>
             </li>
             <li>
@@ -1346,13 +1370,6 @@ export default function OfflineApp() {
                 <strong>
                   {ONLINE_MODE ? 'Simpan langsung ke server' : 'Aman tersimpan di HP'}
                 </strong>
-                <span>
-                  {ONLINE_MODE
-                    ? NATIVE_APP
-                      ? 'Setiap perubahan dikirim langsung ke server. APK Online membutuhkan koneksi internet.'
-                      : 'Setiap perubahan dikirim langsung ke server. Koneksi internet diperlukan.'
-                    : 'Data tersimpan otomatis di perangkat dan dikirim ke server saat online kembali.'}
-                </span>
               </div>
             </li>
           </ol>
@@ -1440,7 +1457,11 @@ export default function OfflineApp() {
           <div className="field-empty">
             <ShieldCheck size={26} />
             <strong>Belum ada pembelian tersimpan</strong>
-            <span>Tekan tombol di atas untuk mulai mencatat pembelian.</span>
+            <span>
+              {canCapture
+                ? 'Tekan Buat di navigasi bawah untuk mulai.'
+                : 'Siapkan data master untuk mulai mencatat pembelian.'}
+            </span>
             {!canCapture && (
               <span className="field-empty__hint">
                 {ONLINE_MODE
@@ -1941,10 +1962,7 @@ export default function OfflineApp() {
         {!online && !ONLINE_MODE && (
           <div className="field-banner field-banner--offline" role="status">
             <CloudOff size={17} />
-            <span>
-              Data tersimpan aman di perangkat ini dan dikirim otomatis ke server saat online
-              kembali.
-            </span>
+            <span>Data aman di perangkat, dikirim otomatis saat online.</span>
           </div>
         )}
 
@@ -2161,7 +2179,22 @@ export default function OfflineApp() {
             )}
         </main>
 
-        {showBottomNav && <BottomNav active={route.name} pendingSync={filterCounts.unsent} />}
+        {showBottomNav && (
+          <BottomNav
+            active={route.name}
+            pendingSync={filterCounts.unsent}
+            canCreate={canCapture}
+            createHint={
+              canCapture
+                ? undefined
+                : online
+                  ? ONLINE_MODE
+                    ? 'Muat data master dari server terlebih dahulu.'
+                    : 'Unduh data master terlebih dahulu.'
+                  : 'Sambungkan internet untuk memuat data master.'
+            }
+          />
+        )}
       </div>
       {ONLINE_MODE && !online && <OnlineConnectionGate />}
     </>

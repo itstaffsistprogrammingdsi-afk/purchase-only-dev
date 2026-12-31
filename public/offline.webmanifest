@@ -6,8 +6,8 @@
   "scope": "/purchasing/offline",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#f4f1e9",
-  "theme_color": "#141c27",
+  "background_color": "#E7ECE9",
+  "theme_color": "#E7ECE9",
   "lang": "id",
   "icons": [
     {

@@ -630,11 +630,7 @@ export default function MasterDataPage() {
   }
 
   return (
-    <Page
-      wide
-      title="Data Master"
-      description="Kelola data produk, supplier, gudang, dan referensi lain. Perubahan produk dan supplier baru masuk lewat Pengajuan."
-    >
+    <Page wide title="Data Master">
       <FilterBar
         search={search}
         onSearchChange={setSearch}

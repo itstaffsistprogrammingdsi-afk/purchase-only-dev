@@ -12,12 +12,9 @@ export default function Login() {
   return (
     <>
       <div className="login-heading">
-        <p className="login-heading__eyebrow">Masuk ke ruang kerja</p>
         <h1 className="login-heading__title">DSI Purchase</h1>
         <p className="login-heading__description">
-          {keycloakEnabled
-            ? 'Gunakan akun Satu DSI organisasi Anda. Hubungi superadmin jika akses belum aktif.'
-            : 'Gunakan akun sistem yang sudah terdaftar. Hubungi superadmin jika akses belum aktif.'}
+          {keycloakEnabled ? 'Gunakan akun Satu DSI Anda.' : 'Gunakan akun yang terdaftar.'}
         </p>
       </div>
 
@@ -43,9 +40,6 @@ export default function Login() {
           >
             Masuk dengan Satu DSI
           </Button>
-          <p className="login-heading__description">
-            Anda akan diarahkan ke halaman login Satu DSI, lalu kembali ke aplikasi.
-          </p>
         </div>
       ) : (
         <Form route="session.store">

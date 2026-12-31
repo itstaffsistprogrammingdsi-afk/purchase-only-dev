@@ -1,52 +1,80 @@
 # Design Tokens — DSI Purchase
 
-Arah visual: **ledger gudang** — kertas hangat, tinta gelap, satu stempel ink blue, tipografi serif untuk judul dan angka tabular untuk data. Token warna utama disinkronkan antara `inertia/css/app.css`, `inertia/lib/design_tokens.ts`, dan `inertia/lib/theme.ts` (Ant Design).
+Arah visual: **manifest pengiriman** — tenang, rapi, presisi, mudah dipindai, dengan jangkar tinta hijau tua. Palet memakai kanvas kertas sage, permukaan putih-kertas, satu warna aksi teal dalam, dan warna lain hanya untuk status. Semua teks memakai sans eksplisit lintas OS (tanpa serif, tanpa unduhan font jaringan), angka/kode memakai mono tabular, tanpa gradien/glass/glow dan tanpa animasi dekoratif otomatis.
 
-## Warna
+**Cakupan:** dokumen ini untuk **web utama** (AdonisJS + Inertia + Ant Design). Field app/PWA/APK Online/Offline dipisahkan total dan memakai styling lapangannya sendiri (`inertia/offline/field_base.css`, `offline.css`, `capture.css`, `glass.css`, `theme.ts`) dengan palet mint pastel field 5.1.1 sendiri; perubahan desain web tidak memengaruhi alur kerja lapangan.
 
-| Token | Light | Dark | Pemakaian |
-|---|---|---|---|
-| Primary | `#2F4A6D` | `#A7C0E0` | CTA utama, fokus, tab aktif |
-| Primary hover/strong | `#223A59` | `#C2D6EF` | Hover/pressed |
-| Primary soft | `#E6EDF5` | `#1C2A3A` | Background aktif/terpilih |
-| Accent (teks) | `#7A4E12` | `#D8A04A` | Aksen brass non-status |
-| Accent (dekoratif) | `#B7791F` | `#D8A04A` | Garis/ikon dekoratif |
-| Accent soft | `#F7EEDF` | `#2B2113` | Latar aksen halus |
-| On accent | `#FFFDF9` | `#101823` | Teks di atas primary/aksen |
-| On danger | `#FFFDF9` | `#2B0B08` | Teks di atas tombol bahaya |
-| Paper | `#F4F1E9` | `#14110F` | Background halaman |
-| Surface | `#FFFDF9` | `#1D1916` | Card/input |
-| Surface muted | `#F0ECE3` | `#25201C` | Surface sekunder |
-| Text | `#211B18` | `#ECE6DF` | Teks utama |
-| Text secondary | `#463D36` | `#CFC6BC` | Teks sekunder |
-| Text muted | `#6B625A` | `#A89F96` | Meta/caption |
-| Sidebar | `#141C27` | `#0B1119` | Sidebar, hero login, kartu aksen |
-| Border | `#E5DED3` / `#D7CFC2` | `#302A25` / `#3B332D` | Hairline |
-| Success | `#1C6B44` on `#E6F2EA` | `#8BD3AA` on `#14271E` | Status sukses |
-| Warning | `#8A4B05` on `#FBF0DC` | `#E5B773` on `#2B2113` | Peringatan |
-| Danger | `#9B2C22` on `#FBE9E6` | `#F0A198` on `#2B1715` | Bahaya/error |
-| Info | `#245B6E` on `#E3EEF2` | `#8FC4DC` on `#16252B` | Informasi |
+**Sumber tunggal warna & font web:** `shared/design_tokens.ts` (diekspor ulang oleh `inertia/lib/design_tokens.ts` plus helper DOM `applyDesignTokens`). Ant Design (`inertia/lib/theme.ts`) membaca token yang sama; CSS web hanya memakai custom property yang disuntikkan `applyDesignTokens` saat boot/ganti tema.
 
-Kontras teks utama terhadap paper **15.07:1** (light) / **15.18:1** (dark); primary di atas on-accent **8.90:1** (light) / **9.57:1** (dark); muted di paper **5.29:1** (light) / **7.22:1** (dark); semantic light **5.64–6.45:1** dan dark **8.30–8.96:1**. Accent dekoratif tidak dipakai untuk teks kecil di bawah 18px; gunakan `#7A4E12` untuk teks aksen.
+## Warna dasar
+
+| Peran                                            | Terang                | Gelap                  |
+| ------------------------------------------------ | --------------------- | ---------------------- |
+| Latar (`bg` / `--paper`)                         | `#E7ECE9`             | `#0B1513`              |
+| Permukaan (`surface` / `--card`)                 | `#FCFDFB`             | `#111E1B`              |
+| Permukaan terangkat (`surfaceElevated`)          | `#FFFFFF`             | `#162622`              |
+| Permukaan redup (`surfaceMuted` / `--surface-2`) | `#DCE5E0`             | `#172A25`              |
+| Teks (`text` / `--ink`)                          | `#0E1A17`             | `#EAF3EF`              |
+| Teks sekunder (`textSecondary` / `--ink-2`)      | `#2F403B`             | `#C7D6D0`              |
+| Teks redup (`muted` / `--muted`)                 | `#4F615B`             | `#96ACA5`              |
+| Teks halus (`subtle` / `--subtle`)               | `#566A63`             | `#8FA59E`              |
+| Garis (`border` / `--line`)                      | `#C9D5D0`             | `#23362F`              |
+| Garis kuat (`borderStrong` / `--line-2`)         | `#ADBDB7`             | `#334B43`              |
+| Utama (`primary` / `--accent`)                   | `#0B6E62`             | `#36D6C0`              |
+| Utama hover (`primaryHover` / `--accent-strong`) | `#08594F`             | `#5FE5D0`              |
+| Utama lembut (`primarySoft` / `--accent-soft`)   | `#D3ECE5`             | `#12332D`              |
+| Teks di atas utama (`onPrimary` / `--on-accent`) | `#FFFFFF`             | `#05211C`              |
+| Teks tombol bahaya (`onDanger` / `--on-danger`)  | `#FFFFFF`             | `#2B0B08`              |
+| Fokus (`focusRing` / `--focus`)                  | `rgba(11,110,98,.35)` | `rgba(54,214,192,.45)` |
+| Tirai modal (`overlay` / `--overlay`)            | `rgba(8,18,15,.55)`   | `rgba(0,0,0,.66)`      |
+
+### Chrome (sidebar & panel login)
+
+Sidebar desktop memakai gaya yang sama dengan drawer mobile (permukaan terang/gelap), bukan panel hijau tua.
+
+| Peran                                                | Terang                | Gelap                 |
+| ---------------------------------------------------- | --------------------- | --------------------- |
+| Sidebar (`sidebar`)                                  | `#FCFDFB`             | `#111E1B`             |
+| Sidebar hover (`sidebarStrong`)                      | `#EDF2F0`             | `#172A25`             |
+| Teks sidebar (`sidebarText`)                         | `#2F403B`             | `#C7D6D0`             |
+| Teks redup sidebar (`sidebarMuted`)                  | `#4F615B`             | `#96ACA5`             |
+| Item aktif (`sidebarActiveBg` / `sidebarActiveText`) | `#D3ECE5` / `#0B6E62` | `#12332D` / `#36D6C0` |
+
+Item aktif berupa pill lembut (radius 8) dengan ikon dan teks berwarna primary, tanpa garis kiri. `Menu` desktop dan drawer memakai token yang sama (mode light AntD).
+
+### Status (pill: teks / latar tint)
+
+| Tone        | Terang fg / bg        | Gelap fg / bg         |
+| ----------- | --------------------- | --------------------- |
+| netral      | `#3E4E49` / `#DCE5E0` | `#B6C8C1` / `#1A2C27` |
+| info        | `#1B4F9C` / `#D9E6F8` | `#8DB8FF` / `#13213A` |
+| sukses      | `#14603A` / `#D6EFDF` | `#5BE39B` / `#12281E` |
+| peringatan  | `#7A4708` / `#F7E9CF` | `#F6C451` / `#2B2213` |
+| bahaya      | `#8F1D15` / `#F9DDDA` | `#FF8A7E` / `#2E1815` |
+| aktif/utama | `#0B6459` / `#D3ECE5` | `#7CEBDD` / `#122B25` |
+
+Semua pasangan teks/latar dan pill diuji otomatis memenuhi WCAG AA 4,5:1 (`tests/unit/design_tokens.spec.ts`). Primary (`--accent`) dipakai untuk teks/ikon/tautan/fokus; isian tombol aksi web memakai token `action-*` mint pastel (`#B4E1D4` terang / `#A8DCCF` gelap) dengan teks hijau tinta gelap. Field app/APK memakai palet lapangannya sendiri dari `field_base.css`. Status selalu disertai label (dot/ikon opsional).
 
 ## Tipografi
 
-- `--font-sans`: system UI stack (`-apple-system`, `Segoe UI`, Roboto, sans-serif) untuk body dan kontrol.
-- `--font-serif`: `ui-serif, Georgia, Cambria, 'Times New Roman', serif` untuk judul halaman/seksi utama.
-- `--font-mono`: `ui-monospace, SFMono-Regular, Menlo, Consolas` untuk angka, kode, nominal.
-- Skala: `12px` caption/meta, `13px` secondary, `14px` body, `16px` card title, `18–20px` section, `24–34px` page/hero title. Minimum teks UI `11px` hanya untuk label uppercase/badge; teks bacaan minimal `12px`.
-- Line-height: heading `1.15–1.35`, body `1.5–1.6`; weight maksimal `600`.
+- Font UI: `-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Noto Sans', 'Liberation Sans', 'DejaVu Sans', Arial, sans-serif` (sans eksplisit lintas OS; `system-ui` tidak dipakai agar tidak jatuh ke font serif di Linux).
+- Mono: `ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Noto Sans Mono', 'Liberation Mono', monospace`.
+- **Serif dihapus.** Tidak ada unduhan font jaringan.
+- Skala: judul halaman 26–30 px desktop / 22–24 px HP (700, tracking -0.02em); judul seksi 18–20 px (700); judul kartu 16–17 px (600); teks isi **16 px** (web & seluruh field app); meta/label minimum 13 px; tombol 15 px (600).
+- Angka KPI (`stat-card__value`) memakai sans 32 px/700 tabular, bukan monospace, agar bukan terasa seperti terminal.
+- Input/select/textarea 16 px di HP/field (mencegah zoom keyboard).
+- Kode/angka tabel memakai `.mono`/`.code-text` + `font-variant-numeric: tabular-nums`.
 
 ## Spacing, radius, shadow, motion
 
-- Grid 4px: `4, 8, 12, 16, 20, 24, 32, 40, 48, 64`.
-- Padding halaman: 16px mobile, 24px tablet, 32px desktop; card 16–20px; gap 8/12/16.
-- Radius: `8px` kontrol kecil, `10px` tombol/input, `14–16px` card/modal; pill hanya chip/badge.
-- Shadow: `--shadow-soft` dan `--shadow` netral; tanpa glow/colored shadow.
-- Motion: `150ms`/`200ms` ease-out untuk warna/transform/opacity; `prefers-reduced-motion` menonaktifkan animasi.
-- Target sentuh minimum **44×44px**; fokus keyboard memakai outline 2px `--focus`.
+- Grid 4/8 px: `--space-1..12` (4, 8, 12, 16, 20, 24, 32, 40, 48).
+- Radius: kontrol 6–8 px, kartu/panel 12 px, modal 14 px, pill hanya badge/chip status.
+- Shadow: satu tingkat tipis (`--shadow-soft`/`--shadow`), tanpa glow/colored shadow/blur kaca.
+- Kartu: permukaan + border 1 px + radius 12 + padding 16–20. Dashboard KPI memakai satu panel strip terhubung (bukan empat kartu mengambang).
+- Motion: transisi 150 ms hanya untuk hover/fokus/tekan; spinner untuk loading; animasi panduan otomatis dihapus; `prefers-reduced-motion` dihormati.
+- Target sentuh minimum **44×44 px**. Fokus keyboard outline 2 px `--focus`.
 
 ## Tema
 
-- Web: toggle tema di header/drawer, disimpan di cookie `app_theme` + `data-theme` pada `<html>`.
-- Offline/APK: toggle tema di header, disimpan di `localStorage` (`dsi-purchase-theme`), fallback ke `prefers-color-scheme`.
+- Web: `data-theme` di `<html>` dari cookie `app_theme`; `ThemeProvider` memanggil `applyDesignTokens(mode)`. Toggle tema di header/drawer.
+- Field/PWA/APK dikelola terpisah (5.1): tema dan token lapangan ada di `inertia/offline/` dan tidak mengikuti token web.

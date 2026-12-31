@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { App as AntApp, ConfigProvider } from 'antd'
 import idID from 'antd/locale/id_ID'
+import { applyDesignTokens } from '~/lib/design_tokens'
 import { buildTheme, type AppTheme } from '~/lib/theme'
 
 type ThemeContextValue = {
@@ -24,6 +25,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     document.documentElement.dataset.theme = mode
     document.documentElement.style.colorScheme = mode
+    applyDesignTokens(mode)
     document.cookie = `${THEME_COOKIE}=${mode}; path=/; max-age=${ONE_YEAR}; samesite=lax`
   }, [mode])
 

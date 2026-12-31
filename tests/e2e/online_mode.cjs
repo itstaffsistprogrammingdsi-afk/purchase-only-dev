@@ -246,9 +246,10 @@ async function main() {
     'Beranda APK Online langsung ke server dan tanpa tab Sinkron',
     home.eyebrow === 'APK Online · langsung ke server' &&
       home.hero.includes('dikirim langsung ke server') &&
-      home.tabCount === 2 &&
+      home.tabCount === 3 &&
       home.tabs[0].includes('Beranda') &&
-      home.tabs[1].includes('Perangkat') &&
+      home.tabs[1].includes('Buat') &&
+      home.tabs[2].includes('Perangkat') &&
       !home.tabs.some((label) => label.includes('Sinkron')) &&
       !home.draftCard &&
       home.howto.includes('Simpan langsung ke server') &&
@@ -284,7 +285,7 @@ async function main() {
   )
 
   await page.locator('.field-bottom-nav__tab', { hasText: 'Beranda' }).click()
-  await page.getByRole('button', { name: 'Buat pembelian baru' }).click()
+  await page.locator('.field-bottom-nav__tab--create').click()
   await page.waitForSelector('.field-screen')
   const formDraftBar = await page.locator('.field-draft-bar').count()
   check('Form APK Online tidak memakai draft lokal', formDraftBar === 0, `draftBar=${formDraftBar}`)

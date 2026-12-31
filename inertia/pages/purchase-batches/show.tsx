@@ -457,11 +457,7 @@ export default function PurchaseDetailPage() {
       title: 'Kode',
       dataIndex: 'code',
       key: 'code',
-      render: (value: string) => (
-        <span className="mono" style={{ fontSize: 12 }}>
-          {value}
-        </span>
-      ),
+      render: (value: string) => <span className="code-text">{value}</span>,
     },
     {
       title: 'Supplier',
@@ -504,7 +500,6 @@ export default function PurchaseDetailPage() {
   return (
     <Page
       title={title}
-      description="Pantau barang yang dipesan, diterima, disimpan, kode label, dan riwayat perubahan."
       actions={
         <Button icon={<ArrowLeft size={16} />} onClick={() => router.visit('/purchase-batches')}>
           Kembali
@@ -770,9 +765,7 @@ export default function PurchaseDetailPage() {
                           <div className="data-card__head">
                             <div className="data-card__identity">
                               <span className="data-card__eyebrow">Kode label karton</span>
-                              <span className="data-card__title mono" style={{ fontSize: 13 }}>
-                                {row.code}
-                              </span>
+                              <span className="data-card__title code-text">{row.code}</span>
                             </div>
                           </div>
                           <div className="data-card__body">
@@ -865,7 +858,7 @@ export default function PurchaseDetailPage() {
           showIcon
           style={{ marginBottom: 12 }}
           message="Pengukuran wajib sebelum inbound"
-          description="Selesaikan pengukuran sebelum barang diproses inbound. Hasil ukur otomatis diajukan ke Master Data untuk disetujui."
+          description="Selesaikan pengukuran sebelum inbound."
         />
         {measureDetail?.measurementRequest && (
           <Alert
@@ -901,7 +894,6 @@ export default function PurchaseDetailPage() {
                 showIcon
                 style={{ marginBottom: 12 }}
                 message="Hasil ukur diterapkan ke formulir."
-                description="Periksa di tab Isi manual bila perlu, lalu klik Simpan pengukuran."
               />
             )}
             <PhotoMeasureAnalyzer

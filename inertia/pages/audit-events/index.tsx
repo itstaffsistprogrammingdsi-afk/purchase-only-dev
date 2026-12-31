@@ -116,10 +116,7 @@ export default function AuditEventsPage() {
   ]
 
   return (
-    <Page
-      title="Riwayat Aktivitas"
-      description="Catatan perubahan permintaan, batch, pembelian, data master, kode label, dan rekonsiliasi."
-    >
+    <Page title="Riwayat Aktivitas">
       <FilterBar
         search={search}
         onSearchChange={setSearch}
@@ -141,7 +138,7 @@ export default function AuditEventsPage() {
                 value,
                 label: auditActionLabel(value),
               }))}
-              style={{ width: 220 }}
+              className="filter-field"
               aria-label="Filter aktivitas"
             />
             <Select
@@ -154,7 +151,7 @@ export default function AuditEventsPage() {
                 value,
                 label: auditResourceLabel(value),
               }))}
-              style={{ width: 190 }}
+              className="filter-field"
               aria-label="Filter jenis data"
             />
           </>
@@ -226,7 +223,7 @@ export default function AuditEventsPage() {
               </div>
               <div className="drawer-summary__item">
                 <span className="drawer-summary__label">ID data</span>
-                <span className="drawer-summary__value mono" style={{ fontSize: 12 }}>
+                <span className="drawer-summary__value code-text">
                   {selected.resourceId ?? '-'}
                 </span>
               </div>
